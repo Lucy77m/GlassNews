@@ -239,7 +239,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
               onToggleTrack={toggleTrack} onCopyClone={copyClone} onRefreshTrack={refreshTrack} onAcknowledge={acknowledgeTrack}
               onSaveTrack={saveTrack} onOpenPatSettings={onOpenPatSettings} />
             {tab === 'readme' ? (
-              <GitHubReadmePane readme={readme} activeBrief={activeBrief} pending={pending} settings={settings} bilingual={bilingual}
+              <GitHubReadmePane url={url} onRefresh={refreshReadme} readme={readme} activeBrief={activeBrief} pending={pending} settings={settings} bilingual={bilingual}
                 onOpenPatSettings={onOpenPatSettings} onOpenLightbox={handleOpenLightbox} onImageResolved={handleImageResolved} />
             ) : (
               <GitHubReleasesPane releases={releases} pending={releasesPending}

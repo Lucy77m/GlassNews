@@ -62,6 +62,13 @@ export async function dispatch(type: string, target: EventTarget, extra: Record<
   return event
 }
 
+/** Goes through the native setter, as React only reports values it did not write itself. */
+export async function typeInto(target: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const type = target.localName === 'textarea' ? HTMLTextAreaElement : HTMLInputElement
+  Object.getOwnPropertyDescriptor(type.prototype, 'value')!.set!.call(target, value)
+  await dispatch('input', target)
+}
+
 export function required<T extends Element = HTMLElement>(selector: string, parent: ParentNode = document): T {
   const node = parent.querySelector<T>(selector)
   if (!node) throw new Error('Missing element: ' + selector)

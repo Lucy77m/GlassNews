@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Copy, ExternalLink, RefreshCw, Star, StarOff } from 'lucide-react'
 import { AreaSparkline } from '@/components/charts/AreaSparkline'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { GitHubRepo, GitHubResult, GitHubTrack } from '@/contracts/github'
 import { useI18n } from '@/i18n/useI18n'
 import { getPlatformAdapter } from '@/platform'
@@ -27,7 +28,7 @@ function TrackNotes({ track, disabled, onSave }: {
       <label className="block">{t('github.localNotes')}<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={3000} rows={3}
           className="gn-github-input mt-1 block w-full resize-y" />
       </label>
-      <button type="submit" className="gn-github-button" disabled={disabled}>{t('github.saveTrackingInformation')}</button>
+      <EditorialButton type="submit" disabled={disabled}>{t('github.saveTrackingInformation')}</EditorialButton>
     </form>
   )
 }
@@ -55,7 +56,7 @@ function GitHubTrackDetails({ track, busy, stats, onAcknowledge, onSaveTrack }: 
             onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
         </li>)}
       </ul>}
-      {track.unread.length > 0 && <button type="button" className="gn-github-button mt-2" disabled={busy} onClick={onAcknowledge}>{t('modals.markAsRead')}</button>}
+      {track.unread.length > 0 && <EditorialButton className="mt-2" disabled={busy} onClick={onAcknowledge}>{t('modals.markAsRead')}</EditorialButton>}
       <TrackNotes track={track} disabled={busy} onSave={(tags, note) => void onSaveTrack(tags, note)} />
     </details>
   )
@@ -90,15 +91,13 @@ export function GitHubRepositoryDetails({
         <div className="flex gap-1"><dt>{t('github.renew')}</dt><dd>{metadata.updatedAt ? formatRelativeTime(metadata.updatedAt) : '—'}</dd></div>
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className="gn-github-button" disabled={busy} aria-pressed={Boolean(track)}
-          onClick={onToggleTrack}>
-          {track ? <StarOff size={14} aria-hidden /> : <Star size={14} aria-hidden />}{track ? t('github.cancelTracking') : t('github.localTracking')}
-        </button>
-        <button type="button" className="gn-github-button" onClick={onCopyClone}><Copy size={14} aria-hidden />{t('github.copyGitClone')}</button>
-        <button type="button" className="gn-github-button" onClick={() => void adapter.external.openUrl(url)}>
-          <ExternalLink size={14} aria-hidden />{t('github.browserOpens')}</button>
-        {track && <button type="button" className="gn-github-button" disabled={busy} onClick={onRefreshTrack}>
-          <RefreshCw size={14} aria-hidden />{t('github.refreshTracking')}</button>}
+        <EditorialButton disabled={busy} aria-pressed={Boolean(track)} onClick={onToggleTrack}
+          icon={track ? <StarOff size={14} /> : <Star size={14} />}>
+          {track ? t('github.cancelTracking') : t('github.localTracking')}
+        </EditorialButton>
+        <EditorialButton icon={<Copy size={14} />} onClick={() => void onCopyClone()}>{t('github.copyGitClone')}</EditorialButton>
+        <EditorialButton icon={<ExternalLink size={14} />} onClick={() => void adapter.external.openUrl(url)}>{t('github.browserOpens')}</EditorialButton>
+        {track && <EditorialButton icon={<RefreshCw size={14} />} disabled={busy} onClick={onRefreshTrack}>{t('github.refreshTracking')}</EditorialButton>}
       </div>
       {typeof status === 'string'
         ? status && <p role="status" className="gn-caption mt-2 text-[var(--ink-muted)]">{status}</p>

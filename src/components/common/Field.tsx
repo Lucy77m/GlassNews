@@ -43,7 +43,7 @@ export function TextField({ label, labelHidden, hint, error, className, type = '
   const text = { label, labelHidden, hint, error }
   return (
     <FieldFrame id={id} {...text} className={className}>
-      <input {...input} {...describe(id, text)} type={type} className="gn-field-control"
+      <input {...describe(id, text)} {...input} type={type} className="gn-field-control"
         onChange={(event) => onChange(event.target.value)} />
     </FieldFrame>
   )

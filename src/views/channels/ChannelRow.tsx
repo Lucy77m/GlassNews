@@ -1,7 +1,6 @@
 import { ListTitleText } from '@/components/common/BilingualText'
 import { memo } from 'react'
-import { Bookmark, BookmarkCheck, Check, Circle, ExternalLink } from 'lucide-react'
-import { EditorialCurationTrigger } from '@/components/common/EditorialCurationTrigger'
+import { ListRowActions } from '@/components/common/ListRowActions'
 import { editorialTriggerProps } from '@/lib/editorial-context-menu'
 import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { SourceItem } from '@/contracts/glassnews'
@@ -28,69 +27,6 @@ type ChannelRowProps = {
   onToggleRead?: (item: SourceItem) => void
 }
 
-type ChannelRowActionsProps = Pick<ChannelRowProps, 'item' | 'saved' | 'organize' | 'selected' | 'onToggleSelect' | 'onOpenInNewTab' | 'onToggleSave' | 'onToggleRead'> & {
-  read: boolean
-  curation: boolean
-  getSubject: () => ReturnType<typeof editorialArticleSubject>
-}
-
-function ChannelRowActions({
-  item, saved, read, organize, selected, onToggleSelect, onOpenInNewTab, onToggleSave, onToggleRead, curation, getSubject,
-}: ChannelRowActionsProps) {
-  const { t } = useI18n()
-  const renderReadToggle = () => (
-    onToggleRead && (
-      <button type="button" aria-pressed={read}
-        title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
-        aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + item.title}
-        className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
-        onClick={() => onToggleRead(item)}>
-        {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
-      </button>
-    )
-  )
-
-  return (
-    <div className="absolute top-2 right-2 flex items-center gap-0.5">
-      {organize && (
-        <input
-          type="checkbox"
-          checked={selected}
-          aria-label={`${t('r21.batch.selected', { count: 1 })} ${item.title}`}
-          onChange={() => onToggleSelect?.()}
-          className="mr-0.5 cursor-pointer"
-        />
-      )}
-      {item.audioUrl && !organize && (
-        <PodcastListenButton
-          audioUrl={item.audioUrl}
-          title={item.title}
-          durationSec={item.audioDurationSec}
-          iconOnly
-          className="size-7 justify-center px-0"
-        />
-      )}
-      {onOpenInNewTab && (
-        <button type="button"
-          title={t('r20.tabs.openNew')}
-          aria-label={`${t('r20.tabs.openNew')} ${item.title}`}
-          className="gn-icon-btn gn-row-action size-7 text-[var(--ink-subtle)]"
-          onClick={() => onOpenInNewTab(item)}>
-          <ExternalLink size={13} aria-hidden />
-        </button>
-      )}
-      {renderReadToggle()}
-      <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + item.title}
-        className={cn('gn-icon-btn gn-row-action size-7',
-          saved && 'opacity-100 text-[var(--accent)]')}
-        onClick={() => onToggleSave(item)}>
-        {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
-      </button>
-      {curation && <EditorialCurationTrigger subject={getSubject} />}
-    </div>
-  )
-}
-
 export const ChannelRow = memo(function ChannelRow({
   item, index, settings, active, saved, read = false, organize = false, selected = false, onToggleSelect, onSelect, onOpenInNewTab, onToggleSave, onToggleRead,
 }: ChannelRowProps) {
@@ -101,7 +37,6 @@ export const ChannelRow = memo(function ChannelRow({
     read: onToggleRead ? { value: read, set: () => onToggleRead(item) } : undefined,
     bookmark: { value: saved, set: () => onToggleSave(item) },
   })
-  const curation = !organize && Boolean(editorial?.curation)
   const contextMenu = !organize ? editorialTriggerProps('channel', getSubject) : undefined
 
   const rank = item.sourceRank && item.sourceRank > 0 ? item.sourceRank : index + 1
@@ -109,10 +44,12 @@ export const ChannelRow = memo(function ChannelRow({
   const markers = [
     item.region === 'en' ? t('common.foreignLanguage') : '',
     item.articleCached ? t('channels.fullText') : '',
+    item.audioUrl ? t('r31.channels.podcast') : '',
+    saved ? t('r31.channels.saved') : '',
   ].filter(Boolean).join(' · ')
   const renderItemButton = () => (
     <button type="button" aria-current={active ? 'true' : undefined} {...contextMenu}
-      className={cn('gn-feed-row', curation ? (item.audioUrl ? 'pr-40' : 'pr-32') : onToggleRead ? 'pr-24' : 'pr-16', read && 'gn-feed-row-read')}
+      className={cn('gn-feed-row', organize && 'pl-9', read && 'gn-feed-row-read')}
       onClick={(event) => {
         if (onOpenInNewTab && (event.ctrlKey || event.metaKey)) {
           event.preventDefault()
@@ -127,21 +64,30 @@ export const ChannelRow = memo(function ChannelRow({
           onOpenInNewTab(item)
         }
       }}>
-      <ListTitleText text={item.title} settings={settings} />
+      <ListTitleText text={item.title} settings={settings} className="gn-lead leading-[1.35]" />
       <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
         {String(rank).padStart(2, '0')} · {formatRelativeTimeZh(item.publishedAt)}
         {heat ? ` · ${heat}` : ''}
         {markers ? ` · ${markers}` : ''}
       </span>
+      {read && <span className="sr-only">{t('modals.read')}</span>}
     </button>
   )
 
   return (
     <div className="group relative" data-read={read ? 'true' : undefined}>
       {renderItemButton()}
-      <ChannelRowActions item={item} saved={saved} read={read} organize={organize} selected={selected}
-        onToggleSelect={onToggleSelect} onOpenInNewTab={onOpenInNewTab} onToggleSave={onToggleSave}
-        onToggleRead={onToggleRead} curation={curation} getSubject={getSubject} />
+      {organize ? (
+        <input type="checkbox" checked={selected} onChange={() => onToggleSelect?.()}
+          aria-label={`${t('r21.batch.selected', { count: 1 })} ${item.title}`}
+          className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 cursor-pointer" />
+      ) : (
+        <ListRowActions title={item.title} read={read} getEditorialSubject={getSubject}
+          onToggleRead={onToggleRead && (() => onToggleRead(item))}>
+          <PodcastListenButton iconOnly audioUrl={item.audioUrl} title={item.title} durationSec={item.audioDurationSec}
+            className="size-6 justify-center px-0" />
+        </ListRowActions>
+      )}
     </div>
   )
 })

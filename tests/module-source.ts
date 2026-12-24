@@ -15,6 +15,7 @@ const modules: Record<string, string[]> = {
     'useChannelFeed.ts',
     'ChannelRow.tsx',
     'channel-controls.tsx',
+    'ChannelRailControls.tsx',
   ],
   'src/views/github/GitHubView.tsx': ['GitHubRepositoryRail.tsx'],
   'src/components/modals/QuickCaptureModal.tsx': [

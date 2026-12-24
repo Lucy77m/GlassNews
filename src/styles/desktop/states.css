@@ -1,0 +1,64 @@
+@layer gn-components {
+  /* The same five states in three places: a whole pane, a list, and one line above kept content. */
+  .gn-state-fill {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    place-items: center;
+    padding: 24px;
+  }
+
+  .gn-state-fill > .gn-content-state {
+    width: min(480px, 100%);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+
+  .gn-state-list > .gn-content-state {
+    margin: 0;
+    padding: 16px 8px;
+    border: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+
+  .gn-state-list > .gn-content-state > h2,
+  .gn-state-line > .gn-content-state > h2 {
+    font-family: inherit;
+    font-size: var(--text-ui);
+    line-height: 1.5;
+  }
+
+  .gn-state-list > .gn-content-state > div {
+    margin-top: 8px;
+    font-size: var(--text-meta);
+    line-height: 1.5;
+  }
+
+  .gn-state-line > .gn-content-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: var(--r-sm);
+    background: var(--surface-subtle);
+  }
+
+  .gn-state-line > .gn-content-state > div {
+    margin-top: 0;
+    font-size: var(--text-meta);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .gn-state-line > .gn-content-state > div:last-child:not(:nth-child(2)) {
+    margin-inline-start: auto;
+  }
+}

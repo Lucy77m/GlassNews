@@ -191,19 +191,21 @@ async function verifyR6DesktopSteps({
     await expect(rows.first()).toBeVisible({ timeout: 25000 })
     await listReady()
     await expect(results.getByText(/^\+[\d,]+ stars$/).first()).toBeVisible()
-    for (const period of ['本周', '本月', '今日']) {
-      await board(period).click()
+    const choosePeriod = async (label) => {
+      const select = results.getByRole('combobox', { name: 'GitHub 榜单筛选' })
+      await select.selectOption({ label })
       await listReady()
-      await expect(board(period)).toHaveAttribute('aria-pressed', 'true')
+      await expect(select.locator('option:checked')).toHaveText(label)
+    }
+    for (const period of ['本周', '本月', '今日']) {
+      await choosePeriod(period)
       await expect(results.getByText(/^\+[\d,]+ stars$/).first()).toBeVisible()
     }
     await capture('r6-github-trending-' + viewport.width + '.png')
 
     await board('新星爆款').click()
     for (const period of ['1天', '1周', '1月', '半年', '1年']) {
-      await board(period).click()
-      await listReady()
-      await expect(board(period)).toHaveAttribute('aria-pressed', 'true')
+      await choosePeriod(period)
       await expect(rows.first()).toBeVisible()
     }
     await board('历史总榜').click()

@@ -35,7 +35,7 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.pinToFrequentlyUsed': 'よく使うものにピン留めする',
   'channels.professionalSourcePackage': 'プロフェッショナルなソースパッケージ',
   'channels.quickFilterOfKeywordsIn': 'チャンネル内のキーワードのクイックフィルター',
-  'channels.quickFilterWithinTheChannel': 'チャンネル内のクイックフィルター…',
+  'channels.quickFilterWithinTheChannel': '絞り込み…',
   'channels.refresh': '{label}を更新',
   'channels.refreshing': '爽やか…',
   'channels.refreshTheSource': 'ソースを更新する',

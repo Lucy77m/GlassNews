@@ -6,7 +6,9 @@ import { useI18n } from '@/i18n/useI18n'
 import { useTranslationKeySnapshot } from '@/lib/translation-store'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
-import { GitHubStatusNotice } from './GitHubStatusNotice'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { PaneState } from '@/components/common/PaneState'
+import { GitHubFailure, GitHubStatusNotice } from './GitHubStatusNotice'
 
 export const README_CACHE_SCOPE = 'github-readme'
 
@@ -78,7 +80,9 @@ function ReadmeBlock({
   }
 }
 
-export function GitHubReadmePane({ readme, activeBrief, pending, settings, bilingual, onOpenPatSettings, onOpenLightbox, onImageResolved }: {
+export function GitHubReadmePane({ readme, activeBrief, pending, settings, bilingual, url, onRefresh, onOpenPatSettings, onOpenLightbox, onImageResolved }: {
+  url: string
+  onRefresh: () => void
   readme?: GitHubResult<GitHubReadme>
   activeBrief?: GitHubBrief
   pending: boolean
@@ -100,8 +104,13 @@ export function GitHubReadmePane({ readme, activeBrief, pending, settings, bilin
         {readme?.data && <button type="button" className="cursor-pointer underline"
           onClick={() => void adapter.external.openUrl(readme.data!.source)}>{t('github.viewReadmeSource')}</button>}
       </section>}
-      <GitHubStatusNotice result={readme} onOpenPatSettings={onOpenPatSettings}
-        loadingOrEmpty={pending ? t('github.readingReadme') : undefined} />
+      {readme?.data
+        ? <GitHubStatusNotice result={readme} onOpenPatSettings={onOpenPatSettings}
+          loadingOrEmpty={pending ? t('github.checkingForUpdates') : undefined} />
+        : pending
+          ? <PaneState kind="loading" title={t('github.readingReadme')} />
+          : <GitHubFailure title={t('r31.github.readmeFailed')} problem={readme?.problem} onRetry={onRefresh}
+            onOpenRepo={() => void adapter.external.openUrl(url)} />}
       {readme?.data?.blocks.map((block, index) => (
         <ReadmeBlock
           key={articleBlockKey(block)}
@@ -131,7 +140,7 @@ export function GitHubReleasesPane({ releases, pending, onRefresh, onOpenPatSett
         <GitHubStatusNotice result={releases} onOpenPatSettings={onOpenPatSettings}
           loadingOrEmpty={pending ? t('github.gettingReleases') : releases?.data
             ? t(releases.data.length ? 'github.recentlyPublished' : 'github.thereAreCurrentlyNoPublic') : undefined} />
-        <button type="button" className="gn-github-button" disabled={pending} onClick={onRefresh}>{t('github.refreshReleases')}</button>
+        <EditorialButton disabled={pending} onClick={onRefresh}>{t('github.refreshReleases')}</EditorialButton>
       </div>
       <ol className="divide-y divide-[var(--rule)]">
         {releases?.data?.map((release) => <li key={release.id} className="py-3">

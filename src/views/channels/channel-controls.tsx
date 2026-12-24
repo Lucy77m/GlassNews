@@ -1,99 +1,45 @@
-import type { ReadStateController } from '@/lib/use-read-state'
-import type { useI18n } from '@/i18n/useI18n'
 import type { ChannelMode } from '@/views/channels/channel-types'
-import type { ChannelEntry } from '@/lib/channel-directory'
-import type { SourceItem } from '@/contracts/glassnews'
-import type { ChannelEntryStatus } from '@/lib/channel-directory'
-import { ArrowLeft, CheckCheck, RefreshCw, Star, StarOff } from 'lucide-react'
+import type { ChannelEntry, ChannelEntryStatus } from '@/lib/channel-directory'
+import { ArrowLeft, RefreshCw, Star, StarOff } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { PaneState } from '@/components/common/PaneState'
+import { useI18n } from '@/i18n/useI18n'
+import { useOnline } from '@/lib/use-online'
 import { cn } from '@/lib/utils'
 
-export function renderReadFilter({
-  readState,
-  unreadOnly,
-  handleToggleUnreadOnly,
-  t,
-  unreadItemCount,
-  handleMarkAllRead,
-}: {
-  readState: ReadStateController | undefined
-  unreadOnly: boolean
-  handleToggleUnreadOnly: () => void
-  t: ReturnType<typeof useI18n>['t']
-  unreadItemCount: number
-  handleMarkAllRead: () => void
-}) {
-  return (
-    readState && (
-      <div className="flex items-center justify-between gap-1.5">
-        <button
-          type="button"
-          aria-pressed={unreadOnly}
-          onClick={handleToggleUnreadOnly}
-          className={cn(
-            'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-0.5 transition-colors',
-            unreadOnly
-              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-              : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-          )}
-        >{t('channels.viewOnlyUnread')}{unreadItemCount > 0 ? ` (${unreadItemCount})` : ''}
-        </button>
-        <button
-          type="button"
-          disabled={unreadItemCount === 0}
-          onClick={handleMarkAllRead}
-          className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] px-2 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <CheckCheck size={13} aria-hidden />{t('channels.allMarkedAsRead')}</button>
-      </div>
-    )
-  )
-}
-
-export function renderChannelHeader({
-  t,
-  onModeChange,
-  activeChannel,
-  visibleItems,
-  pinned,
-  onTogglePinChannel,
-  syncingThis,
-  onRefreshChannel,
-}: {
-  t: ReturnType<typeof useI18n>['t']
-  onModeChange: (mode: ChannelMode) => void
-  activeChannel: ChannelEntry | undefined
-  visibleItems: SourceItem[]
+export function ChannelHeader({ activeChannel, count, pinned, syncing, onModeChange, onTogglePin, onRefresh }: {
+  activeChannel?: ChannelEntry
+  count: number
   pinned: boolean
-  onTogglePinChannel: (entry: ChannelEntry) => void
-  syncingThis: boolean
-  onRefreshChannel: (entry: ChannelEntry) => Promise<void> | void
+  syncing: boolean
+  onModeChange: (mode: ChannelMode) => void
+  onTogglePin: (entry: ChannelEntry) => void
+  onRefresh: () => void
 }) {
+  const { t } = useI18n()
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1">
       <button type="button" aria-label={t('channels.returnToNewsstandOverview')} title={t('channels.returnToNewsstandOverview')}
         onClick={() => onModeChange('overview')} className="gn-icon-btn size-6 shrink-0">
-        <ArrowLeft size={13} aria-hidden />
+        <ArrowLeft size={14} aria-hidden />
       </button>
-      <span className="gn-caption min-w-0 truncate font-semibold text-[var(--ink)]">
+      <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]" title={activeChannel?.label}>
         {activeChannel?.label ?? t('common.channel')}
       </span>
-      <span className="gn-meta shrink-0 font-medium tabular-nums text-[var(--ink-subtle)]">
-        ({visibleItems.length})
-      </span>
+      <span className="gn-meta shrink-0 tabular-nums text-[var(--ink-subtle)]">{count}</span>
       {activeChannel && (
-        <span className="ml-auto flex shrink-0 items-center gap-0.5">
+        <span className="ml-auto flex shrink-0 items-center gap-1">
           <button type="button" aria-pressed={pinned}
             aria-label={pinned ? t('common.unpin2', { label: activeChannel.label }) : t('channels.pin', { label: activeChannel.label })}
             title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
-            onClick={() => onTogglePinChannel(activeChannel)}
+            onClick={() => onTogglePin(activeChannel)}
             className={cn('gn-icon-btn size-6', pinned && 'text-[var(--accent)]')}>
-            {pinned ? <Star size={13} /> : <StarOff size={13} />}
+            {pinned ? <Star size={14} aria-hidden /> : <StarOff size={14} aria-hidden />}
           </button>
           <button type="button" aria-label={t('channels.refresh', { label: activeChannel.label })}
             title={activeChannel.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshTheSource')}
-            disabled={syncingThis} onClick={() => void onRefreshChannel(activeChannel)}
-            className="gn-icon-btn size-6">
-            <RefreshCw size={13} className={syncingThis ? 'animate-spin' : undefined} />
+            disabled={syncing} onClick={onRefresh} className="gn-icon-btn size-6">
+            <RefreshCw size={14} aria-hidden className={syncing ? 'animate-spin' : undefined} />
           </button>
         </span>
       )}
@@ -101,59 +47,71 @@ export function renderChannelHeader({
   )
 }
 
-export function renderChannelStatus({
-  loadingItems,
-  t,
-  activeChannel,
-  missingTarget,
-  loadError,
-  keyword,
-  query,
-  activeStatus,
-  onModeChange,
-  syncingThis,
-  onRefreshChannel,
-}: {
-  loadingItems: boolean
-  t: ReturnType<typeof useI18n>['t']
+export type ChannelStatusProps = {
   activeChannel: ChannelEntry
+  status?: ChannelEntryStatus
+  loading: boolean
+  syncing: boolean
+  /** The requested article is not in this channel. */
   missingTarget: boolean
   loadError: string
+  /** What the reader typed into the list search, if that is what emptied the list. */
   keyword: string
-  query: string
-  activeStatus: ChannelEntryStatus | undefined
-  onModeChange: (mode: ChannelMode) => void
-  syncingThis: boolean
-  onRefreshChannel: (entry: ChannelEntry) => Promise<void> | void
-}) {
-  return (
-    <div className="flex h-full items-center justify-center p-8 text-center">
-      <div className="max-w-md space-y-3">
-        <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-          {loadingItems
-            ? t('channels.loading', { label: activeChannel.label })
-            : missingTarget
-              ? loadError || t('channels.thisEntryIsNotIn')
-              : keyword
-                ? t('channels.hasNoMatchingEntriesFor', { label: activeChannel.label, v1: query.trim() })
-                : t('channels.thereIsNoLocalCache', { label: activeChannel.label })}
-        </h1>
-        <p className="gn-body text-[var(--ink-muted)]">
-          {missingTarget && !loadingItems && !loadError
-            ? t('channels.mayHaveBeenRemovedFrom')
-            : activeStatus?.lastError
-              ? t('channels.theLatestSyncFailed', { lastError: activeStatus.lastError })
-              : t('channels.youCanRefreshTheSource')}
-        </p>
-        <div className="flex items-center justify-center gap-2 pt-2">
-          <button type="button" onClick={() => onModeChange('overview')}
-            className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">{t('channels.backToNewsstand')}</button>
-          <button type="button" disabled={syncingThis} onClick={() => void onRefreshChannel(activeChannel)}
-            className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-60">
-            {syncingThis ? t('channels.refreshing') : activeChannel.feedUrl ? t('channels.refreshThisSubscription') : t('channels.refreshTheSource')}
-          </button>
-        </div>
-      </div>
-    </div>
+  unreadOnly: boolean
+  hasItems: boolean
+  onBack: () => void
+  onRefresh: () => void
+  onRetryRead?: () => void
+  onClearKeyword: () => void
+  onShowAll: () => void
+}
+
+/** The reading pane while no article is open: why, and what to do next. */
+export function ChannelStatus({
+  activeChannel, status, loading, syncing, missingTarget, loadError, keyword, unreadOnly, hasItems,
+  onBack, onRefresh, onRetryRead, onClearKeyword, onShowAll,
+}: ChannelStatusProps) {
+  const { t } = useI18n()
+  const online = useOnline()
+  const label = activeChannel.label
+  const back = <EditorialButton size="md" onClick={onBack}>{t('channels.backToNewsstand')}</EditorialButton>
+  const refresh = (text: string) => (
+    <EditorialButton variant="primary" size="md" disabled={syncing} onClick={onRefresh}>
+      {syncing ? t('channels.refreshing') : text}
+    </EditorialButton>
   )
+  const refreshSource = refresh(activeChannel.feedUrl ? t('channels.refreshThisSubscription') : t('channels.refreshTheSource'))
+
+  if (loading) return <PaneState kind="loading" title={t('channels.loading', { label })} />
+  if (loadError) {
+    return <PaneState kind="error" title={loadError} action={<>
+      <EditorialButton variant="primary" size="md" onClick={onRetryRead ?? onRefresh}>{t('common.retry')}</EditorialButton>{back}
+    </>}>{t('r31.state.localReadHint')}</PaneState>
+  }
+  if (missingTarget) {
+    return <PaneState kind="empty" title={t('channels.thisEntryIsNotIn')} action={<>{refreshSource}{back}</>}>
+      {t('channels.mayHaveBeenRemovedFrom')}
+    </PaneState>
+  }
+  if (hasItems && keyword) {
+    return <PaneState kind="empty" title={t('channels.hasNoMatchingEntriesFor', { label, v1: keyword })}
+      action={<EditorialButton variant="primary" size="md" onClick={onClearKeyword}>{t('pulse.clearFilters')}</EditorialButton>} />
+  }
+  if (hasItems && unreadOnly) {
+    return <PaneState kind="empty" title={t('channels.allMessagesInTheCurrent')}
+      action={<EditorialButton variant="primary" size="md" onClick={onShowAll}>{t('r31.channels.showAll')}</EditorialButton>} />
+  }
+  if (!online) {
+    return <PaneState kind="offline" title={t('r31.state.offlineTitle')} action={<>{refresh(t('common.retry'))}{back}</>}>
+      {t('r31.state.offlineEmpty')}
+    </PaneState>
+  }
+  if (status?.lastError) {
+    return <PaneState kind="error" title={t('channels.theLatestSyncFailed2')} action={<>{refresh(t('common.retry'))}{back}</>}>
+      {status.lastError}
+    </PaneState>
+  }
+  return <PaneState kind="empty" title={t('channels.thereIsNoLocalCache', { label })} action={<>{refreshSource}{back}</>}>
+    {t('channels.youCanRefreshTheSource')}
+  </PaneState>
 }

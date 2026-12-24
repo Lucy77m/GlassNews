@@ -149,7 +149,7 @@ async function search() {
 try {
   await launch(false)
   for (const [tab, gain] of [['今日', 17], ['本周', 71], ['本月', 310]]) {
-    await list().getByRole('button', { name: tab, exact: true }).click()
+    await list().getByRole('combobox', { name: 'GitHub 榜单筛选' }).selectOption({ label: tab })
     await expect(row(trending).getByText('+' + gain + ' stars', { exact: true })).toBeVisible()
   }
   pass('Trending 时段与 Star 增量', { gains: [17, 71, 310] })

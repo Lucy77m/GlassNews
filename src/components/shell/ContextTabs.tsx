@@ -11,7 +11,7 @@ export function ContextTabs<T extends string>({ label, value, items, onChange }:
       {items.map(([id, title, count]) => (
         <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}
           className={cn('gn-caption flex h-8 w-full cursor-pointer items-center justify-between rounded-[var(--r-sm)] px-2.5 text-left hover:bg-[var(--surface)]',
-            value === id && 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]')}>
+            value === id && 'gn-nav-current')}>
           {title}
           {Boolean(count) && <span className="gn-meta tabular-nums">{count}</span>}
         </button>

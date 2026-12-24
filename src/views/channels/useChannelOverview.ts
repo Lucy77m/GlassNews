@@ -47,6 +47,7 @@ export function useChannelOverview({
   const [previews, setPreviews] = useState<Record<string, BackendChannelPreview>>({})
   const [previewsLoading, setPreviewsLoading] = useState(false)
   const [previewsError, setPreviewsError] = useState<string | null>(null)
+  const [previewsAttempt, setPreviewsAttempt] = useState(0)
   const [query, setQuery] = useState('')
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [organize, setOrganize] = useState(false)
@@ -191,7 +192,7 @@ export function useChannelOverview({
   }, [
     mode, folderScopedEntries, entryKeyByTarget, adapterStatuses,
     settings.sources.networkMode, settings.sources.mutedKeywords, settings.sources.boostKeywords,
-    t,
+    previewsAttempt, t,
   ])
 
   useVisibleTitleTranslation(previewItems, { start: 0, end: previewItems.length }, settings, getTitle,
@@ -234,6 +235,7 @@ export function useChannelOverview({
     previews,
     previewsLoading,
     previewsError,
+    retryPreviews: () => setPreviewsAttempt((attempt) => attempt + 1),
     query,
     setQuery,
     unreadOnly,

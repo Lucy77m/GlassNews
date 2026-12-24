@@ -4,7 +4,10 @@ import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { GitHubBoard, GitHubQuery, GitHubRepo, GitHubTrack } from '@/contracts/github'
 import type { GitHubReleaseHighlight } from '@/contracts/r23'
 import type { DesktopSettingsV1 } from '@/settings/schema'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { PaneState } from '@/components/common/PaneState'
 import { GitHubRepoReaderPane } from './GitHubRepoReaderPane'
+import { GitHubFailure } from './GitHubStatusNotice'
 import { GitHubRepositoryRail } from './GitHubRepositoryRail'
 import { githubRequest, useGitHubData } from './github-data'
 import { useI18n } from '@/i18n/useI18n'
@@ -26,7 +29,7 @@ function ReleaseHighlightsStrip({ onOpenRepo }: { onOpenRepo: (key: string) => v
   if (items.length === 0) return null
   return (
     <div role="status" data-github-release-strip className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-1.5 gn-caption text-[var(--ink-muted)]">
-      <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]"><Sparkles size={12} aria-hidden />{t('r23.github.releaseStrip')}</span>
+      <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]"><Sparkles size={14} aria-hidden />{t('r23.github.releaseStrip')}</span>
       {items.slice(0, 4).map((item) => (
         <button key={item.key} type="button" className="max-w-full cursor-pointer text-left text-[var(--accent)] underline [overflow-wrap:anywhere]" onClick={() => onOpenRepo(item.key)}>
           {item.fullName} · {item.tag}
@@ -55,6 +58,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   const [days, setDays] = useState<GitHubQuery['days']>(30)
   const [hideGuides, setHideGuides] = useState(false)
   const [form, setForm] = useState({ keyword: '', minStars: '' })
+  const [formErrors, setFormErrors] = useState<{ keyword?: string; minStars?: string }>({})
   const [search, setSearch] = useState({ keyword: '', minStars: 0 })
   const [revision, setRevision] = useState(0)
   const [selection, setSelection] = useState(()=>sessionStorage.getItem('gn-search-repo')??'')
@@ -72,6 +76,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   },[])
   const [tracks, setTracks] = useState<GitHubTrack[]>([])
   const [trackError, setTrackError] = useState('')
+  const [trackAttempt, setTrackAttempt] = useState(0)
   const [tracksLoading, setTracksLoading] = useState(true)
 
   const request = useMemo(() => board === 'tracked' ? null : ({
@@ -84,6 +89,8 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   const { result, pending } = useGitHubData<GitHubRepo[]>(request, revision)
   useEffect(() => {
     let active = true
+    setTracksLoading(true)
+    setTrackError('')
     void githubRequest<GitHubTrack[]>({ op: 'tracks' }).then((next) => {
       if (active) setTracks(next)
     }).catch(() => {
@@ -92,7 +99,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
       if (active) setTracksLoading(false)
     })
     return () => { active = false }
-  }, [t])
+  }, [t, trackAttempt])
 
   const tracksByName = useMemo(() => new Map(tracks.map((track) => [track.repo.name.toLowerCase(), track])), [tracks])
   const repos = board === 'tracked' ? tracks.map((track) => track.repo) : result?.data ?? emptyRepos
@@ -111,27 +118,58 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   }
   function submitSearch(event: FormEvent) {
     event.preventDefault()
-    setSearch({ keyword: form.keyword.trim(), minStars: Math.max(0, Math.floor(Number(form.minStars) || 0)) })
+    const keyword = form.keyword.trim()
+    const minStars = Number(form.minStars || 0)
+    if (!Number.isInteger(minStars) || minStars < 0 || minStars > 1000000) {
+      setFormErrors({ minStars: t('r31.github.badStars') })
+      return
+    }
+    // A language or field picked in the sidebar is a search of its own.
+    if (!keyword && !minStars && !language && !topic) {
+      setFormErrors({ keyword: t('r31.github.needKeyword') })
+      return
+    }
+    setFormErrors({})
+    setSearch({ keyword, minStars })
     changeBoard('search')
   }
   const listPending = board === 'tracked' ? tracksLoading : pending
   const listIsEmpty = board === 'tracked' ? !trackError && repos.length === 0 : result?.data?.length === 0
   const unread = tracks.reduce((sum, item) => sum + item.unread.length, 0)
+  /** The reading pane has no repository: say what happened to the list and what to do next. */
+  const renderListState = () => {
+    if (listPending) return <PaneState kind="loading" title={t('github.loadingWarehouse')} />
+    if (board === 'tracked') {
+      return trackError
+        ? <PaneState kind="error" title={trackError} action={
+          <EditorialButton size="md" variant="primary" onClick={() => setTrackAttempt((attempt) => attempt + 1)}>{t('common.retry')}</EditorialButton>}>
+          {t('r31.state.localReadHint')}
+        </PaneState>
+        : <PaneState kind="empty" title={t('github.localTracking')} action={
+          <EditorialButton size="md" variant="primary" onClick={() => changeBoard('trending')}>{t('github.soaringHotList')}</EditorialButton>}>
+          {t('github.addLocalTrackingInRepository')}
+        </PaneState>
+    }
+    if (!result?.data) {
+      return <GitHubFailure title={t('r31.github.listFailed')} problem={result?.problem} onRetry={() => setRevision((value) => value + 1)} />
+    }
+    return <PaneState kind="empty" title={t('github.thereIsNoMatchingRepository')} action={board === 'trending'
+      ? <EditorialButton size="md" variant="primary" onClick={() => setRevision((value) => value + 1)}>{t('common.retry')}</EditorialButton>
+      : <EditorialButton size="md" variant="primary" onClick={() => changeBoard('trending')}>{t('github.soaringHotList')}</EditorialButton>} />
+  }
   return (
     <div className="flex h-full min-h-0 flex-col">
     <ReleaseHighlightsStrip onOpenRepo={(key) => { setBoard('tracked'); setSelection(key) }} />
     <SplitWorkspace collapsed={collapsed} mainAriaLabel={t('github.githubWarehouseIntensiveReadingArea')}
       rail={<GitHubRepositoryRail
-        controls={{ board, period, days, hideGuides, form, setForm, submitSearch, changeBoard, setPeriod, setDays, setHideGuides, setRevision }}
+        controls={{ board, period, days, hideGuides, form, formErrors, submitSearch, setForm: (next) => { setForm(next); setFormErrors({}) }, changeBoard, setPeriod, setDays, setHideGuides, setRevision }}
         topic={topic} repos={repos} selected={selected} selection={selection} setSelection={setSelection} tracksByName={tracksByName}
         unread={unread} pending={pending} listPending={listPending} isEmpty={listIsEmpty} result={result}
         trackError={board === 'tracked' ? trackError || undefined : undefined} onOpenPatSettings={onOpenPatSettings} />}
       main={selected ? <GitHubRepoReaderPane key={selected.name} repo={selected} track={track}
         settings={settings} suppressed={suppressed} onTrack={changeTrack} onSelectTopic={onSelectTopic}
         onOpenPatSettings={onOpenPatSettings} /> :
-        <div className="gn-github-paper grid place-items-center p-8">
-          <p className="gn-body text-[var(--ink-muted)]">{listPending ? t('github.loadingWarehouse') : t('github.selectARepositoryToOpen')}</p>
-        </div>}
+        <div className="gn-github-paper">{renderListState()}</div>}
     />
     </div>
   )

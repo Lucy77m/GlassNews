@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-type ContentStateProps = { title: string } & (
+export type ContentStateProps = { title: string } & (
   | { kind: 'loading' | 'empty'; children?: ReactNode; action?: ReactNode }
   /** Old content is still on screen, so the reason is required and the next step is optional. */
   | { kind: 'stale'; children: ReactNode; action?: ReactNode }

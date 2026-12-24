@@ -83,17 +83,17 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
             }
           } : undefined}
           className={cn('gn-caption flex h-[30px] w-full cursor-pointer items-center justify-between rounded-[var(--r-sm)] px-2.5',
-            selected ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
+            selected ? 'gn-nav-current'
               : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
           <span className="flex min-w-0 flex-1 items-center gap-1">
-            {group && <GripVertical data-category-grip="" size={12} className="gn-category-grip" aria-hidden />}
+            {group && <GripVertical data-category-grip="" size={14} className="gn-category-grip" aria-hidden />}
             <span data-r29-category-label={builtIn ? id : undefined} className="min-w-0 truncate whitespace-nowrap">{visibleLabel}</span>
-            {isPinned && <Pin size={11} className="shrink-0" aria-hidden />}
+            {isPinned && <Pin size={14} className="shrink-0" aria-hidden />}
           </span>
           <span className={cn('gn-meta shrink-0 px-1.5 text-right tabular-nums', group && 'gn-category-count', compactLabels && 'min-w-8')} aria-hidden>{count}</span>
         </button>
         {group && <button type="button" data-category-pin="" className="gn-category-pin gn-icon-btn size-6"
-          aria-label={`${pinLabel}${label}`} title={`${pinLabel}${label}`} onClick={togglePin}><Pin size={13} /></button>}
+          aria-label={`${pinLabel}${label}`} title={`${pinLabel}${label}`} onClick={togglePin}><Pin size={14} aria-hidden /></button>}
       </div>
     )
   }

@@ -1,0 +1,59 @@
+@layer gn-components {
+  /* The current entry of the side navigation. */
+  .gn-nav-current {
+    background: var(--surface);
+    box-shadow: inset 2px 0 0 var(--accent);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* A category of the current page: light fill and the 2px accent line that every current item uses. */
+  .gn-view-tab {
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: var(--r-sm);
+    color: var(--ink-muted);
+    font-size: var(--text-ui);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .gn-view-tab:hover {
+    background: var(--surface-subtle);
+    color: var(--ink);
+  }
+
+  .gn-view-tab:is([aria-selected='true'], [aria-pressed='true']) {
+    background: var(--surface-subtle);
+    box-shadow: inset 2px 0 0 var(--accent);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .gn-github-paper {
+    border-radius: var(--r-lg);
+  }
+
+  .gn-github-repo[aria-pressed='true'] {
+    background: var(--surface-subtle);
+    box-shadow: inset 2px 0 0 var(--accent);
+    color: var(--ink);
+  }
+
+  /* Up and down arrows add nothing to a Star count and hide its label. */
+  .gn-github-search input[type='number'] {
+    appearance: textfield;
+  }
+
+  .gn-github-search input[type='number']::-webkit-inner-spin-button {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    .gn-view-tab:is([aria-selected='true'], [aria-pressed='true']),
+    .gn-github-repo[aria-pressed='true'] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}

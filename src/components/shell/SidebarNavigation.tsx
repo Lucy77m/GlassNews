@@ -86,7 +86,7 @@ function SidebarViewButton({
     >
       <span className="relative flex min-w-0 items-center gap-2.5">
         <Icon
-          size={15}
+          size={16}
           className={cn(
             'shrink-0',
             active ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]',
@@ -94,7 +94,7 @@ function SidebarViewButton({
         />
         {collapsed && <SidebarViewBadge count={badgeCount} aiDesk={aiDesk} compact />}
         {!collapsed && (
-          <span data-r29-nav-label={id} className={cn('min-w-0 truncate whitespace-nowrap', !compactLabel && 'max-w-[110px]')}>
+          <span data-r29-nav-label={id} className="min-w-0 truncate whitespace-nowrap">
             {compactLabel ?? label}
           </span>
         )}
@@ -102,7 +102,7 @@ function SidebarViewButton({
       {!collapsed && (
         <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
           <SidebarViewBadge count={badgeCount} aiDesk={aiDesk} />
-          <kbd className="gn-meta rounded-[4px] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-subtle)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+          <kbd className="gn-meta rounded-[4px] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-subtle)] hidden group-hover:inline group-focus-visible:inline">
             {shortcut}
           </kbd>
         </span>

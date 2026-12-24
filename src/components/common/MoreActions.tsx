@@ -36,7 +36,7 @@ export function MoreActions({ label, children, onOpenChange, triggerVariant = 'i
     <button ref={trigger} type="button" aria-label={label} title={label} aria-expanded={open} data-r30-reader-more={readerFlow ? '' : undefined}
       className={triggerVariant === 'icon' ? 'gn-icon-btn size-7' : undefined}
       onClick={() => changeOpen(!open)}>
-      <Ellipsis size={17} aria-hidden />
+      <Ellipsis size={16} aria-hidden />
     </button>
   )
 

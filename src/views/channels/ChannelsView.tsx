@@ -1,14 +1,14 @@
-import { renderReadFilter, renderChannelHeader, renderChannelStatus } from './channel-controls'
+import { ChannelHeader, ChannelStatus } from './channel-controls'
+import { ChannelRailControls } from './ChannelRailControls'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { ListState, PaneState, StateLine } from '@/components/common/PaneState'
 import { VirtualList } from '@/components/common/VirtualList'
 import { RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
 import { RailColumn } from '@/components/common/RailColumn'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
-import { cn } from '@/lib/utils'
 import { SourceDirectoryPanel } from '@/components/settings/sections/sources/SourceDirectoryPanel'
-import { toUrlReadKey } from '@/lib/read-state-keys'
 import { NewsstandOverview } from './NewsstandOverview'
-import { BatchReadButtons, OrganizeActionBar } from '@/components/common/BatchTriageBar'
 import { getKey } from './channel-labels'
 import { type ChannelsViewProps } from './channel-types'
 import { ChannelRow } from './ChannelRow'
@@ -52,18 +52,10 @@ function ChannelsNewsstandPane({ model, feed }: {
   const { handleSyncFolder, handleMarkFolderRead } = feed
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--canvas)] p-2.5 pt-1 pb-3">
-      {previewsError && (
-        <p className="gn-meta mb-1.5 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--vermilion)]">
-          {previewsError}
-        </p>
-      )}
       {directoryOpen && (
         <div className="mb-2 max-h-[52%] shrink-0 overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
           <div className="mb-1.5 flex justify-end">
-            <button type="button" onClick={() => setDirectoryOpen(false)}
-              className="gn-meta cursor-pointer text-[var(--accent)] hover:underline">
-              {t('r22.directory.close')}
-            </button>
+            <EditorialButton variant="ghost" onClick={() => setDirectoryOpen(false)}>{t('r22.directory.close')}</EditorialButton>
           </div>
           <SourceDirectoryPanel settings={settings} onToast={onToast} />
         </div>
@@ -74,6 +66,8 @@ function ChannelsNewsstandPane({ model, feed }: {
           totalSources={model.totalSources}
           previews={previews}
           loading={previewsLoading}
+          error={previewsError}
+          onRetry={model.retryPreviews}
           settings={settings}
           filter={newsstandFilter}
           onFilterChange={onNewsstandFilterChange}
@@ -109,51 +103,26 @@ type ChannelPaneProps = {
 
 function ChannelReaderMain({ model, feed }: ChannelPaneProps) {
   const {
-    onModeChange,
-    settings,
-    webViewSuppressed,
-    activeChannel,
-    initialSourceUrl,
-    savedUrls,
-    onRefreshChannel,
-    onToggleSaveArticle,
-    onOpenAiDeskForSource,
-    onOpenSourcesSettings,
-    onOpenTranslationSettings,
-    onToast,
-    t,
-    query,
-    loadError,
-    items,
-    loadingItems,
+    onModeChange, settings, webViewSuppressed, activeChannel, initialSourceUrl, savedUrls,
+    onRefreshChannel, onToggleSaveArticle, onOpenAiDeskForSource, onOpenSourcesSettings,
+    onOpenTranslationSettings, onToast, t, query, setQuery, setUnreadOnly, unreadOnly, loadError, items, loadingItems, nextPage,
   } = model
-  const {
-    keyword,
-    activeStatus,
-    syncingThis,
-    selectedSource,
-    missingTarget,
-  } = feed
+  const { keyword, activeStatus, syncingThis, selectedSource, missingTarget } = feed
+  const backToNewsstand = () => onModeChange('overview')
   return (
     <section
       aria-label={t('channels.channelTextReadingArea')}
       className="gn-sheet flex h-full flex-col overflow-hidden"
     >
       {!activeChannel ? (
-        <div className="flex h-full items-center justify-center p-8 text-center">
-          <div className="max-w-md space-y-3">
-            <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-              {initialSourceUrl ? t('channels.theEntrySChannelIs') : t('channels.noPublicChannelsHaveBeen')}
-            </h1>
-            <p className="gn-body text-[var(--ink-muted)]">{t('channels.youCanTurnOnDomestic')}</p>
-            <div className="flex items-center justify-center gap-2 pt-2">
-              <button type="button" onClick={() => onModeChange('overview')}
-                className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]">{t('channels.backToNewsstand')}</button>
-              <button type="button" onClick={onOpenSourcesSettings}
-                className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)]">{t('channels.openSourceManagement')}</button>
-            </div>
-          </div>
-        </div>
+        <PaneState kind="empty"
+          title={initialSourceUrl ? t('channels.theEntrySChannelIs') : t('channels.noPublicChannelsHaveBeen')}
+          action={<>
+            <EditorialButton variant="primary" size="md" onClick={onOpenSourcesSettings}>{t('channels.openSourceManagement')}</EditorialButton>
+            <EditorialButton size="md" onClick={backToNewsstand}>{t('channels.backToNewsstand')}</EditorialButton>
+          </>}>
+          {t('channels.youCanTurnOnDomestic')}
+        </PaneState>
       ) : selectedSource ? (
         <ReaderTabDeck
           source={selectedSource}
@@ -167,7 +136,10 @@ function ChannelReaderMain({ model, feed }: ChannelPaneProps) {
           onToast={onToast}
         />
       ) : (
-        renderChannelStatus({ loadingItems, t, activeChannel, missingTarget, loadError, keyword, query, activeStatus, onModeChange, syncingThis, onRefreshChannel })
+        <ChannelStatus activeChannel={activeChannel} status={activeStatus} loading={loadingItems} syncing={syncingThis}
+          missingTarget={missingTarget} loadError={loadError} keyword={keyword && query.trim()} unreadOnly={unreadOnly}
+          hasItems={items.length > 0} onBack={backToNewsstand} onRefresh={() => void onRefreshChannel(activeChannel)}
+          onRetryRead={nextPage ?? undefined} onClearKeyword={() => setQuery('')} onShowAll={() => setUnreadOnly(false)} />
       )}
     </section>
   )
@@ -175,153 +147,74 @@ function ChannelReaderMain({ model, feed }: ChannelPaneProps) {
 
 function ChannelRailRows({ model, feed }: ChannelPaneProps) {
   const {
-    settings,
-    rightRailCollapsed,
-    savedUrls,
-    onToggleSaveArticle,
-    readState,
-    t,
-    scrollRef,
-    setRange,
-    unreadOnly,
-    organize,
-    selectedUrls,
-    items,
-    loadingItems,
+    settings, rightRailCollapsed, savedUrls, onToggleSaveArticle, readState, t, scrollRef, setRange,
+    unreadOnly, setUnreadOnly, setQuery, organize, selectedUrls, items, loadingItems, loadError,
   } = model
   const {
-    keyword,
-    isItemRead,
-    visibleItems,
-    selectedSource,
-    handleExplicitSelectItem,
-    handleOpenItemInNewTab,
-    toggleSelectedUrl,
-    handleToggleItemRead,
+    keyword, isItemRead, visibleItems, selectedSource, handleExplicitSelectItem, handleOpenItemInNewTab,
+    toggleSelectedUrl, handleToggleItemRead,
   } = feed
+  if (visibleItems.length === 0) {
+    if (loadError) return null
+    if (loadingItems) return <ListState kind="loading" title={t('common.loading')} />
+    if (items.length && keyword) {
+      return <ListState kind="empty" title={t('channels.thereIsNoMatchingQuick')}
+        action={<EditorialButton onClick={() => setQuery('')}>{t('pulse.clearFilters')}</EditorialButton>} />
+    }
+    if (items.length && unreadOnly) {
+      return <ListState kind="empty" title={t('channels.allMessagesInTheCurrent')}
+        action={<EditorialButton onClick={() => setUnreadOnly(false)}>{t('r31.channels.showAll')}</EditorialButton>} />
+    }
+    return <ListState kind="empty" title={t('channels.thereAreCurrentlyNoEntries')} />
+  }
   return (
-    <>
-      {loadingItems && items.length === 0 ? (
-        <div className="space-y-2">
-          {[0, 1, 2, 3, 4].map((idx) => (
-            <div
-              key={idx}
-              className="h-16 animate-pulse rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/70"
-            />
-          ))}
-        </div>
-      ) : visibleItems.length === 0 ? (
-        <p className="gn-caption p-4 text-center text-[var(--ink-muted)]">
-          {unreadOnly
-            ? t('channels.allMessagesInTheCurrent')
-            : keyword
-              ? t('channels.thereIsNoMatchingQuick')
-              : t('channels.thereAreCurrentlyNoEntries')}
-        </p>
-      ) : (
-        <VirtualList items={visibleItems} getKey={getKey} scrollRef={scrollRef}
-          estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!rightRailCollapsed} onVisibleRangeChange={setRange}
-          selectedIndex={visibleItems.findIndex((item) => item.url === selectedSource?.url)}
-          renderRow={(item, index) => (
-            <ChannelRow item={item} index={index} settings={settings}
-              active={selectedSource?.url === item.url} saved={savedUrls.has(item.url)}
-              read={isItemRead(item)}
-              organize={organize} selected={selectedUrls.has(item.url)}
-              onToggleSelect={() => toggleSelectedUrl(item.url)}
-              onSelect={handleExplicitSelectItem} onOpenInNewTab={handleOpenItemInNewTab} onToggleSave={onToggleSaveArticle}
-              onToggleRead={readState ? handleToggleItemRead : undefined} />
-          )}
-        />
+    <VirtualList items={visibleItems} getKey={getKey} scrollRef={scrollRef}
+      estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!rightRailCollapsed} onVisibleRangeChange={setRange}
+      selectedIndex={visibleItems.findIndex((item) => item.url === selectedSource?.url)}
+      renderRow={(item, index) => (
+        <ChannelRow item={item} index={index} settings={settings}
+          active={selectedSource?.url === item.url} saved={savedUrls.has(item.url)}
+          read={isItemRead(item)}
+          organize={organize} selected={selectedUrls.has(item.url)}
+          onToggleSelect={() => toggleSelectedUrl(item.url)}
+          onSelect={handleExplicitSelectItem} onOpenInNewTab={handleOpenItemInNewTab} onToggleSave={onToggleSaveArticle}
+          onToggleRead={readState ? handleToggleItemRead : undefined} />
       )}
-    </>
+    />
   )
 }
 
 function ChannelSourceRail({ model, feed }: ChannelPaneProps) {
-  const {
-    onModeChange,
-    activeChannel,
-    onRefreshChannel,
-    onTogglePinChannel,
-    onToast,
-    readState,
-    t,
-    scrollRef,
-    query,
-    setQuery,
-    unreadOnly,
-    organize,
-    setOrganize,
-    setSelectedUrls,
-    setPinnedReadUrl,
-    nextPage,
-    loadError,
-    loadingItems,
-  } = model
-  const {
-    keywordFilteredItems,
-    unreadItemCount,
-    visibleItems,
-    activeStatus,
-    syncingThis,
-    pinned,
-    handleToggleUnreadOnly,
-    handleMarkAllRead,
-    selectedKeys,
-  } = feed
+  const { onModeChange, activeChannel, onRefreshChannel, onTogglePinChannel, t, scrollRef, nextPage, loadError, loadingItems, items } = model
+  const { visibleItems, activeStatus, syncingThis, pinned } = feed
+  const refresh = () => { if (activeChannel) void onRefreshChannel(activeChannel) }
   return (
     <RailColumn
       scrollRef={scrollRef}
       ariaLabel={t('channels.channelArticleList')}
       header={
-        <div className="flex w-full flex-col gap-1.5">
-          {renderChannelHeader({ t, onModeChange, activeChannel, visibleItems, pinned, onTogglePinChannel, syncingThis, onRefreshChannel })}
-          <input type="search" aria-label={t('channels.quickFilterOfKeywordsIn')} placeholder={t('channels.quickFilterWithinTheChannel')} value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="gn-meta h-7 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2" />
-          {renderReadFilter({ readState, unreadOnly, handleToggleUnreadOnly, t, unreadItemCount, handleMarkAllRead })}
-          <div className="flex flex-wrap items-center justify-between gap-1.5">
-            <BatchReadButtons
-              keys={keywordFilteredItems.map((item) => toUrlReadKey(item.url)).filter(Boolean)}
-              onToast={onToast}
-              onDone={() => setPinnedReadUrl(null)}
-            />
-            <button
-              type="button"
-              aria-pressed={organize}
-              onClick={() => {
-                setOrganize((prev) => !prev)
-                setSelectedUrls(new Set())
-              }}
-              className={cn(
-                'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-0.5 transition-colors',
-                organize
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-                  : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-              )}
-            >{organize ? t('r21.batch.exitOrganize') : t('r21.batch.organize')}</button>
-          </div>
-          {organize && (
-            <OrganizeActionBar
-              selectedKeys={selectedKeys}
-              onToast={onToast}
-              onDone={() => setSelectedUrls(new Set())}
-            />
-          )}
+        <div className="flex w-full flex-col gap-2">
+          <ChannelHeader activeChannel={activeChannel} count={visibleItems.length} pinned={pinned} syncing={syncingThis}
+            onModeChange={onModeChange} onTogglePin={onTogglePinChannel} onRefresh={refresh} />
+          <ChannelRailControls model={model} feed={feed} />
         </div>
       }
-      footer={activeStatus?.lastError && (
-        <p className="gn-meta truncate text-[var(--vermilion)]" title={activeStatus.lastError}>{activeStatus.lastError}</p>
+      footer={activeStatus?.lastError && items.length > 0 && (
+        <div title={activeStatus.lastError}>
+          <StateLine kind="stale" title={t('channels.theLatestSyncFailed2')}
+            action={<EditorialButton disabled={syncingThis} onClick={refresh}>{t('common.retry')}</EditorialButton>}>
+            {t('r31.channels.syncFailedCached')}
+          </StateLine>
+        </div>
       )}
     >
       <ChannelRailRows model={model} feed={feed} />
       {nextPage && (
-        <div data-channel-paging="" className="space-y-2 px-3 py-3">
+        <div data-channel-paging="" className="space-y-2 py-3 text-center">
           {loadError && <p role="alert" className="gn-meta break-words text-[var(--vermilion)]">{loadError}</p>}
-          <button type="button" disabled={loadingItems} onClick={nextPage}
-            className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50">
+          <EditorialButton disabled={loadingItems} onClick={nextPage}>
             {loadError ? t('common.retry') : t('channels.loadMore')}
-          </button>
+          </EditorialButton>
         </div>
       )}
     </RailColumn>

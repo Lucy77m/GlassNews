@@ -30,7 +30,7 @@ export function PodcastListenButton({ audioUrl, title, durationSec, className, i
         getBroadsheetAudio().playPodcast(audioUrl, title, durationSec ? { durationSec } : {})
       }}
     >
-      <Headphones size={12} aria-hidden />
+      <Headphones size={14} aria-hidden />
       {!iconOnly && t('r21.podcast.listen')}
     </button>
   )

@@ -35,7 +35,7 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.pinToFrequentlyUsed': '자주 사용하는 항목에 고정',
   'channels.professionalSourcePackage': '전문 소스 패키지',
   'channels.quickFilterOfKeywordsIn': '채널 내 키워드의 빠른 필터',
-  'channels.quickFilterWithinTheChannel': '채널 내 빠른 필터…',
+  'channels.quickFilterWithinTheChannel': '필터…',
   'channels.refresh': '{label} 새로고침',
   'channels.refreshing': '상쾌하다…',
   'channels.refreshTheSource': '소스 새로 고침',

@@ -53,7 +53,7 @@ export function ChannelDirectory({
     entry.id.includes(keyword) || entry.badgeText.toLowerCase().includes(keyword)
 
   function channelRow(entry: ChannelEntry, options: { pinnedArea?: boolean } = {}) {
-    const selected = entry.key === active?.key
+    const selected = mode === 'reader' && entry.key === active?.key
     const pinned = model.pinned.some((item) => item.key === entry.key)
     return (
       <div
@@ -84,12 +84,12 @@ export function ChannelDirectory({
             'flex h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--r-sm)] px-2 text-left',
             options.pinnedArea && 'pr-6',
             selected
-              ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
+              ? 'gn-nav-current'
               : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
           )}
         >
           {options.pinnedArea
-            ? <GripVertical data-channel-grip="" size={11} aria-hidden className="gn-category-grip shrink-0" />
+            ? <GripVertical data-channel-grip="" size={14} aria-hidden className="gn-category-grip shrink-0" />
             : <span aria-hidden className="gn-badge size-[18px] shrink-0">{entry.badgeText}</span>}
           <span className="gn-caption min-w-0 flex-1 truncate">{entry.label}</span>
           {entry.hasError && (
@@ -103,7 +103,7 @@ export function ChannelDirectory({
             aria-label={t('common.unpin2', { label: entry.label })} title={t('common.unpin2', { label: entry.label })}
             onClick={() => onTogglePin(entry)}
             className="gn-category-pin gn-icon-btn absolute top-0.5 right-0 size-6 text-[var(--accent)]">
-            <Star size={12} />
+            <Star size={14} aria-hidden />
           </button>
         )}
       </div>
@@ -126,7 +126,7 @@ export function ChannelDirectory({
         onClick={onOpenNewsstand}
         className={cn('gn-caption mb-1 flex h-[30px] w-full cursor-pointer items-center gap-2 rounded-[var(--r-sm)] px-2.5',
           mode === 'overview'
-            ? 'bg-[var(--accent-tint)] font-semibold text-[var(--accent)]'
+            ? 'gn-nav-current'
             : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
         <LayoutGrid size={14} aria-hidden />
         <span className="truncate">{t('common.newsstandOverview')}</span>
@@ -171,7 +171,7 @@ export function ChannelDirectory({
                   setOpen((current) => new Set(current.has(category) ? [] : [category]))
                 }}
                 className="gn-meta flex h-7 w-full cursor-pointer items-center gap-1 px-2 text-left font-medium text-[var(--ink-muted)] disabled:cursor-default">
-                <ChevronRight size={13} aria-hidden className={cn(expanded && 'rotate-90')} />
+                <ChevronRight size={14} aria-hidden className={cn(expanded && 'rotate-90')} />
                 <span className="truncate">{CATEGORY_LABELS[category]}</span>
                 <span className="tabular-nums text-[var(--ink-subtle)]">· {visible.length}</span>
               </button>
@@ -210,7 +210,7 @@ export function ChannelDirectory({
 
       {model.pinned.length > 0 && (
         <p className="gn-meta mt-2 flex items-center gap-1 px-2.5 text-[var(--ink-subtle)]">
-          <StarOff size={11} aria-hidden />{t('common.hoverTheTopRowTo')}</p>
+          <StarOff size={14} aria-hidden />{t('common.hoverTheTopRowTo')}</p>
       )}
     </section>
   )
