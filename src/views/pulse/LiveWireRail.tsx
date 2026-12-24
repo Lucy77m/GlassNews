@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { VirtualList } from '@/components/common/VirtualList'
 import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
@@ -6,12 +6,13 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { RailColumn } from '@/components/common/RailColumn'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking } from '@/contracts/workspace'
+import { hideTopicWithUndo } from '@/lib/hide-topic'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { filterPulseWireTopics } from './pulse-wire-visibility'
-import {
-  LiveWireEmptyNotice, LiveWireLifecycleControls, LiveWireReadControls, LiveWireRegionControls, LiveWireRuleNotice,
-} from './LiveWireControls'
+import { railScroll } from './pulse-session'
+import { LiveWireEmptyNotice, LiveWireMarkAllRead, LiveWireUnreadChip } from './LiveWireControls'
+import { LiveWireFilterPanel } from './LiveWireFilterPanel'
 import { LiveWireHeader } from './LiveWireHeader'
 import { LiveWireRow } from './LiveWireRow'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
@@ -68,6 +69,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   const [loadingMore, setLoadingMore] = useState(false)
   useVisibleTitleTranslation(clusters, range, settings, getTitle, !collapsed && translationVisible)
   const { mutedKeywords, boostKeywords } = settings.sources
+  const rowHeight = Math.ceil(RAIL_ROW_HEIGHT * Math.max(1, settings.appearance.fontScale))
   const hideUnverified = settings.reading.hideUnverifiedRumorsInWire === true
   const visibleClusters = filterPulseWireTopics(clusters, settings.reading.hiddenTopicIds, hideUnverified)
   const gapAvailable = canSortByGap ?? visibleClusters.some((cluster) => hasBilingualTopic(cluster))
@@ -81,18 +83,19 @@ export const LiveWireRail = memo(function LiveWireRail({
       },
     }))
   }
-  const hideSimilarTopic = useCallback((topicId: string) => {
-    updateSettings((prev) => {
-      const current = prev.reading.hiddenTopicIds ?? []
-      if (current.includes(topicId)) return prev
-      return {
-        ...prev,
-        reading: {
-          ...prev.reading,
-          hiddenTopicIds: [...current, topicId],
-        },
-      }
-    })
+  const hideTopic = useCallback((topicId: string) => {
+    hideTopicWithUndo(topicId)
+    // The row is gone; keep the keyboard in the list instead of dropping it at the page start.
+    scrollRef.current?.querySelector<HTMLElement>('[data-pulse-key-rail]')?.focus({ preventScroll: true })
+  }, [])
+  useEffect(() => {
+    const scroll = scrollRef.current
+    if (!scroll) return
+    // Runs after the list has moved its selection into view, so the kept position wins.
+    scroll.scrollTop = railScroll.current
+    const remember = () => { railScroll.current = scroll.scrollTop }
+    scroll.addEventListener('scroll', remember, { passive: true })
+    return () => scroll.removeEventListener('scroll', remember)
   }, [])
   const loadMoreFooter = hasMoreClusters && onLoadMoreClusters ? (
     <button
@@ -114,30 +117,30 @@ export const LiveWireRail = memo(function LiveWireRail({
       unread={unreadCountByTopic[cluster.id] ?? 0} onToggleWatch={onToggleWatch}
       onSelectCluster={onSelectCluster}
       onOpenInNewTab={onOpenClusterInNewTab}
-      onHideTopic={hideSimilarTopic}
+      onHideTopic={hideTopic}
       read={isClusterRead ? isClusterRead(cluster) : false}
       onToggleRead={onToggleClusterRead} />
-  ), [settings, selectedClusterId, keyboardCursorId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideSimilarTopic, isClusterRead, onToggleClusterRead])
+  ), [settings, selectedClusterId, keyboardCursorId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideTopic, isClusterRead, onToggleClusterRead])
 
   return (
     <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter}
       bodyStyle={{ paddingBottom: 'calc(2rem + var(--gn-audio-dock-offset, 0px))' }}
       footerStyle={{ paddingBottom: 'var(--gn-audio-dock-offset, 0px)' }}
       header={<LiveWireHeader clusters={clusters} selectedClusterId={selectedClusterId} gapAvailable={gapAvailable}
-        sortMode={sortMode} onSortChange={onSortChange} />}
+        sortMode={sortMode} onSortChange={onSortChange}>
+        {onToggleUnreadOnly && <LiveWireUnreadChip unreadOnly={unreadOnly} unreadCount={unreadClusterCount} onToggle={onToggleUnreadOnly} />}
+        <LiveWireFilterPanel filters={{
+          region: showRegions ? { value: regionFilter, onChange: onRegionChange } : undefined,
+          status: onLifecycleFilterChange ? { value: lifecycleFilter, onChange: onLifecycleFilterChange, surgingAvailable } : undefined,
+          hideUnverified, onToggleHideUnverified: toggleHideUnverified, mutedKeywords, boostKeywords, mutedCount, onOpenSourcesSettings,
+        }} />
+        {onMarkAllRead && <LiveWireMarkAllRead visibleClusters={visibleClusters} isClusterRead={isClusterRead} onMarkAllRead={onMarkAllRead} />}
+      </LiveWireHeader>}
     >
-      {showRegions && <LiveWireRegionControls regionFilter={regionFilter} onRegionChange={onRegionChange} />}
-      {onLifecycleFilterChange && <LiveWireLifecycleControls lifecycleFilter={lifecycleFilter}
-        onLifecycleFilterChange={onLifecycleFilterChange} surgingAvailable={surgingAvailable} />}
-      <LiveWireReadControls hideUnverified={hideUnverified} isClusterRead={isClusterRead} onMarkAllRead={onMarkAllRead}
-        onToggleUnreadOnly={onToggleUnreadOnly} toggleHideUnverified={toggleHideUnverified}
-        unreadOnly={unreadOnly} unreadClusterCount={unreadClusterCount} visibleClusters={visibleClusters} />
-      <LiveWireRuleNotice mutedCount={mutedCount} mutedKeywords={mutedKeywords} boostKeywords={boostKeywords}
-        onOpenSourcesSettings={onOpenSourcesSettings} />
       {clusters.length === 0 && <LiveWireEmptyNotice syncing={syncing} unreadOnly={unreadOnly} />}
       <div data-pulse-key-rail="" tabIndex={-1}>
         <VirtualList items={visibleClusters} getKey={getKey} scrollRef={scrollRef}
-          estimateItemHeight={RAIL_ROW_HEIGHT} enabled={!collapsed} onVisibleRangeChange={setRange}
+          estimateItemHeight={rowHeight} enabled={!collapsed} onVisibleRangeChange={setRange}
           selectedIndex={visibleClusters.findIndex((item) => item.id === (keyboardCursorId ?? selectedClusterId))}
           renderRow={renderLiveWireRow}
         />

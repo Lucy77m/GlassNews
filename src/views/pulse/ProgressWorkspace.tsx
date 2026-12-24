@@ -12,6 +12,7 @@ import type { DesktopSettingsV1 } from '@/settings/schema'
 import { ProgressTrendPicker } from './ProgressTrendPicker'
 import { shouldGuideProgress } from './pulse-history-state'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
+import { acknowledgeWithUndo, useAcknowledgedProgress, withoutAcknowledged } from '@/lib/progress-acknowledge'
 import type { ContinueReadingEntry } from '@/lib/continue-reading'
 import { ContinueReadingPanel } from './ContinueReadingPanel'
 
@@ -25,16 +26,16 @@ type Props = {
   onSave: (source: SourceItem, topicId: string) => void
   webViewSuppressed?: boolean
   onExplore?: () => void
-  onProgressChanged?: () => void
 }
 
-export function ProgressWorkspace({ settings, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onProgressChanged, onExplore }: Props) {
+export function ProgressWorkspace({ settings, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onExplore }: Props) {
   const { t, locale } = useI18n()
   const leftScrollRef = useRef<HTMLDivElement | null>(null)
   const rightScrollRef = useRef<HTMLDivElement | null>(null)
   const api = getProgressBridge()
   const date = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), [locale])
-  const [topics, setTopics] = useState<TopicProgress[]>([])
+  const [loadedTopics, setTopics] = useState<TopicProgress[]>([])
+  const acknowledged = useAcknowledgedProgress()
   const [trend, setTrend] = useState<TrendSeries>()
   const [days, setDays] = useState<7 | 30>(7)
   const [day, setDay] = useState('')
@@ -56,6 +57,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
   const [loading, setLoading] = useState(true)
   const [before, setBefore] = useState<number>()
   const [excludedOnly, setExcludedOnly] = useState(false)
+  const topics = excludedOnly ? loadedTopics : withoutAcknowledged(loadedTopics, acknowledged)
   const selectedId = selected?.topicId
   const { networkMode, mutedKeywords } = settings.sources
   const rules = settings.automation
@@ -70,7 +72,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
       : api.getTrendSeries(input).then((result) => { if (active) setTrend(result) })
     void request.catch(() => { if (active) setFailed(true) }).finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [api, mode, category, track, revision, days, refresh, before, excludedOnly, networkMode, mutedKeywords, rules])
+  }, [api, mode, category, track, revision, days, refresh, acknowledged.revision, before, excludedOnly, networkMode, mutedKeywords, rules])
 
   useEffect(() => {
     if (!api || !selectedId) return
@@ -108,18 +110,12 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
     setEvidence([])
     setArticle(undefined)
   }
-  const acknowledge = async (batch: TopicProgress[]) => {
-    setBusy(true)
-    try {
-      await api.acknowledgeProgress(batch.map(({ topicId, version }) => ({ topicId, version })))
-      if (batch.some((topic) => topic.topicId === selectedId)) {
-        setSelected(undefined)
-        setArticle(undefined)
-      }
-      reload()
-      onProgressChanged?.()
-    } catch { setFailed(true) }
-    finally { setBusy(false) }
+  const acknowledge = (batch: TopicProgress[]) => {
+    acknowledgeWithUndo(api, batch)
+    if (batch.some((topic) => topic.topicId === selectedId)) {
+      setSelected(undefined)
+      setArticle(undefined)
+    }
   }
   const open = async (item: ProgressEvidence) => {
     if (!selectedId) return
@@ -136,7 +132,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
 
   const renderProgressState = () => (
     <div className="mb-3 flex flex-wrap gap-1">
-      {!excludedOnly && <EditorialButton size="sm" disabled={busy || loading || !topics.length} onClick={() => void acknowledge(topics)}>{t('pulse.r16.ackBatch')}</EditorialButton>}
+      {!excludedOnly && <EditorialButton size="sm" disabled={busy || loading || !topics.length} onClick={() => acknowledge(topics)}>{t('pulse.r16.ackBatch')}</EditorialButton>}
       <EditorialButton size="sm" aria-pressed={excludedOnly} onClick={() => {
         setExcludedOnly((value) => !value)
         setBefore(undefined)
@@ -144,7 +140,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
         setArticle(undefined)
       }}>{t('pulse.r16.exclusions')}</EditorialButton>
       {before && <EditorialButton size="sm" onClick={() => setBefore(undefined)}>↑</EditorialButton>}
-      {topics.length === 50 && <EditorialButton size="sm" onClick={() => setBefore(topics.at(-1)?.version)}>↓</EditorialButton>}
+      {loadedTopics.length === 50 && <EditorialButton size="sm" onClick={() => setBefore(loadedTopics.at(-1)?.version)}>↓</EditorialButton>}
     </div>
   )
 
@@ -185,7 +181,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
       ) : selected ? (
         <>
           <h2 className="gn-headline mb-4">{selected.headline}</h2>
-          {mode === 'catch-up' && !excludedOnly && <EditorialButton disabled={busy || !topics.some((row) => row.topicId === selectedId)} onClick={() => void acknowledge([selected])}>{t('pulse.r16.ack')}</EditorialButton>}
+          {mode === 'catch-up' && !excludedOnly && <EditorialButton disabled={busy || !topics.some((row) => row.topicId === selectedId)} onClick={() => acknowledge([selected])}>{t('pulse.r16.ack')}</EditorialButton>}
           {!comparable.length && <p>{t('pulse.r16.missing')}</p>}
           {leadPair.length > 1 && <div className="my-4 grid grid-cols-2 gap-3">
             {leadPair.map((item) => <div className="min-w-0 break-words border border-[var(--rule)] p-2" key={item.sourceId}>

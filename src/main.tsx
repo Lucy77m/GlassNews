@@ -12,6 +12,7 @@ import './styles/globals.css'
 import './styles/desktop/tokens.css'
 import './styles/desktop/typography.css'
 import './styles/desktop/controls.css'
+import './styles/desktop/realtime.css'
 import './styles/desktop/scrollbar.css'
 import './styles/desktop/focus.css'
 
@@ -20,6 +21,7 @@ import { createRoot } from 'react-dom/client'
 import App from './app/App'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 
+import { flushAcknowledgedProgress } from './lib/progress-acknowledge'
 import { flushSettings } from './settings/store'
 import { flushTranslations } from './lib/translation-store'
 import { flushWorkspace } from './lib/workspace-store'
@@ -31,7 +33,7 @@ const desktop = getPlatformAdapter().desktop
 if (desktop?.platform === 'linux') document.documentElement.dataset.desktopOs = 'linux'
 
 desktop?.onFlush?.(async () => {
-  await Promise.all([flushSettings(), flushTranslations(), flushWorkspace()])
+  await Promise.all([flushSettings(), flushTranslations(), flushWorkspace(), flushAcknowledgedProgress()])
 })
 
 function AppRoot() {

@@ -46,8 +46,9 @@ export function usePulseRail(model: PulseWorkspaceModel) {
     frontMode,
     backToOverview,
     frontPageBridge,
-    setDifferenceTarget,
-    leaveOverview,
+    openedTopic,
+    enterReading,
+    leaveReading,
   } = model
   const windowsFlow = isWindowsEditorialMenu()
   const filtering = usePulseRailFiltering(model, windowsFlow)
@@ -55,10 +56,7 @@ export function usePulseRail(model: PulseWorkspaceModel) {
 
   const handleExplicitSelectCluster = useCallback(
     (id: string) => {
-      leaveOverview()
-      setFrontMode('reading')
-      setDifferenceTarget(null)
-      onSelectCluster(id)
+      enterReading(id)
       const target = railClusters.find((item) => item.id === id)
       if (target) {
         if (target.sources.length === 1 && target.sources[0]) replaceReaderTabInDeck(target.sources[0])
@@ -66,7 +64,7 @@ export function usePulseRail(model: PulseWorkspaceModel) {
         if (unreadOnly) setPinnedReadId(target.id)
       }
     },
-    [setFrontMode, setDifferenceTarget, setPinnedReadId, leaveOverview, onSelectCluster, railClusters, readState, unreadOnly],
+    [enterReading, setPinnedReadId, railClusters, readState, unreadOnly],
   )
 
   const openClusterInNewTab = useCallback(
@@ -76,15 +74,12 @@ export function usePulseRail(model: PulseWorkspaceModel) {
       if (!targetCluster || !targetSource) return
       const result = openReaderTabInDeck(targetSource)
       if (result.replacedId) onToast?.(t('r20.tabs.maxReached'), 'warning')
-      leaveOverview()
-      setFrontMode('reading')
-      setDifferenceTarget(null)
-      onSelectCluster(id)
+      enterReading(id)
       setReadingSource({ clusterId: id, source: targetSource })
       readState?.markClusterRead(targetCluster)
       if (unreadOnly) setPinnedReadId(id)
     },
-    [setFrontMode, setDifferenceTarget, setReadingSource, setPinnedReadId, leaveOverview, onSelectCluster, railClusters, readState, unreadOnly, onToast, t],
+    [enterReading, setReadingSource, setPinnedReadId, railClusters, readState, unreadOnly, onToast, t],
   )
 
   const handleToggleUnreadOnly = useCallback(() => {
@@ -121,7 +116,10 @@ export function usePulseRail(model: PulseWorkspaceModel) {
     onSetTrackingStatus(id, trackings[id]?.status === 'watching' ? 'untracked' : 'watching')
   }, [onSetTrackingStatus, trackings])
 
-  const visibleCluster = visibleRailClusters.find((cluster) => cluster.id === selectedClusterId) ?? visibleRailClusters[0]
+  // A refresh or a filter may drop the story being read from the list. It stays open; nothing else takes its place.
+  const heldTopic = frontMode === 'reading' ? openedTopic : null
+  const shownId = heldTopic?.id ?? selectedClusterId
+  const visibleCluster = visibleRailClusters.find((cluster) => cluster.id === shownId) ?? heldTopic ?? visibleRailClusters[0]
   const selectClusterEvent = useEffectEvent((id: string) => onSelectCluster(id))
 
   useEffect(() => {
@@ -186,9 +184,8 @@ export function usePulseRail(model: PulseWorkspaceModel) {
     },
     leave: () => {
       setReadingSource(null)
-      setDifferenceTarget(null)
       if (frontPageBridge) backToOverview()
-      else setFrontMode('list')
+      else { leaveReading(); setFrontMode('list') }
     },
     external: openExternal, save: saveArticle, toggleRead: handleToggleClusterRead,
   })
@@ -201,21 +198,19 @@ export function usePulseRail(model: PulseWorkspaceModel) {
         onResetDomain()
       }
       setViewMode('front')
-      setFrontMode('reading')
-      setDifferenceTarget(null)
       setLifecycleFilter('all')
       setRegionFilter('all')
       setUnreadOnly(false)
       setPinnedReadId(null)
       setSelection({ category: domainFilter, id: 'all' })
-      onSelectCluster(topicId)
+      enterReading(topicId)
       const target = clusters.find((item) => item.id === topicId)
       if (target) readState?.markClusterRead(target)
       window.requestAnimationFrame(() => {
         document.getElementById('topic-spread-timeline')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
       })
     },
-    [setViewMode, setFrontMode, setDifferenceTarget, setLifecycleFilter, setRegionFilter, setUnreadOnly, setPinnedReadId, setSelection, clusters, domainFilter, onEnsureTopic, onResetDomain, onSelectCluster, readState, onToast, t],
+    [setViewMode, enterReading, setLifecycleFilter, setRegionFilter, setUnreadOnly, setPinnedReadId, setSelection, clusters, domainFilter, onEnsureTopic, onResetDomain, readState, onToast, t],
   )
 
   return {

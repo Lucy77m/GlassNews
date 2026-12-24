@@ -141,7 +141,7 @@
 | 圆角 | 控件 `--r-sm` 6 · 卡片 `--r-md` 10 · 浮层 `--r-lg` 14 |
 | 边界 | `--input-border` 与滚动条滑块在五套纸面上均 ≥3:1 |
 | 滚动条 | 10px 槽、无箭头；Windows 高对比度模式交还系统样式 |
-| 大标题 | `--font-display`：Newsreader 加内置 Noto Serif SC。只作用于大标题，且只在“标题字体”选了 Newsreader 时生效；默认仍与正文同为黑体，日语、韩语保持原字体 |
+| 大标题 | `--font-display`：Newsreader 加内置 Noto Serif SC。只作用于大标题，默认开启（W3 起）；“标题字体”可改回与正文相同，日语、韩语保持原字体 |
 
 基础控件在 `src/components/common/`：
 
@@ -149,5 +149,12 @@
 - `FilterChip`：可开关的筛选项，状态写在 `aria-pressed`。`SegmentedControl` 的 `value` 可为 `null`，表示未选。
 - `ContentState`：`kind` 取 `loading`、`empty`、`error`、`offline`、`stale`。失败与离线必须写原因和下一步，漏写时类型检查不通过。
 - `requestConfirm`：页面内确认框，默认焦点在“取消”，代替 `window.confirm`。
+
+实时热点页（W3 起，样式在 `realtime.css`）：
+
+- 列表上方最多两行控件：标题、数量、排序；只看未读、筛选、全部标已读。其余条件放进“筛选”面板，按钮上显示生效项数。
+- 列表标题占满整行，右侧留白 ≤16px。行内只留“已读”和“更多操作”，悬停或聚焦时浮出；隐藏时用 `opacity` 加 `pointer-events: none`，不用 `visibility`，否则焦点回不来。
+- 选中行用浅底色加左侧 2px 强调线。已读靠文字颜色，另有供读屏用的文字。
+- 不能回退的写入先经 `openUndoWindow` 等 5 秒再落库，退出应用时立即写入。
 
 `node scripts/check-design-tokens.mjs` 检查四件事：变量和 `gn-` 样式类都有定义、移动端代码不依赖桌面变量、桌面样式不外泄、原生弹框与固定黑白色只减不增。只作标记用的名称写成 `data-*`。

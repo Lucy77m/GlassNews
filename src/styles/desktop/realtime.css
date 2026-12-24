@@ -1,0 +1,60 @@
+@layer gn-components {
+  /* One selected state for lists: a light fill and a 2px accent line on the left. */
+  .gn-feed-row[aria-current='true'] {
+    border-color: transparent;
+    background: var(--sheet);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .gn-virtual-row > .group:hover > .gn-feed-row {
+    background: var(--sheet);
+  }
+
+  /* The title owns the full width. The two row actions wait over the source line and cannot be hit unseen.
+     They stay in the tab order, so focus can return to one after its menu closes. */
+  .gn-list-actions {
+    position: absolute;
+    right: 6px;
+    bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-left: 8px;
+    border-radius: var(--r-sm);
+    background: var(--sheet);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .group:is(:hover, :focus-within) > .gn-list-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .gn-filter-panel {
+    position: absolute;
+    inset: calc(100% + 4px) 0 auto;
+    z-index: 30;
+    display: grid;
+    gap: 12px;
+    width: auto;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .gn-chip[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  @media (forced-colors: active) {
+    .gn-feed-row[aria-current='true'] {
+      border-color: Highlight;
+    }
+  }
+}

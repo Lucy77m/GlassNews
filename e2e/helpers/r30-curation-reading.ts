@@ -16,7 +16,10 @@ const reader = (page: Page) => page.locator('[data-r30-reading-flow]').filter({ 
 
 async function openCuration(page: Page, article: FixtureArticle, trigger: 'right-click' | 'row-button') {
   if (trigger === 'right-click') await pulseRow(page, article).click({ button: 'right' })
-  else await rowActions(page, article).getByRole('button', { name: '更多个人筛选操作', exact: true }).click()
+  else {
+    await rowActions(page, article).hover()
+    await rowActions(page, article).getByRole('button', { name: '更多操作 ' + article.title, exact: true }).click()
+  }
   await expect(menu(page)).toBeVisible()
   return menu(page)
 }
@@ -292,13 +295,21 @@ async function exerciseReaderActions(page: Page, current: Locator, evidence: Mov
   await expect(current.getByRole('button', { name: '收藏', exact: true })).toHaveAttribute('aria-pressed', 'false')
   evidence.push({ name: 's 收藏与反向取消' })
 
-  const follow = rowActions(page, orbital).getByRole('button', { name: '关注 ' + orbital.title, exact: true })
-  const unfollow = rowActions(page, orbital).getByRole('button', { name: '暂停关注 ' + orbital.title, exact: true })
-  await expect(follow).toHaveAttribute('aria-pressed', 'false')
+  // Following moved from a row button into the row menu; the row itself states the result.
+  const expectFollowed = async (followed: boolean) => {
+    if (followed) await expect(pulseRow(page, orbital)).toContainText('已关注')
+    else await expect(pulseRow(page, orbital)).not.toContainText('已关注')
+    await pulseRow(page, orbital).click({ button: 'right' })
+    await expect(menu(page).locator('[data-editorial-action="follow"]')).toHaveText(followed ? '取消关注' : '关注话题')
+    await page.keyboard.press('Escape')
+    await expect(menu(page)).toHaveCount(0)
+    await current.focus()
+  }
+  await expectFollowed(false)
   await page.keyboard.press('w')
-  await expect(unfollow).toHaveAttribute('aria-pressed', 'true')
+  await expectFollowed(true)
   await page.keyboard.press('w')
-  await expect(follow).toHaveAttribute('aria-pressed', 'false')
+  await expectFollowed(false)
   evidence.push({ name: 'w 修改当前议题关注并能反向恢复' })
 
   const dossier = current.locator('[data-r30-reader-dossier]')
@@ -356,7 +367,8 @@ export async function exerciseR30Reading({ page }: R30Fixture, info: TestInfo) {
   evidence.push({ name: 'j/k 不改已读与当前打开项；Enter 打开对应真实缓存并聚焦精读' })
 
   await exerciseReaderActions(page, current, evidence)
-  await rowActions(page, transit).getByRole('button', { name: '在新标签打开当前文章 ' + transit.title, exact: true }).click()
+  await pulseRow(page, transit).click({ button: 'right' })
+  await menu(page).locator('[data-editorial-action="open-tab"]').click()
   const tabs = page.getByRole('tablist', { name: '多标签精读舱', exact: true })
   await expect(tabs.getByRole('tab')).toHaveCount(2)
   await expect(tabs.getByRole('tab', { name: transit.title, exact: true })).toHaveAttribute('aria-selected', 'true')

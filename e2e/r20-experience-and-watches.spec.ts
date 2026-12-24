@@ -132,10 +132,14 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
       await expect(page.getByRole('navigation', { name: '核心视图' })).toBeVisible({ timeout: 30000 })
       await page.waitForTimeout(1800)
 
-      // 1) Multi-tab: open article A, open B in a new tab via list button, switch tabs, Ctrl+W closes active tab.
+      // 1) Multi-tab: open article A, open B in a new tab via the row menu, switch tabs, Ctrl+W closes active tab.
       await page.getByRole('button', { name: /R20 E2E 精读文章甲/ }).first().click()
       await expect(page.getByRole('heading', { name: 'R20 E2E 精读文章甲', exact: true, level: 1 })).toBeVisible({ timeout: 15000 })
-      await page.getByRole('button', { name: '在新标签打开当前文章 R20 E2E 精读文章乙' }).click()
+      // R31 W3: opening in a new tab moved from a row button into the row's own menu.
+      const rowB = page.locator('[data-virtual-row] article').filter({ hasText: 'R20 E2E 精读文章乙' })
+      await rowB.hover()
+      await rowB.getByRole('button', { name: /^更多操作/ }).click()
+      await page.locator('[data-editorial-action="open-tab"]').click()
       await expect(page.getByRole('tablist', { name: '多标签精读舱' })).toBeVisible({ timeout: 10000 })
       await expect(page.getByRole('tab')).toHaveCount(2)
       await expect(page.getByRole('heading', { name: 'R20 E2E 精读文章乙', exact: true, level: 1 })).toBeVisible({ timeout: 15000 })

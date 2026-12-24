@@ -76,7 +76,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     preferredLightTheme: 'studio-white',
     paperTheme: 'studio-white',
     sansFont: 'inter',
-    serifFont: 'same-as-sans',
+    serifFont: 'newsreader',
     fontScale: 1,
     bodyLeading: 1.7,
     measureCh: 66,

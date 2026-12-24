@@ -54,22 +54,12 @@ test('R31 W2 every paper resolves the interface sizes, radii and scrollbar', asy
   })
 })
 
-test('R31 W2 the bundled serif follows the title font setting and leaves body text alone', async () => {
+test('R31 the bundled serif is the default title font, and the sans choice still turns it off', async () => {
   await withR30Window({}, async (fixture) => {
     const title = 'h1.font-editorial'
     await openR30FixtureArticle(fixture)
-    expect(await fontOf(fixture.page, title)).not.toContain('Noto Serif SC Variable')
-    const body = await fontOf(fixture.page, 'body')
-    await shot(fixture, 'title-default')
-
-    const settings = readSettings(fixture)
-    settings.appearance = { ...settings.appearance, serifFont: 'newsreader' }
-    await fixture.app.close()
-    writeFileSync(settingsPath(fixture), JSON.stringify(settings))
-    await restartR30(fixture)
-    await openR30FixtureArticle(fixture)
     expect(await fontOf(fixture.page, title)).toContain('Noto Serif SC Variable')
-    expect(await fontOf(fixture.page, 'body')).toBe(body)
+    const body = await fontOf(fixture.page, 'body')
     const fonts = await fixture.page.evaluate(async () => {
       await document.fonts.load("600 28px 'Noto Serif SC Variable'", '城市轨道')
       return {
@@ -79,7 +69,17 @@ test('R31 W2 the bundled serif follows the title font setting and leaves body te
     })
     expect(fonts.loaded).toBeGreaterThan(0)
     expect(fonts.remote).toBe(0)
-    await shot(fixture, 'title-serif')
+    await shot(fixture, 'title-default')
+
+    const settings = readSettings(fixture)
+    settings.appearance = { ...settings.appearance, serifFont: 'same-as-sans' }
+    await fixture.app.close()
+    writeFileSync(settingsPath(fixture), JSON.stringify(settings))
+    await restartR30(fixture)
+    await openR30FixtureArticle(fixture)
+    expect(await fontOf(fixture.page, title)).not.toContain('Noto Serif SC Variable')
+    expect(await fontOf(fixture.page, 'body')).toBe(body)
+    await shot(fixture, 'title-sans')
   })
 })
 

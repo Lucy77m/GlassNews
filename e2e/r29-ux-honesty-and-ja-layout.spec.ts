@@ -191,7 +191,7 @@ test('R29 P24: real Japanese sidebar and settings text geometry at 1440×900 and
   })
 })
 
-test('R29 P18: a covered topic has a single real coverage strip in both overview and article', async () => {
+test('R29 P18: a covered topic has a single real coverage strip while it is open, and none on the front page (R31 W3)', async () => {
   await withR29Window({ topics: 3 }, async (_app, page) => {
     const strip = page.locator(COVERAGE)
     const assertMeaningful = async () => {
@@ -200,22 +200,27 @@ test('R29 P18: a covered topic has a single real coverage strip in both overview
       await expect(strip).toContainText('1 个独立来源')
     }
     await expect(page.getByRole('heading', { name: '今天要闻', exact: true })).toBeVisible()
-    await assertMeaningful()
+    await expect(topicRow(page, FIXTURE_TITLES[0])).toBeVisible()
+    await expect(strip).toHaveCount(0)
     await openArticle(page, FIXTURE_TITLES[0])
     await expect(page.getByRole('button', { name: '返回头版概览', exact: true })).toBeVisible()
     await assertMeaningful()
+    await page.getByRole('button', { name: '返回头版概览', exact: true }).click()
+    await expect(strip).toHaveCount(0)
   })
 })
 
 test('R29 P21: mark all includes following; Undo restores only this action’s two changes', async () => {
   await withR29Window({ topics: 3 }, async (_app, page) => {
     const [old, followed, plain] = FIXTURE_TITLES.map((title) => topicRow(page, title))
+    await old.hover()
     await old.getByRole('button', { name: /^标.*已读/ }).click()
     await expect(old).toHaveAttribute('data-read', 'true')
-    const watch = followed.getByRole('button', { name: /^(关注|暂停关注)/ })
-    await expect(watch).toHaveAttribute('aria-pressed', 'false')
-    await watch.click()
-    await expect(watch).toHaveAttribute('aria-pressed', 'true')
+    await expect(followed).not.toContainText('已关注')
+    await followed.hover()
+    await followed.getByRole('button', { name: /^更多操作/ }).click()
+    await page.locator('[data-editorial-action="follow"]').click()
+    await expect(followed).toContainText('已关注')
     await expect(followed).not.toHaveAttribute('data-read', 'true')
     await expect(plain).not.toHaveAttribute('data-read', 'true')
     await hotspotRail(page).getByRole('button', { name: '全部标已读', exact: true }).click()
@@ -225,7 +230,7 @@ test('R29 P21: mark all includes following; Undo restores only this action’s t
     await expect(old).toHaveAttribute('data-read', 'true')
     await expect(followed).not.toHaveAttribute('data-read', 'true')
     await expect(plain).not.toHaveAttribute('data-read', 'true')
-    await expect(watch).toHaveAttribute('aria-pressed', 'true')
+    await expect(followed).toContainText('已关注')
   })
 })
 

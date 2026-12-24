@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { AI_TAG_LABELS } from '@/lib/ai-circle'
 import { BilingualText } from '@/components/common/BilingualText'
 import { Eye, Newspaper } from 'lucide-react'
@@ -15,6 +16,7 @@ import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPan
 import type { TopicCluster } from '@/contracts/glassnews'
 import { OpticalPerspectiveLens } from './OpticalPerspectiveLens'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
+import { topicScroll } from './pulse-session'
 import type { PulseWorkspaceModel } from './pulse-workspace-model'
 
 interface PulseTopicProps {
@@ -86,6 +88,9 @@ export function PulseTopicSummary({ model, leadCluster }: PulseTopicProps) {
     onOpenTranslationSettings, onToast, readState, unreadOnly, setPinnedReadId, setReadingSource,
     detailScrollRef, t,
   } = model
+  useLayoutEffect(() => {
+    if (detailScrollRef.current) detailScrollRef.current.scrollTop = topicScroll.current
+  }, [detailScrollRef, leadCluster.id])
   const tracking = trackings[leadCluster.id]
   const watched = tracking?.status === 'watching' || Boolean(tracking?.pinned)
   const leadUnread = unreadCountByTopic[leadCluster.id] ?? 0

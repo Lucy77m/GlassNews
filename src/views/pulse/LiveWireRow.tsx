@@ -1,7 +1,5 @@
 import { memo } from 'react'
-import { Check, Circle, ExternalLink, Eye, EyeOff, Filter } from 'lucide-react'
 import { ListTitleText } from '@/components/common/BilingualText'
-import { EditorialCurationTrigger } from '@/components/common/EditorialCurationTrigger'
 import { buildEditorialCurationTarget } from '@/lib/editorial-curation-subject'
 import { editorialTriggerProps, type EditorialSubject } from '@/lib/editorial-context-menu'
 import { useEditorialWorkspace } from '@/lib/editorial-workspace'
@@ -11,6 +9,7 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
+import { LiveWireRowActions } from './LiveWireRowActions'
 import { isWireUnverifiedRumor } from './pulse-wire-visibility'
 
 export const LiveWireRow = memo(function LiveWireRow({
@@ -50,12 +49,13 @@ export const LiveWireRow = memo(function LiveWireRow({
       dossier: {
         itemKind: 'topic', entityId: cluster.id, title: cluster.headline, url: lead?.url, excerpt: cluster.neutralSummary,
       },
+      extraGroups: onHideTopic ? [{
+        id: 'list', items: [{ id: 'hide-topic', label: 'r18.rumor.hideTopic', run: () => onHideTopic(cluster.id) }],
+      }] : undefined,
     }
   }
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0
   const metadata = formatWireMetadata(cluster, index, tracking, unread, t)
-  const hasCuration = Boolean(editorial?.curation)
-  const padding = rowActionPadding(hasCuration, Boolean(onToggleRead))
 
   return (
     <article data-updated-at={cluster.updatedAt} data-source-count={cluster.sources.length}
@@ -63,19 +63,12 @@ export const LiveWireRow = memo(function LiveWireRow({
       data-read={read ? 'true' : undefined}
       className="group relative">
       <LiveWireTopicButton cluster={cluster} settings={settings} active={active} keyboardCursor={keyboardCursor}
-        onSelectCluster={onSelectCluster} onOpenInNewTab={onOpenInNewTab} read={read} padding={padding}
+        onSelectCluster={onSelectCluster} onOpenInNewTab={onOpenInNewTab} read={read}
         metadata={metadata} getEditorialSubject={getEditorialSubject} />
-      <LiveWireRowActions cluster={cluster} watching={watching} read={read} hasCuration={hasCuration}
-        onToggleWatch={onToggleWatch} onToggleRead={onToggleRead} onOpenInNewTab={onOpenInNewTab}
-        onHideTopic={onHideTopic} getEditorialSubject={getEditorialSubject} />
+      <LiveWireRowActions cluster={cluster} read={read} onToggleRead={onToggleRead} getEditorialSubject={getEditorialSubject} />
     </article>
   )
 })
-
-function rowActionPadding(hasCuration: boolean, canToggleRead: boolean) {
-  if (hasCuration) return 'pr-40'
-  return canToggleRead ? 'pr-24' : 'pr-16'
-}
 
 function formatWireMetadata(
   cluster: TopicCluster, index: number, tracking: TopicTracking | undefined, unread: number,
@@ -94,6 +87,7 @@ function formatWireMetadata(
     cluster.sources[0] && displaySourceName(cluster.sources[0]),
     formatRelativeTimeZh(cluster.updatedAt),
     cluster.sources.length > 1 && cluster.sources.length + t('pulse.source'),
+    tracking?.status === 'watching' && t('r31.pulse.followed'),
     tracking?.pinned && t('pulse.focus'),
     cluster.boosted && t('pulse.care'),
     unread > 0 && unread + t('pulse.updates'),
@@ -101,7 +95,7 @@ function formatWireMetadata(
 }
 
 function LiveWireTopicButton({
-  cluster, settings, active, keyboardCursor, onSelectCluster, onOpenInNewTab, read, padding, metadata, getEditorialSubject,
+  cluster, settings, active, keyboardCursor, onSelectCluster, onOpenInNewTab, read, metadata, getEditorialSubject,
 }: {
   cluster: TopicCluster
   settings: SettingsV1
@@ -110,10 +104,10 @@ function LiveWireTopicButton({
   onSelectCluster: (id: string) => void
   onOpenInNewTab?: (id: string) => void
   read: boolean
-  padding: string
   metadata: string
   getEditorialSubject: () => EditorialSubject
 }) {
+  const { t } = useI18n()
   return (
     <button type="button" aria-current={active ? 'true' : undefined}
       data-pulse-key-row={cluster.id} data-pulse-key-cursor={keyboardCursor ? 'true' : undefined}
@@ -132,72 +126,11 @@ function LiveWireTopicButton({
           onOpenInNewTab(cluster.id)
         }
       }}
-      className={cn('gn-feed-row', padding,
+      className={cn('gn-feed-row',
         read && 'gn-feed-row-read', keyboardCursor && 'outline outline-1 -outline-offset-1 outline-[var(--accent)]')}>
-      <ListTitleText text={cluster.headline} settings={settings} />
+      <ListTitleText text={cluster.headline} settings={settings} className="gn-lead leading-[1.35]" />
       <span className={cn('gn-meta mt-1 block truncate text-[var(--ink-subtle)]', read && 'opacity-75')} title={metadata}>{metadata}</span>
+      {read && <span className="sr-only">{t('modals.read')}</span>}
     </button>
-  )
-}
-
-function LiveWireReadToggle({ cluster, read, onToggleRead }: {
-  cluster: TopicCluster; read: boolean; onToggleRead: (cluster: TopicCluster) => void
-}) {
-  const { t } = useI18n()
-  return (
-      <button type="button" aria-pressed={read}
-        title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
-        aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + cluster.headline}
-        className={cn('gn-icon-btn gn-row-action size-7', read && 'text-[var(--ink-muted)]')}
-        onClick={() => onToggleRead(cluster)}>
-        {read ? <Circle size={13} aria-hidden /> : <Check size={14} aria-hidden />}
-      </button>
-  )
-}
-
-function LiveWireRowActions({
-  cluster, watching, read, hasCuration, onToggleWatch, onOpenInNewTab, onToggleRead, onHideTopic, getEditorialSubject,
-}: {
-  cluster: TopicCluster
-  watching: boolean
-  read: boolean
-  hasCuration: boolean
-  onToggleWatch: (id: string) => void
-  onOpenInNewTab?: (id: string) => void
-  onToggleRead?: (cluster: TopicCluster) => void
-  onHideTopic?: (id: string) => void
-  getEditorialSubject: () => EditorialSubject
-}) {
-  const { t } = useI18n()
-  return (
-    <div className="absolute top-2 right-2 flex items-center gap-0.5">
-      {onOpenInNewTab && (
-        <button type="button"
-          title={t('r20.tabs.openNew')}
-          aria-label={`${t('r20.tabs.openNew')} ${cluster.headline}`}
-          className="gn-icon-btn gn-row-action size-7 text-[var(--ink-subtle)]"
-          onClick={() => onOpenInNewTab(cluster.id)}>
-          <ExternalLink size={13} aria-hidden />
-        </button>
-      )}
-      {onToggleRead && <LiveWireReadToggle cluster={cluster} read={read} onToggleRead={onToggleRead} />}
-      <button type="button" aria-pressed={watching}
-        aria-label={(watching ? t('pulse.pauseAttention') : t('pulse.focusOn')) + cluster.headline}
-        className={cn('gn-icon-btn gn-row-action size-7',
-          watching && 'opacity-100 text-[var(--accent)]')}
-        onClick={() => onToggleWatch(cluster.id)}>
-        {watching ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
-      </button>
-      {hasCuration && <EditorialCurationTrigger subject={getEditorialSubject} />}
-      {onHideTopic && (
-        <button type="button"
-          title={t('r18.rumor.hideTopic')}
-          aria-label={t('r18.rumor.hideTopic') + cluster.headline}
-          className="gn-icon-btn gn-row-action size-7 text-[var(--ink-subtle)]"
-          onClick={() => onHideTopic(cluster.id)}>
-          <Filter size={13} aria-hidden />
-        </button>
-      )}
-    </div>
   )
 }

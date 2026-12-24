@@ -38,7 +38,12 @@ function sanitizeQuery(input: unknown): ProgressQuery {
 
 export function registerProgressIpc(ctx: MainIpcContext): void {
   function database() {
-    if (ctx.backupRestoreInFlight || ctx.isQuitting) throw new Error('Workspace is unavailable')
+    if (ctx.isQuitting) throw new Error('Workspace is unavailable')
+    return writableDatabase()
+  }
+  /** The window hands over its last marks while quitting; the database closes only after every window has. */
+  function writableDatabase() {
+    if (ctx.backupRestoreInFlight) throw new Error('Workspace is unavailable')
     return getDatabase()
   }
   ipcMain.handle('backend:list-catch-up', (_event, input: unknown) => {
@@ -54,7 +59,7 @@ export function registerProgressIpc(ctx: MainIpcContext): void {
       const version = safeVersion(row.version)
       return topicId && version ? [{ topicId, version }] : []
     }) : []
-    acknowledgeProgress(database(), receipts)
+    acknowledgeProgress(writableDatabase(), receipts)
   })
   ipcMain.handle('backend:get-progress-evidence', (_event, topicId: unknown) =>
     getProgressEvidence(database(), bounded(topicId), progressScope(readStoredSettings(), {}, true)))

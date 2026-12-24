@@ -46,7 +46,7 @@ function PulseDifference({ model, target: differenceTarget }: {
 function PulseArticleReader({ model, rail, leadCluster, article }: PulseTopicBodyProps & { article: SourceItem }) {
   const {
     settings, webViewSuppressed, setReadingSource, t, savedUrls, onToggleSaveArticle, onDebate,
-    onOpenTranslationSettings, onToast, trackings, onSetTrackingStatus, onOpenChannels,
+    onOpenTranslationSettings, onToast, trackings, onSetTrackingStatus, onOpenChannels, readerResume,
   } = model
   const { exitKeyboardReading } = rail
   const watching = trackings[leadCluster.id]?.status === 'watching'
@@ -56,6 +56,7 @@ function PulseArticleReader({ model, rail, leadCluster, article }: PulseTopicBod
       topicMetrics={{ heatIndex: leadCluster.heatIndex, sourceUrls: leadCluster.sources.map((item) => item.url) }}
       source={article}
       startInPureMode={leadCluster.sources.length === 1}
+      resumeIntent={readerResume ?? undefined}
       settings={settings}
       webViewSuppressed={webViewSuppressed}
       onBack={leadCluster.sources.length > 1 ? () => setReadingSource(null) : undefined}

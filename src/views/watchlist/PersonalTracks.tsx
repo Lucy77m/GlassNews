@@ -4,6 +4,7 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
 import { useI18n } from '@/i18n/useI18n'
+import { useAcknowledgedProgress } from '@/lib/progress-acknowledge'
 import { CATEGORY_ORDER, CATEGORY_LABELS } from '@/lib/workspace-filters'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
@@ -25,7 +26,7 @@ export function PersonalTracks(props: Props) {
   const [mode, setMode] = useState<'trend' | 'catch-up'>('trend')
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState(false)
-  const [progressRevision, setProgressRevision] = useState(0)
+  const { revision: progressRevision } = useAcknowledgedProgress()
   const api = getProgressBridge()
   const selected = tracks.find(({ id }) => id === selectedId) ?? tracks[0]
   const smart = (settings.automation?.rules ?? []).filter((rule) => rule.enabled && rule.actions.routeToChannel)
@@ -104,7 +105,7 @@ export function PersonalTracks(props: Props) {
   return (
     <>
       {renderTrackList()}
-      {selected && !broken && <ProgressWorkspace key={`${selected.id}:${mode}`} {...props} track={selected} mode={mode} onProgressChanged={() => setProgressRevision((value) => value + 1)} />}
+      {selected && !broken && <ProgressWorkspace key={`${selected.id}:${mode}`} {...props} track={selected} mode={mode} />}
     </>
   )
 }

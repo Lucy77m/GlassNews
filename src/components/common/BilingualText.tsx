@@ -115,14 +115,14 @@ export function BilingualText({
     {...{ snapshot, translatable, reveal, variant, quoteWrap, compact, className, renderOriginal, renderTranslated, onOpenSettings, runSingleTranslate }} />
 }
 
-export function ListTitleText({ text, settings }: { text: string; settings?: SettingsV1 }) {
+export function ListTitleText({ text, settings, className = 'gn-ui leading-[1.45]' }: { text: string; settings?: SettingsV1; className?: string }) {
   const { entry, mode } = useTranslationKeySnapshot(text, settings, false, false)
   const original = decodeDisplayEntities(text)
   const translation = mode !== 'original' && entry && settings && needsTranslation(original, settings.translation.targetLang)
     ? decodeDisplayEntities(entry.translatedText)
     : null
   return (
-    <span data-list-title="" title={translation ? original : undefined} className="gn-ui line-clamp-2 leading-[1.45]">
+    <span data-list-title="" title={translation ? original : undefined} className={cn('line-clamp-2', className)}>
       {translation || original}
     </span>
   )

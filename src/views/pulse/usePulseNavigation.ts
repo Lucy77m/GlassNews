@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import {
   consumePulseTopicReading,
   isPulseViewModeIntent,
@@ -6,12 +6,23 @@ import {
   PULSE_VIEW_MODE_STORAGE,
   subscribePulseTopicReading,
 } from '@/lib/pulse-view-intent'
-import type { SourceItem } from '@/contracts/glassnews'
-import { type PulseLifecycleFilter, type PulseSortMode } from './LiveWireRail'
+import type { TopicCluster } from '@/contracts/glassnews'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
 import type { ReportDifference } from '@/contracts/front-page'
 import { useI18n } from '@/i18n/useI18n'
+import { setReadingTopic } from '@/lib/reading-topic'
+import { restorePulseSession, savePulseSession } from './pulse-session'
+import { usePulseReadingPosition } from './usePulseReadingPosition'
 import { type PulseViewProps } from './pulse-types'
+
+/** The freshest copy of the open story, or the one last seen when it is no longer loaded. */
+function resolveOpenedTopic(topicId: string, lists: TopicCluster[][], lastSeen: TopicCluster | null): TopicCluster | null {
+  for (const list of lists) {
+    const found = list.find(({ id }) => id === topicId)
+    if (found) return found
+  }
+  return lastSeen?.id === topicId ? lastSeen : null
+}
 
 export function usePulseNavigation({
   clusters,
@@ -63,10 +74,14 @@ export function usePulseNavigation({
 }: PulseViewProps) {
   const { t } = useI18n()
 
-  const [sortMode, setSortMode] = useState<PulseSortMode>(defaultSortMode)
-  const [selection, setSelection] = useState({ category: domainFilter, id: 'all' })
-  const [regionFilter, setRegionFilter] = useState<'all' | 'cn' | 'en'>('all')
-  const [unreadOnly, setUnreadOnly] = useState(false)
+  const frontPageBridge = getFrontPageBridge()
+  const overviewDefault = Boolean(frontPageBridge) && (settings.reading.frontPageDefault ?? 'overview') === 'overview'
+  const scope = `${domainFilter}\n${settings.sources.networkMode}`
+  const [initial] = useState(() => restorePulseSession({ scope, defaultSortMode, overviewDefault }))
+  const [sortMode, setSortMode] = useState(initial.sortMode)
+  const [selection, setSelection] = useState({ category: domainFilter, id: initial.subfilterId })
+  const [regionFilter, setRegionFilter] = useState(initial.regionFilter)
+  const [unreadOnly, setUnreadOnly] = useState(initial.unreadOnly)
   const [viewMode, setViewMode] = useState<'front' | 'radar' | 'catch-up' | 'rumors' | 'entity-archive'>('front')
   const [archiveEntity, setArchiveEntity] = useState('')
   const [archiveCandidates, setArchiveCandidates] = useState<string[]>([])
@@ -90,69 +105,77 @@ export function usePulseNavigation({
     } catch { /* storage unavailable */ }
     return () => window.removeEventListener(PULSE_VIEW_MODE_EVENT, onModeEvent)
   }, [])
-  const [lifecycleFilter, setLifecycleFilter] = useState<PulseLifecycleFilter>('all')
-  const [pinnedReadId, setPinnedReadId] = useState<string | null>(null)
+  const [lifecycleFilter, setLifecycleFilter] = useState(initial.lifecycleFilter)
+  const [pinnedReadId, setPinnedReadId] = useState(initial.pinnedReadId)
   const [now, setNow] = useState(Date.now)
   const showRegions = settings.sources.networkMode === 'global' || clusters.some(c => c.sources.some(s => s.region === 'en'))
-  const frontPageBridge = getFrontPageBridge()
-  const overviewDefault = Boolean(frontPageBridge) && (settings.reading.frontPageDefault ?? 'overview') === 'overview'
-  const [frontMode, setFrontMode] = useState<'overview' | 'reading' | 'difference' | 'list'>(overviewDefault ? 'overview' : 'reading')
-  const [differenceTarget, setDifferenceTarget] = useState<{ topicId: string; difference: ReportDifference } | null>(null)
-  const domainSyncKey = `${domainFilter}\n${settings.sources.networkMode}`
-  const [prevDomainSyncKey, setPrevDomainSyncKey] = useState(domainSyncKey)
-  if (prevDomainSyncKey !== domainSyncKey) {
-    setPrevDomainSyncKey(domainSyncKey)
+  const [frontMode, setFrontMode] = useState(initial.frontMode)
+  const [differenceTarget, setDifferenceTarget] = useState(initial.differenceTarget)
+  /** Each explicit opening is a new object, so it can be told apart from a story opened earlier. */
+  const [opened, setOpened] = useState<{ id: string } | null>(() => initial.openedTopic && { id: initial.openedTopic.id })
+  const [openedTopic, setOpenedTopic] = useState<TopicCluster | null>(initial.openedTopic)
+  const { overviewScrollRef, detailScrollRef, readerResume, rememberScroll, restoreOverviewScroll, startAtTop } =
+    usePulseReadingPosition(initial.frontMode === 'reading')
+  const [prevScope, setPrevScope] = useState(scope)
+  const [prevOpened, setPrevOpened] = useState(opened)
+  if (prevScope !== scope) {
+    setPrevScope(scope)
     setSelection({ category: domainFilter, id: 'all' })
     setRegionFilter('all')
     setPinnedReadId(null)
-    // A comparison belongs to the previous category; the front page itself stays open.
-    if (frontMode === 'difference') {
-      setFrontMode('reading')
+    // The open story and any comparison belong to the previous category, unless this jump opened the story.
+    if (opened === prevOpened) {
+      setOpened(null)
       setDifferenceTarget(null)
+      if (frontMode === 'reading' || frontMode === 'difference') setFrontMode(overviewDefault ? 'overview' : 'reading')
     }
   }
+  if (prevOpened !== opened) setPrevOpened(opened)
+  const liveTopic = opened && resolveOpenedTopic(opened.id, [clusters, allClusters ?? []], openedTopic)
+  if (liveTopic !== openedTopic) setOpenedTopic(liveTopic)
+  useEffect(() => { setReadingTopic(openedTopic) }, [openedTopic])
   useEffect(() => {
     if (domainFilter !== 'hot') return
     setNow(Date.now())
     const timer = window.setInterval(() => setNow(Date.now()), 60_000)
     return () => window.clearInterval(timer)
   }, [domainFilter])
-  const [readingSource, setReadingSource] = useState<{ clusterId: string; source: SourceItem } | null>(null)
+  const [readingSource, setReadingSource] = useState(initial.readingSource)
   const [frontPageTick, setFrontPageTick] = useState(0)
-  const overviewScrollRef = useRef<HTMLDivElement | null>(null)
-  const detailScrollRef = useRef<HTMLDivElement | null>(null)
-  const savedOverviewScroll = useRef(0)
   const [prevSelectedClusterId, setPrevSelectedClusterId] = useState(selectedClusterId)
   if (prevSelectedClusterId !== selectedClusterId) {
     // The list also reselects after a category, filter or refresh; only an explicit opening may enter reading.
     setPrevSelectedClusterId(selectedClusterId)
     if (readingSource?.clusterId !== selectedClusterId) setReadingSource(null)
   }
-  const leaveOverview = useCallback(() => {
-    if (frontMode === 'overview') savedOverviewScroll.current = overviewScrollRef.current?.scrollTop ?? 0
-  }, [frontMode])
+  /** The only way into a story: a click, a key, a link or a search result. */
+  const enterReading = useCallback((topicId: string) => {
+    startAtTop()
+    setDifferenceTarget(null)
+    setFrontMode('reading')
+    setOpened({ id: topicId })
+    onSelectCluster(topicId)
+  }, [onSelectCluster, startAtTop])
+  const leaveReading = useCallback(() => {
+    setOpened(null)
+    setDifferenceTarget(null)
+  }, [])
   const backToOverview = useCallback(() => {
     setFrontMode('overview')
-    setDifferenceTarget(null)
-    window.requestAnimationFrame(() => {
-      const el = overviewScrollRef.current
-      if (el) el.scrollTop = savedOverviewScroll.current
-    })
-  }, [])
+    leaveReading()
+    window.requestAnimationFrame(restoreOverviewScroll)
+  }, [leaveReading, restoreOverviewScroll])
   const openTopicForReading = useCallback((topicId: string) => {
-    leaveOverview()
     setViewMode('front')
     setLifecycleFilter('all')
     setRegionFilter('all')
     setUnreadOnly(false)
     setPinnedReadId(null)
     setSelection({ category: domainFilter, id: 'all' })
-    onSelectCluster(topicId)
+    enterReading(topicId)
     const target = clusters.find((item) => item.id === topicId)
     if (target) readState?.markClusterRead(target)
-    setDifferenceTarget(null)
-    setFrontMode('reading')
-  }, [clusters, domainFilter, leaveOverview, onSelectCluster, readState])
+  }, [clusters, domainFilter, enterReading, readState])
   const handleOpenTopicFromFrontPage = useCallback(async (topicId: string) => {
     if (!clusters.some(({ id }) => id === topicId)) {
       const status = await onEnsureTopic?.(topicId)
@@ -174,16 +197,23 @@ export function usePulseNavigation({
   }, [])
 
   const handleOpenDifference = useCallback((topicId: string, difference: ReportDifference) => {
-    leaveOverview()
     setDifferenceTarget({ topicId, difference })
     setFrontMode('difference')
-  }, [leaveOverview])
+  }, [])
 
   const [prevDefaultSortMode, setPrevDefaultSortMode] = useState(defaultSortMode)
   if (prevDefaultSortMode !== defaultSortMode) {
     setPrevDefaultSortMode(defaultSortMode)
     setSortMode(defaultSortMode)
   }
+
+  useEffect(() => {
+    savePulseSession({
+      scope, defaultSortMode, overviewDefault, sortMode, regionFilter, lifecycleFilter, unreadOnly, pinnedReadId,
+      subfilterId: selection.id, frontMode, differenceTarget, openedTopic, readingSource,
+    })
+  }, [scope, defaultSortMode, overviewDefault, sortMode, regionFilter, lifecycleFilter, unreadOnly, pinnedReadId,
+    selection.id, frontMode, differenceTarget, openedTopic, readingSource])
 
   return {
     clusters,
@@ -263,7 +293,12 @@ export function usePulseNavigation({
     setFrontPageTick,
     overviewScrollRef,
     detailScrollRef,
-    leaveOverview,
+    openedTopic,
+    readerResume,
+    rememberScroll,
+    restoreOverviewScroll,
+    enterReading,
+    leaveReading,
     backToOverview,
     handleOpenTopicFromFrontPage,
     handleOpenDifference,

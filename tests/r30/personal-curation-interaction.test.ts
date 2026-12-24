@@ -235,7 +235,7 @@ describe('R30 W2 personal curation through the real Windows renderer wiring', ()
 
   it('opens literal title chips via the inline menu and expires a five-second paper Undo', async () => {
     const { store, toast } = await buildRenderer(true)
-    const inline = required('button[aria-label="更多个人筛选操作"]', hotspot(first.headline).closest('article')!)
+    const inline = required('button[aria-label^="更多操作"]', hotspot(first.headline).closest('article')!)
     await dispatch('click', inline)
     const menu = required('[data-editorial-context-menu][role="menu"]')
     await dispatch('click', required('[data-editorial-action="curation-keywords"]', menu))

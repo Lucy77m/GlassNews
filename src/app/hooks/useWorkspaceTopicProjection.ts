@@ -1,3 +1,4 @@
+import { useReadingTopic } from '@/lib/reading-topic'
 import { useMemo } from 'react'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
@@ -29,6 +30,7 @@ interface ProjectionInput {
 export function useWorkspaceTopicProjection(input: ProjectionInput) {
   const { backendClusters, workspace, hasTopicEditor, isCaptureWindow, view, settings, t, customTopics,
     domainFilter, selectedClusterId } = input
+  const readingTopic = useReadingTopic()
   const effectiveClusters = useMemo(
     () => getEffectiveClusters(workspace, backendClusters),
     [backendClusters, workspace],
@@ -104,10 +106,11 @@ export function useWorkspaceTopicProjection(input: ProjectionInput) {
   const activeCluster = useMemo<TopicCluster | null>(
     () =>
       filteredClusters.find((c) => c.id === selectedClusterId) ??
+      (readingTopic?.id === selectedClusterId ? readingTopic : undefined) ??
       filteredClusters[0] ??
       (curatePulse || isCustomCategoryKey(domainFilter) ? null : keywordFiltered.visible[0]) ??
       null,
-    [curatePulse, domainFilter, filteredClusters, keywordFiltered.visible, selectedClusterId],
+    [curatePulse, domainFilter, filteredClusters, keywordFiltered.visible, readingTopic, selectedClusterId],
   )
 
   const categoryCounts = useMemo<Record<ActiveCategoryKey, number>>(() => {

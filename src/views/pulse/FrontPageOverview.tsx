@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ToastFn } from '@/lib/toast-store'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -13,7 +13,9 @@ import { useI18n } from '@/i18n/useI18n'
 import { startFrontPageListening } from '@/lib/audio-queues'
 import { getFrontPageBridge } from '@/platform/front-page-bridge'
 import { getProgressBridge } from '@/platform/progress-bridge'
+import { acknowledgeWithUndo, useAcknowledgedProgress, withoutAcknowledged } from '@/lib/progress-acknowledge'
 import type { DesktopSettingsV1 } from '@/settings/schema'
+import { frontPageDeck } from './front-page-deck'
 
 type Props = {
   settings: DesktopSettingsV1
@@ -30,6 +32,9 @@ type Props = {
   revision?: number
   refreshToken?: number
   scrollRef?: RefObject<HTMLDivElement | null>
+  /** The stored summary of a loaded topic. Without one the lead story shows none. */
+  summaryOf?: (topicId: string) => string | undefined
+  onContentShown?: () => void
   onOpenTopic: (topicId: string) => void
   onOpenDifference: (topicId: string, difference: ReportDifference) => void
   onToast?: ToastFn
@@ -42,7 +47,7 @@ function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumbe
 export function FrontPageOverview({
   settings, category, track, customScope, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
   subfilter = 'all', includeBroadAi = false, readTopicIds, onClearFilters,
-  revision, refreshToken, scrollRef, onOpenTopic, onOpenDifference, onToast,
+  revision, refreshToken, scrollRef, summaryOf, onContentShown, onOpenTopic, onOpenDifference, onToast,
 }: Props) {
   const { t, locale } = useI18n()
   const bridge = getFrontPageBridge()
@@ -51,8 +56,6 @@ export function FrontPageOverview({
   const [response, setResponse] = useState<{ key: string; overview: FrontPageOverview }>()
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
-  const [actionFailed, setActionFailed] = useState(false)
-  const [busyTopic, setBusyTopic] = useState<string>()
   const [tick, setTick] = useState(0)
   const requestRef = useRef(0)
   const internalScrollRef = useRef<HTMLDivElement | null>(null)
@@ -65,7 +68,16 @@ export function FrontPageOverview({
   const curationKey = useMemo(() => personalCuration ? JSON.stringify({
     mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, customScope: currentCustomScope,
   }) : '', [personalCuration, mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, currentCustomScope])
-  const overview = response?.key === curationKey ? response.overview : undefined
+  const loaded = response?.key === curationKey ? response.overview : undefined
+  const acknowledged = useAcknowledgedProgress()
+  const overview = useMemo(() => {
+    return loaded && {
+      ...loaded, headlines: withoutAcknowledged(loaded.headlines, acknowledged), changes: withoutAcknowledged(loaded.changes, acknowledged),
+    }
+  }, [loaded, acknowledged])
+  const contentShown = Boolean(loaded)
+  const reportContent = useEffectEvent(() => onContentShown?.())
+  useLayoutEffect(() => { if (contentShown) reportContent() }, [contentShown])
   const readIdsKey = (readTopicIds ?? []).join('\n')
 
   useEffect(() => {
@@ -89,24 +101,10 @@ export function FrontPageOverview({
       if (current()) setLoading(false)
     })
     return () => { active = false }
-  }, [bridge, category, track, revision, refreshToken, tick, networkMode, automation, lifecycleFilter, regionFilter,
+  }, [bridge, category, track, revision, refreshToken, acknowledged.revision, tick, networkMode, automation, lifecycleFilter, regionFilter,
     unreadOnly, subfilter, includeBroadAi, readIdsKey, curationKey, personalCuration, currentCustomScope, mutedKeywords])
 
   const refresh = useCallback(() => setTick((value) => value + 1), [])
-
-  const acknowledge = useCallback(async (entry: FrontPageEntry) => {
-    if (!progress) return
-    setBusyTopic(entry.topicId)
-    setActionFailed(false)
-    try {
-      await progress.acknowledgeProgress([{ topicId: entry.topicId, version: entry.version }])
-      refresh()
-    } catch {
-      setActionFailed(true)
-    } finally {
-      setBusyTopic(undefined)
-    }
-  }, [progress, refresh])
 
   if (!bridge) return null
 
@@ -129,36 +127,48 @@ export function FrontPageOverview({
     else onOpenTopic(entry.topicId)
   }
 
-  const renderEntry = (entry: FrontPageEntry, index: number) => (
-    <li className="border-t border-[var(--rule)] py-3" key={`${entry.kind}:${entry.topicId}`}>
-      <div className="flex items-start gap-3">
-        <span className="gn-meta w-6 shrink-0 pt-1 tabular-nums text-[var(--ink-muted)]">{String(index + 1).padStart(2, '0')}</span>
-        <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => openEntry(entry)}
-            className="font-editorial gn-lead block w-full break-words text-start font-medium text-[var(--ink)] hover:underline">
-            {entry.headline}
-          </button>
-          {entry.kind === 'change' && entry.difference && (
-            <p className="gn-meta mt-1 break-words text-[var(--ink)]">
-              {t(differenceKindKey(entry.difference.kind))}{' · '}
-              {t('pulse.r17.changeLine', { before: entry.difference.before.value, after: entry.difference.after.value })}
-            </p>
-          )}
-          <p className="gn-meta mt-1 text-[var(--ink-muted)]">
-            {reasonLabel(entry)}{' · '}{dateLabel(entry.latestObservedAt)}
-          </p>
+  const renderEntryText = (entry: FrontPageEntry, lead: boolean) => {
+    const deck = lead ? frontPageDeck(entry.headline, summaryOf?.(entry.topicId)) : null
+    return <>
+      <button type="button" onClick={() => openEntry(entry)}
+        className={'font-editorial block w-full break-words text-start text-[var(--ink)] hover:underline ' +
+          (lead ? 'gn-headline font-semibold' : 'gn-lead font-medium')}>
+        {entry.headline}
+      </button>
+      {deck && <p data-front-page-deck="" className="gn-lead mt-2 line-clamp-3 break-words text-[var(--ink-muted)]">{deck}</p>}
+      {entry.kind === 'change' && entry.difference && (
+        <p className="gn-meta mt-1 break-words text-[var(--ink)]">
+          {t(differenceKindKey(entry.difference.kind))}{' · '}
+          {t('pulse.r17.changeLine', { before: entry.difference.before.value, after: entry.difference.after.value })}
+        </p>
+      )}
+      <p className={'gn-meta text-[var(--ink-muted)] ' + (lead ? 'mt-2' : 'mt-1')}>
+        {reasonLabel(entry)}{' · '}{dateLabel(entry.latestObservedAt)}
+      </p>
+    </>
+  }
+
+  const renderEntry = (entry: FrontPageEntry, index: number) => {
+    const lead = entry.kind === 'headline' && index === 0
+    return (
+      <li className={'border-t border-[var(--rule)] ' + (lead ? 'py-4' : 'py-3')} key={`${entry.kind}:${entry.topicId}`} data-front-page-lead={lead || undefined}>
+        <div className="flex items-start gap-3">
+          <span className={'gn-meta w-6 shrink-0 tabular-nums text-[var(--ink-muted)] ' + (lead ? 'pt-2' : 'pt-1')}>{String(index + 1).padStart(2, '0')}</span>
+          <div className={'min-w-0 flex-1 ' + (lead ? '' : 'flex items-start gap-3')}>
+            <div className="min-w-0 flex-1">{renderEntryText(entry, lead)}</div>
+            <div className={'flex shrink-0 items-center gap-1 ' + (lead ? 'mt-2 -ml-2' : '')}>
+              <AddToDossierButton itemKind="topic" entityId={entry.topicId} title={entry.headline} compact />
+              {entry.kind === 'change' && (
+                <EditorialButton size="sm" variant="ghost" onClick={() => openEntry(entry)}>{t('pulse.r17.open')}</EditorialButton>
+              )}
+              <EditorialButton size="sm" variant="ghost" disabled={!progress}
+                onClick={() => { if (progress) acknowledgeWithUndo(progress, [entry]) }}>{t('pulse.r17.ack')}</EditorialButton>
+            </div>
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <AddToDossierButton itemKind="topic" entityId={entry.topicId} title={entry.headline} compact />
-          {entry.kind === 'change' && (
-            <EditorialButton size="sm" variant="ghost" onClick={() => openEntry(entry)}>{t('pulse.r17.open')}</EditorialButton>
-          )}
-          <EditorialButton size="sm" variant="ghost" disabled={!progress || busyTopic === entry.topicId}
-            onClick={() => void acknowledge(entry)}>{t('pulse.r17.ack')}</EditorialButton>
-        </div>
-      </div>
-    </li>
-  )
+      </li>
+    )
+  }
 
   const showEmpty = Boolean(overview && !overview.headlines.length && !overview.changes.length)
   const showLoading = loading && !overview
@@ -215,7 +225,7 @@ export function FrontPageOverview({
           </div>
         )}
 
-        {(failed || actionFailed) && overview && (
+        {failed && overview && (
           <p className="gn-meta mt-2 text-[var(--accent)]" role="alert">{t('pulse.r17.failure')}</p>
         )}
 

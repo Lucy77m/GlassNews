@@ -15,12 +15,14 @@ import type { ActiveCategoryKey, ViewId } from '@/lib/workspace-filters'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter } from '@/platform'
 import { cloneDefaultSettings } from '@/settings/constants'
 import { PulseView } from '@/views/pulse/PulseView'
+import { resetPulseSession } from '@/views/pulse/pulse-session'
 import { fixtureSystemUiLocale } from './helpers/system-ui-locale'
 
 let root: Root
 let host: HTMLElement
 
 beforeEach(async () => {
+  resetPulseSession()
   const { document, window } = parseHTML('<html><body><div id="root"></div></body></html>')
   // React detects native input-event support once when the client loads.
   Object.defineProperty(document, 'oninput', { value: null })

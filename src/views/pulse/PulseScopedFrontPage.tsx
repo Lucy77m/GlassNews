@@ -4,9 +4,9 @@ import type { PulseWorkspaceParts } from './pulse-workspace-model'
 
 export function PulseScopedFrontPage({ model, rail }: PulseWorkspaceParts) {
   const {
-    settings, domainFilter, clusters, lifecycleFilter, regionFilter, unreadOnly, readState, revision,
+    settings, domainFilter, clusters, allClusters, lifecycleFilter, regionFilter, unreadOnly, readState, revision,
     frontMode, frontPageTick, overviewScrollRef, handleOpenTopicFromFrontPage, handleOpenDifference,
-    onToast, setLifecycleFilter, setRegionFilter, setUnreadOnly, setPinnedReadId,
+    restoreOverviewScroll, onToast, setLifecycleFilter, setRegionFilter, setUnreadOnly, setPinnedReadId,
   } = model
   const { category, subfilter, includeBroadAi, selectSubfilter, toggleIncludeBroadAi } = rail
   const customScope = useMemo(() => domainFilter.startsWith('custom:')
@@ -44,6 +44,8 @@ export function PulseScopedFrontPage({ model, rail }: PulseWorkspaceParts) {
           revision={revision}
           refreshToken={frontPageTick}
           scrollRef={overviewScrollRef}
+          summaryOf={(topicId) => (allClusters ?? clusters).find(({ id }) => id === topicId)?.neutralSummary}
+          onContentShown={restoreOverviewScroll}
           onOpenTopic={(topicId) => void handleOpenTopicFromFrontPage(topicId)}
           onOpenDifference={handleOpenDifference}
           onToast={onToast}

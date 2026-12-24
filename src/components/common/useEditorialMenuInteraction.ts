@@ -63,7 +63,7 @@ export function useEditorialMenuInteraction(
     sizing?.observe(menu)
     const onPointer = (event: Event) => {
       if (!(event.target instanceof Node) || menu.contains(event.target)) return
-      if (request.curationOnly && request.trigger.contains(event.target)) return
+      if (request.fromButton && request.trigger.contains(event.target)) return
       dismissEditorialMenu(false, request)
     }
     const onBlur = () => dismissEditorialMenu(false, request)

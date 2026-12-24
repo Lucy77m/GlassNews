@@ -232,7 +232,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
 
   it('sanitizes paperTheme and rightRailDefault safely, migrates legacy paper IDs, preserves paperTheme across typography presets, and syncs --glass-surface', () => {
     expect(DEFAULT_SETTINGS.appearance.paperTheme).toBe('studio-white')
-    expect(DEFAULT_SETTINGS.appearance.serifFont).toBe('same-as-sans')
+    expect(DEFAULT_SETTINGS.appearance.serifFont).toBe('newsreader')
     expect(DEFAULT_SETTINGS.appearance.rightRailDefault).toBe('expanded')
     expect(DEFAULT_SETTINGS.sessionMemory.lastRightRailCollapsed).toBe(false)
 

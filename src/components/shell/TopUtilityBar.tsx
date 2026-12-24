@@ -69,7 +69,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   const i18n = useI18n()
   const { t } = i18n
   const {
-    categoryLabel, hasBilingual, hasWinControls, isMac, leftRail, showRailToggle, syncHint,
+    categoryLabel, comparable, refreshable, hasWinControls, isMac, leftRail, showRailToggle, syncHint,
     toggleActionLabel, toggleShortcutHint,
   } = resolveUtilityPresentation({
     activeCategoryLabel, cluster, domainFilter, hideRailToggle, lastSyncedAt, rightRailCollapsed, settingsOpen, view,
@@ -92,11 +92,11 @@ export const TopUtilityBar = memo(function TopUtilityBar({
         settingsSectionLabel={settingsSectionLabel} focusMode={focusMode} isMac={isMac}
         railControl={leftRail ? railToggleControl : null} />
 
-      <UtilityActions view={view} cluster={cluster} onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail}
+      <UtilityActions cluster={cluster} onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail}
         onSyncAll={onSyncAll} onOpenContrast={onOpenContrast} onMenuOpenChange={onMenuOpenChange}
         onOpenQuickSetup={onOpenQuickSetup} onOpenCapture={onOpenCapture} onOpenExport={onOpenExport}
         t={t} settingsOpen={settingsOpen} rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel}
-        toggleShortcutHint={toggleShortcutHint} syncing={syncing} syncHint={syncHint} hasBilingual={hasBilingual}
+        toggleShortcutHint={toggleShortcutHint} syncing={syncing} syncHint={syncHint} comparable={comparable} refreshable={refreshable && Boolean(onSyncAll)}
         contrastOpen={contrastOpen} railControl={!leftRail && showRailToggle ? railToggleControl : null} />
     </header>
   )
@@ -121,10 +121,13 @@ function resolveUtilityPresentation({
   const railLabel = settingsOpen ? t('shell.settingsPreviewRail') : leftRail ? t('shell.leftRail') : t('shell.rightRail')
   const toggleShortcutHint = isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\'
   const toggleActionLabel = `${t(rightRailCollapsed ? 'shell.expand' : 'shell.collapse')}${railLabel}`
-  const hasBilingual = Boolean(cluster && cluster.cnStances.length > 0 && cluster.enStances.length > 0)
+  // Only actions that belong to the open page; the rest stay in the menu and the command palette.
+  const refreshable = !settingsOpen && view === 'realtime'
+  const comparable = !settingsOpen && (view === 'realtime' || view === 'ai_desk') &&
+    Boolean(cluster && cluster.cnStances.length > 0 && cluster.enStances.length > 0)
 
   const syncHint = lastSyncedAt ? t('shell.lastSynced', { time: formatRelativeTime(lastSyncedAt) }) : t('shell.refreshHint')
-  return { categoryLabel, hasBilingual, hasWinControls, isMac, leftRail, showRailToggle, syncHint,
+  return { categoryLabel, comparable, refreshable, hasWinControls, isMac, leftRail, showRailToggle, syncHint,
     toggleActionLabel, toggleShortcutHint }
 }
 
@@ -216,7 +219,7 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
 }
 
 type UtilityActionsProps = Pick<TopUtilityBarProps,
-  'view' | 'cluster' | 'onCloseSettings' | 'onToggleRightRail' | 'onSyncAll' | 'onOpenContrast' |
+  'cluster' | 'onCloseSettings' | 'onToggleRightRail' | 'onSyncAll' | 'onOpenContrast' |
   'onMenuOpenChange' | 'onOpenQuickSetup' | 'onOpenCapture' | 'onOpenExport'> & {
   t: ReturnType<typeof useI18n>['t']
   settingsOpen: boolean
@@ -225,14 +228,24 @@ type UtilityActionsProps = Pick<TopUtilityBarProps,
   toggleShortcutHint: string
   syncing: boolean
   syncHint: string
-  hasBilingual: boolean
+  comparable: boolean
+  refreshable: boolean
   contrastOpen: boolean
   railControl: ReactNode
 }
 
-function UtilityActions({ view, cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
+function UtilityRefresh({ onSyncAll, syncing, syncHint, t }: Pick<UtilityActionsProps, 'onSyncAll' | 'syncing' | 'syncHint' | 't'>) {
+  return (
+    <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint} aria-label={t('shell.refreshHint')}>
+      <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
+      <span className="max-[940px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
+    </GlassButtonGroupItem>
+  )
+}
+
+function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
   onMenuOpenChange, onOpenQuickSetup, onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
-  toggleActionLabel, toggleShortcutHint, syncing, syncHint, hasBilingual, contrastOpen, railControl }: UtilityActionsProps) {
+  toggleActionLabel, toggleShortcutHint, syncing, syncHint, comparable, refreshable, contrastOpen, railControl }: UtilityActionsProps) {
   return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
       <GlassButtonGroup aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
@@ -257,23 +270,19 @@ function UtilityActions({ view, cluster, onCloseSettings, onToggleRightRail, onS
             <GlassButtonGroupSeparator />
           </>
         )}
-        {onSyncAll && (
-          <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint}
-            aria-label={t('shell.refreshHint')}>
-            <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
-            <span className="max-[940px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
-          </GlassButtonGroupItem>
+        {refreshable && (
+          <UtilityRefresh onSyncAll={onSyncAll} syncing={syncing} syncHint={syncHint} t={t} />
         )}
-        {!settingsOpen && hasBilingual && (view === 'realtime' || view === 'ai_desk') && (
+        {comparable && (
           <>
-            <GlassButtonGroupSeparator />
+            {refreshable && <GlassButtonGroupSeparator />}
             <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label={t('reader.bilingual')} title={t('reader.bilingual')}>
               <ArrowLeftRight size={13} />
               <span className="max-[940px]:hidden">{t('reader.bilingual')}</span>
             </GlassButtonGroupItem>
           </>
         )}
-        <GlassButtonGroupSeparator />
+        {(refreshable || comparable) && <GlassButtonGroupSeparator />}
         <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
           {onOpenQuickSetup && <button type="button" data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</button>}
           <button type="button" onClick={onOpenCapture}>{t('modals.importMaterial')}</button>

@@ -8,8 +8,8 @@ import type { PulseWorkspaceModel } from './pulse-workspace-model'
 export function PulseViewToggle({ model }: { model: PulseWorkspaceModel }) {
   const { clusters, selectedClusterId, setArchiveCandidates, setArchiveEntity, setViewMode, t, viewMode } = model
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-1.5">
-      <SegmentedControl
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-1.5">
+      <div className="shrink-0"><SegmentedControl
         ariaLabel={t('pulse.liveHotspotViewSwitching')}
         compact
         value={viewMode === 'catch-up' || viewMode === 'rumors' || viewMode === 'entity-archive' ? 'front' : viewMode}
@@ -18,7 +18,7 @@ export function PulseViewToggle({ model }: { model: PulseWorkspaceModel }) {
           { value: 'front', label: t('pulse.intensiveReadingOfTheFront') },
           { value: 'radar', label: t('pulse.r16.trends') },
         ]}
-      />
+      /></div>
       <div className="flex items-center gap-1.5">
         {getProvenanceBridge() && (
           <EditorialButton size="sm" variant="ghost" data-testid="open-rumor-desk-btn" aria-pressed={viewMode === 'rumors'}

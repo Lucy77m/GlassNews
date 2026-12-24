@@ -28,6 +28,8 @@ export type EditorialRequest = {
   trigger: HTMLElement
   focusReturn: HTMLElement
   curationOnly?: boolean
+  /** Opened by a button of its own, so a second press closes it again. */
+  fromButton?: boolean
   subject: EditorialSubject
 }
 export type EditorialTriggerProps = ReturnType<typeof editorialTriggerProps>
@@ -57,14 +59,23 @@ export function dismissEditorialMenu(restoreFocus = false, request = current) {
   }
 }
 
-export function openEditorialCurationMenu(trigger: HTMLElement, subject: EditorialSubject): void {
+function openFromButton(trigger: HTMLElement, subject: EditorialSubject, curationOnly: boolean): void {
   if (!isWindowsEditorialMenu()) return
-  if (current?.curationOnly && current.trigger === trigger) {
+  if (current?.fromButton && current.trigger === trigger) {
     dismissEditorialMenu(true, current)
     return
   }
   const rect = trigger.getBoundingClientRect()
-  publish({ trigger, focusReturn: trigger, subject, anchor: { x: rect.right, y: rect.bottom }, curationOnly: true })
+  publish({ trigger, focusReturn: trigger, subject, anchor: { x: rect.right, y: rect.bottom }, curationOnly, fromButton: true })
+}
+
+export function openEditorialCurationMenu(trigger: HTMLElement, subject: EditorialSubject): void {
+  openFromButton(trigger, subject, true)
+}
+
+/** The full right-click menu, reached from a visible button. */
+export function openEditorialMenu(trigger: HTMLElement, subject: EditorialSubject): void {
+  openFromButton(trigger, subject, false)
 }
 
 export function isWindowsEditorialMenu(): boolean {
