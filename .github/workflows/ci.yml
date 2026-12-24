@@ -3,9 +3,9 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [rust, main]
   pull_request:
-    branches: [main]
+    branches: [rust, main]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   verify-windows:
-    name: Typecheck · Test · Skill Sync · Build (Windows)
+    name: Rust Core · Clippy · Deny · Tests · Web Build (Windows x64)
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -27,6 +27,14 @@ jobs:
           # check-redline-coverage reads historical AGENTS.md at 51229c8.
           fetch-depth: 0
 
+      - name: Setup Rust stable (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install cargo-deny
+        run: cargo install --locked cargo-deny
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -38,290 +46,76 @@ jobs:
           node-version: 24
           cache: pnpm
 
-      - name: Install dependencies
+      - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Tier 1 — License & advisory firewall (cargo-deny)
+        run: cargo deny check
 
-      - name: Unit tests
-        run: pnpm test
+      - name: Tier 1 — Strict Clippy (-D warnings)
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - run: pnpm test:perf
-      - run: pnpm audit:prod
-      - run: pnpm verify:r17
-      - run: pnpm verify:r18
-      - run: pnpm verify:r19
-      - run: pnpm verify:r20
-      - run: pnpm verify:r21
-      - run: pnpm verify:r22
-      - run: pnpm exec vitest run tests/r26-clustering-e2e-benchmark.test.ts
-      - run: node scripts/check-redline-coverage.mjs
-      - run: node scripts/check-markdown-links.mjs
-      - run: node scripts/check-licenses.mjs
-      - run: node scripts/check-r26-cluster-overlap.mjs
-
-      - name: Verify Agent Skill docs sync
-        run: pnpm verify:skill-sync
-
-      - name: Verify i18n coverage (4 languages)
-        run: pnpm verify:i18n
-
-      - name: Verify R23 gate
-        run: pnpm verify:r23
-
-      - name: Verify R24 gate
-        run: pnpm verify:r24
-
-      - name: Verify R25 gate (no holdout audit)
-        run: pnpm verify:r25
-
-      - name: Verify core file line limits
-        run: node scripts/check-core-line-limits.mjs
-
-      - name: Verify frozen clustering hashes (read-only)
-        run: node scripts/check-frozen-clustering-hash.mjs
-
-      - name: Verify R24 cross-lingual zero-overlap
-        run: node scripts/check-r24-xlingual-overlap.mjs
-
-      - name: Verify R25 cross-lingual zero-overlap
-        run: node scripts/check-r25-xlingual-overlap.mjs
-
-      - name: Build (main, preload, renderer, CLI)
-        run: pnpm build
-
-  verify-linux:
-    name: Typecheck · Test · Package · Desktop (Linux x64)
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    env:
-      GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.2.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install desktop test dependencies
+      - name: Tier 1 — Zero gn-intel -> gn-ai dependency check
+        shell: pwsh
         run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb xauth fonts-noto-cjk desktop-file-utils libgtk-3-0 libnss3 libasound2 libnotify4
+          $tree = cargo tree -p gn-intel -e normal --depth 1
+          if ($tree -match 'gn-ai') {
+            Write-Error "Zero-AI violation: gn-intel depends on gn-ai"
+            exit 1
+          }
 
-      - name: Install locked dependencies and Electron
+      - name: Tier 2 — Workspace unit, proptest, and frozen benchmark suite
+        run: cargo test --workspace
+
+      - name: Verify tauri-specta bindings up to date
+        shell: pwsh
+        run: git diff --exit-code src/platform/tauri-bindings.ts
+
+      - name: Frontend typecheck & Tauri production build
         run: |
-          pnpm install --frozen-lockfile
-          pnpm exec install-electron
+          pnpm typecheck
+          pnpm build:tauri
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Unit tests
-        run: pnpm test
-
-      - name: Verify Agent Skill docs sync
-        run: pnpm verify:skill-sync
-
-      - name: Package without publishing
-        run: pnpm package:linux
-
-      - name: Verify packaged desktop using an isolated profile
-        run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline
-        env:
-          GLASSNEWS_TEST_EXE: release/linux-unpacked/glassnews
-
-      - name: Verify Linux can close during the initial refresh
-        run: xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline --quick-close
-        env:
-          GLASSNEWS_TEST_EXE: release/linux-unpacked/glassnews
-
-  verify-macos:
-    name: Typecheck · Test · Skill Sync · DMG Package (macOS)
-    runs-on: macos-latest
-    timeout-minutes: 40
-    env:
-      GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.2.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install locked dependencies and Electron
+      - name: Repo gates (i18n, redlines, skill sync, frozen corpus hashes)
         run: |
-          pnpm install --frozen-lockfile
-          pnpm exec install-electron
+          pnpm verify:i18n
+          pnpm verify:redlines
+          pnpm verify:skill-sync
+          pnpm verify:frozen-hash
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Unit tests
-        run: pnpm test
-
-      - name: Verify Agent Skill docs sync
-        run: pnpm verify:skill-sync
-
-      - name: Build (main, preload, renderer, CLI)
-        run: pnpm build
-
-      - name: Package unsigned arm64 DMG without publishing
-        run: pnpm exec electron-builder --mac dmg --arm64 --publish never
-
-      - name: Verify DMG and bundled license resources exist
+      - name: Build Windows Release binaries (desktop + single-binary CLI/MCP)
         run: |
-          ls -lh release/*.dmg
-          test -d release/mac-arm64/GlassNews.app
-          test -f release/mac-arm64/GlassNews.app/Contents/Resources/licenses/NotoSansSC-OFL.txt
-          test -z "${CSC_NAME:-}"
+          cargo build --release -p desktop-tauri
+          cargo build --release -p gn-cli
 
-  verify-a11y:
-    name: Accessibility E2E (5 papers × 2 sizes + overlays)
-    runs-on: windows-latest
-    timeout-minutes: 30
-    env:
-      GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
-      GLASSNEWS_DISABLE_TRAY: '1'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.2.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - run: pnpm exec install-electron
-
-      - name: Build app for the Electron accessibility audit
-        run: pnpm build
-
-      - name: Run R24 accessibility audit (critical/serious must be 0)
-        run: pnpm exec playwright test e2e/r24-accessibility.spec.ts
-
-      - name: Upload accessibility report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: r24-a11y-report
-          path: artifacts/r24/a11y-report.json
-          if-no-files-found: warn
-
-  mobile:
+  kani-formal-verification:
+    name: Tier 3 — Kani Formal Verification (K1–K4, Linux)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.2.2
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
+      - name: Install Kani verifier
+        run: |
+          cargo install --locked kani-verifier
+          cargo kani setup
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: K1 — SSRF IP/CIDR classifier
+        run: cargo kani -p gn-net --harness prove_ssrf_ip_never_public
 
-      - run: pnpm verify:mobile:a1
-      - run: pnpm verify:mobile:a2
-      - run: pnpm verify:mobile:a3
-      - run: pnpm verify:mobile:a4
-      - run: pnpm verify:mobile:a5
-      - run: pnpm build:mobile
+      - name: K2 — Protected vault key validation
+        run: |
+          cargo kani -p gn-domain --harness prove_protected_vault_key_validation
+          cargo kani -p gn-domain --harness prove_protected_vault_key_oversized_rejected
 
-  desktop-e2e:
-    runs-on: windows-latest
-    timeout-minutes: 60
-    env:
-      GLASSNEWS_DISABLE_TRAY: '1'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: K3 — LWW + tombstone merge laws
+        run: cargo kani -p gn-sync --harness prove_lww_tombstone_merge_laws
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.2.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - run: pnpm build
-      - run: pnpm exec install-electron
-      - run: pnpm test:e2e --workers=1
-
-  benchmarks:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: windows-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 11.2.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - run: pnpm benchmark:r16
-      - run: pnpm benchmark:r17
-      # Runs R26 and each R18–R24 performance suite with its benchmark flag.
-      - run: node scripts/benchmark-r26.mjs
+      - name: K4 — Time provenance non-escalation
+        run: cargo kani -p gn-domain --harness prove_time_provenance_no_escalation
