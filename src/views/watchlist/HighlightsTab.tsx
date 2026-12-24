@@ -1,20 +1,18 @@
 import { saveGeneratedFile } from '@/platform/save-generated-file'
-import {showToast as reportHighlightError, type ToastFn } from '@/lib/toast-store'
+import type { ToastFn } from '@/lib/toast-store'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
   BookOpen,
   Copy,
-  Download,
-  ExternalLink,
-  FileJson,
-  FolderOutput,
-  Highlighter,
-  Search,
-  Trash2,
-  X,
 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
+import { FilterChip } from '@/components/common/FilterChip'
+import { MoreActions } from '@/components/common/MoreActions'
+import { ListState, PaneState } from '@/components/common/PaneState'
+import { requestConfirm } from '@/lib/confirm-store'
+import { useUnsavedDraft } from '@/lib/unsaved-drafts'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
@@ -68,6 +66,9 @@ function highlightToSourceItem(hl: ArticleHighlight): SourceItem {
 export interface HighlightsWallState {
   highlights: ArticleHighlight[]
   loading: boolean
+  loadFailed: boolean
+  reload: () => void
+  clearFilters: () => void
   colorFilter: HighlightColorFilter
   setColorFilter: (color: HighlightColorFilter) => void
   categoryFilter: HighlightCategoryFilter
@@ -88,9 +89,9 @@ export interface HighlightsWallState {
 }
 
 export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighlight): HighlightsWallState {
-  const { t } = useI18n()
   const [highlights, setHighlights] = useState<ArticleHighlight[]>([])
   const [loading, setLoading] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [colorFilter, setColorFilter] = useState<HighlightColorFilter>('all')
   const [categoryFilter, setCategoryFilter] = useState<HighlightCategoryFilter>('all')
   const [searchQuery, setSearchQuery] = useState('')
@@ -106,12 +107,13 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
         if(target) list.unshift(target)
       }
       setHighlights(list)
+      setLoadFailed(false)
     } catch {
-      reportHighlightError(t('watchlist.failedToReadCommentsPlease'))
+      setLoadFailed(true)
     } finally {
       setLoading(false)
     }
-  }, [initial, t])
+  }, [initial])
 
   useEffect(() => {
     if (!enabled) return
@@ -167,6 +169,13 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
   return {
     highlights,
     loading,
+    loadFailed,
+    reload: () => void reload(),
+    clearFilters: () => {
+      setColorFilter('all')
+      setCategoryFilter('all')
+      setSearchQuery('')
+    },
     colorFilter,
     setColorFilter,
     categoryFilter,
@@ -192,79 +201,28 @@ export function HighlightsRail({
   const { t } = useI18n()
   return (
     <div className="space-y-2.5">
-      <div className="gn-watchlist-search">
-        <Search size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden="true" />
-        <input
-          type="search"
-          value={state.searchQuery}
-          onChange={(e) => state.setSearchQuery(e.target.value)}
-          placeholder={t('watchlist.searchExcerptsAnnotationsOrArticle')}
-          aria-label={t('watchlist.searchHighlightedExcerpts')}
-          className="gn-watchlist-search-input"
-        />
-        {state.searchQuery && (
-          <button
-            type="button"
-            aria-label={t('watchlist.clearSearch')}
-            onClick={() => state.setSearchQuery('')}
-            className="gn-icon-btn size-5"
-          >
-            <X size={12} />
-          </button>
-        )}
-      </div>
-
-      <div className="gn-pill-strip" role="group" aria-label={t('watchlist.filterByHighlightColor')}>
-        {(['all', 'amber', 'pine', 'vermilion'] as const).map((color) => {
-          const active = state.colorFilter === color
-          return (
-            <button
-              key={color}
-              type="button"
-              aria-pressed={active}
-              onClick={() => state.setColorFilter(color)}
-              className={cn(
-                'gn-filter-pill',
-                active && 'gn-filter-pill-active',
-              )}
-            >
-              {color !== 'all' && (
-                <span
-                  aria-hidden="true"
-                  className={cn('gn-hl-dot', `gn-hl-dot-${color}`)}
-                />
-              )}
-              <span>{color === 'all' ? t('common.all') : COLOR_LABELS[color]}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="gn-pill-strip" role="group" aria-label={t('r23.highlight.filterByCategory')}>
-        {(['all', ...HIGHLIGHT_CATEGORIES] as const).map((category) => {
-          const active = state.categoryFilter === category
-          return (
-            <button
-              key={category}
-              type="button"
-              aria-pressed={active}
-              onClick={() => state.setCategoryFilter(category)}
-              className={cn('gn-filter-pill', active && 'gn-filter-pill-active')}
-            >
-              <span>{category === 'all' ? t('common.all') : CATEGORY_LABELS[category]}</span>
-            </button>
-          )
-        })}
+      <TextField type="search" labelHidden label={t('watchlist.searchHighlightedExcerpts')}
+        placeholder={t('watchlist.searchExcerptsAnnotationsOrArticle')} value={state.searchQuery} onChange={state.setSearchQuery} />
+      <div className="flex flex-wrap items-center gap-1">
+        <div role="group" aria-label={t('watchlist.filterByHighlightColor')} className="contents">
+          {(['all', 'amber', 'pine', 'vermilion'] as const).map((color) => (
+            <FilterChip key={color} pressed={state.colorFilter === color} onClick={() => state.setColorFilter(color)}
+              icon={color !== 'all' && <span aria-hidden="true" className={cn('gn-hl-dot', `gn-hl-dot-${color}`)} />}>
+              {color === 'all' ? t('common.all') : COLOR_LABELS[color]}
+            </FilterChip>
+          ))}
+        </div>
+        <SelectField size="sm" labelHidden label={t('r23.highlight.filterByCategory')} value={state.categoryFilter} onChange={state.setCategoryFilter}
+          options={[{ value: 'all', label: t('r31.watchlist.allCategories') }, ...HIGHLIGHT_CATEGORIES.map((category) => ({ value: category, label: CATEGORY_LABELS[category] }))]} />
       </div>
 
       {state.loading && state.highlights.length === 0 ? (
-        <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.loadingHighlightedExcerpts')}</p>
+        <ListState kind="loading" title={t('watchlist.loadingHighlightedExcerpts')} />
+      ) : state.loadFailed && state.highlights.length === 0 ? null : state.highlights.length === 0 ? (
+        <ListState kind="empty" title={t('r31.watchlist.railEmpty')} />
       ) : state.filteredHighlights.length === 0 ? (
-        <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">
-          {state.highlights.length === 0
-            ? t('watchlist.thereAreNoHighlightedExcerpts')
-            : t('watchlist.thereAreCurrentlyNoMatching')}
-        </p>
+        <ListState kind="empty" title={t('watchlist.thereAreCurrentlyNoMatching')}
+          action={<EditorialButton onClick={state.clearFilters}>{t('pulse.clearFilters')}</EditorialButton>} />
       ) : (
         <div className="space-y-1.5">
           {state.filteredHighlights.map((item) => {
@@ -278,18 +236,15 @@ export function HighlightsRail({
                   state.setSelectedId(item.id)
                   state.setReadingHighlight(null)
                 }}
-                className={cn(
-                  'gn-feed-row gn-hl-rail-card text-left',
-                  `gn-hl-rail-card-${item.color}`,
-                )}
+                className="gn-feed-row"
               >
                 <p className="gn-caption line-clamp-2 text-[var(--ink)]">{item.quoteText}</p>
                 {item.note && (
                   <p className="gn-meta mt-1 line-clamp-1 text-[var(--ink-muted)]">{t('watchlist.annotation')}{item.note}
                   </p>
                 )}
-                <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
-                  {item.articleTitle} · {formatRelativeTimeZh(item.createdAt)}
+                <span className="gn-meta mt-1 block truncate text-[var(--ink-muted)]">
+                  <span className={cn('gn-hl-dot mr-1.5 inline-block', `gn-hl-dot-${item.color}`)} aria-hidden="true" />{item.articleTitle} · {formatRelativeTimeZh(item.createdAt)}
                 </span>
               </button>
             )
@@ -326,14 +281,8 @@ export function HighlightsMainPane({
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null)
   const active = state.activeHighlight
 
-  const [noteDraft, setNoteDraft] = useState<{ id: string; original: string; text: string } | null>(null)
-  if (noteDraft && (noteDraft.id !== active?.id || noteDraft.original !== active.note)) {
-    setNoteDraft(null)
-  }
-  const editingNote = noteDraft?.text ?? active?.note ?? ''
-  const setEditingNote = (text: string) => {
-    if (active) setNoteDraft({ id: active.id, original: active.note, text })
-  }
+  const noteDraft = useUnsavedDraft('highlight:' + (active?.id ?? ''), active?.note ?? '')
+  const editingNote = noteDraft.value
 
   if (state.readingHighlight) {
     const src = highlightToSourceItem(state.readingHighlight)
@@ -359,25 +308,44 @@ export function HighlightsMainPane({
   }
 
   if (!active) {
-    return (
-      <div className="flex h-full items-center justify-center p-8 text-center">
-        <div className="max-w-md space-y-3">
-          <div className="mx-auto flex size-10 items-center justify-center rounded-full border border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-subtle)]">
-            <Highlighter size={18} />
-          </div>
-          <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('watchlist.noHighlightedExcerptsYet')}</h1>
-          <p className="gn-body text-[var(--ink-muted)]">{t('watchlist.whenReadingAnyTextUse')}</p>
-          <div className="pt-2">
-            <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.goToRealTimeHot')}</EditorialButton>
-          </div>
-        </div>
-      </div>
-    )
+    if (state.loading) return <PaneState kind="loading" title={t('watchlist.loadingHighlightedExcerpts')} />
+    if (state.loadFailed) {
+      return <PaneState kind="error" title={t('watchlist.failedToReadCommentsPlease')}
+        action={<EditorialButton variant="primary" size="md" onClick={state.reload}>{t('common.retry')}</EditorialButton>}>
+        {t('r31.state.localReadHint')}
+      </PaneState>
+    }
+    if (state.highlights.length > 0) {
+      return <PaneState kind="empty" title={t('watchlist.thereAreCurrentlyNoMatching')}
+        action={<EditorialButton variant="primary" size="md" onClick={state.clearFilters}>{t('pulse.clearFilters')}</EditorialButton>} />
+    }
+    return <PaneState kind="empty" title={t('watchlist.noHighlightedExcerptsYet')}
+      action={<EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.goToRealTimeHot')}</EditorialButton>}>
+      {t('watchlist.whenReadingAnyTextUse')}
+    </PaneState>
   }
 
   const handleSaveNote = async () => {
-    await state.updateHighlightItem(active.id, { note: editingNote })
-    onToast?.(t('watchlist.excerptCommentsUpdated'), 'success')
+    try {
+      await state.updateHighlightItem(active.id, { note: editingNote })
+      noteDraft.settle(editingNote)
+      onToast?.(t('watchlist.excerptCommentsUpdated'), 'success')
+    } catch {
+      onToast?.(t('r31.watchlist.noteFailed'), 'error')
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!await requestConfirm({
+      title: t('r31.confirm.deleteHighlightTitle', { title: active.articleTitle || active.articleUrl }),
+      body: t('r31.confirm.deleteHighlightBody'), confirmLabel: t('settings.delete'), danger: true,
+    })) return
+    try {
+      await state.deleteHighlightItem(active.id)
+      onToast?.(t('watchlist.theHighlightedExcerptHasBeen'), 'success')
+    } catch {
+      onToast?.(t('watchlist.unableToDeleteHighlightedExcerpt'), 'error')
+    }
   }
 
   const handleCopyCitation = async () => {
@@ -462,7 +430,7 @@ export function HighlightsMainPane({
   }
 
   return (
-    renderHighlightsList({ scrollRef, active, t, extraActions, state, setPendingScrollId, handleCopyCitation, handleSaveAllDigest, handleExportJson, handleWriteAllToVault, onToast, editingNote, setEditingNote, handleSaveNote })
+    renderHighlightsList({ scrollRef, active, t, extraActions, state, setPendingScrollId, handleCopyCitation, handleSaveAllDigest, handleExportJson, handleWriteAllToVault, handleDelete, onToast, editingNote, setEditingNote: noteDraft.set, handleSaveNote })
   )
 }
 
@@ -477,6 +445,7 @@ function renderHighlightsList({
   handleSaveAllDigest,
   handleExportJson,
   handleWriteAllToVault,
+  handleDelete,
   onToast,
   editingNote,
   setEditingNote,
@@ -492,6 +461,7 @@ function renderHighlightsList({
   handleSaveAllDigest: () => Promise<void>
   handleExportJson: () => void
   handleWriteAllToVault: () => Promise<void>
+  handleDelete: () => Promise<void>
   onToast: ToastFn | undefined
   editingNote: string
   setEditingNote: (text: string) => void
@@ -504,7 +474,7 @@ function renderHighlightsList({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
           <div className="gn-caption flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
             <span className={cn('gn-hl-dot', `gn-hl-dot-${active.color}`)} aria-hidden="true" />
-            <span className="font-semibold text-[var(--ink)]">{COLOR_LABELS[active.color]}{t('modals.extract')}</span>
+            <span className="font-semibold text-[var(--ink)]">{t('r31.watchlist.colorHighlight', { color: COLOR_LABELS[active.color] })}</span>
             <span>·</span>
             <span>{formatRelativeTimeZh(active.createdAt)}</span>
             {active.sourceLabel && (
@@ -528,7 +498,7 @@ function renderHighlightsList({
             <EditorialButton
               variant="primary"
               size="sm"
-              icon={<BookOpen size={13} />}
+              icon={<BookOpen size={14} />}
               onClick={() => {
                 state.setReadingHighlight(active)
                 setPendingScrollId(active.id)
@@ -537,48 +507,18 @@ function renderHighlightsList({
             <EditorialButton
               variant="secondary"
               size="sm"
-              icon={<Copy size={13} />}
+              icon={<Copy size={14} />}
               onClick={() => void handleCopyCitation()}
             >{t('common.copyCitation')}</EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              icon={<Download size={13} />}
-              onClick={() => void handleSaveAllDigest()}
-            >{t('watchlist.exportSummaryMd')}</EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              icon={<FileJson size={13} />}
-              onClick={handleExportJson}
-            >{t('r23.highlight.exportJson')}</EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="sm"
-              icon={<FolderOutput size={13} />}
-              onClick={() => void handleWriteAllToVault()}
-            >{t('modals.writeToNoteLibrary')}</EditorialButton>
-            {/^https?:\/\//i.test(active.articleUrl) && (
-              <EditorialButton
-                variant="ghost"
-                size="sm"
-                icon={<ExternalLink size={13} />}
-                onClick={() => void openExternalUrl(active.articleUrl)}
-              >{t('watchlist.originalWebPage')}</EditorialButton>
-            )}
-            <EditorialButton
-              variant="ghost"
-              size="sm"
-              icon={<Trash2 size={13} />}
-              onClick={async () => {
-                try {
-                  await state.deleteHighlightItem(active.id)
-                  onToast?.(t('watchlist.theHighlightedExcerptHasBeen'), 'success')
-                } catch {
-                  onToast?.(t('watchlist.unableToDeleteHighlightedExcerpt'), 'error')
-                }
-              }}
-            >{t('settings.delete')}</EditorialButton>
+            <MoreActions label={t('common.moreActions')}>
+              <button type="button" onClick={() => void handleSaveAllDigest()}>{t('watchlist.exportSummaryMd')}</button>
+              <button type="button" onClick={handleExportJson}>{t('r23.highlight.exportJson')}</button>
+              <button type="button" onClick={() => void handleWriteAllToVault()}>{t('modals.writeToNoteLibrary')}</button>
+              {/^https?:\/\//i.test(active.articleUrl) && (
+                <button type="button" onClick={() => void openExternalUrl(active.articleUrl)}>{t('watchlist.originalWebPage')}</button>
+              )}
+              <button type="button" onClick={() => void handleDelete()}>{t('settings.delete')}</button>
+            </MoreActions>
           </div>
         </div>
 
@@ -598,10 +538,10 @@ function renderHighlightsList({
             <span className="gn-caption font-semibold text-[var(--ink)]">{t('watchlist.highlightColor')}</span>
             <div className="flex items-center gap-1.5" role="group" aria-label={t('watchlist.switchHighlightColor')}>
               {(['amber', 'pine', 'vermilion'] as const).map((color) => (
-                <button
+                <FilterChip
                   key={color}
-                  type="button"
-                  aria-pressed={active.color === color}
+                  pressed={active.color === color}
+                  icon={<span className={cn('gn-hl-dot', `gn-hl-dot-${color}`)} aria-hidden="true" />}
                   onClick={async () => {
                     try {
                       await state.updateHighlightItem(active.id, { color })
@@ -610,14 +550,7 @@ function renderHighlightsList({
                       onToast?.(t('watchlist.unableToChangeHighlightColor'), 'error')
                     }
                   }}
-                  className={cn(
-                    'gn-filter-pill',
-                    active.color === color && 'gn-filter-pill-active',
-                  )}
-                >
-                  <span className={cn('gn-hl-dot', `gn-hl-dot-${color}`)} aria-hidden="true" />
-                  <span>{COLOR_LABELS[color]}</span>
-                </button>
+                >{COLOR_LABELS[color]}</FilterChip>
               ))}
             </div>
           </div>
@@ -628,10 +561,9 @@ function renderHighlightsList({
               {HIGHLIGHT_CATEGORIES.map((category) => {
                 const activeCategory = normalizeHighlightCategory(active.category)
                 return (
-                  <button
+                  <FilterChip
                     key={category}
-                    type="button"
-                    aria-pressed={activeCategory === category}
+                    pressed={activeCategory === category}
                     onClick={async () => {
                       try {
                         await state.updateHighlightItem(active.id, { category })
@@ -640,10 +572,7 @@ function renderHighlightsList({
                         onToast?.(t('r23.export.cleanFailed'), 'error')
                       }
                     }}
-                    className={cn('gn-filter-pill', activeCategory === category && 'gn-filter-pill-active')}
-                  >
-                    <span>{CATEGORY_LABELS[category]}</span>
-                  </button>
+                  >{CATEGORY_LABELS[category]}</FilterChip>
                 )
               })}
             </div>

@@ -84,7 +84,7 @@ export function DossierCardsPanel({ packet, paperTheme, onToast, onMaterials }: 
                 <span>{card.index}/{card.total}</span>
                 <EditorialButton size="sm" variant="ghost" disabled={save.busy || rendering} onClick={() => handleDownloadSingle(card)}
                   title={t('dossier.downloadSingleCard')} aria-label={t('dossier.downloadSingleCard') + ' ' + card.filename}
-                  icon={<Download className="h-3 w-3" />}>{t('dossier.downloadSingleCard')}</EditorialButton>
+                  icon={<Download className="h-3.5 w-3.5" />}>{t('dossier.downloadSingleCard')}</EditorialButton>
               </div>
             </div>
           </div>

@@ -1,6 +1,9 @@
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
-import { BarChart3 } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
+import { cn } from '@/lib/utils'
 import type { ReadingStats } from '@/contracts/r21'
 import { getR21Bridge } from '@/platform/r21-bridge'
 import { useSettings, updateSettings } from '@/settings/store'
@@ -9,13 +12,15 @@ import { useI18n } from '@/i18n/useI18n'
 const CHART_WIDTH = 280
 const CHART_HEIGHT = 64
 
-/** R21：本地阅读统计卡片（纯 SVG 柱状图 + 零点击高噪源一键降权，零玻璃宿主）。 */
+/** R21：本地阅读统计。平时只占一行，展开后才有柱状图、分布与高噪源降权。 */
 export function ReadingStatsCard() {
   const { t } = useI18n()
   const { settings } = useSettings()
   const [days, setDays] = useState<7 | 30>(7)
   const [stats, setStats] = useState<ReadingStats | null>(null)
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState('')
 
   const requests = useRequestScope(days)
@@ -31,8 +36,9 @@ export function ReadingStatsCard() {
       const result = await bridge.stats.getReadingStats(windowDays)
       if (!current()) return
       setStats(result)
+      setFailed(false)
     } catch {
-      if (current()) setStats(null)
+      if (current()) setFailed(true)
     } finally {
       requests.finish(setLoading, current)
     }
@@ -56,132 +62,85 @@ export function ReadingStatsCard() {
 
   const maxDaily = stats ? Math.max(1, ...stats.daily.map((d) => d.count)) : 1
   const downweighted = new Set(settings.sources.downweightedSources ?? [])
+  const hasRead = Boolean(stats && stats.totalRead > 0)
+
+  const renderSummary = () => {
+    if (loading && !stats) return <span className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.loading')}</span>
+    if (failed) {
+      return <>
+        <span role="alert" className="gn-meta min-w-0 text-[var(--ink-muted)]">{t('r31.watchlist.statsFailed')}</span>
+        <EditorialButton className="ml-auto" onClick={() => void load(days)}>{t('common.retry')}</EditorialButton>
+      </>
+    }
+    if (!stats || !hasRead) return <span className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.empty')}</span>
+    return (
+      <button type="button" aria-expanded={open} aria-label={t('r21.stats.title')} onClick={() => setOpen((value) => !value)}
+        className="gn-stats-line gn-meta">
+        <span className="gn-stats-figures">
+          <span>{t('r21.stats.totalRead')} <b>{stats.totalRead}</b></span>
+          <span>{t('r21.stats.read7d')} <b>{stats.readLast7d}</b></span>
+          <span>{t('r21.stats.streak')} <b>{stats.streakDays}</b></span>
+        </span>
+        <ChevronDown size={14} aria-hidden className={cn('ml-auto shrink-0', open && 'rotate-180')} />
+      </button>
+    )
+  }
+
+  const renderDetails = (shown: ReadingStats) => (
+    <div className="space-y-3 border-t border-[var(--rule)] py-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.dailyChart')}</span>
+        <SegmentedControl compact ariaLabel={t('r21.stats.dailyChart')} value={days} onChange={setDays}
+          options={[{ value: 7, label: t('r21.stats.days7') }, { value: 30, label: t('r21.stats.days30') }]} />
+      </div>
+      <svg role="img" aria-label={t('r21.stats.dailyChart')} viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`} className="h-16 w-full">
+        {shown.daily.map((day, index) => {
+          const barWidth = CHART_WIDTH / Math.max(1, shown.daily.length)
+          const height = (day.count / maxDaily) * (CHART_HEIGHT - 8)
+          return (
+            <rect key={day.date} x={index * barWidth + 1} y={CHART_HEIGHT - height} width={Math.max(1, barWidth - 2)}
+              height={Math.max(day.count > 0 ? 2 : 0, height)} rx={1} fill="var(--ink-muted)" opacity={day.count > 0 ? 0.85 : 0.2} />
+          )
+        })}
+      </svg>
+      <p className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.read30d')} {shown.readLast30d} · {t('r21.stats.streak')} {shown.streakDays}</p>
+      <StatsBreakdown title={t('r21.stats.byCategory')} rows={shown.byCategory.map(({ category, count }) => [category, count])} />
+      <StatsBreakdown title={t('r21.stats.byDomain')} rows={shown.byDomain.map(({ domain, count }) => [domain, count])} />
+      <div>
+        <div className="gn-meta mb-1 font-semibold text-[var(--ink-muted)]">{t('r21.stats.noisySources')}</div>
+        {shown.noisySources.length === 0 ? (
+          <p className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.noisyEmpty')}</p>
+        ) : (
+          <ul className="divide-y divide-[var(--rule)]">
+            {shown.noisySources.map((source) => (
+              <li key={source.sourceLabel} className="flex items-center justify-between gap-2 py-1">
+                <span className="gn-meta min-w-0 truncate text-[var(--ink)]" title={source.sourceLabel}>{source.sourceLabel} · {source.total}</span>
+                <EditorialButton className="shrink-0" disabled={downweighted.has(source.sourceLabel)}
+                  onClick={() => downweight(source.sourceLabel)}>{t('r21.stats.downweight')}</EditorialButton>
+              </li>
+            ))}
+          </ul>
+        )}
+        {notice && <p className="gn-meta mt-1 text-[var(--ink-muted)]" role="status">{notice}</p>}
+      </div>
+    </div>
+  )
 
   return (
-    <section
-      aria-label={t('r21.stats.title')}
-      data-reading-stats-card=""
-      className="space-y-3 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <BarChart3 size={14} className="text-[var(--accent)]" aria-hidden />
-          <div>
-            <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('r21.stats.title')}</h3>
-            <p className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.subtitle')}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-pressed={days === 7}
-            className={`gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-0.5 ${days === 7 ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--rule)] text-[var(--ink-muted)]'}`}
-            onClick={() => setDays(7)}
-          >{t('r21.stats.days7')}</button>
-          <button
-            type="button"
-            aria-pressed={days === 30}
-            className={`gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-0.5 ${days === 30 ? 'border-[var(--accent)] text-[var(--accent)]' : 'border-[var(--rule)] text-[var(--ink-muted)]'}`}
-            onClick={() => setDays(30)}
-          >{t('r21.stats.days30')}</button>
-        </div>
-      </div>
-
-      {loading ? (
-        <p className="gn-caption text-[var(--ink-subtle)]">{t('r21.stats.loading')}</p>
-      ) : !stats || stats.totalRead === 0 ? (
-        <p className="gn-caption text-[var(--ink-subtle)]">{t('r21.stats.empty')}</p>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1.5">
-              <div className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.totalRead')}</div>
-              <div className="gn-caption font-semibold text-[var(--ink)]">{stats.totalRead}</div>
-            </div>
-            <div className="rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1.5">
-              <div className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.read7d')}</div>
-              <div className="gn-caption font-semibold text-[var(--ink)]">{stats.readLast7d}</div>
-            </div>
-            <div className="rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1.5">
-              <div className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.read30d')}</div>
-              <div className="gn-caption font-semibold text-[var(--ink)]">{stats.readLast30d}</div>
-            </div>
-            <div className="rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1.5">
-              <div className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.streak')}</div>
-              <div className="gn-caption font-semibold text-[var(--ink)]">{stats.streakDays}</div>
-            </div>
-          </div>
-
-          <svg
-            role="img"
-            aria-label={t('r21.stats.dailyChart')}
-            viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-            className="h-16 w-full"
-          >
-            {stats.daily.map((day, index) => {
-              const barWidth = CHART_WIDTH / Math.max(1, stats.daily.length)
-              const height = (day.count / maxDaily) * (CHART_HEIGHT - 8)
-              return (
-                <rect
-                  key={day.date}
-                  x={index * barWidth + 1}
-                  y={CHART_HEIGHT - height}
-                  width={Math.max(1, barWidth - 2)}
-                  height={Math.max(day.count > 0 ? 2 : 0, height)}
-                  rx={1}
-                  fill="var(--accent)"
-                  opacity={day.count > 0 ? 0.85 : 0.2}
-                />
-              )
-            })}
-          </svg>
-
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div>
-              <div className="gn-meta mb-1 font-semibold text-[var(--ink-muted)]">{t('r21.stats.byCategory')}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {stats.byCategory.map((row) => (
-                  <span key={row.category} className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)]">
-                    {row.category} · {row.count}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="gn-meta mb-1 font-semibold text-[var(--ink-muted)]">{t('r21.stats.byDomain')}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {stats.byDomain.map((row) => (
-                  <span key={row.domain} className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)]">
-                    {row.domain} · {row.count}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div className="gn-meta mb-1 font-semibold text-[var(--ink-muted)]">{t('r21.stats.noisySources')}</div>
-            {stats.noisySources.length === 0 ? (
-              <p className="gn-meta text-[var(--ink-subtle)]">{t('r21.stats.noisyEmpty')}</p>
-            ) : (
-              <ul className="space-y-1">
-                {stats.noisySources.map((source) => (
-                  <li key={source.sourceLabel} className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] px-2 py-1">
-                    <span className="gn-meta min-w-0 truncate text-[var(--ink)]">{source.sourceLabel} · {source.total}</span>
-                    <button
-                      type="button"
-                      className="gn-meta shrink-0 cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--accent)]"
-                      disabled={downweighted.has(source.sourceLabel)}
-                      onClick={() => downweight(source.sourceLabel)}
-                    >{t('r21.stats.downweight')}</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {notice && <p className="gn-meta mt-1 text-[var(--ink-muted)]" role="status">{notice}</p>}
-          </div>
-        </>
-      )}
+    <section aria-label={t('r21.stats.title')} data-reading-stats-card=""
+      className="border-b border-[var(--rule)]">
+      <div className="flex min-h-8 flex-wrap items-center gap-2 py-1">{renderSummary()}</div>
+      {open && stats && hasRead && !failed && renderDetails(stats)}
     </section>
+  )
+}
+
+function StatsBreakdown({ title, rows }: { title: string; rows: Array<[string, number]> }) {
+  if (!rows.length) return null
+  return (
+    <div>
+      <div className="gn-meta mb-1 font-semibold text-[var(--ink-muted)]">{title}</div>
+      <p className="gn-meta text-[var(--ink-muted)] [overflow-wrap:anywhere]">{rows.map(([name, count]) => `${name} ${count}`).join(' · ')}</p>
+    </div>
   )
 }

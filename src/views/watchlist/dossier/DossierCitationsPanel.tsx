@@ -5,7 +5,7 @@ import type { CitationFormat, DossierEvidencePacket } from '@/contracts/dossier'
 import { buildCitationExport } from '@/lib/citation-export'
 import { useI18n } from '@/i18n/useI18n'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { cn } from '@/lib/utils'
+import { FilterChip } from '@/components/common/FilterChip'
 import { DossierEmpty, DossierFailureNotice, DossierProgress } from './DossierFeedback'
 import { copyDossierText, expectDossierOk, requireDossierBridge, useDossierAction } from './use-dossier-action'
 
@@ -52,14 +52,7 @@ export function DossierCitationsPanel({ packet, onToast, onMaterials }: DossierC
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {FORMATS.map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={id === format} disabled={actions.busy} onClick={() => setFormat(id)}
-              className={cn(
-                'max-w-full rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs transition-colors',
-                format === id ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--surface)]'
-                  : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-              )}>
-              {label}
-            </button>
+            <FilterChip key={id} pressed={id === format} disabled={actions.busy} onClick={() => setFormat(id)}>{label}</FilterChip>
           ))}
         </div>
         {exported && <div className="flex min-w-0 flex-wrap items-center gap-1.5">

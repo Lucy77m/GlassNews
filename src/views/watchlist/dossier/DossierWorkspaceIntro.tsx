@@ -33,9 +33,9 @@ export function DossierCollapsedRailIntro({ form, failure, ...trigger }: NewButt
 export function DossierNoSelection({ collapsed, ...trigger }: NewButtonProps & { collapsed: boolean }) {
   const { t } = useI18n()
   return (
-    <div className="flex min-h-[16rem] min-w-0 items-center justify-center text-center">
-      <div className="w-full max-w-sm space-y-3">
-        <p className="text-sm text-[var(--ink-muted)]">{t('dossier.selectPrompt')}</p>
+    <div className="flex min-h-[16rem] min-w-0 items-center justify-center">
+      <div className="w-full max-w-sm space-y-4">
+        <p className="gn-lead text-[var(--ink-muted)]">{t('dossier.selectPrompt')}</p>
         {!collapsed && <DossierNewButton {...trigger} />}
       </div>
     </div>

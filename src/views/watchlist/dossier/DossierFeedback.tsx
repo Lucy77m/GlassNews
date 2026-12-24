@@ -23,7 +23,7 @@ export function DossierProgress({ children }: { children: ReactNode }) {
 
 export function DossierEmpty({ testId, children, action }: { testId: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <div data-testid={testId} className="min-w-0 space-y-2 rounded-[var(--radius-md)] border border-dashed border-[var(--rule)] p-4 text-sm leading-relaxed text-[var(--ink-muted)]">
+    <div data-testid={testId} className="gn-ui min-w-0 space-y-3 py-4 text-[var(--ink-muted)]">
       <p className="[overflow-wrap:anywhere]">{children}</p>
       {action}
     </div>

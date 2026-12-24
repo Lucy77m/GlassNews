@@ -55,7 +55,7 @@ export function TrackedTopicDetail({
                 <div className="mx-auto max-w-[760px] space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
                     <div className="gn-caption flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-                      <span className="font-semibold text-[var(--accent)]">
+                      <span className="font-semibold text-[var(--ink-muted)]">
                         {getClusterCategoryTheme(activeTopic).label}
                       </span>
                       <span>·</span>
@@ -69,7 +69,7 @@ export function TrackedTopicDetail({
                       <EditorialButton
                         variant="ghost"
                         size="sm"
-                        icon={<Eye size={13} />}
+                        icon={<Eye size={14} />}
                         aria-pressed={trackings[activeTopic.id]?.status === 'watching'}
                         onClick={() =>
                           onSetTrackingStatus(
@@ -108,7 +108,7 @@ export function TrackedTopicDetail({
                       <EditorialButton
                         variant="secondary"
                         size="sm"
-                        icon={<Scale size={13} />}
+                        icon={<Scale size={14} />}
                         onClick={() => onOpenDebate(activeTopic.id)}
                       >{t('watchlist.aiResearchAndJudgment')}</EditorialButton>
                     </div>
@@ -147,22 +147,22 @@ export function TrackedTopicDetail({
 
                   <section aria-label={t('watchlist.trackChanges')} className="space-y-3">
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
-                      <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('watchlist.snapshotChangeTimeline')}{activeTopicChanges.length})
+                      <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('watchlist.snapshotChangeTimeline')}{activeTopicChanges.length})
                       </h2>
                       {(unreadCountByTopic[activeTopic.id] ?? 0) > 0 && (
                         <EditorialButton
                           variant="ghost"
                           size="sm"
-                          icon={<CheckCheck size={13} />}
+                          icon={<CheckCheck size={14} />}
                           onClick={() => onMarkAllTopicChangesRead(activeTopic.id)}
                         >{t('modals.markAllAsRead')}</EditorialButton>
                       )}
                     </div>
 
                     {activeTopicChanges.length === 0 ? (
-                      <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3 text-[var(--ink-subtle)]">{t('watchlist.thereIsNoSnapshotChange')}</p>
+                      <p className="gn-ui py-1 text-[var(--ink-muted)]">{t('watchlist.thereIsNoSnapshotChange')}</p>
                     ) : (
-                      <div className="divide-y divide-[var(--rule)] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] px-4">
+                      <div className="divide-y divide-[var(--rule)]">
                         {activeTopicChanges.map((ch) => (
                           <div
                             key={ch.id}
@@ -172,7 +172,7 @@ export function TrackedTopicDetail({
                               <div className="gn-meta flex items-center gap-2 text-[var(--ink-subtle)] tabular-nums">
                                 <span>{formatRelativeTimeZh(ch.createdAt)}</span>
                                 {!ch.readAt && (
-                                  <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-semibold text-[var(--accent)]">{t('watchlist.unread')}</span>
+                                  <span className="font-semibold text-[var(--ink)]">{t('watchlist.unread')}</span>
                                 )}
                               </div>
                               <p className="gn-caption text-[var(--ink)]">{ch.summary}</p>
@@ -192,12 +192,12 @@ export function TrackedTopicDetail({
 
                   <section aria-label={t('watchlist.listOfAssociatedSources')} className="space-y-2.5">
                     <div className="flex items-center justify-between border-b border-[var(--rule)] pb-2">
-                      <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('watchlist.associatedSources')}{activeTopic.sources.length})
+                      <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('watchlist.associatedSources')}{activeTopic.sources.length})
                       </h2>
                       <button
                         type="button"
                         onClick={() => onSelectClusterInRealtime(activeTopic.id)}
-                        className="gn-meta cursor-pointer font-medium text-[var(--accent)] hover:underline"
+                        className="gn-meta min-h-6 cursor-pointer font-medium text-[var(--accent)] hover:underline"
                       >{t('watchlist.viewInLiveHotspot')}</button>
                     </div>
                     <div className="divide-y divide-[var(--rule)]">
@@ -221,7 +221,7 @@ export function TrackedTopicDetail({
                             <EditorialButton
                               variant="secondary"
                               size="sm"
-                              icon={<BookOpen size={12} />}
+                              icon={<BookOpen size={14} />}
                               onClick={() => onReadSource(src)}
                             >{t('watchlist.read')}</EditorialButton>
                             {/^https?:\/\//i.test(src.url) && (
@@ -231,7 +231,7 @@ export function TrackedTopicDetail({
                                 onClick={() => void openExternalUrl(src.url)}
                                 className="gn-icon-btn size-7"
                               >
-                                <ExternalLink size={13} />
+                                <ExternalLink size={14} />
                               </button>
                             )}
                           </div>

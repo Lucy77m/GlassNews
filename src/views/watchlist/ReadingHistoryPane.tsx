@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Pause,
   Play,
-  Search,
   Trash2,
-  X,
 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { TextField } from '@/components/common/Field'
+import { requestConfirm } from '@/lib/confirm-store'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
@@ -67,7 +67,6 @@ export function ReadingHistoryPane({
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
   const [readingEntry, setReadingEntry] = useState<ReadingHistoryEntry | null>(null)
-  const [confirmClear, setConfirmClear] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
 
   const paused = settings?.reading.recordHistory === false
@@ -143,14 +142,13 @@ export function ReadingHistoryPane({
   }
 
   const handleClear = async () => {
-    if (!confirmClear) {
-      setConfirmClear(true)
-      return
-    }
     if (!bridge?.readingHistory?.clear) return
+    if (!await requestConfirm({
+      title: t('r31.confirm.clearHistoryTitle', { count: total }), body: t('r31.confirm.clearHistoryBody'),
+      confirmLabel: t('r23.history.confirmClear'), danger: true,
+    })) return
     try {
       await bridge.readingHistory.clear()
-      setConfirmClear(false)
       setItems([])
       setTotal(0)
       onToast?.(t('r23.history.clearDone'), 'success')
@@ -190,40 +188,22 @@ export function ReadingHistoryPane({
             {t('r23.history.title')}
           </h1>
           <p className="gn-meta text-[var(--ink-muted)]">
-            {t('r23.history.countLabel', { count: total })} · {t('r23.history.emptyDesc')}
+            {t('r23.history.countLabel', { count: total })}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={paused ? <Play size={13} /> : <Pause size={13} />}
+            icon={paused ? <Play size={14} /> : <Pause size={14} />}
             aria-pressed={paused}
             onClick={toggleRecording}
           >
             {paused ? t('r23.history.resumeRecording') : t('r23.history.pauseRecording')}
           </EditorialButton>
-          <EditorialButton
-            variant={confirmClear ? 'danger' : 'ghost'}
-            size="sm"
-            icon={<Trash2 size={13} />}
-            disabled={items.length === 0 && !confirmClear}
-            onClick={() => void handleClear()}
-          >
-            {confirmClear ? t('r23.history.confirmClear') : t('r23.history.clearAll')}
+          <EditorialButton variant="ghost" icon={<Trash2 size={14} />} disabled={total === 0} onClick={() => void handleClear()}>
+            {t('r23.history.clearAll')}
           </EditorialButton>
-          {confirmClear && (
-            <EditorialButton
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setConfirmClear(false)
-                onToast?.(t('r23.history.cancelledClear'), 'info')
-              }}
-            >
-              {t('common.cancel')}
-            </EditorialButton>
-          )}
         </div>
       </div>
       {paused && (
@@ -234,27 +214,8 @@ export function ReadingHistoryPane({
           {t('r23.history.pausedNotice')}
         </p>
       )}
-      <div className="gn-watchlist-search">
-        <Search size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={t('r23.history.searchPlaceholder')}
-          aria-label={t('r23.history.searchAria')}
-          className="gn-watchlist-search-input"
-        />
-        {query && (
-          <button
-            type="button"
-            aria-label={t('watchlist.clearSearch')}
-            onClick={() => setQuery('')}
-            className="gn-icon-btn size-5"
-          >
-            <X size={12} aria-hidden />
-          </button>
-        )}
-      </div>
+      <TextField type="search" labelHidden label={t('r23.history.searchAria')} placeholder={t('r23.history.searchPlaceholder')}
+        value={query} onChange={setQuery} />
     </header>
   )
 
@@ -265,7 +226,7 @@ export function ReadingHistoryPane({
           {renderHistoryControls()}
 
           <ReadingHistoryEntries items={items} loading={loading} unavailable={unavailable} loadError={loadError}
-            onRetry={() => setReloadToken((value) => value + 1)} onOpen={setReadingEntry} onRemove={handleRemove} />
+            filtered={Boolean(debouncedQuery.trim())} onClearFilter={() => setQuery('')} onRetry={() => setReloadToken((value) => value + 1)} onOpen={setReadingEntry} onRemove={handleRemove} />
         </div>
       </div>
       <ScrollToTopButton scrollRef={scrollRef} resetKey={`${debouncedQuery}:${items.length}`} />

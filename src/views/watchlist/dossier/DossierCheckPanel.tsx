@@ -6,6 +6,7 @@ import { buildCreatorBrief } from '@/lib/creator-briefs'
 import { runDossierSelfCheck } from '@/lib/dossier-self-check'
 import { useI18n } from '@/i18n/useI18n'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { useUnsavedDraft } from '@/lib/unsaved-drafts'
 import { DossierAiReview } from './DossierAiReview'
 import { DossierEmpty, DossierFailureNotice, DossierProgress, type DossierFailure } from './DossierFeedback'
 import { expectDossierValue, requireDossierBridge, useDossierAction } from './use-dossier-action'
@@ -43,7 +44,7 @@ function DraftEditor({
     <div className="min-w-0 space-y-2" aria-busy={saving}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <label htmlFor={id} className="min-w-0 text-xs font-medium text-[var(--ink-muted)] [overflow-wrap:anywhere]">
-          {t('dossier.draftEditorLabel')}
+          {t('dossier.draftEditorLabel')}{canSave && ' · ' + t('r31.watchlist.unsaved')}
         </label>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <EditorialButton icon={<FileText className="h-3.5 w-3.5" />} disabled={!hasMaterial || saving || readOnly}
@@ -58,7 +59,7 @@ function DraftEditor({
         id={id} value={draft} readOnly={readOnly} maxLength={100000}
         onChange={(event) => onRevise(event.target.value)} rows={10}
         placeholder={t('dossier.draftPlaceholder')}
-        className="w-full min-w-0 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3 font-mono text-xs leading-relaxed text-[var(--ink)]"
+        className="gn-field-control gn-field-area"
       />
       {saving && <DossierProgress>{t('common.loading')}</DossierProgress>}
       {failure && <DossierFailureNotice failure={failure} />}
@@ -94,10 +95,11 @@ function CheckReport({ report }: { report: SelfCheckReport }) {
 
 export function DossierCheckPanel({ packet, platform, onSavedDraft, onToast, onMaterials }: DossierCheckPanelProps) {
   const { t } = useI18n()
-  const [edited, setEdited] = useState<string | null>(null)
   const [check, setCheck] = useState<{ draft: string; packet: DossierEvidencePacket; report: SelfCheckReport } | null>(null)
   const { id, draftMarkdown } = packet.dossier
-  const draft = edited ?? draftMarkdown
+  // Switching tab or dossier unmounts this editor; the text waits for the reader to come back.
+  const unsaved = useUnsavedDraft('dossier:' + id, draftMarkdown)
+  const draft = unsaved.value
   const report = check?.draft === draft && check.packet === packet ? check.report : null
   const canCheck = Boolean(draft.trim())
   const hasMaterial = packet.items.length > 0
@@ -105,13 +107,13 @@ export function DossierCheckPanel({ packet, platform, onSavedDraft, onToast, onM
   const review = useDossierReviewAi(id, platform, draft, hasMaterial)
 
   function revise(text: string) {
-    setEdited(text)
+    unsaved.set(text)
     save.clear()
     review.clear()
   }
   function handleSaveDraft() {
     void save.run(async () => expectDossierValue(await requireDossierBridge().update(id, { draftMarkdown: draft })), () => {
-      setEdited((previous) => previous === draft ? null : previous)
+      unsaved.settle(draft)
       onToast?.(t('dossier.savedSuccess'), 'success')
     }, onSavedDraft)
   }

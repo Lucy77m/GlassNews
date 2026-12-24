@@ -1,49 +1,19 @@
 import type { ToastFn } from '@/lib/toast-store'
-import { EmptyHotspotState } from '@/components/common/EmptyHotspotState'
 import { getProgressBridge } from '@/platform/progress-bridge'
 import { WatchlistRail } from './WatchlistRail'
 import { TrackedTopicDetail } from './TrackedTopicDetail'
 import { SavedArticlePane } from './SavedArticlePane'
-import { savedToSourceItem } from './watchlist-rows-model'
 import { PersonalTracks } from './PersonalTracks'
-import {SavedArticleMetaBar} from './SavedArticleMetaBar'
-import { GlassTabs } from '@/components/liquid-glass'
-import { VirtualList } from '@/components/common/VirtualList'
-import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
-import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
-import { BilingualText, ListTitleText } from '@/components/common/BilingualText'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import {
-  BookOpen,
-  CheckCheck,
-  ExternalLink,
-  Eye,
-  Flame,
-  Radio,
-  Scale,
-  Search,
-  Tag,
-  Trash2,
-  X,
-} from 'lucide-react'
-import { MoreActions } from '@/components/common/MoreActions'
-import { resolveDistinctSummary } from '@/lib/editorial-display'
+import { useEffect, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { PlatformBadge } from '@/components/common/PlatformBadge'
-import { RailColumn } from '@/components/common/RailColumn'
+import { PaneState } from '@/components/common/PaneState'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem, TopicChange, TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
-import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
-import { displaySourceName, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
-import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
 import type { ReadStateController } from '@/lib/use-read-state'
-import { cn } from '@/lib/utils'
 import {
   HighlightsMainPane,
-  HighlightsRail,
-  useHighlightsWallState,
 } from './HighlightsTab'
 import { ReadingHistoryPane } from './ReadingHistoryPane'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
@@ -53,15 +23,7 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
 import { useWatchlistController } from './useWatchlistController'
 
-const getTopicTitle = (item: TopicCluster) => item.headline
-const getSavedTitle = (item: SavedArticleItem) => item.title
-const getTopicKey = (item: TopicCluster) => item.id
-const getSavedKey = (item: SavedArticleItem) => item.id
-
 export type WatchTab = 'topics' | 'saved' | 'highlights' | 'dossiers'
-type TopicFilter = 'all' | 'pinned' | 'unread' | 'archived'
-type SavedFilter = 'all' | 'unread' | 'read'
-
 type WatchlistViewProps = {
   initialTarget?:{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}
   tab: WatchTab
@@ -153,7 +115,7 @@ export function WatchlistView({
   if (showTracks && settings) {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-[var(--rule)] px-4 py-1">
-        <EditorialButton size="sm" aria-pressed onClick={() => setShowTracks(false)}>{t('pulse.r16.tracks')}</EditorialButton>
+        <EditorialButton aria-pressed onClick={() => setShowTracks(false)}>{t('pulse.r16.tracks')}</EditorialButton>
       </div>
       <PersonalTracks settings={settings} revision={revision} savedUrls={savedUrlSet}
         onSave={onToggleSaveArticle} webViewSuppressed={webViewSuppressed} />
@@ -187,35 +149,17 @@ export function WatchlistView({
     />
   )
 
-  const renderSavedArticles = () => (
-    <div className="flex h-full items-center justify-center p-8 text-center">
-      <div className="max-w-md space-y-3">
-        <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">
-          {savedArticles.length === 0 ? t('watchlist.thereAreNoArticlesIn') : t('watchlist.thereAreCurrentlyNoFavorite')}
-        </h1>
-        <p className="gn-body text-[var(--ink-muted)]">
-          {savedArticles.length === 0
-            ? t('watchlist.clickCollectWhenReadingThe')
-            : t('watchlist.tryClearingTheSearchKeywords')}
-        </p>
-        {savedArticles.length === 0 && (
-          <div className="flex items-center justify-center gap-2.5 pt-2">
-            <EditorialButton
-              variant="primary"
-              size="md"
-              icon={<Flame size={14} />}
-              onClick={onGoRealtime}
-            >{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
-            <EditorialButton
-              variant="secondary"
-              size="md"
-              icon={<Radio size={14} />}
-              onClick={onGoChannels}
-            >{t('watchlist.browsePlatformsAndChannels')}</EditorialButton>
-          </div>
-        )}
-      </div>
-    </div>
+  const renderSavedArticles = () => savedArticles.length === 0 ? (
+    <PaneState kind="empty" title={t('watchlist.thereAreNoArticlesIn')} action={<>
+      <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
+      <EditorialButton size="md" onClick={onGoChannels}>{t('watchlist.browsePlatformsAndChannels')}</EditorialButton>
+    </>}>{t('watchlist.clickCollectWhenReadingThe')}</PaneState>
+  ) : (
+    <PaneState kind="empty" title={t('watchlist.thereAreCurrentlyNoFavorite')} action={
+      <EditorialButton variant="primary" size="md" onClick={() => { setSavedSearch(''); setSavedFilter('all'); setSelectedTag('all') }}>
+        {t('pulse.clearFilters')}
+      </EditorialButton>
+    }>{t('watchlist.tryClearingTheSearchKeywords')}</PaneState>
   )
 
   const renderSavedContent = () => (
@@ -223,11 +167,6 @@ export function WatchlistView({
       aria-label={t('watchlist.followAndCollectContentArea')}
       className="gn-sheet flex h-full flex-col overflow-hidden"
     >
-      {getProgressBridge() && (
-        <div className="shrink-0 border-b border-[var(--rule)] px-4 py-1">
-          <EditorialButton size="sm" aria-pressed={showTracks} onClick={() => setShowTracks((value) => !value)}>{t('pulse.r16.tracks')}</EditorialButton>
-        </div>
-      )}
       {tab === 'highlights' ? (
         <HighlightsMainPane
           state={highlightsState}
@@ -257,11 +196,9 @@ export function WatchlistView({
         ) : activeTopic ? (
           renderActiveTopic()
         ) : (
-          <EmptyHotspotState
-            title={t('watchlist.notFollowingAnyHotTopics')}
-            description={t('watchlist.clickFollowOrSetAs')}
-            onGoRealtime={onGoRealtime}
-          />
+          <PaneState kind="empty" title={t('watchlist.notFollowingAnyHotTopics')} action={
+            <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
+          }>{t('watchlist.clickFollowOrSetAs')}</PaneState>
         )
       ) : tab === 'saved' && savedSubView === 'history' ? (
         <ReadingHistoryPane
@@ -325,6 +262,7 @@ export function WatchlistView({
           setSavedFilter={setSavedFilter}
           savedSubView={savedSubView}
           setSavedSubView={setSavedSubView}
+          onOpenTracks={getProgressBridge() ? () => setShowTracks(true) : undefined}
           allSavedTags={allSavedTags}
           selectedTag={selectedTag}
           setSelectedTag={setSelectedTag}

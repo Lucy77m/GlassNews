@@ -1,5 +1,8 @@
-import { Search, X } from 'lucide-react'
-import { GlassTabs } from '@/components/liquid-glass'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
+import { FilterChip } from '@/components/common/FilterChip'
+import { ListState } from '@/components/common/PaneState'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { RailColumn } from '@/components/common/RailColumn'
 import { VirtualList } from '@/components/common/VirtualList'
 import { RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
@@ -10,7 +13,6 @@ import { replaceReaderTabInDeck } from '@/lib/reader-tabs'
 import { savedToSourceItem } from './watchlist-rows-model'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
-import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
 import { HighlightsRail } from './HighlightsTab'
 import { TrackedRow, SavedRow } from './WatchlistRows'
@@ -46,6 +48,7 @@ export function WatchlistRail({
   setSavedFilter,
   savedSubView = 'saved',
   setSavedSubView,
+  onOpenTracks,
   allSavedTags,
   selectedTag,
   setSelectedTag,
@@ -58,57 +61,22 @@ export function WatchlistRail({
   onMarkArticleRead,
 }: WatchlistRailProps) {
   const { t } = useI18n()
-  const renderTagFilter = () => (
-    allSavedTags.length > 0 && (
-      <div className="gn-pill-strip" role="group" aria-label={t('watchlist.filterByFavoriteTags')}>
-        <button
-          type="button"
-          aria-pressed={selectedTag === 'all'}
-          onClick={() => setSelectedTag('all')}
-          className={cn(
-            'gn-filter-pill',
-            selectedTag === 'all' && 'gn-filter-pill-active',
-          )}
-        >{t('watchlist.allTags')}</button>
-        {allSavedTags.map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            aria-pressed={selectedTag === tag}
-            onClick={() => setSelectedTag(selectedTag === tag ? 'all' : tag)}
-            className={cn(
-              'gn-filter-pill',
-              selectedTag === tag && 'gn-filter-pill-active',
-            )}
-          >
-            #{tag}
-          </button>
-        ))}
-      </div>
-    )
-  )
-
   const renderTopicFilter = () => (
     <div className="space-y-3">
-      <GlassTabs
-        size="xs"
-        className="w-full"
-        itemClassName="flex-1"
-        aria-label={t('watchlist.filterByTopicsOfConcern')}
-        value={topicFilter}
-        onValueChange={setTopicFilter}
-        options={(
-          [
-            ['all', t('common.all')],
-            ['pinned', t('pulse.focus')],
-            ['unread', t('watchlist.thereIsAnUpdate')],
-            ['archived', t('watchlist.archived')],
-          ] as const
-        ).map(([value, label]) => ({ value, label }))}
-      />
+      <div role="group" aria-label={t('watchlist.filterByTopicsOfConcern')} className="flex flex-wrap gap-1">
+        {([
+          ['all', t('common.all')],
+          ['pinned', t('pulse.focus')],
+          ['unread', t('watchlist.thereIsAnUpdate')],
+          ['archived', t('watchlist.archived')],
+        ] as const).map(([value, label]) => (
+          <FilterChip key={value} pressed={topicFilter === value} onClick={() => setTopicFilter(value)}>{label}</FilterChip>
+        ))}
+      </div>
 
       {filteredTracked.length === 0 ? (
-        <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreCurrentlyNoTopics')}</p>
+        <ListState kind="empty" title={t(topicFilter === 'all' ? 'r31.watchlist.railEmpty' : 'watchlist.thereAreCurrentlyNoTopics')}
+          action={topicFilter !== 'all' && <EditorialButton onClick={() => setTopicFilter('all')}>{t('pulse.clearFilters')}</EditorialButton>} />
       ) : (
         <VirtualList
           items={filteredTracked}
@@ -133,37 +101,39 @@ export function WatchlistRail({
     </div>
   )
 
+  const savedFiltered = Boolean(savedSearch.trim()) || savedFilter !== 'all' || selectedTag !== 'all'
+  const clearSavedFilters = () => {
+    setSavedSearch('')
+    setSavedFilter('all')
+    setSelectedTag('all')
+  }
   const renderSavedFilters = () => (
-    <div className="gn-watchlist-search">
-      <Search
-        size={13}
-        className="shrink-0 text-[var(--ink-subtle)]"
-        aria-hidden="true"
-      />
-      <input
-        type="search"
-        value={savedSearch}
-        onChange={(e) => setSavedSearch(e.target.value)}
-        placeholder={t('watchlist.searchForCollectionTitlesTags')}
-        aria-label={t('watchlist.searchForFavoriteArticles')}
-        className="gn-watchlist-search-input"
-      />
-      {savedSearch && (
-        <button
-          type="button"
-          aria-label={t('watchlist.clearFavoriteSearch')}
-          onClick={() => setSavedSearch('')}
-          className="gn-icon-btn size-5"
-        >
-          <X size={12} />
-        </button>
-      )}
-    </div>
+    <>
+      <TextField type="search" labelHidden label={t('watchlist.searchForFavoriteArticles')}
+        placeholder={t('watchlist.searchForCollectionTitlesTags')} value={savedSearch} onChange={setSavedSearch} />
+      <div className="flex flex-wrap items-center gap-1">
+        <div role="group" aria-label={t('watchlist.filterCollectionArticles')} className="contents">
+          {([
+            ['all', t('common.all')],
+            ['unread', t('watchlist.unread')],
+            ['read', t('modals.read')],
+          ] as const).map(([value, label]) => (
+            <FilterChip key={value} pressed={savedFilter === value} onClick={() => setSavedFilter(value)}>{label}</FilterChip>
+          ))}
+        </div>
+        {allSavedTags.length > 0 && (
+          <SelectField size="sm" labelHidden label={t('watchlist.filterByFavoriteTags')} className="min-w-0 flex-[1_1_5rem]"
+            value={selectedTag} onChange={setSelectedTag}
+            options={[{ value: 'all', label: t('watchlist.allTags') }, ...allSavedTags.map((tag) => ({ value: tag, label: '#' + tag }))]} />
+        )}
+      </div>
+    </>
   )
 
   const renderSavedList = () => (
     filteredSaved.length === 0 ? (
-      <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">{t('watchlist.thereAreNoCollectionArticles')}</p>
+      <ListState kind="empty" title={t(savedFiltered ? 'watchlist.thereAreNoCollectionArticles' : 'r31.watchlist.railEmpty')}
+        action={savedFiltered && <EditorialButton onClick={clearSavedFilters}>{t('pulse.clearFilters')}</EditorialButton>} />
     ) : (
       <VirtualList
         items={filteredSaved}
@@ -202,20 +172,26 @@ export function WatchlistRail({
         <RailColumn
           scrollRef={scrollRef}
           ariaLabel={t('watchlist.followAndFavoriteList')}
-          header={<span className="gn-caption font-semibold">{railTitle}</span>}
+          header={
+            <div className="flex w-full min-w-0 items-center gap-2">
+              {tab === 'saved' && setSavedSubView
+                ? <SegmentedControl compact ariaLabel={t('r23.history.title')} value={savedSubView} onChange={setSavedSubView}
+                  options={[
+                    { value: 'saved', label: t('r23.history.subTabSaved') },
+                    { value: 'history', label: t('r23.history.subTabHistory') },
+                  ]} />
+                : <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]">{railTitle}</span>}
+              {onOpenTracks && <EditorialButton variant="ghost" className="ml-auto shrink-0" onClick={onOpenTracks}>{t('pulse.r16.tracks')}</EditorialButton>}
+            </div>
+          }
           footer={tab === 'topics' && hasMoreClusters && onLoadMoreClusters ? (
-            <button
-              type="button"
-              disabled={loadingMore}
-              onClick={() => {
-                if (loadingMore) return
-                setLoadingMore(true)
-                void onLoadMoreClusters().finally(() => setLoadingMore(false))
-              }}
-              className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50"
-            >
+            <EditorialButton className="w-full justify-center" disabled={loadingMore} onClick={() => {
+              if (loadingMore) return
+              setLoadingMore(true)
+              void onLoadMoreClusters().finally(() => setLoadingMore(false))
+            }}>
               {loadingMore ? t('pulse.loadingMoreTopics') : t('pulse.loadMoreTopics')}
-            </button>
+            </EditorialButton>
           ) : undefined}
         >
           {tab === 'highlights' ? (
@@ -224,46 +200,12 @@ export function WatchlistRail({
             renderTopicFilter()
           ) : (
             <div className="space-y-2.5">
-              {setSavedSubView && (
-                <GlassTabs
-                  size="xs"
-                  className="w-full"
-                  itemClassName="flex-1"
-                  aria-label={t('r23.history.title')}
-                  value={savedSubView}
-                  onValueChange={(value) => setSavedSubView(value as 'saved' | 'history')}
-                  options={[
-                    { value: 'saved', label: t('r23.history.subTabSaved') },
-                    { value: 'history', label: t('r23.history.subTabHistory') },
-                  ]}
-                />
-              )}
               {savedSubView === 'history' ? (
-                <p className="gn-caption rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-4 text-center text-[var(--ink-subtle)]">
-                  {t('r23.history.railHint')}
-                </p>
+                <p className="gn-ui px-2.5 py-3 text-[var(--ink-muted)]">{t('r23.history.railHint')}</p>
               ) : (
                 <>
               <ReadingStatsCard />
               {renderSavedFilters()}
-
-              <GlassTabs
-                size="xs"
-                className="w-full"
-                itemClassName="flex-1"
-                aria-label={t('watchlist.filterCollectionArticles')}
-                value={savedFilter}
-                onValueChange={setSavedFilter}
-                options={(
-                  [
-                    ['all', t('common.all')],
-                    ['unread', t('watchlist.unread')],
-                    ['read', t('modals.read')],
-                  ] as const
-                ).map(([value, label]) => ({ value, label }))}
-              />
-
-              {renderTagFilter()}
 
               {renderSavedList()}
                 </>

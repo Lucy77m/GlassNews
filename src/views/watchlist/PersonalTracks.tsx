@@ -1,6 +1,8 @@
 import { getProgressBridge } from '@/platform/progress-bridge'
 import { useEffect, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField, TextField } from '@/components/common/Field'
+import { StateLine } from '@/components/common/PaneState'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
 import { useI18n } from '@/i18n/useI18n'
@@ -26,6 +28,7 @@ export function PersonalTracks(props: Props) {
   const [mode, setMode] = useState<'trend' | 'catch-up'>('trend')
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const { revision: progressRevision } = useAcknowledgedProgress()
   const api = getProgressBridge()
   const selected = tracks.find(({ id }) => id === selectedId) ?? tracks[0]
@@ -40,7 +43,7 @@ export function PersonalTracks(props: Props) {
       if (active) { setCounts(result); setError(false) }
     }).catch(() => { if (active) setError(true) })
     return () => { active = false }
-  }, [api, settings, revision, mode, progressRevision])
+  }, [api, settings, revision, mode, progressRevision, attempt])
 
   const mutate = (transform: (tracks: PersonalTrack[]) => PersonalTrack[]) =>
     updateSettings((current) => ({ ...current, navigation: {
@@ -71,23 +74,20 @@ export function PersonalTracks(props: Props) {
       {selected && (
         <>
           <div className="flex flex-wrap gap-2">
-            <input className="min-w-0 border border-[var(--rule)] px-2" maxLength={120} aria-label={t('pulse.r16.name')} value={selected.name} onChange={(e) => patch({ name: e.target.value })} />
-            <input className="min-w-0 border border-[var(--rule)] px-2" maxLength={120} aria-label={t('pulse.r16.keyword')} placeholder={t('pulse.r16.keyword')} value={selected.keyword ?? ''} onChange={(e) => patch({ keyword: e.target.value })} />
-            <input className="min-w-0 border border-[var(--rule)] px-2" maxLength={120} aria-label={t('pulse.r16.excludeWord')} placeholder={t('pulse.r16.excludeWord')} value={selected.excludeKeyword ?? ''} onChange={(e) => patch({ excludeKeyword: e.target.value })} />
-            <select aria-label={CATEGORY_LABELS.all} value={selected.category ?? 'all'} onChange={(e) => patch({ category: CATEGORY_ORDER.find((item) => item === e.target.value) })}>
-              {CATEGORY_ORDER.map((key) => <option key={key} value={key}>{CATEGORY_LABELS[key]}</option>)}
-            </select>
-            <select aria-label={t('pulse.r16.reference')} value={selected.ruleId ? `rule:${selected.ruleId}` : selected.customTopicId ? `custom:${selected.customTopicId}` : ''}
-              onChange={(e) => {
-                const value = e.target.value
-                patch({ ruleId: value.startsWith('rule:') ? value.slice(5) : undefined,
-                  customTopicId: value.startsWith('custom:') ? value.slice(7) : undefined })
-              }}>
-              <option value="">{t('pulse.r16.reference')}</option>
-              {broken && <option value={selected.ruleId ? `rule:${selected.ruleId}` : `custom:${selected.customTopicId}`}>{t('pulse.r16.unavailableTrack')}</option>}
-              {smart.map(({ id, name }) => <option key={`rule:${id}`} value={`rule:${id}`}>{name}</option>)}
-              {custom.map(({ id, label }) => <option key={`custom:${id}`} value={`custom:${id}`}>{label}</option>)}
-            </select>
+            <TextField labelHidden className="min-w-32 flex-1" maxLength={120} label={t('pulse.r16.name')} value={selected.name} onChange={(name) => patch({ name })} />
+            <TextField labelHidden className="min-w-32 flex-1" maxLength={120} label={t('pulse.r16.keyword')} placeholder={t('pulse.r16.keyword')} value={selected.keyword ?? ''} onChange={(keyword) => patch({ keyword })} />
+            <TextField labelHidden className="min-w-32 flex-1" maxLength={120} label={t('pulse.r16.excludeWord')} placeholder={t('pulse.r16.excludeWord')} value={selected.excludeKeyword ?? ''} onChange={(excludeKeyword) => patch({ excludeKeyword })} />
+            <SelectField labelHidden label={CATEGORY_LABELS.all} value={selected.category ?? 'all'} onChange={(category) => patch({ category })}
+              options={CATEGORY_ORDER.map((key) => ({ value: key, label: CATEGORY_LABELS[key] }))} />
+            <SelectField labelHidden label={t('pulse.r16.reference')} value={selected.ruleId ? `rule:${selected.ruleId}` : selected.customTopicId ? `custom:${selected.customTopicId}` : ''}
+              onChange={(value) => patch({ ruleId: value.startsWith('rule:') ? value.slice(5) : undefined,
+                customTopicId: value.startsWith('custom:') ? value.slice(7) : undefined })}
+              options={[
+                { value: '', label: t('pulse.r16.reference') },
+                ...(broken ? [{ value: selected.ruleId ? `rule:${selected.ruleId}` : `custom:${selected.customTopicId}`, label: t('pulse.r16.unavailableTrack') }] : []),
+                ...smart.map(({ id, name }) => ({ value: `rule:${id}`, label: name })),
+                ...custom.map(({ id, label }) => ({ value: `custom:${id}`, label })),
+              ]} />
           </div>
           <div className="flex flex-wrap gap-1">
             <EditorialButton size="sm" disabled={selected === tracks[0]} onClick={() => move(-1)}>{t('pulse.r16.up')}</EditorialButton>
@@ -98,7 +98,8 @@ export function PersonalTracks(props: Props) {
           </div>
         </>
       )}
-      {error && <p role="alert">{t('pulse.r16.failure')}</p>}
+      {error && <StateLine kind="error" title={t('pulse.r16.failure')}
+        action={<EditorialButton onClick={() => setAttempt((value) => value + 1)}>{t('common.retry')}</EditorialButton>}>{t('r31.state.localReadHint')}</StateLine>}
     </div>
   )
 

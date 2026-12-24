@@ -1,9 +1,10 @@
 import {CloudCheck,Loader2,CloudOff,RotateCw,Tag,X,Plus,StickyNote} from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
-import {cn} from '@/lib/utils'
+import {FilterChip} from '@/components/common/FilterChip'
+import {useUnsavedDraft} from '@/lib/unsaved-drafts'
 import {EditorialButton} from '@/components/common/EditorialButton'
 import {AddToDossierButton} from '@/components/dossier/AddToDossierButton'
-import {useState,useEffect} from 'react'
+import {useState} from 'react'
 import type {SavedArticleItem} from '@/contracts/workspace'
 import { useI18n } from '@/i18n/useI18n'
 export function SavedArticleMetaBar({
@@ -21,15 +22,14 @@ export function SavedArticleMetaBar({
 
   const [addingTag, setAddingTag] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
-  const [noteOpen, setNoteOpen] = useState(Boolean(item.note))
-  const [noteDraft, setNoteDraft] = useState(item.note ?? '')
+  const note = useUnsavedDraft('saved-note:' + item.url, item.note ?? '')
+  const [noteOpen, setNoteOpen] = useState(Boolean(item.note) || note.dirty)
 
   const noteResetKey = `${item.url}\n${item.note ?? ''}`
   const [prevNoteResetKey, setPrevNoteResetKey] = useState(noteResetKey)
   if (prevNoteResetKey !== noteResetKey) {
     setPrevNoteResetKey(noteResetKey)
-    setNoteDraft(item.note ?? '')
-    setNoteOpen(Boolean(item.note))
+    setNoteOpen(Boolean(item.note) || note.dirty)
     setAddingTag(false)
     setTagDraft('')
   }
@@ -50,8 +50,9 @@ export function SavedArticleMetaBar({
   }
 
   const saveNote = () => {
-    onUpdateMeta?.(item.url, { note: noteDraft })
-    onToast?.(noteDraft.trim() ? t('watchlist.savedFavoriteNotes') : t('watchlist.collectionNotesCleared'), 'success')
+    onUpdateMeta?.(item.url, { note: note.value })
+    note.settle(note.value)
+    onToast?.(note.value.trim() ? t('watchlist.savedFavoriteNotes') : t('watchlist.collectionNotesCleared'), 'success')
   }
 
   const renderNoteEditor = () => (
@@ -59,8 +60,8 @@ export function SavedArticleMetaBar({
       <div className="mt-2 flex items-start gap-2">
         <textarea
           rows={2}
-          value={noteDraft}
-          onChange={(e) => setNoteDraft(e.target.value)}
+          value={note.value}
+          onChange={(e) => note.set(e.target.value)}
           placeholder={t('watchlist.recordTheReasonsForBookmarking')}
           aria-label={t('watchlist.collectArticleNotes')}
           className="gn-watchlist-note-textarea flex-1"
@@ -68,7 +69,7 @@ export function SavedArticleMetaBar({
         <EditorialButton
           variant="secondary"
           size="sm"
-          disabled={noteDraft.trim() === (item.note ?? '').trim()}
+          disabled={note.value.trim() === (item.note ?? '').trim()}
           onClick={saveNote}
         >{t('watchlist.saveNotes')}</EditorialButton>
       </div>
@@ -79,13 +80,13 @@ export function SavedArticleMetaBar({
     <div className="flex flex-wrap items-center gap-1.5">
       {item.offlineStatus === 'ready' && (
         <span className="gn-offline-badge gn-offline-badge-ready" title={t('watchlist.whenOfflineYouCanOnly')}>
-          <CloudCheck size={12} aria-hidden="true" />
+          <CloudCheck size={14} aria-hidden="true" />
           <span>{t('watchlist.localSnapshot')}</span>
         </span>
       )}
       {item.offlineStatus === 'saving' && (
         <span className="gn-offline-badge gn-offline-badge-saving">
-          <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
           <span>{t('watchlist.cachingOffline')}</span>
         </span>
       )}
@@ -96,7 +97,7 @@ export function SavedArticleMetaBar({
           className="gn-offline-badge gn-offline-badge-failed cursor-pointer"
           title={t('watchlist.clickRetryOfflineSnapshot')}
         >
-          <CloudOff size={12} aria-hidden="true" />
+          <CloudOff size={14} aria-hidden="true" />
           <span>{t('watchlist.failedOfflineTryAgain')}</span>
         </button>
       )}
@@ -107,7 +108,7 @@ export function SavedArticleMetaBar({
           className="gn-offline-badge gn-offline-badge-idle cursor-pointer"
           title={t('watchlist.generateOfflineSnapshotImmediately')}
         >
-          <RotateCw size={12} aria-hidden="true" />
+          <RotateCw size={14} aria-hidden="true" />
           <span>{t('watchlist.cacheOffline')}</span>
         </button>
       )}
@@ -118,7 +119,7 @@ export function SavedArticleMetaBar({
 
       {tags.map((tag) => (
         <span key={tag} className="gn-saved-tag-chip">
-          <Tag size={11} aria-hidden="true" />
+          <Tag size={14} aria-hidden="true" />
           <span>{tag}</span>
           {onUpdateMeta && (
             <button
@@ -127,7 +128,7 @@ export function SavedArticleMetaBar({
               onClick={() => removeTag(tag)}
               className="gn-saved-tag-remove"
             >
-              <X size={11} />
+              <X size={14} />
             </button>
           )}
         </span>
@@ -160,14 +161,7 @@ export function SavedArticleMetaBar({
             />
           </form>
         ) : (
-          <button
-            type="button"
-            onClick={() => setAddingTag(true)}
-            className="gn-filter-pill"
-          >
-            <Plus size={12} aria-hidden="true" />
-            <span>{t('watchlist.label')}</span>
-          </button>
+          <EditorialButton variant="ghost" icon={<Plus size={14} />} onClick={() => setAddingTag(true)}>{t('watchlist.label')}</EditorialButton>
         ))}
     </div>
   )
@@ -187,15 +181,10 @@ export function SavedArticleMetaBar({
             compact
           />
           {onUpdateMeta && (
-            <button
-              type="button"
-              aria-expanded={noteOpen}
-              onClick={() => setNoteOpen((prev) => !prev)}
-              className={cn('gn-filter-pill', noteOpen && 'gn-filter-pill-active')}
-            >
-              <StickyNote size={12} aria-hidden="true" />
-              <span>{item.note ? t('watchlist.remarksHaveBeenFilledIn') : t('watchlist.addNotes')}</span>
-            </button>
+            <FilterChip pressed={noteOpen} aria-expanded={noteOpen} onClick={() => setNoteOpen((prev) => !prev)}
+              icon={<StickyNote size={14} aria-hidden="true" />}>
+              {note.dirty ? t('r31.watchlist.unsaved') : item.note ? t('watchlist.remarksHaveBeenFilledIn') : t('watchlist.addNotes')}
+            </FilterChip>
           )}
         </div>
       </div>

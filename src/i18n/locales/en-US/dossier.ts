@@ -9,7 +9,7 @@ export const dossier = {
   'dossier.deleteConfirm': 'Confirm Delete',
   'dossier.emptyList': 'No dossiers yet. Click "Add to Dossier" on any topic, article, or highlight to start.',
   'dossier.selectPrompt': 'Select a dossier or create one to start collecting material.',
-  'dossier.searchPlaceholder': 'Filter dossiers by title or tag…',
+  'dossier.searchPlaceholder': 'Filter dossiers…',
   'dossier.allStatuses': 'All Statuses',
   'dossier.statusInbox': 'Inbox',
   'dossier.statusResearching': 'Researching',

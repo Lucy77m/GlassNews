@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SelectField } from '@/components/common/Field'
 import type { DossierEvidencePacket, DossierStatus } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
 import { DOSSIER_STATUSES, dossierStatusLabel } from './dossier-labels'
@@ -35,7 +36,7 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
     <>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--rule)] pb-4">
         <div className="min-w-0 flex-[1_1_12rem]">
-          <h2 ref={headingRef} tabIndex={-1} className="font-serif text-xl font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
+          <h2 ref={headingRef} tabIndex={-1} className="font-editorial gn-section-title font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
             {packet.dossier.title}
           </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]" aria-label={t('dossier.evidenceSummary')}>
@@ -48,17 +49,8 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
           </div>
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <select
-            aria-label={t('dossier.editStatus')}
-            value={packet.dossier.status}
-            disabled={busy}
-            onChange={(event) => onStatus(event.target.value as DossierStatus)}
-            className="max-w-full rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-xs text-[var(--ink)]"
-          >
-            {DOSSIER_STATUSES.map((status) =>
-              <option key={status} value={status}>{dossierStatusLabel(t, status)}</option>,
-            )}
-          </select>
+          <SelectField size="sm" labelHidden label={t('dossier.editStatus')} value={packet.dossier.status} disabled={busy} onChange={onStatus}
+            options={DOSSIER_STATUSES.map((status) => ({ value: status, label: dossierStatusLabel(t, status) }))} />
           {confirming ? (
             <div className="flex min-w-0 flex-wrap items-center gap-1" onKeyDown={(event) => {
               if (event.key === 'Escape' && !busy && !event.nativeEvent.isComposing) {

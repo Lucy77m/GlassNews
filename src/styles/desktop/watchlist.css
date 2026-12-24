@@ -1,0 +1,52 @@
+@layer gn-components {
+  /* Reading statistics take one line of the list; the chart waits behind it. */
+  .gn-stats-line {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    color: var(--ink-muted);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  /* Always one line: a figure that does not fit moves below the edge and stays in the details. */
+  .gn-stats-figures {
+    display: flex;
+    min-width: 0;
+    height: 24px;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    overflow: hidden;
+    line-height: 24px;
+  }
+
+  .gn-stats-line b {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Progress grows from where reading starts. */
+  .gn-reading-progress-fill {
+    transform-origin: 0 50%;
+  }
+
+  /* A text area is a field that grows, not another kind of box. */
+  .gn-field-area {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding-block: 8px;
+    line-height: 1.6;
+    resize: vertical;
+  }
+
+  .gn-watchlist-note-textarea {
+    border-color: var(--input-border);
+    background: var(--surface);
+    font-size: var(--text-ui);
+  }
+}

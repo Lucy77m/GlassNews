@@ -2,7 +2,6 @@ import { useId, useRef, type KeyboardEvent, type RefObject } from 'react'
 import type { ToastFn } from '@/lib/toast-store'
 import type { DossierEvidencePacket } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
-import { cn } from '@/lib/utils'
 import { resolveEffectivePaperTheme } from '@/settings/apply'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { DossierCardsPanel } from './DossierCardsPanel'
@@ -87,10 +86,7 @@ export function DossierPacketPane({ packet, headingRef, busy, subTab, onTab, rec
             aria-selected={selected} aria-controls={tabsId + '-panel'}
             title={t(label)} tabIndex={selected ? 0 : -1}
             data-testid={'dossier-subtab-' + id} onClick={() => onTab(id)}
-            className={cn(
-              'max-w-full rounded-[var(--radius-sm)] px-3 py-1.5 text-left text-xs font-medium transition-colors',
-              selected ? 'bg-[var(--ink)] text-[var(--paper)]' : 'text-[var(--ink-muted)] hover:bg-[var(--surface-tint)] hover:text-[var(--ink)]',
-            )}>
+            className="gn-view-tab max-w-full text-left">
             <span data-dossier-tab-label className="whitespace-nowrap">{t(label)}</span>
           </button>
         })}
