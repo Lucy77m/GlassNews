@@ -157,4 +157,14 @@
 - 选中行用浅底色加左侧 2px 强调线。已读靠文字颜色，另有供读屏用的文字。
 - 不能回退的写入先经 `openUndoWindow` 等 5 秒再落库，退出应用时立即写入。
 
-`node scripts/check-design-tokens.mjs` 检查四件事：变量和 `gn-` 样式类都有定义、移动端代码不依赖桌面变量、桌面样式不外泄、原生弹框与固定黑白色只减不增。只作标记用的名称写成 `data-*`。
+其余页面（W4 起）：
+
+- 状态只用三种外壳：`PaneState` 占整栏，`ListState` 在列表内，`StateLine` 占一行。读取失败不能显示成“没有内容”。
+- 行内最多三个可见动作，其余放进 `ListRowActions` 的“更多操作”。整张列表的批量动作放进标题旁的菜单。
+- 设置里的弹窗表单用 `SettingsDialog`，勾选项用 `CheckField`、`CheckGroup`。空值与错值写在字段下方，提交时不清空已填内容；检查函数在 `src/lib/form-checks.ts`。
+- 有未保存内容的表单调用 `useUnsavedGuard`；自带关闭按钮的用 `useGuardedClose`。离开设置统一走 `leaveUnsaved`。
+- 删除和恢复一律经 `requestConfirm`，标题写出对象名称。
+- 右栏没有内容时传 `null`，正文占满全宽，切换按钮一并隐藏。
+- 设置行放不下时，控件换到下一行，分段控件里的文字折行，不出现横向滚动。
+
+`node scripts/check-design-tokens.mjs` 检查四件事：变量和 `gn-` 样式类都有定义、移动端代码不依赖桌面变量、桌面样式不外泄、原生弹框与固定黑白色为 0。只作标记用的名称写成 `data-*`。
