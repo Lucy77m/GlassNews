@@ -31,6 +31,8 @@
 - R27 彻底审阅修复 → [交接](design/r27/spec-handoff.md) · [简报](design/r27/brief.md) · [实施计划](design/r27/implementation-plan.md) · [验收](design/r27/acceptance.md)
 - R28 v0.1.1 发版 → [交接](design/r28/spec-handoff.md) · [简报](design/r28/brief.md) · [实施计划](design/r28/implementation-plan.md) · [验收](design/r28/acceptance.md)
 - R29 文档大瘦身 × Windows 桌面体验 × SQLite v24 → [交接](design/r29/spec-handoff.md) · [简报](design/r29/brief.md) · [实施计划](design/r29/implementation-plan.md) · [验收](design/r29/acceptance.md)
+- R30 Windows 原生入口 × 个人规则 × 底座维护 → [交接](design/r30/spec-handoff.md) · [简报](design/r30/brief.md) · [实施计划](design/r30/implementation-plan.md) · [验收](design/r30/acceptance.md)
+- R31 桌面前端整理 → [交接](design/r31/spec-handoff.md) · [简报](design/r31/brief.md) · [实施计划](design/r31/implementation-plan.md) · [验收](design/r31/acceptance.md)
 
 ## Mobile Stage A1–A5
 
@@ -45,7 +47,7 @@
 - R11 → [备份 v4](adr/r11-backup.md) · [主题身份](adr/r11-identity.md)
 - R16–R24 → [回访历史](adr/r16-observation-history.md) · [回访身份](adr/r16-progress-identity.md) · [R17 头版](adr/r17-front-page.md) · [R17 报告历史](adr/r17-report-history.md) · [R18 溯源与传闻](adr/r18-provenance-and-rumors.md) · [R18 质量门禁](adr/r18-quality-gate.md) · [R19 选题单与导出](adr/r19-dossiers-and-exports.md) · [R19 MCP Prompts 与证据绑定 AI](adr/r19-mcp-prompts-and-grounded-ai.md) · [R20 精读/听读/副驾驶](adr/r20-reader-tts-copilot.md) · [R20 网页监测与搜索源](adr/r20-web-watch-and-search-feeds.md) · [R21 生态与同步](adr/r21-ecosystem-and-local-sync.md) · [R21 出版/聚类/清债](adr/r21-briefing-clustering-and-hardening.md) · [R22 外部评论](adr/r22-external-discussions.md) · [R22 导航与源包](adr/r22-navigation-and-sources.md) · [R23 深链与采集](adr/r23-deeplink-capture-and-reading.md) · [R23 实体纠偏与拆弹](adr/r23-entity-curation-and-hardening.md) · [R24 稳定性与恢复](adr/r24-stability-and-recovery.md) · [R24 跨语聚合](adr/r24-xlingual-clustering.md) · [R24 无障碍与动效](adr/r24-a11y-and-motion.md)
 - R25–R27 → [R25 窗口壳与通知](adr/r25-windows-shell-and-notifications.md) · [R25 稳定版范围](adr/r25-windows-stability-scope.md) · [R25 跨语精度](adr/r25-xlingual-precision.md) · [R26 核心合拢与瘦身](adr/r26-core-unification-and-slimming.md) · [R26 信源体检与聚类调优](adr/r26-source-health-and-clustering-tuning.md) · [R27 解析后 SSRF 与会话策略](adr/r27-dns-guard-and-session-policy.md)
-- R29 → [SQLite v24 与信噪比判定精度](adr/r29-sqlite-v24-and-signal-precision.md)
+- R29–R31 → [R29 SQLite v24 与信噪比判定精度](adr/r29-sqlite-v24-and-signal-precision.md) · [R30 Windows 原生入口与个人规则](adr/r30-windows-native-curation-and-hardening.md) · [R31 桌面视觉基础与移动端隔离](adr/r31-desktop-visual-foundation.md)
 
 ## 归档、红线与工具
 
