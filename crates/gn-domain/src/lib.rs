@@ -5,6 +5,7 @@
 
 pub mod article;
 pub mod backup;
+pub mod deeplink;
 pub mod error;
 pub mod rumor;
 pub mod time;
@@ -18,6 +19,10 @@ pub use article::{is_valid_proxy_token, ArticleBlockError, SanitizedArticleBlock
 pub use backup::{
     BackupExportPayloadV4, BackupReadItemV4, BackupSavedSearchV4, BackupTopicDossierV4,
     BACKUP_V4_FORMAT_VERSION,
+};
+pub use deeplink::{
+    extract_deep_link_from_argv, parse_glassnews_deep_link, validate_public_article_url,
+    DeepLinkEventPayload, DeepLinkRoute, GLASSNEWS_PROTOCOL, MAX_DEEP_LINK_LEN,
 };
 pub use error::GnError;
 pub use rumor::{RumorBadgeState, RumorVerdict};

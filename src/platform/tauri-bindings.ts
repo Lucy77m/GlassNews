@@ -22,23 +22,41 @@ export const commands = {
 	 */
 	openExternalUrl: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("open_external_url", { url }, options),
 	/**
-	 * Sync all enabled `cn-direct` sources (27 real domestic sources in M1),
-	 * emitting typed `SyncProgressEvent` updates and persisting into SQLite `STRICT` v1.
+	 * Sync all enabled sources (27 `cn-direct` default or 56 `global` default + optional packs),
+	 * emitting typed `SyncProgressEvent` updates and running `gn-intel` clustering & provenance.
 	 */
 	syncBackendAll: (options: SyncAllOptionsDto_Deserialize | null, _options?: InvokeOptions) => __TAURI_INVOKE<SyncAllResultDto_Serialize>("sync_backend_all", { options }, _options),
-	/** Sync a single registered `cn-direct` adapter by ID. */
+	/** Sync a single registered source (native adapter, RSS preset, or pack feed) by ID. */
 	syncSingleSource: (adapterId: string, options?: InvokeOptions) => __TAURI_INVOKE<AdapterSyncResultDto_Serialize>("sync_single_source", { adapterId }, options),
 	/** Return current backend sync state and database row counts. */
 	getSyncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatusOverviewDto_Serialize>("get_sync_status", undefined, options),
 	/**
-	 * Return live status rows for all 27 registered `cn-direct` adapters merged with
-	 * persisted `source_adapters_state` telemetry.
+	 * Return live status rows for registered sources (27 `cn-direct` or 56 `global`)
+	 * merged with persisted `source_adapters_state` telemetry.
 	 */
 	getSourceStatuses: (networkMode: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SourceAdapterStatusDto_Serialize[]>("get_source_statuses", { networkMode }, options),
 	/** Return preview headline lists for requested newsstand channels. */
 	getChannelPreviews: (query: ChannelPreviewsQueryDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ChannelPreviewsResultDto_Serialize>("get_channel_previews", { query }, options),
 	/** List source items for a channel/platform/category with offset & limit. */
 	getChannelItems: (query: ChannelItemsQueryDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SourceItemDto_Serialize[]>("get_channel_items", { query }, options),
+	getFrontPageOverview: (category: string | null, options?: InvokeOptions) => __TAURI_INVOKE<FrontPageOverviewDto_Serialize>("get_front_page_overview", { category }, options),
+	getReportDifference: (topicId: string, differenceId: string, options?: InvokeOptions) => __TAURI_INVOKE<ReportDifferenceDto_Serialize | null>("get_report_difference", { topicId, differenceId }, options),
+	getTopicProvenance: (topicId: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicProvenancePacketJsonDto | null>("get_topic_provenance", { topicId }, options),
+	listRumors: (query: RumorListQueryDto_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<RumorListResultDto_Serialize>("list_rumors", { query }, options),
+	setRumorOverride: (topicId: string, rumorState: string | null, note: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_rumor_override", { topicId, rumorState, note }, options),
+	setTopicEvidenceExclusion: (topicId: string, sourceId: string, excluded: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_topic_evidence_exclusion", { topicId, sourceId, excluded }, options),
+	getTopicTimeline: (topicId: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicTimelineJsonDto | null>("get_topic_timeline", { topicId }, options),
+	getBurstRadar: (windowHours: number | null, category: string | null, options?: InvokeOptions) => __TAURI_INVOKE<BurstRadarJsonDto>("get_burst_radar", { windowHours, category }, options),
+	getEntityProfile: (entity: string, days: number | null, options?: InvokeOptions) => __TAURI_INVOKE<EntityProfileJsonDto>("get_entity_profile", { entity, days }, options),
+	listTopicCurations: (options?: InvokeOptions) => __TAURI_INVOKE<TopicCurationOverrideDto_Serialize[]>("list_topic_curations", undefined, options),
+	mergeTopicsManual: (sourceTopicId: string, targetTopicId: string, reason: string | null, options?: InvokeOptions) => __TAURI_INVOKE<TopicCurationResultDto_Serialize>("merge_topics_manual", { sourceTopicId, targetTopicId, reason }, options),
+	splitTopicSourceManual: (topicId: string, sourceId: string, newHeadline: string | null, options?: InvokeOptions) => __TAURI_INVOKE<TopicCurationResultDto_Serialize>("split_topic_source_manual", { topicId, sourceId, newHeadline }, options),
+	revertTopicCurationManual: (overrideId: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicCurationResultDto_Serialize>("revert_topic_curation_manual", { overrideId }, options),
+	reclusterRecent: (windowHours: number | null, options?: InvokeOptions) => __TAURI_INVOKE<ReclusterReportDto>("recluster_recent", { windowHours }, options),
+	setSourceProxyMode: (sourceId: string, mode: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_source_proxy_mode", { sourceId, mode }, options),
+	githubListRepos: (query: GitHubQueryDto, options?: InvokeOptions) => __TAURI_INVOKE<GitHubJsonResultDto_Serialize>("github_list_repos", { query }, options),
+	githubGetReadme: (repoName: string, branch: string | null, options?: InvokeOptions) => __TAURI_INVOKE<GitHubJsonResultDto_Serialize>("github_get_readme", { repoName, branch }, options),
+	githubGetReleases: (repoName: string, options?: InvokeOptions) => __TAURI_INVOKE<GitHubJsonResultDto_Serialize>("github_get_releases", { repoName }, options),
 	/** List grouped topics ordered by heat index with pagination. */
 	getTopics: (query: TopicsQueryDto_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<TopicClusterDto_Serialize[]>("get_topics", { query }, options),
 	/** Fetch one topic cluster and its attached sources by topic ID. */
@@ -69,6 +87,169 @@ export const commands = {
 	closeReaderWebview: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("close_reader_webview", undefined, options),
 	/** Clear all isolated browsing data (cookies/storage) for the reader profile and close it. */
 	clearReaderWebviewSession: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("clear_reader_webview_session", undefined, options),
+	/** Navigate back in the isolated Child WebView2. */
+	readerWebviewGoBack: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("reader_webview_go_back", undefined, options),
+	/** Navigate forward in the isolated Child WebView2. */
+	readerWebviewGoForward: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("reader_webview_go_forward", undefined, options),
+	/** Smoothly scroll the isolated Child WebView2 to the top. */
+	readerWebviewScrollToTop: (smooth: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("reader_webview_scroll_to_top", { smooth }, options),
+	/** Find text in the isolated Child WebView2 (`Ctrl+F`). */
+	readerWebviewFindInPage: (query: string, forward: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<number>("reader_webview_find_in_page", { query, forward }, options),
+	/** Stop active find highlight inside the isolated Child WebView2. */
+	readerWebviewStopFind: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("reader_webview_stop_find", undefined, options),
+	/**
+	 * Toggle pure `textContent` bilingual scrolling overlay inside the isolated Child WebView2.
+	 * 
+	 * Security guardrail: translations are inserted ONLY via `document.createElement` + `el.textContent`
+	 * (zero `innerHTML`, zero script execution, generation-tagged cancellation).
+	 */
+	readerWebviewBilingualToggle: (active: boolean, targetLang: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ReaderWebStateDto_Serialize>("reader_webview_bilingual_toggle", { active, targetLang }, options),
+	/** Remove all injected bilingual `textContent` nodes from the isolated Child WebView2. */
+	readerWebviewBilingualRestore: (options?: InvokeOptions) => __TAURI_INVOKE<ReaderWebStateDto_Serialize>("reader_webview_bilingual_restore", undefined, options),
+	listHighlightsCmd: (filterJson: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("list_highlights_cmd", { filterJson }, options),
+	createHighlightCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("create_highlight_cmd", { inputJson }, options),
+	updateHighlightCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("update_highlight_cmd", { inputJson }, options),
+	deleteHighlightCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("delete_highlight_cmd", { id }, options),
+	getReadingProgressCmd: (articleUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("get_reading_progress_cmd", { articleUrl }, options),
+	saveReadingProgressCmd: (articleUrl: string, scrollRatio: number | null, blockIndex: number, scrollTop: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("save_reading_progress_cmd", { articleUrl, scrollRatio, blockIndex, scrollTop }, options),
+	listReadingProgressCmd: (limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("list_reading_progress_cmd", { limit }, options),
+	recordReadingHistoryCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("record_reading_history_cmd", { inputJson }, options),
+	listReadingHistoryCmd: (query: string | null, limit: number | null, offset: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("list_reading_history_cmd", { query, limit, offset }, options),
+	removeReadingHistoryCmd: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("remove_reading_history_cmd", { url }, options),
+	clearReadingHistoryCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("clear_reading_history_cmd", undefined, options),
+	offlineCacheArticleCmd: (input: ReadArticleInputDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("offline_cache_article_cmd", { input }, options),
+	offlineUnpinArticleCmd: (articleUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("offline_unpin_article_cmd", { articleUrl }, options),
+	offlineMediaStatsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("offline_media_stats_cmd", undefined, options),
+	offlineClearMediaCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("offline_clear_media_cmd", undefined, options),
+	importLocalDocCmd: (fileName: string, content: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("import_local_doc_cmd", { fileName, content }, options),
+	listLocalDocsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("list_local_docs_cmd", undefined, options),
+	getLocalDocCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("get_local_doc_cmd", { id }, options),
+	deleteLocalDocCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("delete_local_doc_cmd", { id }, options),
+	listSavedSearchesCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("list_saved_searches_cmd", undefined, options),
+	saveSavedSearchCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("save_saved_search_cmd", { inputJson }, options),
+	deleteSavedSearchCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("delete_saved_search_cmd", { id }, options),
+	setSavedSearchPinnedCmd: (id: string, pinned: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_saved_search_pinned_cmd", { id, pinned }, options),
+	getAudioStateCmd: (audioUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("get_audio_state_cmd", { audioUrl }, options),
+	saveAudioStateCmd: (audioUrl: string, kind: string, positionSec: number | null, durationSec: number | null, rate: number | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("save_audio_state_cmd", { audioUrl, kind, positionSec, durationSec, rate }, options),
+	recentAudioStatesCmd: (kind: string | null, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("recent_audio_states_cmd", { kind, limit }, options),
+	removeAudioStateCmd: (audioUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("remove_audio_state_cmd", { audioUrl }, options),
+	fetchArticleCommentsCmd: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("fetch_article_comments_cmd", { requestJson }, options),
+	fetchTopicDiscussionsCmd: (topicId: string, forceRefresh: boolean | null, searchHackerNews: boolean | null, allowLiveFetch: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("fetch_topic_discussions_cmd", { topicId, forceRefresh, searchHackerNews, allowLiveFetch }, options),
+	ttsSynthesizeCmd: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("tts_synthesize_cmd", { requestJson }, options),
+	ttsTestConnectionCmd: (engine: string | null, baseUrl: string | null, allowLan: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("tts_test_connection_cmd", { engine, baseUrl, allowLan }, options),
+	ttsSaveApiKeyCmd: (scope: string, apiKey: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("tts_save_api_key_cmd", { scope, apiKey }, options),
+	ttsDeleteApiKeyCmd: (scope: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("tts_delete_api_key_cmd", { scope }, options),
+	ttsGetStatusCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("tts_get_status_cmd", undefined, options),
+	copilotListSessionsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("copilot_list_sessions_cmd", undefined, options),
+	copilotListMessagesCmd: (sessionId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("copilot_list_messages_cmd", { sessionId }, options),
+	copilotDeleteSessionCmd: (sessionId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("copilot_delete_session_cmd", { sessionId }, options),
+	copilotAskLocalCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("copilot_ask_local_cmd", { inputJson }, options),
+	getTopicCoverageCmd: (topicId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("get_topic_coverage_cmd", { topicId }, options),
+	dossierListCmd: (filterJson: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("dossier_list_cmd", { filterJson }, options),
+	dossierGetCmd: (dossierId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("dossier_get_cmd", { dossierId }, options),
+	dossierCreateCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("dossier_create_cmd", { inputJson }, options),
+	dossierUpdateCmd: (dossierId: string, patchJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("dossier_update_cmd", { dossierId, patchJson }, options),
+	dossierDeleteCmd: (dossierId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("dossier_delete_cmd", { dossierId }, options),
+	dossierAddItemCmd: (dossierId: string, inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("dossier_add_item_cmd", { dossierId, inputJson }, options),
+	dossierRemoveItemCmd: (dossierId: string, itemId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("dossier_remove_item_cmd", { dossierId, itemId }, options),
+	dossierReorderItemsCmd: (dossierId: string, itemIds: string[], options?: InvokeOptions) => __TAURI_INVOKE<boolean>("dossier_reorder_items_cmd", { dossierId, itemIds }, options),
+	dossierUpdateItemNoteCmd: (dossierId: string, itemId: string, userNote: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("dossier_update_item_note_cmd", { dossierId, itemId, userNote }, options),
+	dossierGetPacketCmd: (dossierId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto | null>("dossier_get_packet_cmd", { dossierId }, options),
+	dossierListDraftsCmd: (dossierId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("dossier_list_drafts_cmd", { dossierId }, options),
+	exportArticlePdfCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("export_article_pdf_cmd", { inputJson }, options),
+	exportBroadsheetHtmlCmd: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("export_broadsheet_html_cmd", { requestJson }, options),
+	exportBroadsheetPdfCmd: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("export_broadsheet_pdf_cmd", { requestJson }, options),
+	vaultPickDirectoryCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("vault_pick_directory_cmd", undefined, options),
+	vaultExportMarkdownCmd: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("vault_export_markdown_cmd", { requestJson }, options),
+	vaultSaveAsMarkdownCmd: (title: string, markdown: string, suggestedFilename: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("vault_save_as_markdown_cmd", { title, markdown, suggestedFilename }, options),
+	saveTextFileCmd: (title: string, content: string, suggestedFilename: string, filterName: string, extensions: string[], options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("save_text_file_cmd", { title, content, suggestedFilename, filterName, extensions }, options),
+	savePngCardsCmd: (folderHint: string, cardsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("save_png_cards_cmd", { folderHint, cardsJson }, options),
+	siyuanSaveTokenCmd: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("siyuan_save_token_cmd", { token }, options),
+	siyuanDeleteTokenCmd: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("siyuan_delete_token_cmd", undefined, options),
+	siyuanTestConnectionCmd: (baseUrl: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("siyuan_test_connection_cmd", { baseUrl }, options),
+	siyuanListNotebooksCmd: (baseUrl: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("siyuan_list_notebooks_cmd", { baseUrl }, options),
+	siyuanExportDossierCmd: (dossierId: string, markdown: string | null, baseUrl: string | null, notebookId: string | null, basePath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("siyuan_export_dossier_cmd", { dossierId, markdown, baseUrl, notebookId, basePath }, options),
+	backupExportFileCmd: (filePath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("backup_export_file_cmd", { filePath }, options),
+	backupImportFileCmd: (filePath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("backup_import_file_cmd", { filePath }, options),
+	lanTransferStartSessionCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("lan_transfer_start_session_cmd", undefined, options),
+	lanTransferStopSessionCmd: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("lan_transfer_stop_session_cmd", undefined, options),
+	lanTransferStatusCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("lan_transfer_status_cmd", undefined, options),
+	lanTransferExportGnxferCmd: (passphrase: string, includeCredentials: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("lan_transfer_export_gnxfer_cmd", { passphrase, includeCredentials }, options),
+	lanTransferImportGnxferCmd: (packageText: string, passphrase: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("lan_transfer_import_gnxfer_cmd", { packageText, passphrase }, options),
+	webWatchListCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("web_watch_list_cmd", undefined, options),
+	webWatchSaveCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("web_watch_save_cmd", { inputJson }, options),
+	webWatchDeleteCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("web_watch_delete_cmd", { id }, options),
+	webWatchPreviewCmd: (pageUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("web_watch_preview_cmd", { pageUrl }, options),
+	webWatchTestSelectorsCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("web_watch_test_selectors_cmd", { inputJson }, options),
+	webWatchInferSelectorsCmd: (pageUrl: string, pointPaths: string[], options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("web_watch_infer_selectors_cmd", { pageUrl, pointPaths }, options),
+	webWatchSyncNowCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("web_watch_sync_now_cmd", { id }, options),
+	searchWatchListCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("search_watch_list_cmd", undefined, options),
+	searchWatchSaveCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("search_watch_save_cmd", { inputJson }, options),
+	searchWatchDeleteCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("search_watch_delete_cmd", { id }, options),
+	searchWatchSyncNowCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("search_watch_sync_now_cmd", { id }, options),
+	searchWatchSaveApiKeyCmd: (provider: string, apiKey: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("search_watch_save_api_key_cmd", { provider, apiKey }, options),
+	searchWatchDeleteApiKeyCmd: (provider: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("search_watch_delete_api_key_cmd", { provider }, options),
+	searchWatchListApiKeyStatusCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("search_watch_list_api_key_status_cmd", undefined, options),
+	feedSyncListAccountsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("feed_sync_list_accounts_cmd", undefined, options),
+	feedSyncSaveAccountCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("feed_sync_save_account_cmd", { inputJson }, options),
+	feedSyncDeleteAccountCmd: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("feed_sync_delete_account_cmd", { id }, options),
+	feedSyncSaveSecretCmd: (accountId: string, secretJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("feed_sync_save_secret_cmd", { accountId, secretJson }, options),
+	feedSyncDeleteSecretCmd: (accountId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("feed_sync_delete_secret_cmd", { accountId }, options),
+	feedSyncSyncNowCmd: (accountId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("feed_sync_sync_now_cmd", { accountId }, options),
+	opmlImportTreeCmd: (xml: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("opml_import_tree_cmd", { xml }, options),
+	opmlExportTreeCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("opml_export_tree_cmd", undefined, options),
+	feedGroupsListCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("feed_groups_list_cmd", undefined, options),
+	feedGroupsAssignCmd: (groupName: string, feedUrl: string, feedTitle: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("feed_groups_assign_cmd", { groupName, feedUrl, feedTitle }, options),
+	listFeedsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("list_feeds_cmd", undefined, options),
+	localSyncGetSettingsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("local_sync_get_settings_cmd", undefined, options),
+	localSyncSaveSettingsCmd: (patchJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("local_sync_save_settings_cmd", { patchJson }, options),
+	localSyncSavePassphraseCmd: (passphrase: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("local_sync_save_passphrase_cmd", { passphrase }, options),
+	localSyncDeletePassphraseCmd: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("local_sync_delete_passphrase_cmd", undefined, options),
+	localSyncSaveWebdavSecretCmd: (secret: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("local_sync_save_webdav_secret_cmd", { secret }, options),
+	localSyncSyncNowCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("local_sync_sync_now_cmd", undefined, options),
+	localSyncListRunsCmd: (limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("local_sync_list_runs_cmd", { limit }, options),
+	briefingGetCmd: (dateKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("briefing_get_cmd", { dateKey }, options),
+	briefingListCmd: (limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("briefing_list_cmd", { limit }, options),
+	briefingGenerateCmd: (dateKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("briefing_generate_cmd", { dateKey }, options),
+	weeklyReviewGetCmd: (weekKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("weekly_review_get_cmd", { weekKey }, options),
+	weeklyReviewGenerateCmd: (weekKey: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("weekly_review_generate_cmd", { weekKey }, options),
+	scheduleSlotsGetCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("schedule_slots_get_cmd", undefined, options),
+	scheduleSlotsSaveCmd: (slotsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("schedule_slots_save_cmd", { slotsJson }, options),
+	smtpSaveSecretCmd: (password: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("smtp_save_secret_cmd", { password }, options),
+	smtpDeleteSecretCmd: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("smtp_delete_secret_cmd", undefined, options),
+	smtpSendEmailCmd: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("smtp_send_email_cmd", { requestJson }, options),
+	readingStatsGetCmd: (days: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("reading_stats_get_cmd", { days }, options),
+	batchMarkReadCmd: (itemKeys: string[], options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("batch_mark_read_cmd", { itemKeys }, options),
+	disableDeadSourcesCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("disable_dead_sources_cmd", undefined, options),
+	diagnosticsRunCheckCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("diagnostics_run_check_cmd", undefined, options),
+	diagnosticsVacuumCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("diagnostics_vacuum_cmd", undefined, options),
+	diagnosticsRebuildFtsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("diagnostics_rebuild_fts_cmd", undefined, options),
+	automationListRuleMatchesCmd: (ruleId: string | null, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("automation_list_rule_matches_cmd", { ruleId, limit }, options),
+	automationSaveWebhookSecretCmd: (channelId: string, payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("automation_save_webhook_secret_cmd", { channelId, payloadJson }, options),
+	automationDeleteWebhookSecretCmd: (channelId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("automation_delete_webhook_secret_cmd", { channelId }, options),
+	automationTestWebhookCmd: (channelId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("automation_test_webhook_cmd", { channelId }, options),
+	automationListDeliveriesCmd: (limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("automation_list_deliveries_cmd", { limit }, options),
+	probeOllamaCmd: (baseUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("probe_ollama_cmd", { baseUrl }, options),
+	probeProviderModelsCmd: (providerId: string, kind: string, baseUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("probe_provider_models_cmd", { providerId, kind, baseUrl }, options),
+	debateRunCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("debate_run_cmd", { inputJson }, options),
+	debateListRunsCmd: (topicId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("debate_list_runs_cmd", { topicId }, options),
+	debateGetRunCmd: (runId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("debate_get_run_cmd", { runId }, options),
+	swarmRunCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("swarm_run_cmd", { inputJson }, options),
+	swarmAbortCmd: (runId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("swarm_abort_cmd", { runId }, options),
+	swarmListRunsCmd: (topicId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("swarm_list_runs_cmd", { topicId }, options),
+	swarmGetRunCmd: (runId: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("swarm_get_run_cmd", { runId }, options),
+	swarmDeleteRunCmd: (runId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("swarm_delete_run_cmd", { runId }, options),
+	swarmListInterviewsCmd: (runId: string, cohortId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("swarm_list_interviews_cmd", { runId, cohortId }, options),
+	swarmAskInterviewCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("swarm_ask_interview_cmd", { inputJson }, options),
+	swarmClearInterviewsCmd: (runId: string, cohortId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("swarm_clear_interviews_cmd", { runId, cohortId }, options),
+	swarmFailedUsageCmd: (runId: string, cohortId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("swarm_failed_usage_cmd", { runId, cohortId }, options),
+	copilotAskGroundedCmd: (inputJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("copilot_ask_grounded_cmd", { inputJson }, options),
+	commentSynthesizeCmd: (targetLabel: string, commentsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("comment_synthesize_cmd", { targetLabel, commentsJson }, options),
+	mcpGetStatusCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("mcp_get_status_cmd", undefined, options),
+	mcpSetConfigCmd: (patchJson: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("mcp_set_config_cmd", { patchJson }, options),
+	mcpRotateTokenCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("mcp_rotate_token_cmd", undefined, options),
+	mcpGetClientConfigCmd: (kind: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("mcp_get_client_config_cmd", { kind }, options),
+	importV011SqliteCmd: (legacyDbPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("import_v011_sqlite_cmd", { legacyDbPath }, options),
 	/** Load persisted settings JSON string from `<data_dir>/settings.json`. */
 	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_settings", undefined, options),
 	/** Validate and atomically save settings JSON to `<data_dir>/settings.json`. */
@@ -87,11 +268,47 @@ export const commands = {
 	deleteCredential: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("delete_credential", { providerId }, options),
 	/** Delete all tracked BYOK provider credentials from the Windows DPAPI vault. */
 	clearAllCredentials: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("clear_all_credentials", undefined, options),
+	/** Return current stability state (`safe`, `unclean`, `suspended`, `fault`). */
+	stabilityGetStateCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("stability_get_state_cmd", undefined, options),
+	/** Collect SQLite & runtime health summary (and persist a rolling health snapshot when writable). */
+	stabilityGetHealthCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("stability_get_health_cmd", undefined, options),
+	/** Probe SQLite integrity (`PRAGMA quick_check`) and storage writability. */
+	stabilityProbeStorageCmd: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("stability_probe_storage_cmd", undefined, options),
+	/** Record a crash/fault tick against the 5-minute >=3 circuit breaker (enters Safe Mode on trip). */
+	stabilityRecordFaultCmd: (kind: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("stability_record_fault_cmd", { kind }, options),
+	/** Non-destructive preview of retention cleanup (permanent user assets are always protected). */
+	stabilityPreviewRetentionCmd: (days: number, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("stability_preview_retention_cmd", { days }, options),
+	/** Execute retention cleanup (disabled in Safe Mode; protected user assets are never deleted). */
+	stabilityRunRetentionCmd: (days: number, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("stability_run_retention_cmd", { days }, options),
+	/** List available SQLite migration/safety snapshots (newest first). */
+	stabilityListSnapshotsCmd: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("stability_list_snapshots_cmd", undefined, options),
+	/** Create a verified `VACUUM INTO` snapshot of the current database. */
+	stabilityCreateSnapshotCmd: (reason: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("stability_create_snapshot_cmd", { reason }, options),
+	/** Verify (`PRAGMA quick_check`) and restore a named snapshot into the active database. */
+	stabilityRestoreSnapshotCmd: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("stability_restore_snapshot_cmd", { name }, options),
+	/** Exit Safe Mode, reset crash circuit breaker, clear sentinel, and restart the app. */
+	stabilityEnterNormalModeCmd: (skipRestart: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("stability_enter_normal_mode_cmd", { skipRestart }, options),
+	/** Export a fully desensitized diagnostic bundle (JSON + Markdown) with zero secrets or user paths. */
+	diagnosticsExportBundleCmd: (filePath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("diagnostics_export_bundle_cmd", { filePath }, options),
+	/** Query runtime capabilities (packaged vs portable, directories). */
+	runtimeGetCapabilitiesCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("runtime_get_capabilities_cmd", undefined, options),
+	/** Open the isolated data or logs directory in Windows Explorer. */
+	openAppDirCmd: (logs: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("open_app_dir_cmd", { logs }, options),
+	/** Query `glassnews://` deep-link protocol status (portable mode never registers). */
+	deepLinkGetStatusCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("deep_link_get_status_cmd", undefined, options),
+	/** Toggle `glassnews://` deep-link registration. Strictly a no-op (zero registry writes) in portable mode. */
+	deepLinkSetEnabledCmd: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("deep_link_set_enabled_cmd", { enabled }, options),
+	/** Drain queued `glassnews://` deep links received before the renderer mounted. */
+	deepLinkConsumePendingCmd: (options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("deep_link_consume_pending_cmd", undefined, options),
+	/** Validate and dispatch a read-only `glassnews://` deep link into the app. */
+	deepLinkHandleUrlCmd: (rawUrl: string, options?: InvokeOptions) => __TAURI_INVOKE<JsonPayloadDto>("deep_link_handle_url_cmd", { rawUrl }, options),
 };
 
 /** Events */
 export const events = {
+	deepLinkOpenEvent: makeEvent<DeepLinkOpenEvent, DeepLinkOpenEvent>("deep-link-open-event"),
 	readerWebStateEvent: makeEvent<ReaderWebStateEvent_Serialize, ReaderWebStateEvent_Deserialize>("reader-web-state-event"),
+	stabilityChangedEvent: makeEvent<StabilityChangedEvent, StabilityChangedEvent>("stability-changed-event"),
 	syncProgressEvent: makeEvent<SyncProgressEvent_Serialize, SyncProgressEvent_Deserialize>("sync-progress-event"),
 };
 
@@ -219,6 +436,10 @@ export type ArticleDocumentDto_Serialize = {
 	fetchedAt: string,
 };
 
+export type BurstRadarJsonDto = {
+	payloadJson: string,
+};
+
 /**  Query for `get_channel_items`. */
 export type ChannelItemsQueryDto = ChannelItemsQueryDto_Serialize | ChannelItemsQueryDto_Deserialize;
 
@@ -323,6 +544,152 @@ export type CredentialSummaryDto = {
 	storage: string,
 };
 
+/**  Emitted when a read-only `glassnews://` deep link arrives. */
+export type DeepLinkOpenEvent = {
+	payloadJson: string,
+};
+
+export type EntityProfileJsonDto = {
+	payloadJson: string,
+};
+
+export type EvidenceReferenceDto = EvidenceReferenceDto_Serialize | EvidenceReferenceDto_Deserialize;
+
+export type EvidenceReferenceDto_Deserialize = {
+	revisionId: number,
+	sourceId: string,
+	label: string,
+	url: string,
+	title: string,
+	excerpt: string,
+	observedAt: string,
+	publishedAt?: string | null,
+	timeBasis: string,
+	snippet: string,
+	value: string,
+};
+
+export type EvidenceReferenceDto_Serialize = {
+	revisionId: number,
+	sourceId: string,
+	label: string,
+	url: string,
+	title: string,
+	excerpt: string,
+	observedAt: string,
+	publishedAt: string | null,
+	timeBasis: string,
+	snippet: string,
+	value: string,
+};
+
+export type FrontPageCoverageDto = FrontPageCoverageDto_Serialize | FrontPageCoverageDto_Deserialize;
+
+export type FrontPageCoverageDto_Deserialize = {
+	windowHours: number,
+	successfulBoards: number,
+	failedBoards: number,
+	lastSuccessfulAt?: string | null,
+	partial: boolean,
+	stale: boolean,
+};
+
+export type FrontPageCoverageDto_Serialize = {
+	windowHours: number,
+	successfulBoards: number,
+	failedBoards: number,
+	lastSuccessfulAt: string | null,
+	partial: boolean,
+	stale: boolean,
+};
+
+export type FrontPageEntryDto = FrontPageEntryDto_Serialize | FrontPageEntryDto_Deserialize;
+
+export type FrontPageEntryDto_Deserialize = {
+	kind: string,
+	topicId: string,
+	headline: string,
+	category?: string | null,
+	version: number,
+	latestObservedAt: string,
+	reasons: FrontPageReasonDto_Deserialize[],
+	difference?: ReportDifferenceDto_Deserialize | null,
+};
+
+export type FrontPageEntryDto_Serialize = {
+	kind: string,
+	topicId: string,
+	headline: string,
+	category: string | null,
+	version: number,
+	latestObservedAt: string,
+	reasons: FrontPageReasonDto_Serialize[],
+	difference: ReportDifferenceDto_Serialize | null,
+};
+
+export type FrontPageOverviewDto = FrontPageOverviewDto_Serialize | FrontPageOverviewDto_Deserialize;
+
+export type FrontPageOverviewDto_Deserialize = {
+	generatedAt: string,
+	hasHistory: boolean,
+	headlines: FrontPageEntryDto_Deserialize[],
+	changes: FrontPageEntryDto_Deserialize[],
+	coverage: FrontPageCoverageDto_Deserialize,
+};
+
+export type FrontPageOverviewDto_Serialize = {
+	generatedAt: string,
+	hasHistory: boolean,
+	headlines: FrontPageEntryDto_Serialize[],
+	changes: FrontPageEntryDto_Serialize[],
+	coverage: FrontPageCoverageDto_Serialize,
+};
+
+export type FrontPageReasonDto = FrontPageReasonDto_Serialize | FrontPageReasonDto_Deserialize;
+
+export type FrontPageReasonDto_Deserialize = {
+	kind: string,
+	count?: number | null,
+	rank?: number | null,
+	delta?: number | null,
+};
+
+export type FrontPageReasonDto_Serialize = {
+	kind: string,
+	count: number | null,
+	rank: number | null,
+	delta: number | null,
+};
+
+export type GitHubJsonResultDto = GitHubJsonResultDto_Serialize | GitHubJsonResultDto_Deserialize;
+
+export type GitHubJsonResultDto_Deserialize = {
+	ok: boolean,
+	state: string,
+	payloadJson?: string | null,
+	fetchedAt?: string | null,
+	message?: string | null,
+};
+
+export type GitHubJsonResultDto_Serialize = {
+	ok: boolean,
+	state: string,
+	payloadJson: string | null,
+	fetchedAt: string | null,
+	message: string | null,
+};
+
+export type GitHubQueryDto = {
+	board: string,
+	period: string,
+	days: number,
+	language: string,
+	topic: string,
+	keyword: string,
+	minStars: number,
+	hideGuides: boolean,
+};
+
 /**  Glossary entry for `translate_batch`. */
 export type GlossaryEntryDto = GlossaryEntryDto_Serialize | GlossaryEntryDto_Deserialize;
 
@@ -355,6 +722,11 @@ export type ImageProxyResultDto_Serialize = {
 	dataUrl: string | null,
 	contentType: string | null,
 	error: string | null,
+};
+
+/**  Generic JSON-serialized DTO envelope for complex nested M3 domain structures. */
+export type JsonPayloadDto = {
+	payloadJson: string,
 };
 
 /**  Platform stance aligned with `PlatformStance`. */
@@ -451,6 +823,103 @@ export type ReaderWebStateEvent_Deserialize = {
 /**  Emitted when the isolated 65% Child WebView2 changes visibility, URL, or mute state. */
 export type ReaderWebStateEvent_Serialize = {
 	state: ReaderWebStateDto_Serialize,
+};
+
+export type ReclusterReportDto = {
+	scannedSources: number,
+	topicsBefore: number,
+	topicsAfter: number,
+	mergedSources: number,
+	curationOverridesReplayed: number,
+	provenanceRefreshed: number,
+};
+
+export type ReportDifferenceDto = ReportDifferenceDto_Serialize | ReportDifferenceDto_Deserialize;
+
+export type ReportDifferenceDto_Deserialize = {
+	id: string,
+	topicId: string,
+	kind: string,
+	key: string,
+	before: EvidenceReferenceDto_Deserialize,
+	after: EvidenceReferenceDto_Deserialize,
+	sameSource: boolean,
+	observedAt: string,
+};
+
+export type ReportDifferenceDto_Serialize = {
+	id: string,
+	topicId: string,
+	kind: string,
+	key: string,
+	before: EvidenceReferenceDto_Serialize,
+	after: EvidenceReferenceDto_Serialize,
+	sameSource: boolean,
+	observedAt: string,
+};
+
+export type RumorEvidenceQuoteDto = RumorEvidenceQuoteDto_Serialize | RumorEvidenceQuoteDto_Deserialize;
+
+export type RumorEvidenceQuoteDto_Deserialize = {
+	sourceId: string,
+	label: string,
+	platform: string,
+	url: string,
+	title: string,
+	snippet: string,
+	observedAt: string,
+	publishedAt?: string | null,
+	timeBasis: string,
+};
+
+export type RumorEvidenceQuoteDto_Serialize = {
+	sourceId: string,
+	label: string,
+	platform: string,
+	url: string,
+	title: string,
+	snippet: string,
+	observedAt: string,
+	publishedAt: string | null,
+	timeBasis: string,
+};
+
+export type RumorListQueryDto = RumorListQueryDto_Serialize | RumorListQueryDto_Deserialize;
+
+export type RumorListQueryDto_Deserialize = {
+	domain?: string | null,
+	status?: string | null,
+	hours?: number | null,
+	search?: string | null,
+	limit?: number | null,
+};
+
+export type RumorListQueryDto_Serialize = {
+	domain: string | null,
+	status: string | null,
+	hours: number | null,
+	search: string | null,
+	limit: number | null,
+};
+
+export type RumorListResultDto = RumorListResultDto_Serialize | RumorListResultDto_Deserialize;
+
+export type RumorListResultDto_Deserialize = {
+	generatedAt: string,
+	disclaimer: string,
+	total: number,
+	countsByStatusJson: string,
+	countsByDomainJson: string,
+	items: TopicRumorItemDto_Deserialize[],
+};
+
+export type RumorListResultDto_Serialize = {
+	generatedAt: string,
+	disclaimer: string,
+	total: number,
+	countsByStatusJson: string,
+	countsByDomainJson: string,
+	items: TopicRumorItemDto_Serialize[],
 };
 
 /**  Single search hit aligned with `SearchHit` / `BackendSearchHit`. */
@@ -626,6 +1095,14 @@ export type SourceItemDto_Serialize = {
 	externalItemId: string | null,
 };
 
+/**  Emitted when stability state (safe mode, unclean exit, storage fault) changes. */
+export type StabilityChangedEvent = {
+	safe: boolean,
+	unclean: boolean,
+	suspended: boolean,
+	fault: string,
+};
+
 /**  Representative quote in a platform stance. */
 export type StanceQuoteDto = {
 	text: string,
@@ -640,6 +1117,8 @@ export type SyncAllOptionsDto = SyncAllOptionsDto_Serialize | SyncAllOptionsDto_
 export type SyncAllOptionsDto_Deserialize = {
 	networkMode?: string | null,
 	enabledAdapterIds?: string[] | null,
+	enabledPackIds?: string[] | null,
+	disabledPackSources?: string[] | null,
 	concurrency?: number | null,
 };
 
@@ -647,6 +1126,8 @@ export type SyncAllOptionsDto_Deserialize = {
 export type SyncAllOptionsDto_Serialize = {
 	networkMode: string | null,
 	enabledAdapterIds: string[] | null,
+	enabledPackIds: string[] | null,
+	disabledPackSources: string[] | null,
 	concurrency: number | null,
 };
 
@@ -768,6 +1249,50 @@ export type TopicClusterDto_Serialize = {
 	updatedAt: string,
 };
 
+export type TopicCurationOverrideDto = TopicCurationOverrideDto_Serialize | TopicCurationOverrideDto_Deserialize;
+
+export type TopicCurationOverrideDto_Deserialize = {
+	id: string,
+	kind: string,
+	sourceId?: string | null,
+	fromTopicId: string,
+	toTopicId: string,
+	reason: string,
+	active: boolean,
+	createdAt: string,
+	revertedAt?: string | null,
+};
+
+export type TopicCurationOverrideDto_Serialize = {
+	id: string,
+	kind: string,
+	sourceId: string | null,
+	fromTopicId: string,
+	toTopicId: string,
+	reason: string,
+	active: boolean,
+	createdAt: string,
+	revertedAt: string | null,
+};
+
+export type TopicCurationResultDto = TopicCurationResultDto_Serialize | TopicCurationResultDto_Deserialize;
+
+export type TopicCurationResultDto_Deserialize = {
+	ok: boolean,
+	override?: TopicCurationOverrideDto_Deserialize | null,
+	topicId?: string | null,
+	createdTopicId?: string | null,
+	error?: string | null,
+};
+
+export type TopicCurationResultDto_Serialize = {
+	ok: boolean,
+	override: TopicCurationOverrideDto_Serialize | null,
+	topicId: string | null,
+	createdTopicId: string | null,
+	error: string | null,
+};
+
 /**  Topic detail payload aligned with `BackendTopicDetail`. */
 export type TopicDetailDto = TopicDetailDto_Serialize | TopicDetailDto_Deserialize;
 
@@ -779,6 +1304,60 @@ export type TopicDetailDto_Deserialize = {
 /**  Topic detail payload aligned with `BackendTopicDetail`. */
 export type TopicDetailDto_Serialize = {
 	cluster: TopicClusterDto_Serialize,
+};
+
+export type TopicProvenancePacketJsonDto = {
+	payloadJson: string,
+};
+
+export type TopicRumorItemDto = TopicRumorItemDto_Serialize | TopicRumorItemDto_Deserialize;
+
+export type TopicRumorItemDto_Deserialize = {
+	topicId: string,
+	headline: string,
+	summary: string,
+	category: string,
+	rumorDomain: string,
+	autoState: string,
+	effectiveState: string,
+	userOverrideState?: string | null,
+	userOverrideNote?: string | null,
+	userOverrideAt?: string | null,
+	independentSourceCount: number,
+	totalSourceCount: number,
+	reprintCollapsedCount: number,
+	beforeEvidence?: RumorEvidenceQuoteDto_Deserialize | null,
+	afterEvidence?: RumorEvidenceQuoteDto_Deserialize | null,
+	transitionedAt?: string | null,
+	updatedAt: string,
+	topUrl?: string | null,
+	topSourceLabel?: string | null,
+};
+
+export type TopicRumorItemDto_Serialize = {
+	topicId: string,
+	headline: string,
+	summary: string,
+	category: string,
+	rumorDomain: string,
+	autoState: string,
+	effectiveState: string,
+	userOverrideState: string | null,
+	userOverrideNote: string | null,
+	userOverrideAt: string | null,
+	independentSourceCount: number,
+	totalSourceCount: number,
+	reprintCollapsedCount: number,
+	beforeEvidence: RumorEvidenceQuoteDto_Serialize | null,
+	afterEvidence: RumorEvidenceQuoteDto_Serialize | null,
+	transitionedAt: string | null,
+	updatedAt: string,
+	topUrl: string | null,
+	topSourceLabel: string | null,
+};
+
+export type TopicTimelineJsonDto = {
+	payloadJson: string,
 };
 
 /**  Query parameters for `get_topics`. */

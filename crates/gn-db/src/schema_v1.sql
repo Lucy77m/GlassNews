@@ -532,7 +532,7 @@ CREATE TABLE topic_dossiers (
   title           TEXT NOT NULL,
   angle_note      TEXT NOT NULL DEFAULT '',
   target_platform TEXT NOT NULL DEFAULT 'wechat',
-  status          TEXT NOT NULL DEFAULT 'inbox' CHECK (status IN ('inbox','drafting','ready','published','archived')),
+  status          TEXT NOT NULL DEFAULT 'inbox' CHECK (status IN ('inbox','researching','drafting','ready','published','archived')),
   tags_json       TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(tags_json)),
   draft_markdown  TEXT NOT NULL DEFAULT '',
   created_at_ms   INTEGER NOT NULL,

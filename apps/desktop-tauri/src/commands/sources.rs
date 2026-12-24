@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 //! Source ingestion, adapter status, and channel listing/preview commands.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,9 +16,11 @@ use gn_db::repo::topics::{link_topic_source, list_topics, upsert_topic};
 use gn_domain::TimeTrust;
 use gn_ingest::sources::helpers::now_unix_ms;
 use gn_ingest::{
-    fetch_one_cn_source, find_cn_source, group_items_m1, AdapterFetchReport, NormalizedFeedItem,
-    SourceMetadata, CN_DIRECT_SOURCES,
+    default_cn_targets, default_global_targets, fetch_one_target, group_items_m1,
+    probe_targets_244, resolve_sync_targets, AdapterFetchReport, DynamicSourceTarget,
+    NormalizedFeedItem,
 };
+use gn_intel::{recluster_recent_topics, record_sync_observations_and_revisions};
 use gn_net::{FetchLimits, RouteMode, DEFAULT_MAX_BYTES, MAX_REDIRECTS};
 use tauri_specta::Event;
 use tokio::sync::Semaphore;
@@ -99,10 +101,14 @@ fn persist_reports(
     let topics_count = db
         .with_immediate_transaction(|tx| {
             for report in reports {
+                let tier = report
+                    .items
+                    .first()
+                    .map_or_else(|| "cn-direct".to_string(), |i| i.network_tier.clone());
                 let state_row = SourceAdapterStateRow {
                     adapter_id: report.source_id.clone(),
                     enabled: true,
-                    network_tier: "cn-direct".to_string(),
+                    network_tier: tier,
                     last_synced_at_ms: Some(now_ms),
                     last_success_at_ms: report.ok.then_some(now_ms),
                     last_error: report.error_message.clone(),
@@ -227,16 +233,34 @@ fn persist_reports(
                     link_topic_source(tx, &topic.id, real_id, now_ms)?;
                 }
             }
+            for report in reports {
+                let tier = report
+                    .items
+                    .first()
+                    .map_or("cn-direct", |i| i.network_tier.as_str());
+                let _ = record_sync_observations_and_revisions(
+                    tx,
+                    &report.source_id,
+                    tier,
+                    report.ok,
+                    now_ms,
+                );
+            }
             Ok(saturating_u32(grouped.len()))
         })
         .map_err(|err| format!("{}: {err}", err.code()))?;
 
+    let final_topics_count = match recluster_recent_topics(&mut db, 72, now_ms) {
+        Ok(rep) if rep.topics_after > 0 => saturating_u32(rep.topics_after),
+        _ => topics_count,
+    };
+
     state.last_synced_at_ms.store(now_ms, Ordering::Relaxed);
-    Ok((adapter_results, total_imported, topics_count))
+    Ok((adapter_results, total_imported, final_topics_count))
 }
 
-/// Sync all enabled `cn-direct` sources (27 real domestic sources in M1),
-/// emitting typed `SyncProgressEvent` updates and persisting into SQLite `STRICT` v1.
+/// Sync all enabled sources (27 `cn-direct` default or 56 `global` default + optional packs),
+/// emitting typed `SyncProgressEvent` updates and running `gn-intel` clustering & provenance.
 #[tauri::command]
 pub async fn sync_backend_all(
     app: tauri::AppHandle,
@@ -254,19 +278,16 @@ pub async fn sync_backend_all(
         .unwrap_or("cn-direct")
         .to_string();
 
-    let enabled_filter: Option<HashSet<String>> = opts
-        .enabled_adapter_ids
-        .filter(|ids| !ids.is_empty())
-        .map(|ids| ids.into_iter().collect());
+    let enabled_ids = opts.enabled_adapter_ids.filter(|ids| !ids.is_empty());
+    let enabled_packs = opts.enabled_pack_ids.unwrap_or_default();
+    let disabled_pack_sources = opts.disabled_pack_sources.unwrap_or_default();
 
-    let targets: Vec<&'static SourceMetadata> = CN_DIRECT_SOURCES
-        .iter()
-        .filter(|meta| {
-            enabled_filter
-                .as_ref()
-                .is_none_or(|set| set.contains(meta.id))
-        })
-        .collect();
+    let targets: Vec<DynamicSourceTarget> = resolve_sync_targets(
+        &network_mode,
+        enabled_ids.as_deref(),
+        &enabled_packs,
+        &disabled_pack_sources,
+    );
 
     let total = saturating_u32(targets.len());
     let _ = SyncProgressEvent {
@@ -279,6 +300,12 @@ pub async fn sync_backend_all(
     }
     .emit(&app);
 
+    let route_overrides = Arc::new(state.routes_lock().clone());
+    let default_route = if network_mode == "global" {
+        RouteMode::Auto
+    } else {
+        RouteMode::Direct
+    };
     let concurrency = opts.concurrency.unwrap_or(6).clamp(1, 12) as usize;
     let limits = FetchLimits::new(
         DEFAULT_MAX_BYTES,
@@ -289,15 +316,17 @@ pub async fn sync_backend_all(
     let completed_counter = Arc::new(std::sync::atomic::AtomicU32::new(0));
     let mut handles = Vec::with_capacity(targets.len());
 
-    for (index, meta) in targets.into_iter().enumerate() {
+    for (index, target) in targets.into_iter().enumerate() {
         let sem = Arc::clone(&semaphore);
         let client = Arc::clone(&state.net);
         let app_clone = app.clone();
         let counter = Arc::clone(&completed_counter);
+        let routes = Arc::clone(&route_overrides);
         let limits_copy = limits;
         handles.push(tokio::spawn(async move {
             let _permit = sem.acquire_owned().await;
-            let report = fetch_one_cn_source(meta, &client, &limits_copy, RouteMode::Direct).await;
+            let mode = routes.get(&target.id).copied().unwrap_or(default_route);
+            let report = fetch_one_target(&target, &client, &limits_copy, mode).await;
             let done = counter.fetch_add(1, Ordering::Relaxed).saturating_add(1);
             let _ = SyncProgressEvent {
                 phase: "progress".to_string(),
@@ -347,18 +376,22 @@ pub async fn sync_backend_all(
         error: if any_ok {
             None
         } else {
-            Some("all enabled cn-direct adapters failed to fetch".to_string())
+            Some("all enabled sources failed to fetch".to_string())
         },
     })
 }
 
-/// Sync a single registered `cn-direct` adapter by ID.
+/// Sync a single registered source (native adapter, RSS preset, or pack feed) by ID.
 #[tauri::command]
 pub async fn sync_single_source(
     state: tauri::State<'_, AppState>,
     adapter_id: String,
 ) -> Result<AdapterSyncResultDto, String> {
-    let Some(meta) = find_cn_source(adapter_id.trim()) else {
+    let trimmed = adapter_id.trim().to_string();
+    let Some(target) = probe_targets_244()
+        .into_iter()
+        .find(|t| t.id == trimmed || t.directory_id.as_deref() == Some(trimmed.as_str()))
+    else {
         return Ok(AdapterSyncResultDto {
             adapter_id,
             ok: false,
@@ -367,8 +400,8 @@ pub async fn sync_single_source(
             item_count: 0,
             duration_ms: 0,
             http_status: None,
-            error_kind: Some("unsupported_in_m1".to_string()),
-            error: Some("Rust M1 仅启用纯国内 27 源，全球源将在 M2 接入".to_string()),
+            error_kind: Some("unknown_source".to_string()),
+            error: Some(format!("未找到信源：{trimmed}")),
             route_used: None,
             blocked_domain_count: None,
         });
@@ -376,8 +409,18 @@ pub async fn sync_single_source(
 
     let _guard = state.sync_lock.lock().await;
     state.syncing.store(true, Ordering::Relaxed);
+    let default_route = if target.network_tier == "global" {
+        RouteMode::Auto
+    } else {
+        RouteMode::Direct
+    };
+    let mode = state
+        .routes_lock()
+        .get(&target.id)
+        .copied()
+        .unwrap_or(default_route);
     let limits = FetchLimits::new(DEFAULT_MAX_BYTES, MAX_REDIRECTS, Duration::from_secs(15));
-    let report = fetch_one_cn_source(meta, &state.net, &limits, RouteMode::Direct).await;
+    let report = fetch_one_target(&target, &state.net, &limits, mode).await;
     let now_ms = now_unix_ms();
     let res = persist_reports(&state, &[report], now_ms);
     state.syncing.store(false, Ordering::Relaxed);
@@ -417,12 +460,12 @@ pub fn get_sync_status(state: tauri::State<'_, AppState>) -> Result<SyncStatusOv
     })
 }
 
-/// Return live status rows for all 27 registered `cn-direct` adapters merged with
-/// persisted `source_adapters_state` telemetry.
+/// Return live status rows for registered sources (27 `cn-direct` or 56 `global`)
+/// merged with persisted `source_adapters_state` telemetry.
 #[tauri::command]
 pub fn get_source_statuses(
     state: tauri::State<'_, AppState>,
-    _network_mode: Option<String>,
+    network_mode: Option<String>,
 ) -> Result<Vec<SourceAdapterStatusDto>, String> {
     let db = state.db_lock();
     let persisted = list_source_adapter_states(db.conn())
@@ -432,16 +475,22 @@ pub fn get_source_statuses(
         .map(|row| (row.adapter_id.clone(), row))
         .collect();
 
-    let mut out = Vec::with_capacity(CN_DIRECT_SOURCES.len());
-    for meta in CN_DIRECT_SOURCES {
-        let row = by_id.get(meta.id);
+    let targets = if network_mode.as_deref() == Some("global") {
+        default_global_targets()
+    } else {
+        default_cn_targets()
+    };
+
+    let mut out = Vec::with_capacity(targets.len());
+    for target in targets {
+        let row = by_id.get(&target.id);
         out.push(SourceAdapterStatusDto {
-            adapter_id: meta.id.to_string(),
-            label: meta.label.to_string(),
-            network_tier: meta.network_tier.to_string(),
-            default_category: meta.default_category.as_str().to_string(),
-            enabled: row.map_or(meta.default_enabled, |r| r.enabled),
-            has_full_text: meta.has_full_text,
+            adapter_id: target.id,
+            label: target.label,
+            network_tier: target.network_tier,
+            default_category: target.category.as_str().to_string(),
+            enabled: row.map_or(target.default_enabled, |r| r.enabled),
+            has_full_text: target.has_full_text,
             last_synced_at: row.and_then(|r| r.last_synced_at_ms).map(format_iso_utc),
             last_success_at: row.and_then(|r| r.last_success_at_ms).map(format_iso_utc),
             last_error: row.and_then(|r| r.last_error.clone()),

@@ -4,7 +4,14 @@
 
 [advisories]
 yanked = "deny"
-ignore = []
+ignore = [
+  # Upstream typst-library 0.15.1 -> hayagriva 0.10.1 -> citationberg 0.7.0 pins
+  # quick-xml ^0.38.1. GlassNews never feeds untrusted XML into Typst/citationberg
+  # (all Typst input is locally generated, escaped markup with zero external XML);
+  # remove these ignores once upstream citationberg upgrades to quick-xml >= 0.41.0.
+  { id = "RUSTSEC-2026-0194", reason = "Transitive via typst-library/citationberg only; no untrusted XML parsed by citationberg" },
+  { id = "RUSTSEC-2026-0195", reason = "Transitive via typst-library/citationberg only; no untrusted XML parsed by citationberg" },
+]
 
 [bans]
 multiple-versions = "allow"
@@ -42,6 +49,7 @@ allow = [
 #   rustls-platform-verifier (reqwest rustls-no-provider); CDLA-Permissive-2.0
 #   is a permissive data license (NOT GPL/AGPL/LGPL).
 exceptions = [
+  { name = "ar_archive_writer", allow = ["Apache-2.0 WITH LLVM-exception"] },
   { name = "cssparser", allow = ["MPL-2.0"] },
   { name = "cssparser-macros", allow = ["MPL-2.0"] },
   { name = "dtoa-short", allow = ["MPL-2.0"] },

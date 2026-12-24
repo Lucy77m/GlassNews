@@ -25,3 +25,20 @@ pub struct SyncProgressEvent {
 pub struct ReaderWebStateEvent {
     pub state: ReaderWebStateDto,
 }
+
+/// Emitted when stability state (safe mode, unclean exit, storage fault) changes.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct StabilityChangedEvent {
+    pub safe: bool,
+    pub unclean: bool,
+    pub suspended: bool,
+    pub fault: String,
+}
+
+/// Emitted when a read-only `glassnews://` deep link arrives.
+#[derive(Debug, Clone, Serialize, Deserialize, Type, Event)]
+#[serde(rename_all = "camelCase")]
+pub struct DeepLinkOpenEvent {
+    pub payload_json: String,
+}

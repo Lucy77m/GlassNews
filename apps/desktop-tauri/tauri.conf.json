@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "pnpm -w exec vite --config vite.tauri.config.ts --port 1420 --strictPort",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm -w build:tauri",
+    "beforeBuildCommand": "node ./node_modules/vite/bin/vite.js build --config vite.tauri.config.ts",
     "frontendDist": "../../dist-tauri"
   },
   "app": {
@@ -27,8 +27,27 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all",
-    "icon": []
+    "active": true,
+    "targets": ["nsis"],
+    "license": "MIT",
+    "licenseFile": "../../LICENSE",
+    "shortDescription": "Zero-AI First, 100% Local-First Broadsheet News Reader",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../../LICENSE": "LICENSE",
+      "../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+      "resources/licenses/NotoSansSC-OFL.txt": "licenses/NotoSansSC-OFL.txt"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese", "English", "Japanese", "Korean"]
+      }
+    }
   }
 }

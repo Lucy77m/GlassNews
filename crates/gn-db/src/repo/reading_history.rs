@@ -1,6 +1,7 @@
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::error::DbError;
+use crate::repo::highlights::normalize_article_url;
 
 /// Maximum number of reading-history rows kept locally (trimmed by trigger).
 pub const MAX_READING_HISTORY_ROWS: i64 = 2000;
@@ -38,6 +39,27 @@ pub fn record_reading_history(
     conn: &Connection,
     entry: &ReadingHistoryInput,
 ) -> Result<(), DbError> {
+    let _ = record_reading_history_with_mode(conn, entry, true)?;
+    Ok(())
+}
+
+/// Record a reading-history visit with optional `count_visit` control and return the updated entry.
+pub fn record_reading_history_with_mode(
+    conn: &Connection,
+    entry: &ReadingHistoryInput,
+    count_visit: bool,
+) -> Result<ReadingHistoryEntry, DbError> {
+    let norm = if entry.normalized_url.trim().is_empty() {
+        normalize_article_url(&entry.url)
+    } else {
+        entry.normalized_url.trim().to_string()
+    };
+    let ratio = if entry.progress_ratio.is_finite() {
+        entry.progress_ratio.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let visit_delta: i64 = if count_visit { 1 } else { 0 };
     conn.execute(
         "INSERT INTO reading_history (
             normalized_url, url, title, platform, source_label, topic_id,
@@ -45,25 +67,46 @@ pub fn record_reading_history(
         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?8)
         ON CONFLICT(normalized_url) DO UPDATE SET
             url = excluded.url,
-            title = excluded.title,
+            title = CASE WHEN excluded.title != '' THEN excluded.title ELSE reading_history.title END,
             platform = excluded.platform,
             source_label = COALESCE(excluded.source_label, reading_history.source_label),
             topic_id = COALESCE(excluded.topic_id, reading_history.topic_id),
-            progress_ratio = excluded.progress_ratio,
-            visit_count = reading_history.visit_count + 1,
+            progress_ratio = MAX(reading_history.progress_ratio, excluded.progress_ratio),
+            visit_count = reading_history.visit_count + ?9,
             last_read_at_ms = excluded.last_read_at_ms",
         params![
-            entry.normalized_url,
-            entry.url,
-            entry.title,
-            entry.platform,
+            norm,
+            entry.url.trim(),
+            entry.title.trim(),
+            entry.platform.trim(),
             entry.source_label,
             entry.topic_id,
-            entry.progress_ratio,
+            ratio,
             entry.now_ms,
+            visit_delta,
         ],
     )?;
-    Ok(())
+    let loaded = conn
+        .query_row(
+            "SELECT normalized_url, url, title, platform, source_label, topic_id,
+                    progress_ratio, visit_count, first_read_at_ms, last_read_at_ms
+             FROM reading_history WHERE normalized_url = ?1",
+            [&norm],
+            map_row,
+        )
+        .optional()?;
+    Ok(loaded.unwrap_or_else(|| ReadingHistoryEntry {
+        normalized_url: norm,
+        url: entry.url.trim().to_string(),
+        title: entry.title.trim().to_string(),
+        platform: entry.platform.trim().to_string(),
+        source_label: entry.source_label.clone(),
+        topic_id: entry.topic_id.clone(),
+        progress_ratio: ratio,
+        visit_count: 1,
+        first_read_at_ms: entry.now_ms,
+        last_read_at_ms: entry.now_ms,
+    }))
 }
 
 fn map_row(row: &rusqlite::Row<'_>) -> Result<ReadingHistoryEntry, rusqlite::Error> {
@@ -86,17 +129,66 @@ pub fn list_reading_history(
     conn: &Connection,
     limit: usize,
 ) -> Result<Vec<ReadingHistoryEntry>, DbError> {
+    let (items, _) = list_reading_history_filtered(conn, None, limit, 0)?;
+    Ok(items)
+}
+
+/// List reading history with optional substring query, pagination, and total count.
+pub fn list_reading_history_filtered(
+    conn: &Connection,
+    query: Option<&str>,
+    limit: usize,
+    offset: usize,
+) -> Result<(Vec<ReadingHistoryEntry>, i64), DbError> {
+    let lim = i64::try_from(if limit == 0 { 100 } else { limit.min(500) }).unwrap_or(100);
+    let off = i64::try_from(offset).unwrap_or(0);
+    let trimmed = query.map(str::trim).filter(|s| !s.is_empty());
+    let mut out = Vec::new();
+    if let Some(q) = trimmed {
+        let pattern = format!("%{}%", q.to_lowercase());
+        let total: i64 = conn.query_row(
+            "SELECT count(*) FROM reading_history
+             WHERE LOWER(title) LIKE ?1 OR LOWER(url) LIKE ?1 OR LOWER(COALESCE(source_label, '')) LIKE ?1",
+            [&pattern],
+            |row| row.get(0),
+        )?;
+        let mut stmt = conn.prepare(
+            "SELECT normalized_url, url, title, platform, source_label, topic_id,
+                    progress_ratio, visit_count, first_read_at_ms, last_read_at_ms
+             FROM reading_history
+             WHERE LOWER(title) LIKE ?1 OR LOWER(url) LIKE ?1 OR LOWER(COALESCE(source_label, '')) LIKE ?1
+             ORDER BY last_read_at_ms DESC, normalized_url ASC
+             LIMIT ?2 OFFSET ?3",
+        )?;
+        let rows = stmt.query_map(params![pattern, lim, off], map_row)?;
+        for row in rows {
+            out.push(row?);
+        }
+        return Ok((out, total));
+    }
+
+    let total = count_reading_history(conn)?;
     let mut stmt = conn.prepare(
         "SELECT normalized_url, url, title, platform, source_label, topic_id,
                 progress_ratio, visit_count, first_read_at_ms, last_read_at_ms
-         FROM reading_history ORDER BY last_read_at_ms DESC, normalized_url ASC LIMIT ?1",
+         FROM reading_history ORDER BY last_read_at_ms DESC, normalized_url ASC LIMIT ?1 OFFSET ?2",
     )?;
-    let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], map_row)?;
-    let mut out = Vec::new();
+    let rows = stmt.query_map(params![lim, off], map_row)?;
     for row in rows {
         out.push(row?);
     }
-    Ok(out)
+    Ok((out, total))
+}
+
+/// Remove a single reading-history entry by URL or normalized URL.
+pub fn remove_reading_history(conn: &Connection, url: &str) -> Result<usize, DbError> {
+    let trimmed = url.trim();
+    let norm = normalize_article_url(trimmed);
+    let deleted = conn.execute(
+        "DELETE FROM reading_history WHERE normalized_url = ?1 OR url = ?2",
+        params![norm, trimmed],
+    )?;
+    Ok(deleted)
 }
 
 /// Count reading-history rows.
@@ -139,11 +231,18 @@ mod tests {
         let first = input(1, 100);
         record_reading_history(db.conn(), &first).unwrap();
         record_reading_history(db.conn(), &input(1, 200)).unwrap();
+        // Progress-only update does not increment visit_count.
+        let mut p_only = input(1, 300);
+        p_only.progress_ratio = 0.85;
+        let updated = record_reading_history_with_mode(db.conn(), &p_only, false).unwrap();
+        assert_eq!(updated.visit_count, 2);
+        assert!((updated.progress_ratio - 0.85).abs() < 1e-6);
+
         let list = list_reading_history(db.conn(), 10).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].visit_count, 2);
         assert_eq!(list[0].first_read_at_ms, 100);
-        assert_eq!(list[0].last_read_at_ms, 200);
+        assert_eq!(list[0].last_read_at_ms, 300);
 
         {
             let tx = db.conn().unchecked_transaction().unwrap();
@@ -157,8 +256,13 @@ mod tests {
         assert_eq!(total, MAX_READING_HISTORY_ROWS);
         let newest = list_reading_history(db.conn(), 1).unwrap();
         assert_eq!(newest[0].normalized_url, "https://example.com/2030");
+        assert_eq!(
+            remove_reading_history(db.conn(), "https://example.com/2030").unwrap(),
+            1
+        );
+        assert_eq!(count_reading_history(db.conn()).unwrap(), MAX_READING_HISTORY_ROWS - 1);
         let cleared = clear_reading_history(db.conn()).unwrap();
-        assert_eq!(cleared, MAX_READING_HISTORY_ROWS as usize);
+        assert_eq!(cleared, (MAX_READING_HISTORY_ROWS - 1) as usize);
         assert_eq!(count_reading_history(db.conn()).unwrap(), 0);
     }
 }

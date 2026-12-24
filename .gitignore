@@ -32,6 +32,7 @@ release/
 artifacts/
 dist-mobile/
 dist-tauri/
+dist-release-rust/
 apps/desktop-tauri/gen/
 android/.gradle/
 android/build/

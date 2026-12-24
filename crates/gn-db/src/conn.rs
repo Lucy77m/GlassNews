@@ -10,16 +10,63 @@ use crate::error::{DbError, SCHEMA_FAMILY, SUPPORTED_SCHEMA_VERSION};
 /// Full SQLite `STRICT` Schema v1 DDL (embedded at compile time).
 pub const SCHEMA_V1_SQL: &str = include_str!("schema_v1.sql");
 
+/// Detect whether GlassNews is running in Windows Portable mode.
+///
+/// Portable mode activates when:
+/// 1. `GLASSNEWS_PORTABLE` is `"1"` or `"true"`, OR
+/// 2. `PORTABLE_EXECUTABLE_DIR` is non-empty, OR
+/// 3. The directory containing the running binary holds a `portable.flag` or `.portable` marker.
+///
+/// In portable mode, protocol/registry writes are strictly forbidden and data defaults
+/// to `<portable_dir>\GlassNews-Data`.
+#[must_use]
+pub fn is_portable_mode() -> bool {
+    if let Ok(flag) = std::env::var("GLASSNEWS_PORTABLE") {
+        let lower = flag.trim().to_ascii_lowercase();
+        if matches!(lower.as_str(), "1" | "true" | "yes") {
+            return true;
+        }
+    }
+    if let Ok(dir) = std::env::var("PORTABLE_EXECUTABLE_DIR") {
+        if !dir.trim().is_empty() {
+            return true;
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("portable.flag").is_file() || dir.join(".portable").is_file() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Resolve the isolated GlassNews Rust data directory.
 ///
-/// Defaults to `%APPDATA%\GlassNews-Rust`; `GLASSNEWS_RUST_DATA_DIR` overrides
-/// it for automation and clean isolated tests.
+/// Priority:
+/// 1. `GLASSNEWS_RUST_DATA_DIR` override (automation & isolated QA).
+/// 2. Portable mode (`<portable_dir>\GlassNews-Data`).
+/// 3. Default `%APPDATA%\GlassNews-Rust`.
 #[must_use]
 pub fn resolve_data_dir() -> PathBuf {
     if let Ok(override_dir) = std::env::var("GLASSNEWS_RUST_DATA_DIR") {
         let trimmed = override_dir.trim();
         if !trimmed.is_empty() {
             return PathBuf::from(trimmed);
+        }
+    }
+    if is_portable_mode() {
+        if let Ok(dir) = std::env::var("PORTABLE_EXECUTABLE_DIR") {
+            let trimmed = dir.trim();
+            if !trimmed.is_empty() {
+                return PathBuf::from(trimmed).join("GlassNews-Data");
+            }
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                return dir.join("GlassNews-Data");
+            }
         }
     }
     let appdata = std::env::var("APPDATA").unwrap_or_default();
@@ -160,7 +207,51 @@ impl GlassNewsDb {
             tx.execute_batch(SCHEMA_V1_SQL)?;
             tx.commit()?;
         }
-        verify_schema_meta(&self.conn)
+        verify_schema_meta(&self.conn)?;
+        self.ensure_dossier_researching_status()?;
+        Ok(())
+    }
+
+    fn ensure_dossier_researching_status(&mut self) -> Result<(), DbError> {
+        let ddl: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'topic_dossiers'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(sql) = ddl {
+            if !sql.contains("researching") {
+                self.conn.pragma_update(None, "foreign_keys", "OFF")?;
+                let res = (|| -> Result<(), DbError> {
+                    let tx = self.conn.transaction()?;
+                    tx.execute_batch(
+                        "CREATE TABLE topic_dossiers_new (
+                           id              TEXT PRIMARY KEY,
+                           title           TEXT NOT NULL,
+                           angle_note      TEXT NOT NULL DEFAULT '',
+                           target_platform TEXT NOT NULL DEFAULT 'wechat',
+                           status          TEXT NOT NULL DEFAULT 'inbox' CHECK (status IN ('inbox','researching','drafting','ready','published','archived')),
+                           tags_json       TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(tags_json)),
+                           draft_markdown  TEXT NOT NULL DEFAULT '',
+                           created_at_ms   INTEGER NOT NULL,
+                           updated_at_ms   INTEGER NOT NULL
+                         ) STRICT;
+                         INSERT INTO topic_dossiers_new SELECT id, title, angle_note, target_platform, status, tags_json, draft_markdown, created_at_ms, updated_at_ms FROM topic_dossiers;
+                         DROP TABLE topic_dossiers;
+                         ALTER TABLE topic_dossiers_new RENAME TO topic_dossiers;
+                         CREATE INDEX idx_topic_dossiers_updated ON topic_dossiers(updated_at_ms DESC);
+                         CREATE INDEX idx_topic_dossiers_status_platform ON topic_dossiers(status, target_platform, updated_at_ms DESC);",
+                    )?;
+                    tx.commit()?;
+                    Ok(())
+                })();
+                let _ = self.conn.pragma_update(None, "foreign_keys", "ON");
+                res?;
+            }
+        }
+        Ok(())
     }
 
     /// Open (creating if needed) a writer connection with the required WAL and
@@ -229,6 +320,12 @@ impl GlassNewsDb {
         &self.conn
     }
 
+    /// Mutably borrow the underlying connection (e.g. for transactions).
+    #[must_use]
+    pub fn conn_mut(&mut self) -> &mut Connection {
+        &mut self.conn
+    }
+
     /// Database file path.
     #[must_use]
     pub fn path(&self) -> &Path {
@@ -286,6 +383,45 @@ impl GlassNewsDb {
         let value = f(&tx)?;
         tx.commit()?;
         Ok(value)
+    }
+
+    /// Safely replace this open writer database with a verified snapshot file and reopen it.
+    pub fn restore_from_snapshot(&mut self, snapshot_name: &str, now_ms: i64) -> Result<(), DbError> {
+        if self.read_only {
+            return Err(DbError::Unavailable(
+                "cannot restore snapshot on a read-only database".to_string(),
+            ));
+        }
+        let target_path = self.path.clone();
+        let snapshot_path = crate::repo::stability::validate_snapshot_path(&target_path, snapshot_name)?;
+        // Create a pre-restore safety snapshot before swapping.
+        let _ = crate::repo::stability::create_db_snapshot(&self.conn, &target_path, "pre-restore", now_ms);
+        let _ = self.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+
+        // Replace the active connection with an in-memory placeholder to release file locks on Windows.
+        let mem = Connection::open_in_memory()?;
+        let old_conn = std::mem::replace(&mut self.conn, mem);
+        drop(old_conn);
+
+        let mut wal_os = target_path.as_os_str().to_os_string();
+        wal_os.push("-wal");
+        let mut shm_os = target_path.as_os_str().to_os_string();
+        shm_os.push("-shm");
+        let _ = fs::remove_file(Path::new(&wal_os));
+        let _ = fs::remove_file(Path::new(&shm_os));
+
+        fs::copy(&snapshot_path, &target_path)
+            .map_err(|err| DbError::Unavailable(format!("restore copy failed: {err}")))?;
+
+        let reopened = Self::open_writer(&target_path)?;
+        self.conn = reopened.conn;
+        let _ = crate::repo::stability::record_stability_event(
+            &self.conn,
+            "snapshot-restored",
+            "info",
+            now_ms,
+        );
+        Ok(())
     }
 }
 

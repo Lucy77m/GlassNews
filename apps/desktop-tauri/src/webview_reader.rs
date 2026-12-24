@@ -309,3 +309,186 @@ pub async fn clear_reader_webview_session(
     emit_reader_state(&app, dto);
     Ok(true)
 }
+
+/// Navigate back in the isolated Child WebView2.
+#[tauri::command]
+pub async fn reader_webview_go_back(app: tauri::AppHandle) -> Result<bool, String> {
+    if let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) {
+        let _ = webview.eval("try { window.history.back(); } catch (_) {}");
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Navigate forward in the isolated Child WebView2.
+#[tauri::command]
+pub async fn reader_webview_go_forward(app: tauri::AppHandle) -> Result<bool, String> {
+    if let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) {
+        let _ = webview.eval("try { window.history.forward(); } catch (_) {}");
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Smoothly scroll the isolated Child WebView2 to the top.
+#[tauri::command]
+pub async fn reader_webview_scroll_to_top(
+    app: tauri::AppHandle,
+    smooth: Option<bool>,
+) -> Result<bool, String> {
+    if let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) {
+        let behavior = if smooth.unwrap_or(true) { "smooth" } else { "auto" };
+        let _ = webview.eval(format!(
+            "try {{ window.scrollTo({{ top: 0, behavior: '{behavior}' }}); }} catch (_) {{}}"
+        ));
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// Find text in the isolated Child WebView2 (`Ctrl+F`).
+#[tauri::command]
+pub async fn reader_webview_find_in_page(
+    app: tauri::AppHandle,
+    query: String,
+    forward: Option<bool>,
+) -> Result<u32, String> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Ok(0);
+    }
+    let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) else {
+        return Ok(0);
+    };
+    let encoded = serde_json::to_string(trimmed).map_err(|e| e.to_string())?;
+    let backwards = if forward.unwrap_or(true) { "false" } else { "true" };
+    let script = format!(
+        "(() => {{ try {{ if (typeof window.find === 'function') window.find({encoded}, false, {backwards}, true, false, false, false); }} catch (_) {{}} }})();"
+    );
+    let _ = webview.eval(script);
+    Ok(1)
+}
+
+/// Stop active find highlight inside the isolated Child WebView2.
+#[tauri::command]
+pub async fn reader_webview_stop_find(app: tauri::AppHandle) -> Result<bool, String> {
+    if let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) {
+        let _ = webview.eval("try { window.getSelection && window.getSelection().removeAllRanges(); } catch (_) {}");
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+const BILINGUAL_RESTORE_JS: &str = r#"(() => {
+  try {
+    window.__gnBilingualGen = (window.__gnBilingualGen || 0) + 1;
+    window.__gnBilingualActive = false;
+    document.querySelectorAll('[data-gn-bilingual-node="1"]').forEach((el) => el.remove());
+    document.querySelectorAll('[data-gn-bilingual-done="1"]').forEach((el) => {
+      el.removeAttribute('data-gn-bilingual-done');
+    });
+  } catch (_) {}
+})();"#;
+
+/// Toggle pure `textContent` bilingual scrolling overlay inside the isolated Child WebView2.
+///
+/// Security guardrail: translations are inserted ONLY via `document.createElement` + `el.textContent`
+/// (zero `innerHTML`, zero script execution, generation-tagged cancellation).
+#[tauri::command]
+pub async fn reader_webview_bilingual_toggle(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    active: bool,
+    target_lang: Option<String>,
+) -> Result<ReaderWebStateDto, String> {
+    let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) else {
+        let rt = state.reader_lock();
+        return Ok(rt.to_dto());
+    };
+    if !active {
+        let _ = webview.eval(BILINGUAL_RESTORE_JS);
+        let rt = state.reader_lock();
+        return Ok(rt.to_dto());
+    }
+
+    let url = { state.reader_lock().url.clone() };
+    let lang = gn_ingest::TargetLang::parse(target_lang.as_deref().unwrap_or("zh-CN"))
+        .unwrap_or(gn_ingest::TargetLang::Zh);
+
+    // Fetch clean extracted paragraphs for the current URL and translate the first 16 blocks
+    // via zero-key free translation, then inject matching translations via pure `textContent`.
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    if !url.is_empty() {
+        let hash = gn_ingest::hash_article_url(&url);
+        let cached = {
+            let db = state.db_lock();
+            gn_db::repo::article_cache::get_article_cache(db.conn(), &hash)
+                .ok()
+                .flatten()
+        };
+        let paragraphs: Vec<String> = if let Some(entry) = cached {
+            entry
+                .plain_text
+                .split("\n\n")
+                .map(str::trim)
+                .filter(|p| p.chars().count() >= 18)
+                .take(16)
+                .map(ToOwned::to_owned)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        for p in paragraphs {
+            if let Ok(tr) = state.translator.translate_one(&p, lang, &[]).await {
+                if !tr.translated_text.trim().is_empty() && tr.translated_text.trim() != p {
+                    let prefix: String = p.chars().take(48).collect();
+                    pairs.push((prefix, tr.translated_text));
+                }
+            }
+        }
+    }
+
+    let pairs_json = serde_json::to_string(&pairs).unwrap_or_else(|_| "[]".to_string());
+    let script = format!(
+        r#"(() => {{
+  try {{
+    const gen = (window.__gnBilingualGen || 0) + 1;
+    window.__gnBilingualGen = gen;
+    window.__gnBilingualActive = true;
+    const pairs = {pairs_json};
+    const candidates = Array.from(document.querySelectorAll('article p, main p, p, h1, h2, h3, blockquote'));
+    for (const [prefix, translated] of pairs) {{
+      if (window.__gnBilingualGen !== gen || !window.__gnBilingualActive) return;
+      const target = candidates.find((el) => {{
+        if (el.getAttribute('data-gn-bilingual-done') === '1') return false;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        return txt.length >= 16 && txt.includes(prefix.slice(0, 24));
+      }});
+      if (!target) continue;
+      target.setAttribute('data-gn-bilingual-done', '1');
+      const node = document.createElement('div');
+      node.setAttribute('data-gn-bilingual-node', '1');
+      node.style.cssText = 'margin:4px 0 10px;padding:6px 10px;border-left:2px solid #9B2C2C;background:rgba(155,44,44,0.05);font-size:0.94em;line-height:1.65;color:inherit;';
+      node.textContent = translated;
+      target.insertAdjacentElement('afterend', node);
+    }}
+  }} catch (_) {{}}
+}})();"#,
+    );
+    let _ = webview.eval(script);
+    let rt = state.reader_lock();
+    Ok(rt.to_dto())
+}
+
+/// Remove all injected bilingual `textContent` nodes from the isolated Child WebView2.
+#[tauri::command]
+pub async fn reader_webview_bilingual_restore(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+) -> Result<ReaderWebStateDto, String> {
+    if let Some(webview) = app.get_webview(READER_WEBVIEW_LABEL) {
+        let _ = webview.eval(BILINGUAL_RESTORE_JS);
+    }
+    let rt = state.reader_lock();
+    Ok(rt.to_dto())
+}

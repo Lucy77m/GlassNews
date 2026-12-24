@@ -22,6 +22,7 @@ rustflags = [
 CC_x86_64_pc_windows_msvc = { value = "C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Tools\\MSVC\\14.50.35717\\bin\\Hostx64\\x64\\cl.exe", force = false }
 CXX_x86_64_pc_windows_msvc = { value = "C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Tools\\MSVC\\14.50.35717\\bin\\Hostx64\\x64\\cl.exe", force = false }
 AR_x86_64_pc_windows_msvc = { value = "C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Tools\\MSVC\\14.50.35717\\bin\\Hostx64\\x64\\lib.exe", force = false }
+CC_MASM_ASM_x86_64_pc_windows_msvc = { value = "C:\\Program Files (x86)\\Microsoft Visual Studio\\18\\BuildTools\\VC\\Tools\\MSVC\\14.50.35717\\bin\\Hostx64\\x64\\ml64.exe", force = false }
 CFLAGS_x86_64_pc_windows_msvc = { value = "/IC:\\PROGRA~2\\MICROS~3\\18\\BUILDT~1\\VC\\Tools\\MSVC\\1450~1.357\\include /IC:\\PROGRA~2\\WI3CF2~1\\10\\Include\\100261~1.0\\ucrt /IC:\\PROGRA~2\\WI3CF2~1\\10\\Include\\100261~1.0\\um /IC:\\PROGRA~2\\WI3CF2~1\\10\\Include\\100261~1.0\\shared", force = false }
 CXXFLAGS_x86_64_pc_windows_msvc = { value = "/IC:\\PROGRA~2\\MICROS~3\\18\\BUILDT~1\\VC\\Tools\\MSVC\\1450~1.357\\include /IC:\\PROGRA~2\\WI3CF2~1\\10\\Include\\100261~1.0\\ucrt /IC:\\PROGRA~2\\WI3CF2~1\\10\\Include\\100261~1.0\\um /IC:\\PROGRA~2\\WI3CF2~1\\10\\Include\\100261~1.0\\shared", force = false }
 

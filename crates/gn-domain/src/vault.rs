@@ -29,35 +29,87 @@ impl From<VaultKeyError> for GnError {
     }
 }
 
-const EXACT_PROTECTED_KEYS: &[&str] = &[
-    "local-agent-token",
-    "siyuan-api-token",
-    "smtp-secret:default",
-    "sync-passphrase:default",
+const EXACT_PROTECTED_KEYS: &[&[u8]] = &[
+    b"local-agent-token",
+    b"siyuan-api-token",
+    b"smtp-secret:default",
+    b"sync-passphrase:default",
 ];
 
-const PREFIX_PROTECTED_KEYS: &[&str] = &[
-    "webhook-secret:",
-    "tts-api-key:",
-    "search-api-key:",
-    "feed-sync-secret:",
-    "webdav-sync-secret:",
-    "byok-api-key:",
+const PREFIX_PROTECTED_KEYS: &[&[u8]] = &[
+    b"webhook-secret:",
+    b"tts-api-key:",
+    b"search-api-key:",
+    b"feed-sync-secret:",
+    b"webdav-sync-secret:",
+    b"byok-api-key:",
 ];
 
-fn is_valid_suffix(suffix: &str) -> bool {
-    !suffix.is_empty()
-        && suffix.len() <= 64
-        && suffix
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+fn is_valid_suffix_bytes(suffix: &[u8]) -> bool {
+    if suffix.is_empty() || suffix.len() > 64 {
+        return false;
+    }
+    let mut i = 0;
+    while i < suffix.len() {
+        let b = suffix[i];
+        if !(b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Pure byte-level validation of a protected vault key name (shared by
+/// `VaultSecretRef::parse`, `is_protected_vault_key`, and Kani proof `K2`).
+pub fn validate_vault_key_bytes(raw: &[u8]) -> Result<(), VaultKeyError> {
+    if raw.is_empty() {
+        return Err(VaultKeyError::Empty);
+    }
+    if raw.len() > MAX_VAULT_KEY_LEN {
+        return Err(VaultKeyError::TooLong);
+    }
+    let mut i = 0;
+    while i < raw.len() {
+        let b = raw[i];
+        if !b.is_ascii() {
+            return Err(VaultKeyError::NonAscii);
+        }
+        if !(0x21..=0x7e).contains(&b) || matches!(b, b'/' | b'\\') {
+            return Err(VaultKeyError::ControlOrForbidden);
+        }
+        if i + 1 < raw.len() && b == b'.' && raw[i + 1] == b'.' {
+            return Err(VaultKeyError::ControlOrForbidden);
+        }
+        i += 1;
+    }
+
+    let mut exact_i = 0;
+    while exact_i < EXACT_PROTECTED_KEYS.len() {
+        if raw == EXACT_PROTECTED_KEYS[exact_i] {
+            return Ok(());
+        }
+        exact_i += 1;
+    }
+    let mut pref_i = 0;
+    while pref_i < PREFIX_PROTECTED_KEYS.len() {
+        let prefix = PREFIX_PROTECTED_KEYS[pref_i];
+        if let Some(suffix) = raw.strip_prefix(prefix) {
+            if is_valid_suffix_bytes(suffix) {
+                return Ok(());
+            }
+            return Err(VaultKeyError::UnknownPrefix);
+        }
+        pref_i += 1;
+    }
+    Err(VaultKeyError::UnknownPrefix)
 }
 
 /// Whether a raw key name is a protected secret that must live only in the
 /// vault and never in settings, SQLite, Backup v4, logs or MCP output.
 #[must_use]
 pub fn is_protected_vault_key(raw: &str) -> bool {
-    VaultSecretRef::parse(raw).is_ok()
+    validate_vault_key_bytes(raw.as_bytes()).is_ok()
 }
 
 /// Validated name of a protected secret (never the secret value itself).
@@ -70,35 +122,8 @@ pub struct VaultSecretRef(String);
 impl VaultSecretRef {
     /// Parse and validate a protected vault key name.
     pub fn parse(raw: &str) -> Result<Self, VaultKeyError> {
-        if raw.is_empty() {
-            return Err(VaultKeyError::Empty);
-        }
-        if raw.len() > MAX_VAULT_KEY_LEN {
-            return Err(VaultKeyError::TooLong);
-        }
-        if !raw.is_ascii() {
-            return Err(VaultKeyError::NonAscii);
-        }
-        if raw
-            .bytes()
-            .any(|b| !(0x21..=0x7e).contains(&b) || matches!(b, b'/' | b'\\'))
-            || raw.contains("..")
-        {
-            return Err(VaultKeyError::ControlOrForbidden);
-        }
-
-        if EXACT_PROTECTED_KEYS.contains(&raw) {
-            return Ok(Self(raw.to_string()));
-        }
-        for prefix in PREFIX_PROTECTED_KEYS {
-            if let Some(suffix) = raw.strip_prefix(prefix) {
-                if is_valid_suffix(suffix) {
-                    return Ok(Self(raw.to_string()));
-                }
-                return Err(VaultKeyError::UnknownPrefix);
-            }
-        }
-        Err(VaultKeyError::UnknownPrefix)
+        validate_vault_key_bytes(raw.as_bytes())?;
+        Ok(Self(raw.to_string()))
     }
 
     /// Raw key name.

@@ -5,8 +5,17 @@
 //! 64-bit integer exports (`i64`/`u64`) in favor of `u32`, `f64`, and ISO-8601
 //! UTC timestamp strings so generated TypeScript bindings stay 100% lossless.
 
+pub mod intel;
+
 use serde::{Deserialize, Serialize};
 use specta::Type;
+
+/// Generic JSON-serialized DTO envelope for complex nested M3 domain structures.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct JsonPayloadDto {
+    pub payload_json: String,
+}
 
 /// Payload returned by the `app_ping` round-trip command.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -24,6 +33,8 @@ pub struct AppPingDto {
 pub struct SyncAllOptionsDto {
     pub network_mode: Option<String>,
     pub enabled_adapter_ids: Option<Vec<String>>,
+    pub enabled_pack_ids: Option<Vec<String>>,
+    pub disabled_pack_sources: Option<Vec<String>>,
     pub concurrency: Option<u32>,
 }
 

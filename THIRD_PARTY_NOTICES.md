@@ -32,13 +32,18 @@ The tables below list direct packages. Bundled font files have separate OFL term
 
 | Crate | License | Repository / Homepage |
 | :--- | :--- | :--- |
+| `tauri` / `tauri-specta` / `rfd` | MIT OR Apache-2.0 | https://github.com/tauri-apps/tauri |
 | `rusqlite` / `libsqlite3-sys` (bundled SQLite) | MIT (SQLite public domain) | https://github.com/rusqlite/rusqlite |
-| `reqwest` | MIT OR Apache-2.0 | https://github.com/seanmonstar/reqwest |
-| `rustls` | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls |
-| `ring` | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
-| `rustls-platform-verifier` | MIT OR Apache-2.0 | https://github.com/rustls/rustls-platform-verifier |
+| `reqwest` / `axum` / `tokio` / `serde` / `thiserror` / `zeroize` / `url` / `sha2` / `proptest` | MIT OR Apache-2.0 | https://crates.io |
+| `rustls` / `ring` / `rustls-platform-verifier` / `rcgen` | Apache-2.0 / ISC / MIT | https://github.com/rustls/rustls |
+| `feed-rs` / `dom_smoothie` / `scraper` / `encoding_rs` / `quick-xml` | MIT OR Apache-2.0 | https://crates.io |
+| `typst` / `typst-layout` / `typst-pdf` / `tiny-skia` / `ab_glyph` / `image` | Apache-2.0 / BSD-3-Clause / MIT | https://github.com/typst/typst |
+| `scrypt` / `aes-gcm` / `hmac` / `pbkdf2` | MIT OR Apache-2.0 | https://github.com/RustCrypto |
 | `webpki-root-certs` (pure CA-root data bundle; narrow `deny.toml` exception) | CDLA-Permissive-2.0 | https://github.com/rustls/webpki-roots |
-| `tokio` / `serde` / `thiserror` / `zeroize` / `url` / `sha2` / `proptest` | MIT OR Apache-2.0 | https://crates.io |
+| `target-lexicon` / `ar_archive_writer` (narrow `deny.toml` exception) | Apache-2.0 WITH LLVM-exception | https://crates.io |
+| `cssparser` / `cssparser-macros` / `dtoa-short` / `option-ext` / `selectors` (Tauri v2 / `dom_query` / `dirs` transitive; narrow `deny.toml` exception — file-level copyleft, NOT GPL/AGPL/LGPL) | MPL-2.0 | https://crates.io |
+
+> Rust v2 Windows packages ship `LICENSE`, `THIRD_PARTY_NOTICES.md`, and `licenses/NotoSansSC-OFL.txt` alongside the desktop binary and are audited by `cargo deny check` (0 GPL/AGPL/LGPL, 0 unknown licenses).
 
 ## Core Build, Styling & Verification Tooling
 

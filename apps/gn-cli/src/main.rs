@@ -28,9 +28,14 @@ use gn_db::{default_db_path, GlassNewsDb};
 use gn_domain::{SanitizedArticleBlock, TimePolicy, TimeTrust};
 use gn_ingest::sources::helpers::now_unix_ms;
 use gn_ingest::{
-    fetch_all_cn_direct, fetch_and_extract_article, fetch_one_cn_source, find_cn_source,
-    group_items_m1, hash_article_url, translation_text_hash, AdapterFetchReport, ExtractedArticle,
-    FreeTranslator, NormalizedFeedItem, TargetLang, CN_DIRECT_SOURCES,
+    default_cn_targets, default_global_targets, fetch_all_cn_direct, fetch_and_extract_article,
+    fetch_one_cn_source, fetch_targets_concurrent, find_cn_source, group_items_m1,
+    hash_article_url, probe_targets_244, translation_text_hash, AdapterFetchReport,
+    ExtractedArticle, FreeTranslator, NormalizedFeedItem, TargetLang, CN_DIRECT_SOURCES,
+};
+use gn_intel::{
+    build_entity_profile, build_front_page_overview, get_burst_radar_snapshot, list_rumor_topics,
+    recluster_recent_topics, record_sync_observations_and_revisions, RumorListQuery,
 };
 use gn_net::{FetchLimits, RouteMode, RoutingClient, DEFAULT_MAX_BYTES, MAX_REDIRECTS};
 use serde::Serialize;
@@ -42,12 +47,139 @@ struct Cli {
     #[arg(long, global = true)]
     db: Option<PathBuf>,
 
+    /// Override isolated data directory (defaults to GLASSNEWS_RUST_DATA_DIR or %APPDATA%\GlassNews-Rust)
+    #[arg(long, global = true)]
+    data_dir: Option<PathBuf>,
+
+    /// Output format for MCP-backed commands (`json` | `plain`)
+    #[arg(long, global = true, default_value = "json")]
+    format: String,
+
     #[command(subcommand)]
     command: Commands,
 }
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    /// Run line-delimited JSON-RPC 2.0 Stdio MCP server (51 tools / 9 resources / 7 prompts).
+    Mcp,
+    /// Invoke any of the 51 MCP tools directly with optional JSON arguments and unified envelope output.
+    McpCall {
+        /// Tool name (e.g. `get_trending_topics`, `browse_source_directory`, `get_diagnostic_summary`).
+        tool: String,
+        /// Optional JSON object of arguments.
+        #[arg(long, default_value = "{}")]
+        args: String,
+    },
+    /// Strict read-only lossless import from a `v0.1.1` SQLite (v13–v23) database into `STRICT` Schema v1.
+    ImportV011 {
+        /// Path to the legacy `v0.1.1` `glassnews.db` (opened strictly read-only, never modified).
+        legacy_db: PathBuf,
+    },
+    /// Read-only MCP convenience commands matching `skills/glassnews-assistant/SKILL.md`.
+    Topics {
+        #[arg(long, default_value_t = 10)]
+        limit: u64,
+        #[arg(long)]
+        category: Option<String>,
+        #[arg(long)]
+        hours: Option<i64>,
+    },
+    Topic {
+        topic_id: String,
+    },
+    Briefing {
+        #[arg(long)]
+        date: Option<String>,
+    },
+    Highlights {
+        #[arg(long)]
+        url: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: u64,
+    },
+    Watchlist {
+        #[arg(long, default_value_t = 20)]
+        limit: u64,
+    },
+    Health,
+    Feeds,
+    Timeline {
+        topic_id: String,
+    },
+    Burst {
+        #[arg(long, default_value_t = 24)]
+        window_hours: u64,
+        #[arg(long)]
+        category: Option<String>,
+    },
+    Rules,
+    Packs,
+    Webhooks,
+    Provenance {
+        topic_id: String,
+    },
+    SourceQuality {
+        #[arg(long, default_value_t = 30)]
+        days: i64,
+    },
+    Dossiers {
+        #[arg(long)]
+        status: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+    },
+    Dossier {
+        dossier_id: String,
+    },
+    Ask {
+        query: String,
+        #[arg(long)]
+        topic: Option<String>,
+    },
+    Coverage {
+        topic_id: String,
+    },
+    WebWatches,
+    SearchWatches,
+    FeedSyncAccounts,
+    ReadingStats {
+        #[arg(long, default_value_t = 7)]
+        days: i64,
+    },
+    WeeklyReview {
+        #[arg(long)]
+        week: Option<String>,
+    },
+    SourceDirectory {
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long)]
+        tier: Option<String>,
+        #[arg(long)]
+        category: Option<String>,
+        #[arg(long)]
+        language: Option<String>,
+    },
+    ReadingHistory {
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(long, default_value_t = 30)]
+        limit: u64,
+    },
+    SavedSearches,
+    Diagnostics,
+    ResolveRange {
+        #[arg(long)]
+        period: Option<String>,
+        #[arg(long)]
+        days: Option<i64>,
+    },
+    Translate {
+        text: String,
+        #[arg(long, default_value = "zh-CN")]
+        to: String,
+    },
     /// Read-only live probe of the 27 default cn-direct sources (never touches DB).
     ProbeCn {
         /// Probe only a single source ID (e.g. `cls`, `weibo`).
@@ -63,11 +195,29 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
-    /// Fetch live cn-direct sources and persist normalized items + M1 topics + FTS5 docs.
+    /// Read-only live probe of the full 244-source pool (never touches DB or lock table).
+    ProbeAll {
+        /// Filter tier: all|cn|global.
+        #[arg(long, default_value = "all")]
+        tier: String,
+        /// Max concurrent outbound fetches (1..=16).
+        #[arg(long, default_value_t = 8)]
+        concurrency: usize,
+        /// Per-request timeout in seconds.
+        #[arg(long, default_value_t = 12)]
+        timeout_secs: u64,
+        /// Emit compact JSON only (no human table).
+        #[arg(long)]
+        json: bool,
+    },
+    /// Fetch live sources and persist normalized items + gn-intel topics + FTS5 docs.
     Sync {
         /// Sync only a single source ID.
         #[arg(long)]
         source: Option<String>,
+        /// Network tier: cn-direct (27 default) or global (56 default).
+        #[arg(long, default_value = "cn-direct")]
+        network_mode: String,
         /// Max concurrent outbound fetches (1..=16).
         #[arg(long, default_value_t = 6)]
         concurrency: usize,
@@ -75,6 +225,44 @@ enum Commands {
         #[arg(long, default_value_t = 15)]
         timeout_secs: u64,
         /// Emit JSON summary.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Deterministic R17 front page overview (read-only).
+    FrontPage {
+        #[arg(long)]
+        category: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Deterministic R18 rumor watch room list (read-only).
+    Rumors {
+        #[arg(long, default_value_t = 72)]
+        hours: i64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Deterministic R15 24h burst radar snapshot (read-only).
+    Radar {
+        #[arg(long, default_value_t = 24)]
+        window_hours: usize,
+        #[arg(long)]
+        category: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Deterministic R16/R23 7/30-day entity archive (read-only).
+    EntityProfile {
+        entity: String,
+        #[arg(long, default_value_t = 30)]
+        days: u32,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run deterministic `gn-intel` recluster + provenance refresh over recent sources.
+    Recluster {
+        #[arg(long, default_value_t = 72)]
+        window_hours: i64,
         #[arg(long)]
         json: bool,
     },
@@ -206,8 +394,36 @@ struct ReadOutput {
     translation_engine: Option<String>,
 }
 
+fn data_dir_from_cli(cli: &Cli) -> PathBuf {
+    if let Some(ref dir) = cli.data_dir {
+        return dir.clone();
+    }
+    if let Ok(env_dir) = std::env::var("GLASSNEWS_DATA_DIR") {
+        if !env_dir.trim().is_empty() {
+            return PathBuf::from(env_dir.trim());
+        }
+    }
+    gn_db::resolve_data_dir()
+}
+
 fn db_path_from_cli(cli: &Cli) -> PathBuf {
-    cli.db.clone().unwrap_or_else(default_db_path)
+    cli.db
+        .clone()
+        .unwrap_or_else(|| data_dir_from_cli(cli).join("data").join("glassnews.db"))
+}
+
+async fn run_mcp_tool_cli(data_dir: PathBuf, tool: &str, args: serde_json::Value) -> Result<(), String> {
+    let svc = gn_mcp::McpService::new(data_dir, gn_mcp::McpGateConfig::default());
+    let env = svc.call_tool(tool, &args).await;
+    let out = serde_json::to_string_pretty(&env).map_err(|e| e.to_string())?;
+    println!("{out}");
+    if env.ok {
+        Ok(())
+    } else {
+        Err(env
+            .error
+            .map_or_else(|| "MCP_TOOL_FAILED".to_string(), |e| format!("{}: {}", e.code, e.message)))
+    }
 }
 
 fn build_client() -> Result<Arc<RoutingClient>, String> {
@@ -315,9 +531,98 @@ async fn run_probe_cn(
     Ok(())
 }
 
+async fn run_probe_all(
+    tier: String,
+    concurrency: usize,
+    timeout_secs: u64,
+    json_only: bool,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let client = build_client()?;
+    let limits = FetchLimits::new(
+        DEFAULT_MAX_BYTES,
+        MAX_REDIRECTS,
+        Duration::from_secs(timeout_secs.clamp(3, 60)),
+    );
+
+    let targets: Vec<_> = probe_targets_244()
+        .into_iter()
+        .filter(|t| match tier.as_str() {
+            "cn" => t.network_tier == "cn-direct",
+            "global" => t.network_tier == "global",
+            _ => true,
+        })
+        .collect();
+
+    let default_mode = if tier == "cn" {
+        RouteMode::Direct
+    } else {
+        RouteMode::Auto
+    };
+    let reports = fetch_targets_concurrent(
+        targets,
+        client,
+        limits,
+        default_mode,
+        Arc::new(HashMap::new()),
+        concurrency,
+    )
+    .await;
+
+    let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+    let passed = reports.iter().filter(|r| r.ok).count();
+    let failed = reports.len().saturating_sub(passed);
+    let total_items: usize = reports.iter().map(|r| r.item_count).sum();
+    let obs_reports: Vec<&AdapterFetchReport> = reports
+        .iter()
+        .filter(|r| r.time_policy == TimePolicy::ObservationOnly)
+        .collect();
+    let obs_all_null = obs_reports
+        .iter()
+        .all(|r| r.published_count == 0 && r.time_policy_valid);
+    let all_time_policies_valid = reports.iter().all(|r| r.time_policy_valid);
+
+    let summary = ProbeSummary {
+        total_sources: reports.len(),
+        passed,
+        failed,
+        total_items,
+        observation_only_sources: obs_reports.len(),
+        observation_only_all_null_published: obs_all_null,
+        all_time_policies_valid,
+        elapsed_ms,
+        results: reports,
+    };
+
+    if json_only {
+        let out = serde_json::to_string_pretty(&summary)
+            .map_err(|err| format!("json serialize failed: {err}"))?;
+        println!("{out}");
+    } else {
+        println!(
+            "Full Probe (tier={tier}): {}/{} passed ({} failed, {} items) in {}ms | obs_null_ok={} | time_policy_ok={}",
+            summary.passed,
+            summary.total_sources,
+            summary.failed,
+            summary.total_items,
+            summary.elapsed_ms,
+            summary.observation_only_all_null_published,
+            summary.all_time_policies_valid,
+        );
+        for r in summary.results.iter().filter(|r| !r.ok) {
+            println!(
+                "  FAIL {:<28} http={:?} kind={:?} err={:?}",
+                r.source_id, r.http_status, r.error_kind, r.error_message
+            );
+        }
+    }
+    Ok(())
+}
+
 async fn run_sync(
     db_path: PathBuf,
     source: Option<String>,
+    network_mode: String,
     concurrency: usize,
     timeout_secs: u64,
     json_only: bool,
@@ -335,8 +640,26 @@ async fn run_sync(
             return Err(format!("UNKNOWN_SOURCE: {id}"));
         };
         vec![fetch_one_cn_source(meta, &client, &limits, RouteMode::Direct).await]
+    } else if network_mode == "global" {
+        fetch_targets_concurrent(
+            default_global_targets(),
+            client,
+            limits,
+            RouteMode::Auto,
+            Arc::new(HashMap::new()),
+            concurrency,
+        )
+        .await
     } else {
-        fetch_all_cn_direct(client, limits, RouteMode::Direct, concurrency).await
+        fetch_targets_concurrent(
+            default_cn_targets(),
+            client,
+            limits,
+            RouteMode::Direct,
+            Arc::new(HashMap::new()),
+            concurrency,
+        )
+        .await
     };
 
     let mut db = GlassNewsDb::open_writer(&db_path)
@@ -453,7 +776,24 @@ async fn run_sync(
                 link_topic_source(tx, &topic.id, real_id, now_ms)?;
             }
         }
+        for report in &reports {
+            let tier = report
+                .items
+                .first()
+                .map_or("cn-direct", |i| i.network_tier.as_str());
+            let _ = record_sync_observations_and_revisions(
+                tx,
+                &report.source_id,
+                tier,
+                report.ok,
+                now_ms,
+            );
+        }
         Ok(grouped.len())
+    })
+    .map(|initial_topics| match recluster_recent_topics(&mut db, 72, now_ms) {
+        Ok(rep) if rep.topics_after > 0 => rep.topics_after,
+        _ => initial_topics,
     })
     .map_err(|err| format!("{}: {err}", err.code()))
     .and_then(|topics_persisted| {
@@ -828,25 +1168,255 @@ fn run_search(db_path: PathBuf, query: String, limit: usize, json_only: bool) ->
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
+    let data_dir = data_dir_from_cli(&cli);
     let db_path = db_path_from_cli(&cli);
+    let _ = (&cli.format, default_db_path);
 
     // Sanity anchor: ensure the 27 default CN sources registry is linked.
     debug_assert_eq!(CN_DIRECT_SOURCES.len(), 27);
     let _ = TimeTrust::ObservedOnly;
 
     let result = match cli.command {
+        Commands::Mcp => {
+            let svc = gn_mcp::McpService::new(data_dir, gn_mcp::McpGateConfig::default());
+            gn_mcp::run_stdio_server(svc).await
+        }
+        Commands::McpCall { tool, args } => {
+            match serde_json::from_str::<serde_json::Value>(&args) {
+                Ok(parsed) => run_mcp_tool_cli(data_dir, &tool, parsed).await,
+                Err(err) => Err(format!("INVALID_JSON_ARGS: {err}")),
+            }
+        }
+        Commands::ImportV011 { legacy_db } => {
+            match GlassNewsDb::open_writer(&db_path) {
+                Ok(mut target) => match gn_db::import_v011_sqlite(&legacy_db, &mut target, now_unix_ms()) {
+                    Ok(report) => {
+                        println!(
+                            "{}",
+                            serde_json::to_string_pretty(&report).unwrap_or_else(|_| "{}".to_string())
+                        );
+                        Ok(())
+                    }
+                    Err(err) => Err(format!("{}: {err}", err.code())),
+                },
+                Err(err) => Err(format!("{}: {err}", err.code())),
+            }
+        }
+        Commands::Topics { limit, category, hours } => {
+            run_mcp_tool_cli(data_dir, "get_trending_topics", serde_json::json!({ "limit": limit, "category": category, "hours": hours })).await
+        }
+        Commands::Topic { topic_id } => {
+            run_mcp_tool_cli(data_dir, "get_topic_detail", serde_json::json!({ "topicId": topic_id })).await
+        }
+        Commands::Briefing { date } => {
+            run_mcp_tool_cli(data_dir, "get_daily_briefing", serde_json::json!({ "date": date })).await
+        }
+        Commands::Highlights { url, limit } => {
+            run_mcp_tool_cli(data_dir, "list_highlights", serde_json::json!({ "url": url, "limit": limit })).await
+        }
+        Commands::Watchlist { limit } => {
+            run_mcp_tool_cli(data_dir, "list_watchlist", serde_json::json!({ "limit": limit })).await
+        }
+        Commands::Health => run_mcp_tool_cli(data_dir, "get_source_health", serde_json::json!({})).await,
+        Commands::Feeds => run_mcp_tool_cli(data_dir, "list_feeds", serde_json::json!({})).await,
+        Commands::Timeline { topic_id } => {
+            run_mcp_tool_cli(data_dir, "get_topic_timeline", serde_json::json!({ "topicId": topic_id })).await
+        }
+        Commands::Burst { window_hours, category } => {
+            run_mcp_tool_cli(data_dir, "get_burst_radar", serde_json::json!({ "windowHours": window_hours, "category": category })).await
+        }
+        Commands::Rules => run_mcp_tool_cli(data_dir, "list_rules", serde_json::json!({})).await,
+        Commands::Packs => run_mcp_tool_cli(data_dir, "list_source_packs", serde_json::json!({})).await,
+        Commands::Webhooks => run_mcp_tool_cli(data_dir, "list_webhook_channels", serde_json::json!({})).await,
+        Commands::Provenance { topic_id } => {
+            run_mcp_tool_cli(data_dir, "get_topic_provenance", serde_json::json!({ "topicId": topic_id })).await
+        }
+        Commands::SourceQuality { days } => {
+            run_mcp_tool_cli(data_dir, "get_source_quality", serde_json::json!({ "days": days })).await
+        }
+        Commands::Dossiers { status, query } => {
+            run_mcp_tool_cli(data_dir, "list_dossiers", serde_json::json!({ "status": status, "query": query })).await
+        }
+        Commands::Dossier { dossier_id } => {
+            run_mcp_tool_cli(data_dir, "get_dossier_packet", serde_json::json!({ "dossierId": dossier_id })).await
+        }
+        Commands::Ask { query, topic } => {
+            run_mcp_tool_cli(data_dir, "ask_local_library", serde_json::json!({ "query": query, "scopeEntityId": topic })).await
+        }
+        Commands::Coverage { topic_id } => {
+            run_mcp_tool_cli(data_dir, "get_topic_coverage", serde_json::json!({ "topicId": topic_id })).await
+        }
+        Commands::WebWatches => run_mcp_tool_cli(data_dir, "list_web_watches", serde_json::json!({})).await,
+        Commands::SearchWatches => run_mcp_tool_cli(data_dir, "list_search_watches", serde_json::json!({})).await,
+        Commands::FeedSyncAccounts => run_mcp_tool_cli(data_dir, "list_feed_sync_accounts", serde_json::json!({})).await,
+        Commands::ReadingStats { days } => {
+            run_mcp_tool_cli(data_dir, "get_reading_stats", serde_json::json!({ "days": days })).await
+        }
+        Commands::WeeklyReview { week } => {
+            run_mcp_tool_cli(data_dir, "generate_weekly_review", serde_json::json!({ "weekKey": week })).await
+        }
+        Commands::SourceDirectory { query, tier, category, language } => {
+            run_mcp_tool_cli(data_dir, "browse_source_directory", serde_json::json!({ "query": query, "tier": tier, "category": category, "language": language })).await
+        }
+        Commands::ReadingHistory { query, limit } => {
+            run_mcp_tool_cli(data_dir, "list_reading_history", serde_json::json!({ "query": query, "limit": limit })).await
+        }
+        Commands::SavedSearches => run_mcp_tool_cli(data_dir, "list_saved_searches", serde_json::json!({})).await,
+        Commands::Diagnostics => run_mcp_tool_cli(data_dir, "get_diagnostic_summary", serde_json::json!({})).await,
+        Commands::ResolveRange { period, days } => {
+            run_mcp_tool_cli(data_dir, "resolve_date_range", serde_json::json!({ "period": period, "days": days })).await
+        }
+        Commands::Translate { text, to } => {
+            run_mcp_tool_cli(data_dir, "translate_text", serde_json::json!({ "text": text, "targetLang": to })).await
+        }
         Commands::ProbeCn {
             source,
             concurrency,
             timeout_secs,
             json,
         } => run_probe_cn(source, concurrency, timeout_secs, json).await,
-        Commands::Sync {
-            source,
+        Commands::ProbeAll {
+            tier,
             concurrency,
             timeout_secs,
             json,
-        } => run_sync(db_path, source, concurrency, timeout_secs, json).await,
+        } => run_probe_all(tier, concurrency, timeout_secs, json).await,
+        Commands::Sync {
+            source,
+            network_mode,
+            concurrency,
+            timeout_secs,
+            json,
+        } => run_sync(db_path, source, network_mode, concurrency, timeout_secs, json).await,
+        Commands::FrontPage { category, json } => {
+            let db = GlassNewsDb::open_read_only(&db_path)
+                .map_err(|err| format!("{}: {err}", err.code()));
+            db.and_then(|db| {
+                let ov = build_front_page_overview(&db, category.as_deref(), now_unix_ms())
+                    .map_err(|e| format!("front_page_error: {e}"))?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&ov).unwrap_or_else(|_| "{}".to_string())
+                    );
+                } else {
+                    println!(
+                        "Front Page: {} headlines, {} changes (hasHistory={})",
+                        ov.headlines.len(),
+                        ov.changes.len(),
+                        ov.has_history
+                    );
+                    for h in &ov.headlines {
+                        println!("  [H] {} ({})", h.headline, h.topic_id);
+                    }
+                    for c in &ov.changes {
+                        println!("  [C] {} ({})", c.headline, c.topic_id);
+                    }
+                }
+                Ok(())
+            })
+        }
+        Commands::Rumors { hours, json } => {
+            let db = GlassNewsDb::open_read_only(&db_path)
+                .map_err(|err| format!("{}: {err}", err.code()));
+            db.and_then(|db| {
+                let res = list_rumor_topics(
+                    &db,
+                    &RumorListQuery {
+                        hours: Some(hours),
+                        ..RumorListQuery::default()
+                    },
+                    now_unix_ms(),
+                )
+                .map_err(|e| format!("rumors_error: {e}"))?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&res).unwrap_or_else(|_| "{}".to_string())
+                    );
+                } else {
+                    println!("Rumors ({}): {}", res.total, res.disclaimer);
+                    for item in &res.items {
+                        println!("  [{}|{}] {}", item.effective_state, item.rumor_domain, item.headline);
+                    }
+                }
+                Ok(())
+            })
+        }
+        Commands::Radar {
+            window_hours,
+            category,
+            json,
+        } => {
+            let db = GlassNewsDb::open_read_only(&db_path)
+                .map_err(|err| format!("{}: {err}", err.code()));
+            db.and_then(|db| {
+                let snap =
+                    get_burst_radar_snapshot(&db, window_hours, category.as_deref(), now_unix_ms())
+                        .map_err(|e| format!("radar_error: {e}"))?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&snap).unwrap_or_else(|_| "{}".to_string())
+                    );
+                } else {
+                    println!(
+                        "Burst Radar ({}h): surging={} new={} crossPlatform={} crossRegion={}",
+                        snap.window_hours,
+                        snap.surging_topics.len(),
+                        snap.newly_appeared_topics.len(),
+                        snap.cross_platform_topics.len(),
+                        snap.cross_region_lag_topics.len()
+                    );
+                }
+                Ok(())
+            })
+        }
+        Commands::EntityProfile { entity, days, json } => {
+            let db = GlassNewsDb::open_read_only(&db_path)
+                .map_err(|err| format!("{}: {err}", err.code()));
+            db.and_then(|db| {
+                let prof = build_entity_profile(&db, &entity, days, now_unix_ms())
+                    .map_err(|e| format!("entity_profile_error: {e}"))?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&prof).unwrap_or_else(|_| "{}".to_string())
+                    );
+                } else {
+                    println!(
+                        "Entity \"{}\" ({}d): topics={} sources={} aliases={:?}",
+                        prof.entity, prof.days, prof.topic_count, prof.source_count, prof.aliases
+                    );
+                }
+                Ok(())
+            })
+        }
+        Commands::Recluster { window_hours, json } => {
+            let db = GlassNewsDb::open_writer(&db_path)
+                .map_err(|err| format!("{}: {err}", err.code()));
+            db.and_then(|mut db| {
+                let rep = recluster_recent_topics(&mut db, window_hours, now_unix_ms())
+                    .map_err(|err| format!("{}: {err}", err.code()))?;
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&rep).unwrap_or_else(|_| "{}".to_string())
+                    );
+                } else {
+                    println!(
+                        "Recluster: scanned={} topics {} -> {} merged={} overrides={} provenance={}",
+                        rep.scanned_sources,
+                        rep.topics_before,
+                        rep.topics_after,
+                        rep.merged_sources,
+                        rep.curation_overrides_replayed,
+                        rep.provenance_refreshed
+                    );
+                }
+                Ok(())
+            })
+        }
         Commands::List {
             category,
             limit,

@@ -24,14 +24,21 @@ gn-vault = { version = "0.1.1", path = "../../crates/gn-vault" }
 gn-db = { version = "0.1.1", path = "../../crates/gn-db" }
 gn-net = { version = "0.1.1", path = "../../crates/gn-net" }
 gn-ingest = { version = "0.1.1", path = "../../crates/gn-ingest" }
+gn-intel = { version = "0.1.1", path = "../../crates/gn-intel" }
+gn-export = { version = "0.1.1", path = "../../crates/gn-export" }
+gn-sync = { version = "0.1.1", path = "../../crates/gn-sync" }
+gn-ai = { version = "0.1.1", path = "../../crates/gn-ai" }
+gn-mcp = { version = "0.1.1", path = "../../crates/gn-mcp" }
+rfd = { version = "0.17", default-features = false }
 tauri = { version = "2.13.1", features = ["unstable"] }
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 specta-typescript = "=0.0.16"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["sync", "time"] }
+tokio = { version = "1", features = ["sync", "time", "rt-multi-thread"] }
 url = "2"
+uuid = { version = "1", features = ["v4"] }
 time = { version = "0.3", features = ["formatting"] }
 base64 = "0.22"
 

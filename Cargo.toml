@@ -6,6 +6,11 @@ members = [
   "crates/gn-db",
   "crates/gn-net",
   "crates/gn-ingest",
+  "crates/gn-intel",
+  "crates/gn-export",
+  "crates/gn-sync",
+  "crates/gn-ai",
+  "crates/gn-mcp",
   "apps/gn-cli",
   "apps/desktop-tauri",
 ]
@@ -31,3 +36,9 @@ todo = "deny"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
