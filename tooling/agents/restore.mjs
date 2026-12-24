@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const { values: opts } = parseArgs({ options: {
-  apply: {type:'boolean'}, plan:{type:'boolean'}, root:{type:'string'}, external:{type:'string'}
+  apply: {type:'boolean'}, plan:{type:'boolean'}, claude:{type:'boolean'}, root:{type:'string'}, external:{type:'string'}
 }})
 if (opts.apply && opts.plan) throw Error('Choose --plan or --apply')
 const root = resolve(opts.root ?? join(here,'../..'))
@@ -36,6 +36,7 @@ function digest(dir) {
 const manifest=JSON.parse(fs.readFileSync(join(here,'manifest.json'),'utf8'))
 const names=new Set()
 const pending=[]
+const processed=[]
 for(const {name,sha256,source} of manifest){
   if(!/^[a-z][a-z0-9-]*$/.test(name)||names.has(name)) throw Error('Invalid or duplicate name')
   names.add(name)
@@ -44,6 +45,7 @@ for(const {name,sha256,source} of manifest){
   const dest=join(root,'.agents/skills',name)
   checkPath(dest)
   if(digest(src)!==sha256 || !fs.readFileSync(join(src,'SKILL.md'),'utf8').split(/\r?\n/).some(line=>line==='name: '+name || line==='name: '+JSON.stringify(name))) throw Error('Invalid source '+name)
+  processed.push({name,dest})
   if(fs.existsSync(dest)){
     if(digest(dest)!==sha256) throw Error('Conflict: '+name+' (preserved)')
     console.log('OK',name)
@@ -60,4 +62,23 @@ for(const {name,src,dest,sha256} of pending){
   if(digest(stage)!==sha256 || fs.existsSync(dest)) throw Error('Changed during restore')
   fs.renameSync(stage,dest)
   console.log('CREATED',name,sha256)
+}
+if(opts.claude){
+  const claudeDir=join(root,'.claude/skills')
+  const norm=p=>process.platform==='win32'?resolve(p).toLowerCase():resolve(p)
+  for(const {name,dest} of processed){
+    const linkPath=join(claudeDir,name)
+    const st=fs.lstatSync(linkPath,{throwIfNoEntry:false})
+    if(st){
+      if(!st.isSymbolicLink() || norm(resolve(dirname(linkPath),fs.readlinkSync(linkPath)))!==norm(dest)){
+        throw Error('Link conflict: '+name+' (preserved)')
+      }
+      console.log('LINK_OK',name)
+      continue
+    }
+    if(!opts.apply){console.log('LINK_ADD',name);continue}
+    fs.mkdirSync(claudeDir,{recursive:true})
+    fs.symlinkSync(dest,linkPath,process.platform==='win32'?'junction':'dir')
+    console.log('LINKED',name)
+  }
 }

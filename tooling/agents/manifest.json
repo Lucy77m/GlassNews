@@ -2,52 +2,57 @@
   {
     "name": "glassnews-clustering-evaluation",
     "source": "project",
-    "sha256": "c0a92116ecd0fa01b4b88f43f67ac49b9a6b4735839fe7004197c6e9af278f84"
-  },
-  {
-    "name": "glassnews-desktop-development",
-    "source": "project",
-    "sha256": "2169eb4d5cbc9ad398cab51cbb30cc19b3c57838a14bcc1b44e2ef6a9d2b4cb9"
+    "sha256": "f7e8b54e2969fa1eab64fe7ac6e004eaec90bf6a704b400ae396bee4464e0e44"
   },
   {
     "name": "glassnews-desktop-qa",
     "source": "project",
-    "sha256": "aec370162b359a256dee8f5dccd29292159cbdc2a96dbcbf2888c29042a9e065"
+    "sha256": "ace72b6c5b15ca06bce7caa26b1c42a826b0a1dc1f1ce68915f0e03d0d10ab50"
+  },
+  {
+    "name": "glassnews-formal-verification",
+    "source": "project",
+    "sha256": "48b6f3f62786695cca41ab8af4f7dc09516b6f93f737e01021123ca3626bdbb6"
   },
   {
     "name": "glassnews-mcp-contract",
     "source": "project",
-    "sha256": "99cf97b489d262db4bd25fd175775f8b76b5e66e585fe7d2848025167c5e3c0d"
-  },
-  {
-    "name": "glassnews-mobile-qa",
-    "source": "project",
-    "sha256": "89f35d55dc2a04aa0d8e52639cc321cc33d563494e45a7444d58d0c16b73f993"
+    "sha256": "03c3689f07df460f1af3d6183407e34107f4d94ae8a908e6a08dcb658845ced8"
   },
   {
     "name": "glassnews-optical-guardrails",
     "source": "project",
-    "sha256": "f583ec3fa2c15c565f1273406d609c3cb4405c26e8d16a3bd8fdebe7ea47ecf1"
+    "sha256": "41aad92847a7a16ca1e513ed3f490833073e75551198e0c85008fbca128d912d"
   },
   {
     "name": "glassnews-release",
     "source": "project",
-    "sha256": "8d8baf0a95cede39f451493057a90cba7f3a74b0d1a2dca6aa6e720f4fb96bc6"
+    "sha256": "22bdc62eb03db140c624f8afe92f7f53fab241da4bc4f6cc341fad74a71c8a2f"
+  },
+  {
+    "name": "glassnews-rust-core",
+    "source": "project",
+    "sha256": "388c76cb77eaec8057681488902500ef324c04097bd94b31356cf104b9290e33"
   },
   {
     "name": "glassnews-source-adapter",
     "source": "project",
-    "sha256": "aa35b53bf6043bc1824e3b01defd6596f903a3f0361ddd32c42e1ae000cdf3da"
+    "sha256": "04008f70dda7802a17e6d86fd12ab844e8c9b4184c2ec11ce277f26f27ce3052"
   },
   {
     "name": "glassnews-sqlite-migration",
     "source": "project",
-    "sha256": "1db4a65df24e8fe6bdf1e7bf43da24910be9a1ec597c244816f1f13fec26686f"
+    "sha256": "2259b24954d7bc7fb45696caca540b24ce4fc32602c6f35d4ea911d5b00d2b60"
+  },
+  {
+    "name": "glassnews-tauri-desktop",
+    "source": "project",
+    "sha256": "ddcfe2c1acc02b65e340967805b8e6bad99d5f258a4974ab2eb723b5b00f4071"
   },
   {
     "name": "react-doctor",
     "source": "project",
-    "sha256": "ec224b0df3a65f0821f435b653585969712bdb64cc32c82479e41e5a6d2c48e5"
+    "sha256": "965117fafd58b66a059e1e93b871062f23096cc0bcf015803e7cbc62f5d1be88"
   },
   {
     "name": "accessibility-engineering",
@@ -57,34 +62,6 @@
     "sha256": "a3eeaacdaf0116bfb1338cfde9b8a8dd5024b91e09131dddac57da2360b4204b"
   },
   {
-    "name": "android-cli",
-    "source": "https://github.com/android/skills.git",
-    "path": "devtools/android-cli/",
-    "commit": "8e780adf75c24cefcd8d0f239c4b9cd0a4227724",
-    "sha256": "e6630d7ba4380ffe6b2077a652ce0b113437dfff1a88196cab9493c286d7e1b9"
-  },
-  {
-    "name": "android-emulator-qa",
-    "source": "https://github.com/openai/plugins.git",
-    "path": "plugins/test-android-apps/skills/android-emulator-qa/",
-    "commit": "9eb71b6f05d57134d5f7ec35875f9e6bf0338eb4",
-    "sha256": "cea2ba32727600489e9871a0afa8dde1d093a708a70b17d04f24eed9a3614b26"
-  },
-  {
-    "name": "android-performance",
-    "source": "https://github.com/openai/plugins.git",
-    "path": "plugins/test-android-apps/skills/android-performance/",
-    "commit": "9eb71b6f05d57134d5f7ec35875f9e6bf0338eb4",
-    "sha256": "c1018e8f2000840ecd87456bc20182b03f03c6f4f3b7c318d4919a66541fcbc7"
-  },
-  {
-    "name": "electron-best-practices",
-    "source": "https://github.com/jwynia/agent-skills.git",
-    "path": "skills/tech/development/tooling/electron-best-practices/",
-    "commit": "e02ec7e226a6e4f8419fd3b88a1d8e472d421b32",
-    "sha256": "40f5b788ecc909074cd2e4c0b04c4a6d29a31a9ca9d81e646741d079c9cff81a"
-  },
-  {
     "name": "playwright-best-practices",
     "source": "https://github.com/currents-dev/playwright-best-practices-skill.git",
     "path": "playwright-best-practices/",
@@ -92,11 +69,39 @@
     "sha256": "321efad56ee98edc03522f9a3235e1e878f76fe26c3eb6b2d74a5cc0b33fe961"
   },
   {
+    "name": "rust-async-patterns",
+    "source": "https://github.com/wshobson/agents.git",
+    "path": "plugins/systems-programming/skills/rust-async-patterns/",
+    "commit": "3aea166e05253a1db6d410da589845430f9ecfad",
+    "sha256": "8e311694b96121b7af8b2a19fd0f5f973d58bd2a204b195c3a26b360b0fd71be"
+  },
+  {
+    "name": "rust-best-practices",
+    "source": "https://github.com/apollographql/skills.git",
+    "path": "skills/rust-best-practices/",
+    "commit": "7bb6475737811c4e20d6cee177d582b091ad44e0",
+    "sha256": "9633f85adf0042129e1db4e43a345984da1052a4e11c449f7ffdd4a7a860b42e"
+  },
+  {
     "name": "tailwind-design-system",
     "source": "https://github.com/wshobson/agents.git",
     "path": "plugins/frontend-mobile-development/skills/tailwind-design-system/",
     "commit": "24f1bee1b4ba256c595879d0457fe5af5392cd44",
     "sha256": "78710da8147e03c9cec9642fff353fec7e09211742dd404f5af0368e7b6258f9"
+  },
+  {
+    "name": "tauri-rust",
+    "source": "https://github.com/fxckcode/tauri-skills.git",
+    "path": "skills/tauri-rust/",
+    "commit": "4b1eae04966cb50e240e2b01a0b3d205694c5a8e",
+    "sha256": "4ad3dd3f7152782cc8fcd677a08060be9c2a3bd069f959eae4a99ea65d6e485c"
+  },
+  {
+    "name": "tauri-security",
+    "source": "https://github.com/fxckcode/tauri-skills.git",
+    "path": "skills/tauri-security/",
+    "commit": "4b1eae04966cb50e240e2b01a0b3d205694c5a8e",
+    "sha256": "ed01b1ad66647cc3e304851170f9e21bbeb340768b9882cd3f5733f61e611237"
   },
   {
     "name": "vercel-react-best-practices",

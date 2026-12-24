@@ -70,5 +70,6 @@ desktop.ini
 
 # Project-local agent skills & anti-slop config
 .agents/
+.claude/
 .impeccable.md
 skills-lock.json
