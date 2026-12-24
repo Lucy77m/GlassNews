@@ -1,5 +1,4 @@
-import type { PlatformStorageBackend } from '@/platform'
-import { getPlatformAdapter } from '@/platform'
+import { getPlatformAdapter, isNativeDesktopStorage, type PlatformStorageBackend } from '@/platform'
 import { formatAcceleratorForDisplay } from '@/settings/defaults'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { applyGlobalCaptureShortcut, updateSettings } from '@/settings/store'
@@ -64,7 +63,7 @@ export function ShortcutsSection({
         <SettingRow
           label={t('settings.globalQuickImportWindow')}
           description={
-            storageBackend === 'electron-ipc'
+            isNativeDesktopStorage(storageBackend)
               ? getPlatformAdapter().desktop?.platform === 'linux'
                 ? t('settings.crossApplicationShortcutKeysRequire')
                 : t('settings.setASystemLevelGlobal')

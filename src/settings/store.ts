@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { createSerializedSave, type SaveStatus } from '@/lib/serialized-save'
 import {
   getPlatformAdapter,
+  isNativeDesktopStorage,
   type PlatformCredentialSummary,
   type PlatformStorageBackend,
 } from '@/platform'
@@ -162,7 +163,7 @@ export async function hydrateSettingsStore(): Promise<void> {
         JSON.stringify(previous.navigation) !== JSON.stringify(nextSettings.navigation)) {
         shouldPersist = true
       }
-    } else if (adapter.storageBackend === 'electron-ipc') {
+    } else if (isNativeDesktopStorage(adapter.storageBackend)) {
       shouldPersist = true
     }
 

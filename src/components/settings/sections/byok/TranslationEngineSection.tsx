@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { DeepLTier, TranslationEngineKind } from '@/contracts/translation'
-import type { PlatformStorageBackend } from '@/platform'
+import { isNativeDesktopStorage, type PlatformStorageBackend } from '@/platform'
 import { DEFAULT_SETTINGS } from '@/settings/defaults'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import {
@@ -53,7 +53,7 @@ export function TranslationEngineSection({
       setDeeplKeyDraft('')
       setEditingDeepLKey(false)
       onToast(
-        storageBackend === 'electron-ipc'
+        isNativeDesktopStorage(storageBackend)
           ? t('settings.deeplKeysAreSavedWith')
           : t('settings.deeplKeySavedToCurrent'),
       )

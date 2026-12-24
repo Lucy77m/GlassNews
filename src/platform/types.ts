@@ -90,8 +90,16 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { R20Bridge } from '@/contracts/r20'
 import type { R22Bridge } from '@/contracts/r22'
 
-export type PlatformRuntime = 'electron' | 'browser' | 'mobile-web' | 'capacitor-android'
-export type PlatformStorageBackend = 'electron-ipc' | 'local-storage' | 'capacitor-storage'
+export type PlatformRuntime = 'electron' | 'tauri' | 'browser' | 'mobile-web' | 'capacitor-android'
+export type PlatformStorageBackend = 'electron-ipc' | 'tauri-ipc' | 'local-storage' | 'capacitor-storage'
+
+export function isDesktopRuntime(runtime: PlatformRuntime): boolean {
+  return runtime === 'electron' || runtime === 'tauri'
+}
+
+export function isNativeDesktopStorage(backend: PlatformStorageBackend): boolean {
+  return backend === 'electron-ipc' || backend === 'tauri-ipc'
+}
 
 export type PlatformCredentialSummary = {
   configured: boolean
@@ -112,8 +120,16 @@ export interface PlatformCapabilities {
 
 export interface GlassNewsDesktopBridge {
   github?: (request: GitHubRequest) => Promise<GitHubResponse>
+  frontPage?: import('@/contracts/front-page').FrontPageBridge
+  progress?: import('@/contracts/progress').ProgressBridge
+  provenance?: import('@/contracts/provenance').ProvenanceBridge
+  dossier?: import('@/contracts/dossier').DossierBridge
   r20?: R20Bridge
+  r21?: import('@/contracts/r21').R21Bridge
   r22?: R22Bridge
+  r23?: import('@/contracts/r23').R23Bridge
+  stability?: import('@/contracts/r24').StabilityBridge
+  lanTransfer?: import('@/contracts/lan-transfer').LanTransferBridge
   platform: string
   openCapture: () => Promise<void>
   closeCapture: () => Promise<void>

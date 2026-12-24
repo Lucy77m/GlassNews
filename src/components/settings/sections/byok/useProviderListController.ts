@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { parseModelListDraft } from '@/lib/byok-helpers'
-import { getPlatformAdapter, type PlatformStorageBackend } from '@/platform'
+import { getPlatformAdapter, isNativeDesktopStorage, type PlatformStorageBackend } from '@/platform'
 import { isValidHttpUrl } from '@/settings/defaults'
 import type { ModelProviderConfig, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import {
@@ -152,7 +152,7 @@ export function useProviderListController({
       setKeyDraft('')
       setEditingKeyProviderId(null)
       onToast(
-        storageBackend === 'electron-ipc'
+        isNativeDesktopStorage(storageBackend)
           ? t('settings.apiKeysAreSavedWith')
           : t('settings.theApiKeyHasBeen'),
       )

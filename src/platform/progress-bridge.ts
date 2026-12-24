@@ -1,5 +1,6 @@
 import type { ProgressBridge } from '../contracts/progress'
+import { getDesktopBridge } from './desktop-bridge'
 
 export function getProgressBridge(): ProgressBridge | undefined {
-  return (window as unknown as { glassNewsDesktop?: { progress?: ProgressBridge } }).glassNewsDesktop?.progress
+  return getDesktopBridge()?.progress
 }

@@ -8,7 +8,7 @@ import { hydrateTranslationStore } from '@/lib/translation-store'
 import { type ViewId } from '@/lib/workspace-filters'
 import { hydrateWorkspaceStore } from '@/lib/workspace-store'
 import { applyKeywordFilterToClustersClient } from '@/lib/workspace-filters'
-import { getPlatformAdapter } from '@/platform'
+import { getPlatformAdapter, isDesktopRuntime } from '@/platform'
 import { buildSyncAllOptionsFromSettings } from '@/contracts/sync-options'
 import { updateSettings, useDesktopSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
@@ -161,7 +161,7 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
       const targetMode = options?.networkModeOverride ?? settings.sources.networkMode
       const platform = getPlatformAdapter()
       const initialIds = clusterIdsRef.current
-      const stopPreview = options?.coldStart && platform.runtime === 'electron'
+      const stopPreview = options?.coldStart && isDesktopRuntime(platform.runtime)
         ? watchFirstLocalPage(options.coldStart,
           () => request === generation.current && initialIds === clusterIdsRef.current && !initialIds.size
             && !loadingMoreClustersRef.current && clusterLimitRef.current === BACKEND_CLUSTER_PAGE_SIZE,

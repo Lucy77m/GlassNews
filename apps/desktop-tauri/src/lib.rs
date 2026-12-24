@@ -1,79 +1,85 @@
 #![forbid(unsafe_code)]
 //! GlassNews Rust v2 Tauri v2 (WebView2) desktop shell.
 //!
-//! W0 scope: workspace skeleton, `tauri-specta` bindings export, `app_ping`
-//! round-trip command, `gnimg.localhost` protocol placeholder, and the
-//! isolated Child WebView2 visibility PoC.
+//! W3 scope: full M1 vertical slice with `tauri-specta` strong-typed commands
+//! and events, SQLite `STRICT` v1 persistence, Windows DPAPI vault, 27 `cn-direct`
+//! real-time sources, `dom_smoothie` clean reader, `http://gnimg.localhost/<token>`
+//! SSRF-verified image proxy, zero-key free direct translation, and isolated 65%
+//! Child WebView2 with modal/overlay auto-hide.
 
-mod webview_poc;
+mod commands;
+mod dto;
+mod events;
+mod image_protocol;
+mod state;
+mod webview_reader;
 
-use serde::{Deserialize, Serialize};
-use specta::Type;
-#[cfg(debug_assertions)]
+#[cfg(any(debug_assertions, test))]
 use specta_typescript::Typescript;
 use std::path::PathBuf;
-use tauri_specta::{collect_commands, Builder};
+use tauri_specta::{collect_commands, collect_events, Builder};
 
-/// Payload returned by the `app_ping` round-trip PoC command.
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPingDto {
-    /// Active runtime identifier (`"tauri"` for this shell).
-    pub runtime: String,
-    /// Application version from the Rust workspace package metadata.
-    pub version: String,
-    /// Isolated GlassNews data directory (`%APPDATA%\GlassNews-Rust` by default).
-    pub data_dir: String,
-    /// M1 database readiness flag; always `false` in W0.
-    pub db_ready: bool,
-}
-
-fn resolve_data_dir() -> PathBuf {
-    if let Ok(override_dir) = std::env::var("GLASSNEWS_RUST_DATA_DIR") {
-        let trimmed = override_dir.trim();
-        if !trimmed.is_empty() {
-            return PathBuf::from(trimmed);
-        }
-    }
-    let appdata = std::env::var("APPDATA").unwrap_or_default();
-    PathBuf::from(appdata).join("GlassNews-Rust")
-}
-
-/// First strong-typed round-trip command (`tauri-specta` binds this to TS).
-#[tauri::command]
-fn app_ping() -> AppPingDto {
-    AppPingDto {
-        runtime: "tauri".to_string(),
-        version: env!("CARGO_PKG_VERSION").to_string(),
-        data_dir: resolve_data_dir().to_string_lossy().into_owned(),
-        db_ready: false,
-    }
-}
+use crate::events::{ReaderWebStateEvent, SyncProgressEvent};
+use crate::image_protocol::register_image_protocol;
+use crate::state::AppState;
 
 fn build_specta() -> Builder<tauri::Wry> {
-    Builder::<tauri::Wry>::new().commands(collect_commands![
-        app_ping,
-        webview_poc::set_reader_webview_visible
-    ])
+    Builder::<tauri::Wry>::new()
+        .commands(collect_commands![
+            // Window & ping
+            commands::window::app_ping,
+            commands::window::minimize_window,
+            commands::window::toggle_maximize_window,
+            commands::window::is_window_maximized,
+            commands::window::close_window,
+            commands::window::open_external_url,
+            // Sources & channels
+            commands::sources::sync_backend_all,
+            commands::sources::sync_single_source,
+            commands::sources::get_sync_status,
+            commands::sources::get_source_statuses,
+            commands::sources::get_channel_previews,
+            commands::sources::get_channel_items,
+            // Topics, FTS5 search & read state
+            commands::topics::get_topics,
+            commands::topics::get_topic_detail,
+            commands::topics::search_library,
+            commands::topics::mark_read,
+            commands::topics::mark_unread,
+            commands::topics::get_read_ids,
+            // Reader, free translation & image proxy
+            commands::reader::read_article,
+            commands::reader::translate_batch,
+            commands::reader::proxy_image_data_url,
+            // Isolated 65% Child WebView2
+            webview_reader::set_reader_webview_url,
+            webview_reader::set_reader_webview_visible,
+            webview_reader::set_reader_webview_bounds,
+            webview_reader::set_reader_webview_muted,
+            webview_reader::close_reader_webview,
+            webview_reader::clear_reader_webview_session,
+            // Settings, workspace & DPAPI vault
+            commands::settings_vault::get_settings,
+            commands::settings_vault::save_settings,
+            commands::settings_vault::get_workspace,
+            commands::settings_vault::save_workspace,
+            commands::settings_vault::reset_workspace,
+            commands::settings_vault::get_credential_summary,
+            commands::settings_vault::set_credential,
+            commands::settings_vault::delete_credential,
+            commands::settings_vault::clear_all_credentials,
+        ])
+        .events(collect_events![SyncProgressEvent, ReaderWebStateEvent])
 }
 
-fn register_image_protocol(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
-    builder.register_uri_scheme_protocol("gnimg", |_ctx, _request| {
-        // W0 placeholder: honest 404 with CORS header. Real SSRF-verified image
-        // proxying is wired in W3 (`gn-net::image_proxy`).
-        tauri::http::Response::builder()
-            .status(tauri::http::StatusCode::NOT_FOUND)
-            .header(
-                tauri::http::header::CONTENT_TYPE,
-                "text/plain; charset=utf-8",
-            )
-            .header(tauri::http::header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-            .header(tauri::http::header::CACHE_CONTROL, "no-store")
-            .body(b"gnimg proxy placeholder (W0)".to_vec())
-            .unwrap_or_else(|_| {
-                tauri::http::Response::new(b"gnimg proxy placeholder (W0)".to_vec())
-            })
-    })
+#[cfg(any(debug_assertions, test))]
+fn bindings_output_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("src")
+        .join("platform")
+        .join("tauri-bindings.ts")
 }
 
 /// Application entry point.
@@ -82,18 +88,21 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     {
-        let bindings_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..")
-            .join("src")
-            .join("platform")
-            .join("tauri-bindings.ts");
-        if let Err(error) = specta_builder.export(Typescript::default(), &bindings_path) {
+        if let Err(error) = specta_builder.export(Typescript::default(), bindings_output_path()) {
             eprintln!("tauri-specta export failed: {error}");
         }
     }
 
+    let app_state = match AppState::init() {
+        Ok(state) => state,
+        Err(error) => {
+            eprintln!("failed to initialize GlassNews Rust state: {error}");
+            return;
+        }
+    };
+
     let app = register_image_protocol(tauri::Builder::default())
+        .manage(app_state)
         .invoke_handler(specta_builder.invoke_handler())
         .setup(move |app| {
             if let Err(error) = specta_builder.mount_events(app) {
@@ -109,7 +118,28 @@ pub fn run() {
     }
 }
 
-/// Returns the resolved isolated data directory (shared with tests/W1).
+/// Returns the resolved isolated data directory.
 pub fn resolved_data_dir() -> PathBuf {
-    resolve_data_dir()
+    gn_db::resolve_data_dir()
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+
+    /// Regenerate and verify `src/platform/tauri-bindings.ts` directly from `tauri-specta`.
+    #[test]
+    fn export_typescript_bindings() {
+        let builder = build_specta();
+        let path = bindings_output_path();
+        builder
+            .export(Typescript::default(), &path)
+            .expect("tauri-specta export must succeed");
+        let content = std::fs::read_to_string(&path).expect("bindings file readable");
+        assert!(content.contains("syncBackendAll"));
+        assert!(content.contains("setReaderWebviewVisible"));
+        assert!(content.contains("syncProgressEvent"));
+    }
 }

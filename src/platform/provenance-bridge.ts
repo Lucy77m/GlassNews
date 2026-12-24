@@ -1,5 +1,6 @@
 import type { ProvenanceBridge } from '../contracts/provenance'
+import { getDesktopBridge } from './desktop-bridge'
 
 export function getProvenanceBridge(): ProvenanceBridge | undefined {
-  return (window as unknown as { glassNewsDesktop?: { provenance?: ProvenanceBridge } }).glassNewsDesktop?.provenance
+  return getDesktopBridge()?.provenance
 }

@@ -4,7 +4,7 @@ import { getR23Bridge } from '@/platform/r23-bridge'
 import type { DesktopDiagnosticsMeta } from '@/env'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { clearTranslationCache, useTranslationState } from '@/lib/translation-store'
-import type { PlatformStorageBackend } from '@/platform'
+import { isNativeDesktopStorage, type PlatformStorageBackend } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
 import { SettingRow } from '../../SettingRow'
@@ -68,7 +68,7 @@ export function DiagnosticsInfoSection({
 
         <SettingRow
           label={t('settings.glassnewsVMitOpenSource', { v0: meta?.appVersion ?? '0.1.0' })}
-          description={t('settings.storageMethod', { v0: storageBackend === 'electron-ipc'
+          description={t('settings.storageMethod', { v0: isNativeDesktopStorage(storageBackend)
               ? t('settings.nativeConfigurationIsEnabled', { v0: meta?.safeStorageAvailable ? t('settings.systemKeychainEncryptionAvailable') : t('settings.systemKeychainEncryptionIsNot') })
               : t('settings.browserPreviewStorage') })}
         >

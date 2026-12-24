@@ -6,14 +6,93 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
-	/** First strong-typed round-trip command (`tauri-specta` binds this to TS). */
+	/** Strong-typed runtime health ping command. */
 	appPing: (options?: InvokeOptions) => __TAURI_INVOKE<AppPingDto>("app_ping", undefined, options),
+	/** Minimize the main desktop window. */
+	minimizeWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("minimize_window", undefined, options),
+	/** Toggle maximized state of the main desktop window, returning the new state. */
+	toggleMaximizeWindow: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("toggle_maximize_window", undefined, options),
+	/** Query whether the main desktop window is currently maximized. */
+	isWindowMaximized: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("is_window_maximized", undefined, options),
+	/** Close the main desktop window. */
+	closeWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("close_window", undefined, options),
 	/**
-	 * Shows or hides the isolated child webview (overlay avoidance PoC).
-	 * On first `visible = true` the child webview is mounted on demand.
-	 * Hiding an unmounted webview is an idempotent no-op returning `false`.
+	 * Open a validated `http://` or `https://` URL in the OS default browser
+	 * without shell interpolation.
 	 */
+	openExternalUrl: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("open_external_url", { url }, options),
+	/**
+	 * Sync all enabled `cn-direct` sources (27 real domestic sources in M1),
+	 * emitting typed `SyncProgressEvent` updates and persisting into SQLite `STRICT` v1.
+	 */
+	syncBackendAll: (options: SyncAllOptionsDto_Deserialize | null, _options?: InvokeOptions) => __TAURI_INVOKE<SyncAllResultDto_Serialize>("sync_backend_all", { options }, _options),
+	/** Sync a single registered `cn-direct` adapter by ID. */
+	syncSingleSource: (adapterId: string, options?: InvokeOptions) => __TAURI_INVOKE<AdapterSyncResultDto_Serialize>("sync_single_source", { adapterId }, options),
+	/** Return current backend sync state and database row counts. */
+	getSyncStatus: (options?: InvokeOptions) => __TAURI_INVOKE<SyncStatusOverviewDto_Serialize>("get_sync_status", undefined, options),
+	/**
+	 * Return live status rows for all 27 registered `cn-direct` adapters merged with
+	 * persisted `source_adapters_state` telemetry.
+	 */
+	getSourceStatuses: (networkMode: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SourceAdapterStatusDto_Serialize[]>("get_source_statuses", { networkMode }, options),
+	/** Return preview headline lists for requested newsstand channels. */
+	getChannelPreviews: (query: ChannelPreviewsQueryDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ChannelPreviewsResultDto_Serialize>("get_channel_previews", { query }, options),
+	/** List source items for a channel/platform/category with offset & limit. */
+	getChannelItems: (query: ChannelItemsQueryDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SourceItemDto_Serialize[]>("get_channel_items", { query }, options),
+	/** List grouped topics ordered by heat index with pagination. */
+	getTopics: (query: TopicsQueryDto_Deserialize | null, options?: InvokeOptions) => __TAURI_INVOKE<TopicClusterDto_Serialize[]>("get_topics", { query }, options),
+	/** Fetch one topic cluster and its attached sources by topic ID. */
+	getTopicDetail: (topicId: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicDetailDto_Serialize | null>("get_topic_detail", { topicId }, options),
+	/** Local SQLite FTS5 / escaped-LIKE library search backing `Ctrl+K`. */
+	searchLibrary: (query: SearchLibraryQueryDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<SearchLibraryResultDto_Serialize>("search_library", { query }, options),
+	/** Mark item keys as read (idempotent) and return the persisted keys. */
+	markRead: (keys: string[], kind: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("mark_read", { keys, kind }, options),
+	/** Unmark item keys from read state. */
+	markUnread: (keys: string[], options?: InvokeOptions) => __TAURI_INVOKE<string[]>("mark_unread", { keys }, options),
+	/** List all read item keys, optionally filtered by `kind`. */
+	getReadIds: (kind: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("get_read_ids", { kind }, options),
+	/** Fetch (or load cached) sanitized article blocks for the 65/35 reader pane. */
+	readArticle: (input: ReadArticleInputDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<ArticleDocumentDto_Serialize>("read_article", { input }, options),
+	/** Zero-key multi-route free direct translation backed by SQLite `translation_cache`. */
+	translateBatch: (request: TranslateBatchInputDto_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<TranslateBatchResultDto_Serialize>("translate_batch", { request }, options),
+	/** SSRF-verified image fetch returning a data URL (for `backend.proxyImage` callers). */
+	proxyImageDataUrl: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<ImageProxyResultDto_Serialize>("proxy_image_data_url", { url }, options),
+	/** Open or navigate the isolated 65% Child WebView2 to a public HTTP(S) URL. */
+	setReaderWebviewUrl: (url: string, bounds: ReaderWebBoundsDto | null, options?: InvokeOptions) => __TAURI_INVOKE<ReaderWebStateDto_Serialize>("set_reader_webview_url", { url, bounds }, options),
+	/** Show or hide the isolated Child WebView2 (overlay/modal Z-order avoidance). */
 	setReaderWebviewVisible: (visible: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_reader_webview_visible", { visible }, options),
+	/** Update logical bounds of the isolated Child WebView2 to match the 65% reader pane. */
+	setReaderWebviewBounds: (bounds: ReaderWebBoundsDto, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_reader_webview_bounds", { bounds }, options),
+	/** Mute or unmute HTML5 media elements inside the isolated Child WebView2. */
+	setReaderWebviewMuted: (muted: boolean, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("set_reader_webview_muted", { muted }, options),
+	/** Hide and detach the isolated Child WebView2 when leaving web reader mode. */
+	closeReaderWebview: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("close_reader_webview", undefined, options),
+	/** Clear all isolated browsing data (cookies/storage) for the reader profile and close it. */
+	clearReaderWebviewSession: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("clear_reader_webview_session", undefined, options),
+	/** Load persisted settings JSON string from `<data_dir>/settings.json`. */
+	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_settings", undefined, options),
+	/** Validate and atomically save settings JSON to `<data_dir>/settings.json`. */
+	saveSettings: (payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("save_settings", { payloadJson }, options),
+	/** Load persisted workspace JSON string from SQLite `workspace_state`. */
+	getWorkspace: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_workspace", undefined, options),
+	/** Persist workspace JSON string into SQLite `workspace_state`. */
+	saveWorkspace: (payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("save_workspace", { payloadJson }, options),
+	/** Clear the stored workspace row. */
+	resetWorkspace: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("reset_workspace", undefined, options),
+	/** Return masked summaries for all DPAPI-stored provider credentials. */
+	getCredentialSummary: (options?: InvokeOptions) => __TAURI_INVOKE<CredentialSummaryDto[]>("get_credential_summary", undefined, options),
+	/** Encrypt and persist a provider API key into the Windows DPAPI vault. */
+	setCredential: (providerId: string, apiKey: string, options?: InvokeOptions) => __TAURI_INVOKE<CredentialSummaryDto>("set_credential", { providerId, apiKey }, options),
+	/** Delete a single provider credential from the Windows DPAPI vault. */
+	deleteCredential: (providerId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("delete_credential", { providerId }, options),
+	/** Delete all tracked BYOK provider credentials from the Windows DPAPI vault. */
+	clearAllCredentials: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("clear_all_credentials", undefined, options),
+};
+
+/** Events */
+export const events = {
+	readerWebStateEvent: makeEvent<ReaderWebStateEvent_Serialize, ReaderWebStateEvent_Deserialize>("reader-web-state-event"),
+	syncProgressEvent: makeEvent<SyncProgressEvent_Serialize, SyncProgressEvent_Deserialize>("sync-progress-event"),
 };
 
 /** Built-in Tauri events */
@@ -53,16 +132,737 @@ export const tauriEvents = {
 };
 
 /* Types */
-/**  Payload returned by the `app_ping` round-trip PoC command. */
+/**  Single adapter sync outcome aligned with `BackendAdapterSyncResult`. */
+export type AdapterSyncResultDto = AdapterSyncResultDto_Serialize | AdapterSyncResultDto_Deserialize;
+
+/**  Single adapter sync outcome aligned with `BackendAdapterSyncResult`. */
+export type AdapterSyncResultDto_Deserialize = {
+	adapterId: string,
+	ok: boolean,
+	imported: number,
+	updated: number,
+	itemCount: number,
+	durationMs: number,
+	httpStatus?: number | null,
+	errorKind?: string | null,
+	error?: string | null,
+	routeUsed?: string | null,
+	blockedDomainCount?: number | null,
+};
+
+/**  Single adapter sync outcome aligned with `BackendAdapterSyncResult`. */
+export type AdapterSyncResultDto_Serialize = {
+	adapterId: string,
+	ok: boolean,
+	imported: number,
+	updated: number,
+	itemCount: number,
+	durationMs: number,
+	httpStatus: number | null,
+	errorKind: string | null,
+	error: string | null,
+	routeUsed: string | null,
+	blockedDomainCount: number | null,
+};
+
+/**  Payload returned by the `app_ping` round-trip command. */
 export type AppPingDto = {
-	/**  Active runtime identifier (`"tauri"` for this shell). */
 	runtime: string,
-	/**  Application version from the Rust workspace package metadata. */
 	version: string,
-	/**  Isolated GlassNews data directory (`%APPDATA%\GlassNews-Rust` by default). */
 	dataDir: string,
-	/**  M1 database readiness flag; always `false` in W0. */
 	dbReady: boolean,
+};
+
+/**  Controlled article block aligned with frontend `ArticleBlock` (no raw HTML). */
+export type ArticleBlockDto = ArticleBlockDto_Serialize | ArticleBlockDto_Deserialize;
+
+/**  Controlled article block aligned with frontend `ArticleBlock` (no raw HTML). */
+export type ArticleBlockDto_Deserialize = { type: "heading"; level: number; text: string } | { type: "paragraph"; text: string } | { type: "blockquote"; text: string } | { type: "list"; ordered: boolean; items: string[] } | { type: "code"; text: string } | { type: "image"; proxyUrl: string; alt?: string | null; originalUrl: string };
+
+/**  Controlled article block aligned with frontend `ArticleBlock` (no raw HTML). */
+export type ArticleBlockDto_Serialize = { type: "heading"; level: number; text: string } | { type: "paragraph"; text: string } | { type: "blockquote"; text: string } | { type: "list"; ordered: boolean; items: string[] } | { type: "code"; text: string } | { type: "image"; proxyUrl: string; alt: string | null; originalUrl: string };
+
+/**  Sanitized article document aligned with `ArticleDocument`. */
+export type ArticleDocumentDto = ArticleDocumentDto_Serialize | ArticleDocumentDto_Deserialize;
+
+/**  Sanitized article document aligned with `ArticleDocument`. */
+export type ArticleDocumentDto_Deserialize = {
+	urlHash: string,
+	url: string,
+	status: string,
+	contentSource?: string | null,
+	title: string,
+	byline?: string | null,
+	siteName?: string | null,
+	publishedAt?: string | null,
+	blocks: ArticleBlockDto_Deserialize[],
+	plainText: string,
+	fallbackExcerpt?: string | null,
+	error?: string | null,
+	fetchedAt: string,
+};
+
+/**  Sanitized article document aligned with `ArticleDocument`. */
+export type ArticleDocumentDto_Serialize = {
+	urlHash: string,
+	url: string,
+	status: string,
+	contentSource: string | null,
+	title: string,
+	byline: string | null,
+	siteName: string | null,
+	publishedAt: string | null,
+	blocks: ArticleBlockDto_Serialize[],
+	plainText: string,
+	fallbackExcerpt: string | null,
+	error: string | null,
+	fetchedAt: string,
+};
+
+/**  Query for `get_channel_items`. */
+export type ChannelItemsQueryDto = ChannelItemsQueryDto_Serialize | ChannelItemsQueryDto_Deserialize;
+
+/**  Query for `get_channel_items`. */
+export type ChannelItemsQueryDto_Deserialize = {
+	platform?: string | null,
+	sourceLabel?: string | null,
+	category?: string | null,
+	offset?: number | null,
+	limit?: number | null,
+};
+
+/**  Query for `get_channel_items`. */
+export type ChannelItemsQueryDto_Serialize = {
+	platform: string | null,
+	sourceLabel: string | null,
+	category: string | null,
+	offset: number | null,
+	limit: number | null,
+};
+
+/**  Single channel preview entry. */
+export type ChannelPreviewDto = ChannelPreviewDto_Serialize | ChannelPreviewDto_Deserialize;
+
+/**  Single channel preview entry. */
+export type ChannelPreviewDto_Deserialize = {
+	feedId?: string | null,
+	platform: string,
+	sourceLabel?: string | null,
+	items: SourceItemDto_Deserialize[],
+	itemCount: number,
+	lastUpdatedAt?: string | null,
+	error?: string | null,
+};
+
+/**  Single channel preview entry. */
+export type ChannelPreviewDto_Serialize = {
+	feedId: string | null,
+	platform: string,
+	sourceLabel: string | null,
+	items: SourceItemDto_Serialize[],
+	itemCount: number,
+	lastUpdatedAt: string | null,
+	error: string | null,
+};
+
+/**  Target channel entry for `get_channel_previews`. */
+export type ChannelPreviewTargetDto = ChannelPreviewTargetDto_Serialize | ChannelPreviewTargetDto_Deserialize;
+
+/**  Target channel entry for `get_channel_previews`. */
+export type ChannelPreviewTargetDto_Deserialize = {
+	feedId?: string | null,
+	platform: string,
+	sourceLabel?: string | null,
+};
+
+/**  Target channel entry for `get_channel_previews`. */
+export type ChannelPreviewTargetDto_Serialize = {
+	feedId: string | null,
+	platform: string,
+	sourceLabel: string | null,
+};
+
+/**  Query for `get_channel_previews`. */
+export type ChannelPreviewsQueryDto = ChannelPreviewsQueryDto_Serialize | ChannelPreviewsQueryDto_Deserialize;
+
+/**  Query for `get_channel_previews`. */
+export type ChannelPreviewsQueryDto_Deserialize = {
+	networkMode?: string | null,
+	channels: ChannelPreviewTargetDto_Deserialize[],
+	limit?: number | null,
+};
+
+/**  Query for `get_channel_previews`. */
+export type ChannelPreviewsQueryDto_Serialize = {
+	networkMode: string | null,
+	channels: ChannelPreviewTargetDto_Serialize[],
+	limit: number | null,
+};
+
+/**  Aggregate result for `get_channel_previews`. */
+export type ChannelPreviewsResultDto = ChannelPreviewsResultDto_Serialize | ChannelPreviewsResultDto_Deserialize;
+
+/**  Aggregate result for `get_channel_previews`. */
+export type ChannelPreviewsResultDto_Deserialize = {
+	previews: ChannelPreviewDto_Deserialize[],
+	generatedAt: string,
+};
+
+/**  Aggregate result for `get_channel_previews`. */
+export type ChannelPreviewsResultDto_Serialize = {
+	previews: ChannelPreviewDto_Serialize[],
+	generatedAt: string,
+};
+
+/**  Masked DPAPI credential metadata (never contains plaintext secrets). */
+export type CredentialSummaryDto = {
+	providerId: string,
+	configured: boolean,
+	masked: string,
+	updatedAt: string,
+	storage: string,
+};
+
+/**  Glossary entry for `translate_batch`. */
+export type GlossaryEntryDto = GlossaryEntryDto_Serialize | GlossaryEntryDto_Deserialize;
+
+/**  Glossary entry for `translate_batch`. */
+export type GlossaryEntryDto_Deserialize = {
+	source: string,
+	target?: string | null,
+};
+
+/**  Glossary entry for `translate_batch`. */
+export type GlossaryEntryDto_Serialize = {
+	source: string,
+	target: string | null,
+};
+
+/**  Result for `proxy_image_data_url`. */
+export type ImageProxyResultDto = ImageProxyResultDto_Serialize | ImageProxyResultDto_Deserialize;
+
+/**  Result for `proxy_image_data_url`. */
+export type ImageProxyResultDto_Deserialize = {
+	ok: boolean,
+	dataUrl?: string | null,
+	contentType?: string | null,
+	error?: string | null,
+};
+
+/**  Result for `proxy_image_data_url`. */
+export type ImageProxyResultDto_Serialize = {
+	ok: boolean,
+	dataUrl: string | null,
+	contentType: string | null,
+	error: string | null,
+};
+
+/**  Platform stance aligned with `PlatformStance`. */
+export type PlatformStanceDto = PlatformStanceDto_Serialize | PlatformStanceDto_Deserialize;
+
+/**  Platform stance aligned with `PlatformStance`. */
+export type PlatformStanceDto_Deserialize = {
+	sourceLabel?: string | null,
+	platform: string,
+	region: string,
+	sentimentScore: number | null,
+	heatShare: number | null,
+	stanceSummary: string,
+	representativeQuotes: StanceQuoteDto[],
+};
+
+/**  Platform stance aligned with `PlatformStance`. */
+export type PlatformStanceDto_Serialize = {
+	sourceLabel: string | null,
+	platform: string,
+	region: string,
+	sentimentScore: number | null,
+	heatShare: number | null,
+	stanceSummary: string,
+	representativeQuotes: StanceQuoteDto[],
+};
+
+/**  Input for `read_article`. */
+export type ReadArticleInputDto = ReadArticleInputDto_Serialize | ReadArticleInputDto_Deserialize;
+
+/**  Input for `read_article`. */
+export type ReadArticleInputDto_Deserialize = {
+	url: string,
+	title?: string | null,
+	fallbackExcerpt?: string | null,
+	forceRefresh?: boolean | null,
+	cacheOnly?: boolean | null,
+};
+
+/**  Input for `read_article`. */
+export type ReadArticleInputDto_Serialize = {
+	url: string,
+	title: string | null,
+	fallbackExcerpt: string | null,
+	forceRefresh: boolean | null,
+	cacheOnly: boolean | null,
+};
+
+/**  Bounds for the isolated 65% Child WebView2. */
+export type ReaderWebBoundsDto = {
+	x: number | null,
+	y: number | null,
+	width: number | null,
+	height: number | null,
+};
+
+/**  State snapshot of the isolated 65% Child WebView2. */
+export type ReaderWebStateDto = ReaderWebStateDto_Serialize | ReaderWebStateDto_Deserialize;
+
+/**  State snapshot of the isolated 65% Child WebView2. */
+export type ReaderWebStateDto_Deserialize = {
+	visible: boolean,
+	url: string,
+	title: string,
+	loading: boolean,
+	canGoBack: boolean,
+	canGoForward: boolean,
+	audible: boolean,
+	muted: boolean,
+	error?: string | null,
+};
+
+/**  State snapshot of the isolated 65% Child WebView2. */
+export type ReaderWebStateDto_Serialize = {
+	visible: boolean,
+	url: string,
+	title: string,
+	loading: boolean,
+	canGoBack: boolean,
+	canGoForward: boolean,
+	audible: boolean,
+	muted: boolean,
+	error: string | null,
+};
+
+/**  Emitted when the isolated 65% Child WebView2 changes visibility, URL, or mute state. */
+export type ReaderWebStateEvent = ReaderWebStateEvent_Serialize | ReaderWebStateEvent_Deserialize;
+
+/**  Emitted when the isolated 65% Child WebView2 changes visibility, URL, or mute state. */
+export type ReaderWebStateEvent_Deserialize = {
+	state: ReaderWebStateDto_Deserialize,
+};
+
+/**  Emitted when the isolated 65% Child WebView2 changes visibility, URL, or mute state. */
+export type ReaderWebStateEvent_Serialize = {
+	state: ReaderWebStateDto_Serialize,
+};
+
+/**  Single search hit aligned with `SearchHit` / `BackendSearchHit`. */
+export type SearchLibraryHitDto = SearchLibraryHitDto_Serialize | SearchLibraryHitDto_Deserialize;
+
+/**  Single search hit aligned with `SearchHit` / `BackendSearchHit`. */
+export type SearchLibraryHitDto_Deserialize = {
+	docId: string,
+	kind: string,
+	entityId: string,
+	title: string,
+	snippet: string,
+	platform?: string | null,
+	sourceLabel?: string | null,
+	url?: string | null,
+	publishedAt?: string | null,
+	updatedAt: string,
+	score: number | null,
+};
+
+/**  Single search hit aligned with `SearchHit` / `BackendSearchHit`. */
+export type SearchLibraryHitDto_Serialize = {
+	docId: string,
+	kind: string,
+	entityId: string,
+	title: string,
+	snippet: string,
+	platform: string | null,
+	sourceLabel: string | null,
+	url: string | null,
+	publishedAt: string | null,
+	updatedAt: string,
+	score: number | null,
+};
+
+/**  Query for `search_library`. */
+export type SearchLibraryQueryDto = SearchLibraryQueryDto_Serialize | SearchLibraryQueryDto_Deserialize;
+
+/**  Query for `search_library`. */
+export type SearchLibraryQueryDto_Deserialize = {
+	query: string,
+	scope?: string | null,
+	platform?: string | null,
+	timeRange?: string | null,
+	limit?: number | null,
+};
+
+/**  Query for `search_library`. */
+export type SearchLibraryQueryDto_Serialize = {
+	query: string,
+	scope: string | null,
+	platform: string | null,
+	timeRange: string | null,
+	limit: number | null,
+};
+
+/**  Aggregate result for `search_library`. */
+export type SearchLibraryResultDto = SearchLibraryResultDto_Serialize | SearchLibraryResultDto_Deserialize;
+
+/**  Aggregate result for `search_library`. */
+export type SearchLibraryResultDto_Deserialize = {
+	query: string,
+	mode: string,
+	hits: SearchLibraryHitDto_Deserialize[],
+	totalIndexed: number,
+	tookMs: number | null,
+};
+
+/**  Aggregate result for `search_library`. */
+export type SearchLibraryResultDto_Serialize = {
+	query: string,
+	mode: string,
+	hits: SearchLibraryHitDto_Serialize[],
+	totalIndexed: number,
+	tookMs: number | null,
+};
+
+/**  Per-source adapter status aligned with `SourceAdapterStatus`. */
+export type SourceAdapterStatusDto = SourceAdapterStatusDto_Serialize | SourceAdapterStatusDto_Deserialize;
+
+/**  Per-source adapter status aligned with `SourceAdapterStatus`. */
+export type SourceAdapterStatusDto_Deserialize = {
+	adapterId: string,
+	label: string,
+	networkTier: string,
+	defaultCategory: string,
+	enabled: boolean,
+	hasFullText: boolean,
+	lastSyncedAt?: string | null,
+	lastSuccessAt?: string | null,
+	lastError?: string | null,
+	consecutiveFailures: number,
+	itemCount: number,
+	lastLatencyMs?: number | null,
+	lastHttpStatus?: number | null,
+	errorKind?: string | null,
+};
+
+/**  Per-source adapter status aligned with `SourceAdapterStatus`. */
+export type SourceAdapterStatusDto_Serialize = {
+	adapterId: string,
+	label: string,
+	networkTier: string,
+	defaultCategory: string,
+	enabled: boolean,
+	hasFullText: boolean,
+	lastSyncedAt: string | null,
+	lastSuccessAt: string | null,
+	lastError: string | null,
+	consecutiveFailures: number,
+	itemCount: number,
+	lastLatencyMs: number | null,
+	lastHttpStatus: number | null,
+	errorKind: string | null,
+};
+
+/**  Source item aligned with `SourceItem`. */
+export type SourceItemDto = SourceItemDto_Serialize | SourceItemDto_Deserialize;
+
+/**  Source item aligned with `SourceItem`. */
+export type SourceItemDto_Deserialize = {
+	id: string,
+	platform: string,
+	sourceLabel?: string | null,
+	region: string,
+	title: string,
+	excerpt: string,
+	url: string,
+	authorHandle?: string | null,
+	/**  Empty string when `time_trust` is `observed_only` or `unknown` (never fabricated). */
+	publishedAt: string,
+	timeBasis: string,
+	capturedAt?: string | null,
+	engagementScore: number | null,
+	sentiment: string,
+	category?: string | null,
+	isAiRelated: boolean,
+	aiTags: string[],
+	cultureTags: string[],
+	sourceRank?: number | null,
+	bestRank?: number | null,
+	prevRank?: number | null,
+	networkTier?: string | null,
+	articleCached: boolean,
+	externalItemId?: string | null,
+};
+
+/**  Source item aligned with `SourceItem`. */
+export type SourceItemDto_Serialize = {
+	id: string,
+	platform: string,
+	sourceLabel: string | null,
+	region: string,
+	title: string,
+	excerpt: string,
+	url: string,
+	authorHandle: string | null,
+	/**  Empty string when `time_trust` is `observed_only` or `unknown` (never fabricated). */
+	publishedAt: string,
+	timeBasis: string,
+	capturedAt: string | null,
+	engagementScore: number | null,
+	sentiment: string,
+	category: string | null,
+	isAiRelated: boolean,
+	aiTags: string[],
+	cultureTags: string[],
+	sourceRank: number | null,
+	bestRank: number | null,
+	prevRank: number | null,
+	networkTier: string | null,
+	articleCached: boolean,
+	externalItemId: string | null,
+};
+
+/**  Representative quote in a platform stance. */
+export type StanceQuoteDto = {
+	text: string,
+	sourceId: string,
+	url: string,
+};
+
+/**  Optional options for `sync_backend_all`. */
+export type SyncAllOptionsDto = SyncAllOptionsDto_Serialize | SyncAllOptionsDto_Deserialize;
+
+/**  Optional options for `sync_backend_all`. */
+export type SyncAllOptionsDto_Deserialize = {
+	networkMode?: string | null,
+	enabledAdapterIds?: string[] | null,
+	concurrency?: number | null,
+};
+
+/**  Optional options for `sync_backend_all`. */
+export type SyncAllOptionsDto_Serialize = {
+	networkMode: string | null,
+	enabledAdapterIds: string[] | null,
+	concurrency: number | null,
+};
+
+/**  Aggregate result of `sync_backend_all`. */
+export type SyncAllResultDto = SyncAllResultDto_Serialize | SyncAllResultDto_Deserialize;
+
+/**  Aggregate result of `sync_backend_all`. */
+export type SyncAllResultDto_Deserialize = {
+	ok: boolean,
+	networkMode: string,
+	syncedAt: string,
+	adapterResults: AdapterSyncResultDto_Deserialize[],
+	totalImported: number,
+	clusters: number,
+	error?: string | null,
+};
+
+/**  Aggregate result of `sync_backend_all`. */
+export type SyncAllResultDto_Serialize = {
+	ok: boolean,
+	networkMode: string,
+	syncedAt: string,
+	adapterResults: AdapterSyncResultDto_Serialize[],
+	totalImported: number,
+	clusters: number,
+	error: string | null,
+};
+
+/**  Emitted as sources complete during `sync_backend_all`. */
+export type SyncProgressEvent = SyncProgressEvent_Serialize | SyncProgressEvent_Deserialize;
+
+/**  Emitted as sources complete during `sync_backend_all`. */
+export type SyncProgressEvent_Deserialize = {
+	phase: string,
+	completed: number,
+	total: number,
+	sourceId?: string | null,
+	ok?: boolean | null,
+	itemCount?: number | null,
+};
+
+/**  Emitted as sources complete during `sync_backend_all`. */
+export type SyncProgressEvent_Serialize = {
+	phase: string,
+	completed: number,
+	total: number,
+	sourceId: string | null,
+	ok: boolean | null,
+	itemCount: number | null,
+};
+
+/**  Overview returned by `get_sync_status`. */
+export type SyncStatusOverviewDto = SyncStatusOverviewDto_Serialize | SyncStatusOverviewDto_Deserialize;
+
+/**  Overview returned by `get_sync_status`. */
+export type SyncStatusOverviewDto_Deserialize = {
+	syncing: boolean,
+	lastSyncedAt?: string | null,
+	totalSources: number,
+	totalTopics: number,
+	indexedDocs: number,
+};
+
+/**  Overview returned by `get_sync_status`. */
+export type SyncStatusOverviewDto_Serialize = {
+	syncing: boolean,
+	lastSyncedAt: string | null,
+	totalSources: number,
+	totalTopics: number,
+	indexedDocs: number,
+};
+
+/**  Topic cluster aligned with `TopicCluster`. */
+export type TopicClusterDto = TopicClusterDto_Serialize | TopicClusterDto_Deserialize;
+
+/**  Topic cluster aligned with `TopicCluster`. */
+export type TopicClusterDto_Deserialize = {
+	id: string,
+	headline: string,
+	neutralSummary: string,
+	category?: string | null,
+	isAiRelated: boolean,
+	aiTags: string[],
+	cultureTags: string[],
+	tags: string[],
+	heatIndex: number | null,
+	temperatureGapScore: number | null,
+	temperatureGapLabel: string,
+	sparkline24h: (number | null)[],
+	cnStances: PlatformStanceDto_Deserialize[],
+	enStances: PlatformStanceDto_Deserialize[],
+	sources: SourceItemDto_Deserialize[],
+	hasDebate: boolean,
+	hasSwarm: boolean,
+	platformCount: number,
+	updatedAt: string,
+};
+
+/**  Topic cluster aligned with `TopicCluster`. */
+export type TopicClusterDto_Serialize = {
+	id: string,
+	headline: string,
+	neutralSummary: string,
+	category: string | null,
+	isAiRelated: boolean,
+	aiTags: string[],
+	cultureTags: string[],
+	tags: string[],
+	heatIndex: number | null,
+	temperatureGapScore: number | null,
+	temperatureGapLabel: string,
+	sparkline24h: (number | null)[],
+	cnStances: PlatformStanceDto_Serialize[],
+	enStances: PlatformStanceDto_Serialize[],
+	sources: SourceItemDto_Serialize[],
+	hasDebate: boolean,
+	hasSwarm: boolean,
+	platformCount: number,
+	updatedAt: string,
+};
+
+/**  Topic detail payload aligned with `BackendTopicDetail`. */
+export type TopicDetailDto = TopicDetailDto_Serialize | TopicDetailDto_Deserialize;
+
+/**  Topic detail payload aligned with `BackendTopicDetail`. */
+export type TopicDetailDto_Deserialize = {
+	cluster: TopicClusterDto_Deserialize,
+};
+
+/**  Topic detail payload aligned with `BackendTopicDetail`. */
+export type TopicDetailDto_Serialize = {
+	cluster: TopicClusterDto_Serialize,
+};
+
+/**  Query parameters for `get_topics`. */
+export type TopicsQueryDto = TopicsQueryDto_Serialize | TopicsQueryDto_Deserialize;
+
+/**  Query parameters for `get_topics`. */
+export type TopicsQueryDto_Deserialize = {
+	category?: string | null,
+	offset?: number | null,
+	limit?: number | null,
+};
+
+/**  Query parameters for `get_topics`. */
+export type TopicsQueryDto_Serialize = {
+	category: string | null,
+	offset: number | null,
+	limit: number | null,
+};
+
+/**  Batch translation request aligned with `TranslationBatchRequest`. */
+export type TranslateBatchInputDto = TranslateBatchInputDto_Serialize | TranslateBatchInputDto_Deserialize;
+
+/**  Batch translation request aligned with `TranslationBatchRequest`. */
+export type TranslateBatchInputDto_Deserialize = {
+	engine: string,
+	networkMode?: string | null,
+	targetLang: string,
+	glossary: GlossaryEntryDto_Deserialize[],
+	units: TranslateUnitInputDto[],
+};
+
+/**  Batch translation request aligned with `TranslationBatchRequest`. */
+export type TranslateBatchInputDto_Serialize = {
+	engine: string,
+	networkMode: string | null,
+	targetLang: string,
+	glossary: GlossaryEntryDto_Serialize[],
+	units: TranslateUnitInputDto[],
+};
+
+/**  Result of `translate_batch`. */
+export type TranslateBatchResultDto = TranslateBatchResultDto_Serialize | TranslateBatchResultDto_Deserialize;
+
+/**  Result of `translate_batch`. */
+export type TranslateBatchResultDto_Deserialize = {
+	ok: boolean,
+	engineLabel?: string | null,
+	engineTier?: string | null,
+	items: TranslateUnitResultDto_Deserialize[],
+	errorCode?: string | null,
+	message?: string | null,
+};
+
+/**  Result of `translate_batch`. */
+export type TranslateBatchResultDto_Serialize = {
+	ok: boolean,
+	engineLabel: string | null,
+	engineTier: string | null,
+	items: TranslateUnitResultDto_Serialize[],
+	errorCode: string | null,
+	message: string | null,
+};
+
+/**  Single unit to translate. */
+export type TranslateUnitInputDto = {
+	unitId: string,
+	text: string,
+};
+
+/**  Single translated unit result. */
+export type TranslateUnitResultDto = TranslateUnitResultDto_Serialize | TranslateUnitResultDto_Deserialize;
+
+/**  Single translated unit result. */
+export type TranslateUnitResultDto_Deserialize = {
+	unitId: string,
+	translatedText: string,
+	detectedLang?: string | null,
+};
+
+/**  Single translated unit result. */
+export type TranslateUnitResultDto_Serialize = {
+	unitId: string,
+	translatedText: string,
+	detectedLang: string | null,
 };
 
 /* Tauri Specta runtime */

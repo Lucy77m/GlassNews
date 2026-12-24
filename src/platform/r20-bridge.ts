@@ -1,5 +1,6 @@
 import type { R20Bridge } from '../contracts/r20'
+import { getDesktopBridge } from './desktop-bridge'
 
 export function getR20Bridge(): R20Bridge | undefined {
-  return (window as unknown as { glassNewsDesktop?: { r20?: R20Bridge } }).glassNewsDesktop?.r20
+  return getDesktopBridge()?.r20
 }

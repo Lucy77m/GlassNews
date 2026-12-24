@@ -10,7 +10,7 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import { computeRegionMetrics, getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import { cn } from '@/lib/utils'
-import type { PlatformStorageBackend } from '@/platform'
+import { isNativeDesktopStorage, type PlatformStorageBackend } from '@/platform'
 import { computeEffectiveMinFontPx, formatAcceleratorForDisplay } from '@/settings/defaults'
 import {
   CN_ADAPTER_CATALOG,
@@ -398,7 +398,7 @@ function ByokTopologyCard({
         <div className="flex justify-between text-[var(--ink-muted)]">
           <span>{t('settings.keyStorageMethod')}</span>
           <span className="font-medium text-[var(--ink)]">
-            {storageBackend === 'electron-ipc' ? t('settings.systemKeychainEncryption') : t('settings.thisSessionOnly')}
+            {isNativeDesktopStorage(storageBackend) ? t('settings.systemKeychainEncryption') : t('settings.thisSessionOnly')}
           </span>
         </div>
         <div className="flex justify-between text-[var(--ink-muted)]">
@@ -547,7 +547,7 @@ function ShortcutsOverviewCard({
               ? t('settings.onlyWorksWithinTheApp')
               : shortcutStatus.error
                 ? t('settings.keepOriginalShortcutKeys')
-                : storageBackend === 'electron-ipc'
+                : isNativeDesktopStorage(storageBackend)
                   ? t('settings.systemLevelRegistered')
                   : t('settings.validWithinThePage')}
           </span>

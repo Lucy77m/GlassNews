@@ -1,5 +1,7 @@
 import { createBrowserPlatformAdapter } from './browser-adapter'
+import { getDesktopBridge, setActiveDesktopBridge } from './desktop-bridge'
 import { createElectronPlatformAdapter } from './electron-adapter'
+import { createTauriPlatformAdapter } from './tauri-adapter'
 import type { GlassNewsDesktopBridge, PlatformAdapter } from './types'
 import type { LanTransferBridge } from '@/contracts/lan-transfer'
 
@@ -11,20 +13,31 @@ export type {
   PlatformRuntime,
   PlatformStorageBackend,
 } from './types'
+export { isDesktopRuntime, isNativeDesktopStorage } from './types'
 export { createBrowserPlatformAdapter, type BrowserPlatformOptions } from './browser-adapter'
 export { createElectronPlatformAdapter } from './electron-adapter'
+export { createTauriPlatformAdapter } from './tauri-adapter'
+export { getDesktopBridge, setActiveDesktopBridge } from './desktop-bridge'
 
 let activeAdapter: PlatformAdapter | null = null
 
+function isTauriEnvironment(): boolean {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
+
 export function getPlatformAdapter(): PlatformAdapter {
   if (activeAdapter) return activeAdapter
-  const desktopApi =
-    typeof window !== 'undefined'
-      ? (window as Window & { glassNewsDesktop?: GlassNewsDesktopBridge }).glassNewsDesktop
-      : undefined
-  const resolved = desktopApi
-    ? createElectronPlatformAdapter(desktopApi)
-    : createBrowserPlatformAdapter()
+  const resolved: PlatformAdapter = isTauriEnvironment()
+    ? createTauriPlatformAdapter()
+    : (() => {
+        const desktopApi =
+          typeof window !== 'undefined'
+            ? (window as Window & { glassNewsDesktop?: GlassNewsDesktopBridge }).glassNewsDesktop
+            : undefined
+        return desktopApi
+          ? createElectronPlatformAdapter(desktopApi)
+          : createBrowserPlatformAdapter()
+      })()
   if (typeof window !== 'undefined') {
     activeAdapter = resolved
   }
@@ -37,9 +50,9 @@ export function setPlatformAdapter(adapter: PlatformAdapter): void {
 
 export function resetPlatformAdapter(): void {
   activeAdapter = null
+  setActiveDesktopBridge(null)
 }
 
 export function getDesktopLanTransferBridge(): LanTransferBridge | undefined {
-  if (typeof window === 'undefined') return undefined
-  return (window as Window & { glassNewsDesktop?: { lanTransfer?: LanTransferBridge } }).glassNewsDesktop?.lanTransfer
+  return getDesktopBridge()?.lanTransfer
 }

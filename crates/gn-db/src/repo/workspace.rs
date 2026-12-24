@@ -28,6 +28,12 @@ pub fn load_workspace_state(conn: &Connection) -> Result<Option<(String, i64)>, 
     Ok(row)
 }
 
+/// Delete the workspace-state row (`id = 1`); returns whether it existed.
+pub fn delete_workspace_state(conn: &Connection) -> Result<bool, DbError> {
+    let changed = conn.execute("DELETE FROM workspace_state WHERE id = 1", [])?;
+    Ok(changed > 0)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]

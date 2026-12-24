@@ -1,3 +1,4 @@
+import { getDesktopBridge } from './desktop-bridge'
 import { getDossierBridge } from './dossier-bridge'
 
 type SaveResult = 'saved' | 'canceled' | 'failed'
@@ -28,7 +29,7 @@ export async function saveGeneratedFile(filename: string, content: string): Prom
     const extension = filename.split('.').pop()?.toLowerCase()
     if (!extension || !content) return 'failed'
     const bridge = getDossierBridge()
-    if (!bridge && 'glassNewsDesktop' in window) return 'failed'
+    if (!bridge && getDesktopBridge()) return 'failed'
     if (extension === 'png') {
       if (!content.startsWith('data:image/png;base64,')) return 'failed'
       if (!bridge) {

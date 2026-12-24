@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
-import type { PlatformStorageBackend } from '@/platform'
+import { isNativeDesktopStorage, type PlatformStorageBackend } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { CredentialSummaryView } from '@/settings/store'
 import { ModelBudgets } from './ModelBudgets'
@@ -23,7 +23,7 @@ export function ByokSection({ settings, credentials, storageBackend, onToast }: 
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-[var(--pine)]" />
         <div>
           <strong className="font-semibold text-[var(--ink)]">{t('settings.theKeyIsOnlySaved')}</strong>
-          {storageBackend === 'electron-ipc'
+          {isNativeDesktopStorage(storageBackend)
             ? t('settings.apiKeysAreStoredEncrypted')
             : t('settings.currentlyInBrowserPreviewMode')}
         </div>

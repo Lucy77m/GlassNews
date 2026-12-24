@@ -436,6 +436,222 @@ pub fn replace_current_board(
     Ok(())
 }
 
+/// Rich source row returned to desktop views (includes rank, engagement, tags,
+/// and cached-article status).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceDetailRecord {
+    pub id: String,
+    pub url: String,
+    pub platform: String,
+    pub region: String,
+    pub title: String,
+    pub excerpt: String,
+    pub author_handle: Option<String>,
+    pub time_trust: TimeTrust,
+    pub published_at_ms: Option<i64>,
+    pub captured_at_ms: i64,
+    pub rank_current: Option<i64>,
+    pub rank_prev: Option<i64>,
+    pub rank_best: Option<i64>,
+    pub engagement_score: f64,
+    pub sentiment: String,
+    pub external_item_id: Option<String>,
+    pub category: String,
+    pub source_label: Option<String>,
+    pub network_tier: String,
+    pub is_ai_related: bool,
+    pub ai_tags_json: String,
+    pub culture_tags_json: String,
+    pub article_cached: bool,
+}
+
+const SOURCE_DETAIL_COLUMNS: &str = "s.id, s.url, s.platform, s.region, s.title, s.excerpt, \
+    s.author_handle, s.time_trust, s.published_at_ms, s.captured_at_ms, \
+    s.rank_current, s.rank_prev, s.rank_best, s.engagement_score, s.sentiment, \
+    s.external_item_id, s.category, s.source_label, s.network_tier, s.is_ai_related, \
+    s.ai_tags_json, s.culture_tags_json, \
+    EXISTS(SELECT 1 FROM article_cache ac WHERE ac.url = s.url AND ac.status = 'ok')";
+
+fn map_source_detail_row(row: &rusqlite::Row<'_>) -> Result<SourceDetailRecord, rusqlite::Error> {
+    let trust_raw: String = row.get(7)?;
+    let time_trust = TimeTrust::from_sql(&trust_raw).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
+            7,
+            rusqlite::types::Type::Text,
+            Box::new(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("invalid time_trust value: {trust_raw}"),
+            )),
+        )
+    })?;
+    Ok(SourceDetailRecord {
+        id: row.get(0)?,
+        url: row.get(1)?,
+        platform: row.get(2)?,
+        region: row.get(3)?,
+        title: row.get(4)?,
+        excerpt: row.get(5)?,
+        author_handle: row.get(6)?,
+        time_trust,
+        published_at_ms: row.get(8)?,
+        captured_at_ms: row.get(9)?,
+        rank_current: row.get(10)?,
+        rank_prev: row.get(11)?,
+        rank_best: row.get(12)?,
+        engagement_score: row.get(13)?,
+        sentiment: row.get(14)?,
+        external_item_id: row.get(15)?,
+        category: row.get(16)?,
+        source_label: row.get(17)?,
+        network_tier: row.get(18)?,
+        is_ai_related: row.get::<_, i64>(19)? != 0,
+        ai_tags_json: row.get(20)?,
+        culture_tags_json: row.get(21)?,
+        article_cached: row.get::<_, i64>(22)? != 0,
+    })
+}
+
+/// List all sources linked to a topic (ordered by addition time and rank).
+pub fn list_sources_for_topic(
+    conn: &Connection,
+    topic_id: &str,
+) -> Result<Vec<SourceDetailRecord>, DbError> {
+    let sql = format!(
+        "SELECT {SOURCE_DETAIL_COLUMNS}
+         FROM topic_sources ts
+         JOIN sources s ON s.id = ts.source_id
+         WHERE ts.topic_id = ?1
+         ORDER BY COALESCE(s.rank_current, 999999) ASC, ts.added_at_ms ASC, s.id ASC"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([topic_id], map_source_detail_row)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// List sources filtered by optional platform / source_label / category with pagination.
+pub fn list_sources_filtered(
+    conn: &Connection,
+    platform: Option<&str>,
+    source_label: Option<&str>,
+    category: Option<&str>,
+    offset: usize,
+    limit: usize,
+) -> Result<Vec<SourceDetailRecord>, DbError> {
+    let mut clauses: Vec<String> = Vec::new();
+    let mut values: Vec<rusqlite::types::Value> = Vec::new();
+
+    if let Some(p) = platform.map(str::trim).filter(|s| !s.is_empty()) {
+        values.push(rusqlite::types::Value::Text(p.to_string()));
+        clauses.push(format!("s.platform = ?{}", values.len()));
+    }
+    if let Some(lbl) = source_label.map(str::trim).filter(|s| !s.is_empty()) {
+        values.push(rusqlite::types::Value::Text(lbl.to_string()));
+        clauses.push(format!("s.source_label = ?{}", values.len()));
+    }
+    match category.map(str::trim).filter(|c| !c.is_empty() && *c != "all") {
+        None => {}
+        Some("ai") => {
+            clauses.push("(s.category = 'ai' OR s.is_ai_related = 1)".to_string());
+        }
+        Some(cat) => {
+            values.push(rusqlite::types::Value::Text(cat.to_string()));
+            clauses.push(format!("s.category = ?{}", values.len()));
+        }
+    }
+
+    let where_sql = if clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", clauses.join(" AND "))
+    };
+    values.push(rusqlite::types::Value::Integer(
+        i64::try_from(limit).unwrap_or(i64::MAX),
+    ));
+    let limit_idx = values.len();
+    values.push(rusqlite::types::Value::Integer(
+        i64::try_from(offset).unwrap_or(0),
+    ));
+    let offset_idx = values.len();
+
+    let sql = format!(
+        "SELECT {SOURCE_DETAIL_COLUMNS}
+         FROM sources s
+         {where_sql}
+         ORDER BY COALESCE(s.rank_current, 999999) ASC, s.captured_at_ms DESC, s.id ASC
+         LIMIT ?{limit_idx} OFFSET ?{offset_idx}"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(values.iter()), map_source_detail_row)?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
+/// Count sources matching optional platform and source_label.
+pub fn count_sources_for_channel(
+    conn: &Connection,
+    platform: Option<&str>,
+    source_label: Option<&str>,
+) -> Result<i64, DbError> {
+    let mut clauses: Vec<String> = Vec::new();
+    let mut values: Vec<rusqlite::types::Value> = Vec::new();
+    if let Some(p) = platform.map(str::trim).filter(|s| !s.is_empty()) {
+        values.push(rusqlite::types::Value::Text(p.to_string()));
+        clauses.push(format!("platform = ?{}", values.len()));
+    }
+    if let Some(lbl) = source_label.map(str::trim).filter(|s| !s.is_empty()) {
+        values.push(rusqlite::types::Value::Text(lbl.to_string()));
+        clauses.push(format!("source_label = ?{}", values.len()));
+    }
+    let where_sql = if clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", clauses.join(" AND "))
+    };
+    let sql = format!("SELECT count(*) FROM sources {where_sql}");
+    let count: i64 = conn.query_row(&sql, rusqlite::params_from_iter(values.iter()), |row| {
+        row.get(0)
+    })?;
+    Ok(count)
+}
+
+/// List all persisted adapter state rows from `source_adapters_state`.
+pub fn list_source_adapter_states(conn: &Connection) -> Result<Vec<SourceAdapterStateRow>, DbError> {
+    let mut stmt = conn.prepare(
+        "SELECT adapter_id, enabled, network_tier, last_synced_at_ms, last_success_at_ms,
+                last_error, consecutive_failures, item_count, last_latency_ms,
+                last_http_status, error_kind
+         FROM source_adapters_state
+         ORDER BY adapter_id ASC",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok(SourceAdapterStateRow {
+            adapter_id: row.get(0)?,
+            enabled: row.get::<_, i64>(1)? != 0,
+            network_tier: row.get(2)?,
+            last_synced_at_ms: row.get(3)?,
+            last_success_at_ms: row.get(4)?,
+            last_error: row.get(5)?,
+            consecutive_failures: row.get(6)?,
+            item_count: row.get(7)?,
+            last_latency_ms: row.get(8)?,
+            last_http_status: row.get(9)?,
+            error_kind: row.get(10)?,
+        })
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]

@@ -1,5 +1,6 @@
 import type { FrontPageBridge } from '../contracts/front-page'
+import { getDesktopBridge } from './desktop-bridge'
 
 export function getFrontPageBridge(): FrontPageBridge | undefined {
-  return (window as unknown as { glassNewsDesktop?: { frontPage?: FrontPageBridge } }).glassNewsDesktop?.frontPage
+  return getDesktopBridge()?.frontPage
 }

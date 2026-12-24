@@ -31,6 +31,22 @@ pub struct SearchHit {
     pub published_at_ms: Option<i64>,
 }
 
+/// Rich search hit including platform, source label, and updated timestamp.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchHitDetail {
+    pub doc_id: String,
+    pub kind: String,
+    pub entity_id: String,
+    pub title: String,
+    pub body: String,
+    pub platform: Option<String>,
+    pub source_label: Option<String>,
+    pub url: Option<String>,
+    pub published_at_ms: Option<i64>,
+    pub updated_at_ms: i64,
+    pub mode: &'static str,
+}
+
 fn upsert_search_doc_inner(conn: &Connection, doc: &SearchDoc) -> Result<(), DbError> {
     conn.execute(
         "INSERT INTO search_index_docs (
@@ -215,6 +231,156 @@ pub fn search_library(
         out.push(row?);
     }
     Ok(out)
+}
+
+fn map_hit_detail(
+    mode: &'static str,
+) -> impl Fn(&rusqlite::Row<'_>) -> Result<SearchHitDetail, rusqlite::Error> {
+    move |row| {
+        Ok(SearchHitDetail {
+            doc_id: row.get(0)?,
+            kind: row.get(1)?,
+            entity_id: row.get(2)?,
+            title: row.get(3)?,
+            body: row.get(4)?,
+            platform: row.get(5)?,
+            source_label: row.get(6)?,
+            url: row.get(7)?,
+            published_at_ms: row.get(8)?,
+            updated_at_ms: row.get(9)?,
+            mode,
+        })
+    }
+}
+
+/// Search indexed documents with optional kind/platform/since filters and rich metadata.
+pub fn search_library_detailed(
+    conn: &Connection,
+    query: &str,
+    kind_filter: Option<&str>,
+    platform_filter: Option<&str>,
+    since_ms: Option<i64>,
+    limit: usize,
+) -> Result<(Vec<SearchHitDetail>, &'static str), DbError> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Ok((Vec::new(), "empty"));
+    }
+    let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+    let terms: Vec<&str> = trimmed
+        .split_whitespace()
+        .filter(|term| !term.is_empty())
+        .collect();
+    if terms.is_empty() {
+        return Ok((Vec::new(), "empty"));
+    }
+
+    let mut out = Vec::new();
+    let mut extra_clauses: Vec<String> = Vec::new();
+    let mut values: Vec<rusqlite::types::Value> = Vec::new();
+
+    if terms.iter().all(|term| term.chars().count() >= 3) {
+        let match_expr = terms
+            .iter()
+            .map(|term| quote_fts_term(term))
+            .collect::<Vec<_>>()
+            .join(" AND ");
+        values.push(rusqlite::types::Value::Text(match_expr));
+        extra_clauses.push("search_index_fts MATCH ?1".to_string());
+
+        if let Some(k) = kind_filter.map(str::trim).filter(|s| !s.is_empty()) {
+            values.push(rusqlite::types::Value::Text(k.to_string()));
+            extra_clauses.push(format!("d.kind = ?{}", values.len()));
+        }
+        if let Some(p) = platform_filter.map(str::trim).filter(|s| !s.is_empty()) {
+            values.push(rusqlite::types::Value::Text(p.to_string()));
+            extra_clauses.push(format!("d.platform = ?{}", values.len()));
+        }
+        if let Some(since) = since_ms {
+            values.push(rusqlite::types::Value::Integer(since));
+            extra_clauses.push(format!(
+                "COALESCE(d.published_at_ms, d.updated_at_ms) >= ?{}",
+                values.len()
+            ));
+        }
+        values.push(rusqlite::types::Value::Integer(limit));
+        let limit_idx = values.len();
+
+        let sql = format!(
+            "SELECT d.doc_id, d.kind, d.entity_id, d.title, d.body, d.platform, d.source_label,
+                    d.url, d.published_at_ms, d.updated_at_ms
+             FROM search_index_fts
+             JOIN search_index_docs d ON d.doc_id = search_index_fts.doc_id
+             WHERE {}
+             ORDER BY rank
+             LIMIT ?{limit_idx}",
+            extra_clauses.join(" AND ")
+        );
+        let mut stmt = conn.prepare(&sql)?;
+        let rows = stmt.query_map(
+            rusqlite::params_from_iter(values.iter()),
+            map_hit_detail("fts5"),
+        )?;
+        for row in rows {
+            out.push(row?);
+        }
+        return Ok((out, "fts5"));
+    }
+
+    for term in &terms {
+        values.push(rusqlite::types::Value::Text(format!(
+            "%{}%",
+            escape_like(term)
+        )));
+        let idx = values.len();
+        extra_clauses.push(format!(
+            "(title LIKE ?{idx} ESCAPE '\\' OR body LIKE ?{idx} ESCAPE '\\' OR tags LIKE ?{idx} ESCAPE '\\')"
+        ));
+    }
+    if let Some(k) = kind_filter.map(str::trim).filter(|s| !s.is_empty()) {
+        values.push(rusqlite::types::Value::Text(k.to_string()));
+        extra_clauses.push(format!("kind = ?{}", values.len()));
+    }
+    if let Some(p) = platform_filter.map(str::trim).filter(|s| !s.is_empty()) {
+        values.push(rusqlite::types::Value::Text(p.to_string()));
+        extra_clauses.push(format!("platform = ?{}", values.len()));
+    }
+    if let Some(since) = since_ms {
+        values.push(rusqlite::types::Value::Integer(since));
+        extra_clauses.push(format!(
+            "COALESCE(published_at_ms, updated_at_ms) >= ?{}",
+            values.len()
+        ));
+    }
+    values.push(rusqlite::types::Value::Integer(limit));
+    let limit_idx = values.len();
+
+    let sql = format!(
+        "SELECT doc_id, kind, entity_id, title, body, platform, source_label,
+                url, published_at_ms, updated_at_ms
+         FROM search_index_docs
+         WHERE {}
+         ORDER BY updated_at_ms DESC
+         LIMIT ?{limit_idx}",
+        extra_clauses.join(" AND ")
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(
+        rusqlite::params_from_iter(values.iter()),
+        map_hit_detail("like"),
+    )?;
+    for row in rows {
+        out.push(row?);
+    }
+    Ok((out, "like"))
+}
+
+/// Count total indexed documents in `search_index_docs`.
+pub fn count_search_docs(conn: &Connection) -> Result<i64, DbError> {
+    let count = conn.query_row("SELECT count(*) FROM search_index_docs", [], |row| {
+        row.get(0)
+    })?;
+    Ok(count)
 }
 
 #[cfg(test)]
