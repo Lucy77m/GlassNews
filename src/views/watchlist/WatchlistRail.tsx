@@ -14,7 +14,7 @@ import { savedToSourceItem } from './watchlist-rows-model'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
 import { useI18n } from '@/i18n/useI18n'
-import { HighlightsRail } from './HighlightsTab'
+import { HighlightsRail } from './HighlightsRail'
 import { TrackedRow, SavedRow } from './WatchlistRows'
 import type { SavedFilter, TopicFilter, WatchlistRailProps } from './watchlist-rail-types'
 

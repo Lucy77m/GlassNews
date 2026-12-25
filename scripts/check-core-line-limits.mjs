@@ -36,6 +36,10 @@ const LIMITS = [
   ['src/views/watchlist/dossier/DossierWorkspace.tsx', 380],
   ...['DesktopWorkspace', 'WorkspaceNavigation', 'WorkspaceLayers', 'WorkspaceReading', 'WorkspaceData']
     .map(name => [`src/app/hooks/use${name}.ts`, 380]),
+  ['src/views/debate/DebateView.tsx', 380],
+  ['src/components/comments/ExternalCommentsPanel.tsx', 380],
+  ['src/views/watchlist/HighlightsTab.tsx', 380],
+  ['src/components/modals/CommandPaletteModal.tsx', 380],
 ]
 
 function countLines(rel) {

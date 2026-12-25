@@ -81,7 +81,9 @@ describe('R31 W4 reading statistics', () => {
 
 describe('R31 W4 highlights', () => {
   async function mount() {
-    const { HighlightsMainPane, HighlightsRail, useHighlightsWallState } = await import('@/views/watchlist/HighlightsTab')
+    const { HighlightsMainPane } = await import('@/views/watchlist/HighlightsTab')
+    const { HighlightsRail } = await import('@/views/watchlist/HighlightsRail')
+    const { useHighlightsWallState } = await import('@/views/watchlist/useHighlightsWallState')
     function Wall() {
       const wall = useHighlightsWallState(true)
       return h('div', null, h('aside', null, h(HighlightsRail, { state: wall })), h('main', null, h(HighlightsMainPane, {

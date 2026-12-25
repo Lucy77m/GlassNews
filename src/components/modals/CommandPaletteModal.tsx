@@ -1,28 +1,26 @@
-import type { CommandItem } from '@/components/modals/palette-types'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { CornerDownLeft, Pin, Search, X } from 'lucide-react'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type { SearchHit, SearchScope, SearchTimeRange } from '@/contracts/r8'
 import type { SavedSearch } from '@/contracts/r23'
-import { useLayer } from '@/lib/layer-stack'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
-import { FilterChip } from '@/components/common/FilterChip'
 import type { ViewId } from '@/lib/workspace-filters'
 import type { PaperThemeId } from '@/styles/palette'
 import type { SettingsSectionId } from '@/settings/schema'
-import { getR23Bridge } from '@/platform/r23-bridge'
-import { showToast } from '@/lib/toast-store'
+import { consumePaletteIntent } from '@/lib/palette-intent'
+import { tr } from '@/i18n/runtime'
+import { useI18n } from '@/i18n/useI18n'
 import { CachedArticlePreview } from './CachedArticlePreview'
 import { PaletteResultsList } from './PaletteResultsList'
 import { dedupeJumpResults } from './paletteJumpResults'
-import { consumePaletteIntent } from '@/lib/palette-intent'
 import { usePaletteCommandItems, type CommandGroupId } from './usePaletteCommandItems'
 import { usePaletteSearch } from './usePaletteSearch'
-import { tr } from '@/i18n/runtime'
-import { useI18n } from '@/i18n/useI18n'
+import { PaletteInput, PaletteFooter } from './PaletteInput'
+import { PaletteScopes } from './PaletteScopes'
+import { PaletteSavedSearches } from './PaletteSavedSearches'
+import { usePaletteSavedSearches } from './usePaletteSavedSearches'
 
-type CommandPaletteModalProps = {
+export type CommandPaletteModalProps = {
   clusters: TopicCluster[]
   activeClusterId: string
   view: ViewId
@@ -54,24 +52,6 @@ type CommandPaletteModalProps = {
   onClose: () => void
 }
 
-const SCOPE_OPTIONS: Array<{ value: SearchScope; label: string }> = [
-  { value: 'all', get label() { return tr('common.all') } },
-  { value: 'topics', get label() { return tr('modals.hotspot') } },
-  { value: 'sources', get label() { return tr('modals.source') } },
-  { value: 'articles', get label() { return tr('modals.text') } },
-  { value: 'saved', get label() { return tr('modals.collect') } },
-  { value: 'highlights', get label() { return tr('modals.extract') } },
-  { value: 'github', label: 'GitHub' },
-  { value: 'debates', get label() { return tr('modals.debate') } },
-]
-
-const TIME_RANGE_OPTIONS: Array<{ value: SearchTimeRange; label: string }> = [
-  { value: 'all', get label() { return tr('modals.noTimeLimit') } },
-  { value: '24h', label: '24h' },
-  { value: '7d', get label() { return tr('modals.7Days') } },
-  { value: '30d', get label() { return tr('modals.30Days') } },
-]
-
 const VALID_TIME_RANGES: readonly SearchTimeRange[] = ['all', '24h', '7d', '30d']
 
 function asTimeRange(raw: unknown): SearchTimeRange {
@@ -79,14 +59,6 @@ function asTimeRange(raw: unknown): SearchTimeRange {
     ? (raw as SearchTimeRange)
     : 'all'
 }
-
-function sortSavedSearches(list: SavedSearch[]): SavedSearch[] {
-  return [...list].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
-    return Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
-  })
-}
-
 
 const GROUP_LABELS: Record<CommandGroupId, string> = {
   get search() { return tr('modals.localFullTextSearch') },
@@ -140,100 +112,13 @@ export function CommandPaletteModal({
   const { searchResult, searchingLocal, searchFailed, retry } = usePaletteSearch(query, scope, timeRange)
   const filteredSearch = scope !== 'all' || timeRange !== 'all'
 
-  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([])
-  const [namingSaved, setNamingSaved] = useState(false)
-  const [savedName, setSavedName] = useState('')
-  const savedNameRef = useRef<HTMLInputElement>(null)
-
-  const refreshSavedSearches = async () => {
-    const bridge = getR23Bridge()
-    if (!bridge) return
-    try {
-      setSavedSearches(sortSavedSearches(await bridge.savedSearches.list()))
-    } catch { /* keep previous list */ }
-  }
-
-  useEffect(() => {
-    const bridge = getR23Bridge()
-    if (!bridge) return
-    let cancelled = false
-    bridge.savedSearches
-      .list()
-      .then((list) => {
-        if (!cancelled) setSavedSearches(sortSavedSearches(list))
-      })
-      .catch(() => { /* keep empty list when bridge unavailable */ })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    if (namingSaved) savedNameRef.current?.focus()
-  }, [namingSaved])
-  const cancelNaming = () => {
-    setNamingSaved(false)
-    inputRef.current?.focus({ preventScroll: true })
-  }
-  useLayer(namingSaved, cancelNaming, { kind: 'inline', covers: false })
-
-  const applySavedSearch = (saved: SavedSearch) => {
+  const saved = usePaletteSavedSearches({ query, scope, timeRange, inputRef })
+  const applySavedSearch = (search: SavedSearch) => {
     setHighlightedId(null)
-    setQuery(saved.query)
-    setScope(saved.scope)
-    setTimeRange(asTimeRange(saved.filters?.timeRange))
+    setQuery(search.query)
+    setScope(search.scope)
+    setTimeRange(asTimeRange(search.filters?.timeRange))
     window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
-  }
-
-  const saveCurrentSearch = async () => {
-    const name = savedName.trim()
-    const trimmed = query.trim()
-    if (!name || !trimmed) return
-    const bridge = getR23Bridge()
-    if (!bridge) {
-      showToast(t('r23.palette.savedFailed'), 'error')
-      return
-    }
-    try {
-      const res = await bridge.savedSearches.save({
-        name,
-        query: trimmed,
-        scope,
-        filters: { timeRange },
-      })
-      if (!res.ok || !res.item) {
-        showToast(res.error ?? t('r23.palette.savedFailed'), 'error')
-        return
-      }
-      const savedItem = res.item
-      setSavedSearches((prev) => sortSavedSearches([...prev.filter((item) => item.id !== savedItem.id), savedItem]))
-      setNamingSaved(false)
-      setSavedName('')
-      showToast(t('r23.palette.savedToast', { name }), 'success')
-    } catch {
-      showToast(t('r23.palette.savedFailed'), 'error')
-    }
-  }
-
-  const toggleSavedPinned = async (saved: SavedSearch) => {
-    const bridge = getR23Bridge()
-    if (!bridge) return
-    try {
-      const res = await bridge.savedSearches.setPinned(saved.id, !saved.pinned)
-      if (res.ok) await refreshSavedSearches()
-    } catch { /* ignore transient failure */ }
-  }
-
-  const removeSavedSearch = async (saved: SavedSearch) => {
-    const bridge = getR23Bridge()
-    if (!bridge) return
-    try {
-      const res = await bridge.savedSearches.remove(saved.id)
-      if (res.ok) {
-        setSavedSearches((prev) => prev.filter((item) => item.id !== saved.id))
-        showToast(t('r23.palette.savedRemovedToast'), 'success')
-      }
-    } catch { /* ignore transient failure */ }
   }
 
   const [preview, setPreview] = useState<SearchHit | null>(null)
@@ -335,11 +220,11 @@ export function CommandPaletteModal({
 
   const results = !preview && (
     <>
-        {renderCommandInput({ filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, t, searchingLocal, searchFailed, retry })}
+        <PaletteInput {...{ filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, searchingLocal, searchFailed, retry }} />
 
-        {renderSearchScopes({ t, scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange })}
+        <PaletteScopes {...{ scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange }} />
 
-        {renderSavedSearches({ t, savedSearches, applySavedSearch, toggleSavedPinned, removeSavedSearch, namingSaved, savedNameRef, savedName, setSavedName, saveCurrentSearch, setNamingSaved, cancelNaming, query })}
+        <PaletteSavedSearches saved={saved} query={query} onApply={applySavedSearch} />
 
         <PaletteResultsList
           groupedSections={groupedSections}
@@ -352,24 +237,7 @@ export function CommandPaletteModal({
           setHighlightedId={setHighlightedId}
         />
 
-        <div className="gn-meta flex items-center justify-between border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-4 py-2 text-[var(--ink-subtle)]">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <kbd className="gn-kbd">↑↓</kbd>
-              <span>{t('modals.choose')}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="gn-kbd">
-                <CornerDownLeft size={11} />
-              </kbd>
-              <span>{t('modals.open')}</span>
-            </span>
-          </div>
-          <span role="status" className="tabular-nums" title={searchResult && !searchingLocal
-            ? `${searchResult.mode.toUpperCase()} · ${searchResult.tookMs}ms` : undefined}>
-            {searchingLocal ? t('modals.searching') : searchFailed ? t('modals.localSearchFailed') : t('modals.results', { length: filteredItems.length })}
-          </span>
-        </div>
+        <PaletteFooter {...{ searchResult, searchingLocal, searchFailed, count: filteredItems.length }} />
     </>
   )
 
@@ -397,261 +265,5 @@ export function CommandPaletteModal({
         )}
       </div>
     </dialog>
-  )
-}
-
-function renderSearchScopes({
-  t,
-  scope,
-  setHighlightedId,
-  setScope,
-  inputRef,
-  timeRange,
-  setTimeRange,
-}: {
-  t: ReturnType<typeof useI18n>['t']
-  scope: SearchScope
-  setHighlightedId: React.Dispatch<React.SetStateAction<string | null>>
-  setScope: React.Dispatch<React.SetStateAction<SearchScope>>
-  inputRef: React.RefObject<HTMLInputElement | null>
-  timeRange: SearchTimeRange
-  setTimeRange: React.Dispatch<React.SetStateAction<SearchTimeRange>>
-}) {
-  return (
-    <div
-      aria-label={t('modals.searchScopeAndTimeFilter')}
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-4 py-2"
-    >
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('modals.searchScope')}>
-        {SCOPE_OPTIONS.map((opt) => {
-          return (
-            <FilterChip
-              key={opt.value}
-              pressed={scope === opt.value}
-              onClick={() => {
-                setHighlightedId(null)
-                setScope(opt.value)
-                inputRef.current?.focus()
-              }}
-            >
-              {opt.label}
-            </FilterChip>
-          )
-        })}
-      </div>
-      <div className="flex items-center gap-1" role="group" aria-label={t('modals.timeRange')}>
-        {TIME_RANGE_OPTIONS.map((opt) => {
-          return (
-            <FilterChip
-              key={opt.value}
-              pressed={timeRange === opt.value}
-              onClick={() => {
-                setHighlightedId(null)
-                setTimeRange(opt.value)
-                inputRef.current?.focus()
-              }}
-            >
-              {opt.label}
-            </FilterChip>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function renderCommandInput({
-  filteredItems,
-  highlightedIdx,
-  inputRef,
-  query,
-  handleKeyDown,
-  setHighlightedId,
-  setQuery,
-  t,
-  searchingLocal,
-  searchFailed,
-  retry,
-}: {
-  filteredItems: CommandItem[]
-  highlightedIdx: number
-  inputRef: React.RefObject<HTMLInputElement | null>
-  query: string
-  handleKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void
-  setHighlightedId: React.Dispatch<React.SetStateAction<string | null>>
-  setQuery: React.Dispatch<React.SetStateAction<string>>
-  t: ReturnType<typeof useI18n>['t']
-  searchingLocal: boolean
-  searchFailed: boolean
-  retry: () => void
-}) {
-  return (
-    <div className="gn-focus-frame flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
-      <Search size={16} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
-      <input
-        type="text"
-        role="combobox"
-        aria-expanded="true"
-        aria-autocomplete="list"
-        aria-controls="command-results"
-        aria-activedescendant={
-          filteredItems[highlightedIdx] ? `command-${filteredItems[highlightedIdx].id}` : undefined
-        }
-        data-autofocus
-        ref={inputRef}
-        value={query}
-        onKeyDown={handleKeyDown}
-        onChange={(event) => {
-          setHighlightedId(null)
-          setQuery(event.target.value)
-        }}
-        placeholder={t('modals.searchLocalNewsTitlesText')}
-        aria-label={t('modals.searchForNewsOrOrders')}
-        className="gn-ui min-w-0 w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
-      />
-      {searchingLocal && (
-        <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('modals.searching')}</span>
-      )}
-      {searchFailed && (
-        <button
-          type="button"
-          className="gn-meta shrink-0 rounded-[var(--r-sm)] px-2 py-1 text-[var(--vermilion)] hover:bg-[var(--vermilion-soft)]"
-          onClick={() => {
-            retry()
-            inputRef.current?.focus()
-          }}
-        >{t('modals.localRetrievalFailedTryAgain')}</button>
-      )}
-      <kbd className="gn-kbd shrink-0">Esc</kbd>
-    </div>
-  )
-}
-
-function renderSavedSearches({
-  t,
-  savedSearches,
-  applySavedSearch,
-  toggleSavedPinned,
-  removeSavedSearch,
-  namingSaved,
-  savedNameRef,
-  savedName,
-  setSavedName,
-  saveCurrentSearch,
-  setNamingSaved,
-  cancelNaming,
-  query,
-}: {
-  t: ReturnType<typeof useI18n>['t']
-  savedSearches: SavedSearch[]
-  applySavedSearch: (saved: SavedSearch) => void
-  toggleSavedPinned: (saved: SavedSearch) => Promise<void>
-  removeSavedSearch: (saved: SavedSearch) => Promise<void>
-  namingSaved: boolean
-  savedNameRef: React.RefObject<HTMLInputElement | null>
-  savedName: string
-  setSavedName: React.Dispatch<React.SetStateAction<string>>
-  saveCurrentSearch: () => Promise<void>
-  setNamingSaved: React.Dispatch<React.SetStateAction<boolean>>
-  cancelNaming: () => void
-  query: string
-}) {
-  return (
-    <div
-      aria-label={t('r23.palette.savedSearches')}
-      className="space-y-1.5 border-b border-[var(--rule)] px-4 py-2"
-    >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('r23.palette.savedSearches')}</span>
-        {savedSearches.map((saved) => (
-          <span
-            key={saved.id}
-            className={cn(
-              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[12px] transition-colors',
-              saved.pinned
-                ? 'border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)]'
-                : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]',
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => applySavedSearch(saved)}
-              title={`${saved.name} · ${saved.query}`}
-              className="max-w-[160px] cursor-pointer truncate rounded-full px-1 hover:text-[var(--ink)]"
-            >
-              {saved.name}
-            </button>
-            <button
-              type="button"
-              aria-label={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
-              aria-pressed={saved.pinned}
-              title={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
-              onClick={() => void toggleSavedPinned(saved)}
-              className="gn-icon-btn size-4"
-            >
-              <Pin size={10} aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label={t('r23.palette.removeSaved')}
-              title={t('r23.palette.removeSaved')}
-              onClick={() => void removeSavedSearch(saved)}
-              className="gn-icon-btn size-4"
-            >
-              <X size={10} aria-hidden />
-            </button>
-          </span>
-        ))}
-        {namingSaved ? (
-          <span className="inline-flex items-center gap-1">
-            <input
-              ref={savedNameRef}
-              type="text"
-              value={savedName}
-              maxLength={80}
-              aria-label={t('r23.palette.saveSearchName')}
-              placeholder={t('r23.palette.saveSearchPlaceholder')}
-              onChange={(event) => setSavedName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  void saveCurrentSearch()
-                }
-              }}
-              className="gn-caption h-6 w-[150px] rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)]"
-            />
-            <button
-              type="button"
-              disabled={!savedName.trim() || !query.trim()}
-              onClick={() => void saveCurrentSearch()}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              {t('r23.palette.saveSearchConfirm')}
-            </button>
-            <button
-              type="button"
-              onClick={cancelNaming}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] px-1 py-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
-            >
-              {t('r23.palette.saveSearchCancel')}
-            </button>
-          </span>
-        ) : (
-          <button
-            type="button"
-            disabled={!query.trim()}
-            onClick={() => {
-              setSavedName('')
-              setNamingSaved(true)
-            }}
-            className="gn-meta cursor-pointer rounded-full border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {t('r23.palette.saveSearch')}
-          </button>
-        )}
-      </div>
-      <p className="gn-meta text-[12px] text-[var(--ink-subtle)]">{t('r23.palette.operatorHint')}</p>
-    </div>
   )
 }

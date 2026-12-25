@@ -352,7 +352,7 @@ describe('R23 W2 · wiring guards', () => {
   })
 
   it('keeps the palette, quick setup strip and help shortcuts wired', () => {
-    const palette = read('src/components/modals/CommandPaletteModal.tsx')
+    const palette = read('src/components/modals/PaletteSavedSearches.tsx')
     const quickSetup = read('src/components/pulse/QuickSetupStrip.tsx')
     const welcomeHost = read('src/app/App.tsx')
     const shortcuts = read('src/app/hooks/useGlobalShortcuts.ts')

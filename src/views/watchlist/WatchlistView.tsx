@@ -12,9 +12,7 @@ import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem, TopicChange, TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
 import type { ReadStateController } from '@/lib/use-read-state'
-import {
-  HighlightsMainPane,
-} from './HighlightsTab'
+import { HighlightsMainPane } from './HighlightsTab'
 import { ReadingHistoryPane } from './ReadingHistoryPane'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
 import { consumeWatchlistSavedView, subscribeWatchlistSavedView } from '@/lib/watchlist-intent'

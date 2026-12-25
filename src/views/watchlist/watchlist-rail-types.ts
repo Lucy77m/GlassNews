@@ -4,7 +4,7 @@ import type { SavedArticleItem, TopicTracking } from '@/contracts/workspace'
 import type { VisibleRange } from '@/components/common/virtual-list-model'
 import type { ReadStateController } from '@/lib/use-read-state'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
-import type { useHighlightsWallState } from './HighlightsTab'
+import type { useHighlightsWallState } from './useHighlightsWallState'
 
 export type WatchlistTab = 'topics' | 'saved' | 'highlights' | 'dossiers'
 export type TopicFilter = 'all' | 'pinned' | 'unread' | 'archived'

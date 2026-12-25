@@ -1,0 +1,96 @@
+import type { CommandItem } from '@/components/modals/palette-types'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { CornerDownLeft, Search } from 'lucide-react'
+import { useI18n } from '@/i18n/useI18n'
+import { usePaletteSearch } from './usePaletteSearch'
+
+export function PaletteInput({
+  filteredItems,
+  highlightedIdx,
+  inputRef,
+  query,
+  handleKeyDown,
+  setHighlightedId,
+  setQuery,
+  searchingLocal,
+  searchFailed,
+  retry,
+}: {
+  filteredItems: CommandItem[]
+  highlightedIdx: number
+  inputRef: React.RefObject<HTMLInputElement | null>
+  query: string
+  handleKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void
+  setHighlightedId: React.Dispatch<React.SetStateAction<string | null>>
+  setQuery: React.Dispatch<React.SetStateAction<string>>
+  searchingLocal: boolean
+  searchFailed: boolean
+  retry: () => void
+}) {
+  const { t } = useI18n()
+  return (
+    <div className="gn-focus-frame flex items-center gap-2.5 border-b border-[var(--rule)] px-4 py-3">
+      <Search size={16} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-autocomplete="list"
+        aria-controls="command-results"
+        aria-activedescendant={
+          filteredItems[highlightedIdx] ? `command-${filteredItems[highlightedIdx].id}` : undefined
+        }
+        data-autofocus
+        ref={inputRef}
+        value={query}
+        onKeyDown={handleKeyDown}
+        onChange={(event) => {
+          setHighlightedId(null)
+          setQuery(event.target.value)
+        }}
+        placeholder={t('modals.searchLocalNewsTitlesText')}
+        aria-label={t('modals.searchForNewsOrOrders')}
+        className="gn-ui min-w-0 w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
+      />
+      {searchingLocal && (
+        <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('modals.searching')}</span>
+      )}
+      {searchFailed && (
+        <button
+          type="button"
+          className="gn-meta shrink-0 rounded-[var(--r-sm)] px-2 py-1 text-[var(--vermilion)] hover:bg-[var(--vermilion-soft)]"
+          onClick={() => {
+            retry()
+            inputRef.current?.focus()
+          }}
+        >{t('modals.localRetrievalFailedTryAgain')}</button>
+      )}
+      <kbd className="gn-kbd shrink-0">Esc</kbd>
+    </div>
+  )
+}
+
+export function PaletteFooter({ searchResult, searchingLocal, searchFailed, count }: Pick<ReturnType<typeof usePaletteSearch>,
+  'searchResult' | 'searchingLocal' | 'searchFailed'> & { count: number }) {
+  const { t } = useI18n()
+  return (
+    <div className="gn-meta flex items-center justify-between border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-4 py-2 text-[var(--ink-subtle)]">
+      <div className="flex items-center gap-3">
+        <span className="inline-flex items-center gap-1">
+          <kbd className="gn-kbd">↑↓</kbd>
+          <span>{t('modals.choose')}</span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <kbd className="gn-kbd">
+            <CornerDownLeft size={11} />
+          </kbd>
+          <span>{t('modals.open')}</span>
+        </span>
+      </div>
+      <span role="status" className="tabular-nums" title={searchResult && !searchingLocal
+        ? `${searchResult.mode.toUpperCase()} · ${searchResult.tookMs}ms` : undefined}>
+        {searchingLocal ? t('modals.searching') : searchFailed ? t('modals.localSearchFailed') : t('modals.results', { length: count })}
+      </span>
+    </div>
+  )
+}
