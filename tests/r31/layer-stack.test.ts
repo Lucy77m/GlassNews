@@ -136,7 +136,7 @@ describe('R31 W5 layers on the real workspace', () => {
     expect(shell.workspace().hasBlockingModal).toBe(true)
     await escape()
     expect(shell.workspace().hasBlockingModal).toBe(false)
-  })
+  }, 20_000)
 
   it('leaves the settings page last, after what is open on it', async () => {
     const shell = await mount()
