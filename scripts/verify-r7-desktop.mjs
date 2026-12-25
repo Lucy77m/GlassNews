@@ -182,7 +182,10 @@ try {
 
   const selectedRow = wireList.locator('button[aria-current="true"]').first()
   const initialSelectedText = await selectedRow.innerText()
-  const currentText = () => wireList.locator('button[aria-current="true"]').evaluateAll((rows) => rows[0]?.innerText ?? null)
+  const unreadText = (text) => text.replace(/\s*已读\s*$/, '')
+  const currentText = async () => unreadText(
+    (await wireList.locator('button[aria-current="true"]').evaluateAll((rows) => rows[0]?.innerText ?? '')) ?? '',
+  )
   const getReadKeys = () => page.evaluate(() => window.glassNewsDesktop.readStateList())
   const pendingCursor = wireList.locator('[data-pulse-key-cursor="true"]')
   const readingFlow = page.locator('[data-r30-reading-flow]').filter({ visible: true }).first()
@@ -213,7 +216,7 @@ try {
     await expect(readingFlow).toBeVisible()
     await expect.poll(currentText).toBe(jCursor.pending)
   }
-  const afterJSelectedText = await selectedRow.innerText()
+  const afterJSelectedText = unreadText(await selectedRow.innerText())
   expect(afterJSelectedText).not.toBe(initialSelectedText)
 
   await expect
@@ -229,7 +232,7 @@ try {
   await expect(unreadToggle).toHaveAttribute('aria-pressed', 'true')
   const activeSelectedStillVisible = await wireList.locator('[aria-current="true"]').count()
   expect(activeSelectedStillVisible).toBeGreaterThanOrEqual(1)
-  const afterUnreadSelectedText = await wireList.locator('button[aria-current="true"]').first().innerText()
+  const afterUnreadSelectedText = unreadText(await wireList.locator('button[aria-current="true"]').first().innerText())
   expect(afterUnreadSelectedText).toBe(afterJSelectedText)
   await unreadToggle.click()
   await expect(unreadToggle).toHaveAttribute('aria-pressed', 'false')
@@ -249,7 +252,7 @@ try {
     await expect(readingFlow).toBeVisible()
     await expect.poll(currentText).toBe(initialSelectedText)
   }
-  const afterKSelectedText = await selectedRow.innerText()
+  const afterKSelectedText = unreadText(await selectedRow.innerText())
   expect(afterKSelectedText).toBe(initialSelectedText)
 
   const getSavedCount = () =>

@@ -1,6 +1,6 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 / Stage R31 开发态）
+# 冻结规范与验收底线（SPEC · v0.1.1 / Stage R31 已收口）
 
-> 2026-12-24。R31 整理桌面前端、只验收 Windows、零发布；[当前状态](CURRENT.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
+> 2026-12-24，W6 于 2026-12-25 收口。R31 整理桌面前端、只验收 Windows、零发布；[当前状态](CURRENT.md)，[R31 验收](../docs/design/r31/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
 > 版本：`0.1.1`；桌面 SQLite **v24**，迁移前留 pre-v24 快照；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
 
 ## 目标受众与产品第一原则

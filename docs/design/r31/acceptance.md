@@ -28,21 +28,21 @@
 | V3 | 桌面图标只用 14/16/20（玻璃组件除外） | 9 种 | `PASS`（W5：0 处，脚本锁定） |
 | V4 | 桌面业务代码无 `text-white`、`bg-black`、`bg-white`；样式不写死字号 | 6 处；CSS 24 处、行内 27 处 | `PASS`（固定黑白色 W4 清零，写死字号 W5 清零，脚本锁定） |
 | V5 | 系统原生确认/警告框 0 | 5 处 | `PASS`（W4：0 处，脚本锁定） |
-| V6 | 五纸面正文与小字对比度 ≥4.5:1，焦点与控件边界 ≥3:1 | 已发现的最低计算值 2.46:1（夜间） | `NOT_RUN` |
+| V6 | 五纸面正文与小字对比度 ≥4.5:1，焦点与控件边界 ≥3:1 | 已发现的最低计算值 2.46:1（夜间） | `PASS`（W6：夜间小字改用现存 token 混出，最低 4.93:1；五纸面小字最低 4.93:1，输入/滚动条边界最低 3.08:1，焦点环最低 5.83:1；见 `artifacts/r31/w6/contrast-audit.json`） |
 | V7 | 菜单、标签页、分段控件可用方向键；五主视图键盘全程有可见焦点 | 多处缺失 | `PASS`（W5：单测 8 条、实窗 2 条） |
-| V8 | 夜间纸面顶栏玻璃不刺眼，不改玻璃组件源码 | W0 截图确认：玻璃按钮呈大块亮白，图标几乎不可辨 | `NOT_RUN` |
+| V8 | 夜间纸面顶栏玻璃不刺眼，不改玻璃组件源码 | W0 截图确认：玻璃按钮呈大块亮白，图标几乎不可辨 | `PASS`（W6：夜间胶囊改为夜间表面与柔和墨色，组合对比度 7.54:1；实窗截图 `artifacts/r31/w6/shots/night-contrast-glass.png`，实窗用例通过；玻璃组件源码零差异） |
 
 ## 不得退步
 
 | 编号 | 通过条件 | 状态 |
 | --- | --- | --- |
-| G1 | 移动端、Android、玻璃组件源码零差异；移动端变量计算值不变；首屏 JS ≤819,200 B；7 权限 | `NOT_RUN` |
-| G2 | SQLite v24、Backup v4、MCP 51/9/7、266 IPC 名不变 | `NOT_RUN` |
-| G3 | 玻璃宿主 ≤8；两尺寸静止与非玻璃区移鼠绘制 0；125%/150% 五视图通过 | `NOT_RUN` |
-| G4 | 单测、性能、双构建、四语、MCP、红线、链接、行数、巡检全绿 | `NOT_RUN` |
-| G5 | 串行 E2E、视觉矩阵、R7、R9、R10 全绿；不删断言、不放宽阈值 | `NOT_RUN` |
-| G6 | 干净源码 React Doctor 0 error/security/a11y，桌面 ≤10、总 ≤17 | `NOT_RUN` |
-| G7 | 采纳 D1 时：字体增量 ≤7 MB，许可文件随包，冷启动中位数较 W0 增幅 ≤5% | 体积与冷启动 `PASS`（W2）；许可文件已配置随包，R31 不编安装器，包内核对 `NOT_RUN` |
+| G1 | 移动端、Android、玻璃组件源码零差异；移动端变量计算值不变；首屏 JS ≤819,200 B；7 权限 | `PASS`（W6：三处源码对 `942a5d2` 零差异；移动端默认加五纸面 136 个变量计算值与 W0 零差异；首屏入口 521,516 B ≤ 819,200 B；Android 清单 7 项权限、`allowBackup`/`usesCleartextTraffic` 为 false，W4 清单用例随全量单测通过） |
+| G2 | SQLite v24、Backup v4、MCP 51/9/7、266 IPC 名不变 | `PASS`（W6：`SUPPORTED_SCHEMA_VERSION=24`、`BACKUP_SCHEMA_VERSION=4`、MCP 51/9/7 与 266 个主进程注册名未增删，相关单测随全量通过；`electron/` 仅 W3 改 `progress-ipc.ts` 行为、无新增通道） |
+| G3 | 玻璃宿主 ≤8；两尺寸静止与非玻璃区移鼠绘制 0；125%/150% 五视图通过 | `PASS`（W6：R21 视觉矩阵 40/40，最大 4 宿主、静止与移鼠绘制 0、控制台/页面错误 0；R30 实窗 125%/150% 五视图用例通过） |
+| G4 | 单测、性能、双构建、四语、MCP、红线、链接、行数、巡检全绿 | `PASS`（W6：全量单测 2,047 通过/22 跳过含性能 5 通过/1 跳过；桌面与移动构建 exit 0；四语 0 硬编码；MCP 51/9/7；红线 10/58/60；链接 738 条；行数全过；设计变量 0；巡检 0 告警） |
+| G5 | 串行 E2E、视觉矩阵、R7、R9、R10 全绿；不删断言、不放宽阈值 | `PASS`（W6：最终串行 E2E 49/49；视觉矩阵 40/40；R7 8/8；R9 8/8；R10 14/14。R7 仅按 R31 W3 的“已读”文字归一化比较方式，首轮失败日志保留） |
+| G6 | 干净源码 React Doctor 0 error/security/a11y，桌面 ≤10、总 ≤17 | `PASS`（W6：React Doctor 0.9.23 扫 1,265 文件，0 error/security/a11y，12 条警告 = 桌面 5 + 移动 7；官方分 `NOT_RUN`） |
+| G7 | 采纳 D1 时：字体增量 ≤7 MB，许可文件随包，冷启动中位数较 W0 增幅 ≤5% | 体积与冷启动 `PASS`（W2）；W6 桌面渲染资源 17,575,019 B，较 W0 增 6,166,904 B ≤ 7 MB；许可文件配置随包不变，R31 不编安装器，包内核对 `NOT_RUN` |
 
 ## 预先声明的缺口
 
@@ -279,3 +279,28 @@ Linux 实窗、系统级 DPI、实体输入法、真实付费模型、日语母�
 | 视觉矩阵（五纸面 × 四语）、R7/R9/R10、`verify:desktop --r5` | 留 W6；`verify-desktop-acceptance.mjs`、`verify-r6-desktop.mjs`、`verify-r10-desktop.mjs`、`verify-linux-debate.mjs`、`qa/verify-parity.mjs` 随菜单改过查找方式，未实跑 | `NOT_RUN` |
 
 **留给后续**：夜间 `--ink-subtle` 对比度（V6）与夜间顶栏玻璃（V8）没有归入任何一波，W6 验收前要先处理。早报、搜索面板、快捕、帮助和 AI 台的日语不在五区内，仍有机翻误译；英文“同步模型”提示同样把服务名和数量放反。阅读器“更多”菜单里的“发现本站订阅”点击后菜单随即关闭，从代码看结果面板会一起消失，R31 之前就如此，尚未实测。
+
+## W6 实测（2026-12-25）
+
+W6 之前先关闭 V6、V8 与移动端变量回归；最终桌面构建与串行实窗均在同一份本地代码上跑完，未 push、打 tag、建 Release 或打包安装器。原始日志、截图、周报与测量脚本在 `artifacts/r31/w6/`（不入库）。
+
+### V6 / V8 与移动端变量
+
+- **V6 夜间小字对比度**：桌面 `tokens.css` 只对 `charcoal-ink` 把 `--ink-subtle` 改为 `color-mix(in srgb, var(--ink-muted) 80%, var(--surface-subtle))`（计算值 `#9c978d`），不改共享 `themes.css`/`palette.ts`。五纸面小字最低 4.93:1，输入与滚动条边界最低 3.08:1，焦点环最低 5.83:1；先写 3 条单测在旧值上 3 红，改后 14/14 通过。
+- **V8 夜间顶栏玻璃**：桌面 `controls.css` 只对夜间 `charcoal-ink` 的 `.gn-tinted-capsule[data-glass-material='tinted']` 使用 `--surface-glass-pill` 与 `--ink-muted`，让玻璃采样到夜间表面；未改 `liquid-glass` 源码。实窗测得胶囊组合底 `#232220`、图标 `#B8B2A7`，对比度 7.54:1；`night-contrast-glass` 实窗用例通过，截图见 `shots/night-contrast-glass.png`。
+- **两处首轮失误**：`color-mix` 曾自引用 `--ink-subtle` 导致夜间自定义属性为空，W2 滚动条实窗用例红（thumb 透明），已改为引用数据 token 并重跑通过；V8 规则最初被玻璃模块的 utilities 层盖过，采样计算值仍为白色，改为在样式层加权重后实窗采样为夜间值。
+- **移动端变量**：W5d 清掉最后两处 `font-serif`/`leading-tight` 用法后，移动构建的 Tailwind 主题变量由 136 降到 134；在共享 `globals.css` 用 `@source inline("font-serif leading-tight")` 保留这两个默认主题变量，重建后 136 个变量在默认态与五纸面上的计算值对 W0 零差异。
+
+| W6 检查 | 结果 | 状态 |
+| --- | --- | --- |
+| 单元测试（`pnpm test --maxWorkers=2`） | 最终代码 319 文件通过 / 4 跳过，2,047 通过 / 22 跳过（含性能 5 通过 / 1 跳过）。首轮 1 条 `layer-stack` 满负荷超时，单跑 7/7 通过；首轮失败日志保留为 `logs/unit-first-run-fail.log` | `PASS` |
+| 类型、四语、MCP Skill、设计变量、行数、红线、链接、许可证、巡检 | 全部 exit 0；i18n 645 文件 0 硬编码；MCP 51/9/7；设计变量 0；链接 738 条；红线 10/58/60；巡检 0 告警 | `PASS` |
+| 桌面构建、移动构建 | exit 0；桌面渲染资源 17,575,019 B；移动首屏入口 521,516 B ≤ 819,200 B；运行时变量 136 项与 W0 零差异 | `PASS` |
+| 冻结边界 | `src/mobile/`、`android/`、`src/components/liquid-glass/` 对 `942a5d2` 零差异；`themes.css` 与 `palette.ts` SHA-256 与 W2 锁定值一致；`plans/` 顶层仍 2 份 | `PASS` |
+| React Doctor 0.9.23（工作区） | 扫 1,265 文件：0 error / security / a11y；12 条维护性警告（桌面 5、移动 7），满足桌面 ≤10、总 ≤17；官方分按四旗 `NOT_RUN` | `PASS` |
+| R21 视觉矩阵（5 纸面 × 4 语 × 2 尺寸） | 40/40；最大玻璃宿主 4，两尺寸静止/移鼠绘制 0，控制台/页面错误 0 | `PASS` |
+| 串行 E2E（`pnpm test:e2e --workers=1`） | 最终 49/49（283.1s）。首轮 48/49 暴露夜间自引用缺陷，第二轮 48/49 出现 R30 DPI 1.5 单次瞬态绘制，日志均保留；修正后完整重跑 49/49 | `PASS` |
+| R7 / R9 / R10 实窗 | R7 8/8、R9 8/8、R10 14/14。R7 首轮因旧脚本用整段行文本比较“已读”前后，按 R31 W3 的“已读”文案归一化后通过；R10 首轮瞬态 `idle=1`，复跑通过；首轮日志保留 | `PASS` |
+| 公开依赖审计（`pnpm audit:prod`） | 4 moderate / 2 high：`linkedom` 传递依赖 `domutils@3.2.2` 的新公告；R31 不改依赖、不发布，记 `WARN_NOT_MET`，未当作通过 | `WARN_NOT_MET` |
+
+**未执行或未覆盖**：`verify:desktop --r5`（旧脚本联网）、`verify-linux-debate.mjs`（Linux 打包）、`qa/verify-parity.mjs`（需指定 exe 参数）本轮未跑；真实公网探针未重跑，沿用 R30 的 `WARN_NOT_MET`。系统级 DPI、实体输入法/Explorer 拖放、真实付费模型、Linux 实窗、Android 真机/APK/AAB 双产物复核、安装器包内许可核对、Doctor 官方分与日语母语校对均为 `NOT_RUN`。早报/搜索/快捕/帮助/AI 台日语与英文同步模型提示等 W5 遗留未在本波处理。

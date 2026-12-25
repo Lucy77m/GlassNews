@@ -1,6 +1,6 @@
 # GlassNews 当前开发状态 · Stage R31 · v0.1.1（严格零发布）
 
-**阶段：R31 W5 已完成，下一步 W6（等用户确认后开始）。** 本地 `main` 从 `942a5d2` 接续。只整理桌面前端，不加功能；只验收 Windows，不推送、不打标签、不建 Release、不编 `release/r31/` 安装器，不启动 R32。R30 完成记录见[历史索引](archive/HISTORY_R12_R27.md)和 [R30 验收](../docs/design/r30/acceptance.md)。
+**阶段：R31 W0–W6 已完成（本地收口，严格零发布）。** 本地 `main` 从 `942a5d2` 接续至本轮 W6 收口提交；只整理桌面前端、不加功能；只验收 Windows，不推送、不打标签、不建 Release、不编 `release/r31/` 安装器，不启动 R32。R30 完成记录见[历史索引](archive/HISTORY_R12_R27.md)和 [R30 验收](../docs/design/r30/acceptance.md)。
 
 [简报](../docs/design/r31/brief.md) · [交接](../docs/design/r31/spec-handoff.md) · [实施](../docs/design/r31/implementation-plan.md) · [验收账本](../docs/design/r31/acceptance.md) · [ADR](../docs/adr/r31-desktop-visual-foundation.md)
 
@@ -12,7 +12,7 @@
 | W3 | 实时热点：两行控件、筛选面板、全宽标题、头条分级、返回保位；标题字体默认改为内置衬线 | 已完成。W3.1–W3.4 通过：控件 6 → 2 行，完整可见话题 1180×760 为 6 → 8、1440×900 为 8 → 10；单测 1,959 过、0 失败、22 跳过；桌面实窗 44 条通过。移走的动作见[验收账本](../docs/design/r31/acceptance.md) |
 | W4 | 频道与 GitHub、收藏与选题单、AI 台与设置，三小波 | 已完成。W4.1–W4.3 通过：六处页面共用一套状态与表单校验，原生弹窗与固定黑白色为 0；单测 2,015 过、0 失败、22 跳过；实窗 44 条，首轮 43 条通过，1 条属启动时序，重复 3 遍通过。移走的动作见[验收账本](../docs/design/r31/acceptance.md) |
 | W5 | 弹层栈、状态与大文件拆分、方向键、日语校对 | 已完成。V3、V4、V7 通过；四个大组件拆后最大 269 行；日语改 1,726 条，未经母语者确认；单测 2,039 过、0 失败、21 跳过；桌面实窗 48 条一轮全过。V6、V8 未归波次，W6 验收前先处理。详见[验收账本](../docs/design/r31/acceptance.md) |
-| W6 | 完整串行验收与收口 | 未开始 |
+| W6 | 完整串行验收与收口 | 已完成。先处理 V6 夜间小字对比度（夜间小字最低 4.93:1、边界最低 3.08:1）与 V8 夜间顶栏玻璃（组合对比度 7.54:1、截图复核）并补回移动主题变量（136 项对 W0 零差异）；全量单测 2,047 通过、22 跳过；R21 视觉矩阵 40/40；串行 E2E 49/49；R7 8/8、R9 8/8、R10 14/14；Doctor 0 error/security/a11y、桌面 5、总 12；移动首屏 521,516 B。详见[验收账本](../docs/design/r31/acceptance.md) |
 
 **已确认的决定（2026-12-24）：** 桌面中文大标题内置衬线字体，超出体积或启动门槛就退回；研判页演示追问只留在演示数据；“飙升”不可用的原因移入筛选面板；Linux 共用界面、不验收。
 
@@ -21,3 +21,5 @@
 **保持不变：** SQLite **v24**，Backup **v4**，MCP **51/9/7**，266 个既有 IPC 名，默认 27/56 源。`src/mobile/`、`android/`、`src/components/liquid-glass/`、受保护的历史产物、未跟踪预览与冻结语料原样；共享样式变量的既有值不改。移动首屏 ≤819,200 B、7 权限。
 
 **R30 带入的未关闭项：** 公网信源两轮 238/244、242/244 与原仓历史检具的 Doctor 告警为 `WARN_NOT_MET`；系统级 DPI、实体外设、实网 LAN、真实付费模型为 `NOT_RUN`。本轮不处理，也不当作已解决。
+
+**W6 遗留（如实记账）：** `pnpm audit:prod` 报 4 moderate / 2 high（`linkedom` 传递依赖 `domutils@3.2.2` 新公告），R31 不改依赖，记 `WARN_NOT_MET`；`verify:desktop --r5`、`verify-linux-debate.mjs`、`qa/verify-parity.mjs` 未跑；实网探针沿用 R30 记录；系统级 DPI、实体输入法/拖放、真实模型、Linux 实窗、Android 双产物复核、安装器包内核对与日语母语校对为 `NOT_RUN`。
