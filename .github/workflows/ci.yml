@@ -148,7 +148,7 @@ jobs:
 
   verify-macos:
     name: Typecheck · Test · Skill Sync · DMG Package (macOS)
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 40
     env:
       GLASSNEWS_DISABLE_UPDATE_CHANNEL: '1'
