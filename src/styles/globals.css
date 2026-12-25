@@ -11,6 +11,8 @@
 @import './global/highlights.css';
 
 @source '..';
+/* Keep Tailwind's shared theme variables in the mobile bundle after desktop utilities dropped these two names. */
+@source inline("font-serif leading-tight");
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
