@@ -10,8 +10,8 @@ const JA_NAV_TITLES = {
   realtime: 'リアルタイム速報', watchlist: 'フォローと保存',
 }
 const JA_CATEGORY_TITLES = {
-  ai: 'AIサークル', all: '全て', culture: 'エンターテイメントとコミュニティ', finance: '金融ニュース',
-  hot: '包括的なホットリスト', society: '社会と人々の暮らし', sports: '体育', tech: 'テクノロジーとデジタル',
+  ai: 'AI 業界', all: 'すべて', culture: 'エンタメとコミュニティ', finance: '経済ニュース',
+  hot: '総合ランキング', society: '社会とくらし', sports: 'スポーツ', tech: 'テクノロジー',
 }
 const JA_SETTINGS_TITLES = {
   agent: 'Agent と MCP', appearance: '版面とタイポグラフィ', automation: 'ルールと通知',
@@ -97,7 +97,7 @@ test('R29 P16: isolated unclean → language notice → quick setup; category us
     await page.locator('button[data-category-id="tech"]').click()
     await expect(page.locator('button[data-category-id="tech"]')).toHaveAttribute('aria-pressed', 'true')
     await onlyBanner(page)
-    await page.getByRole('button', { name: 'トップバーの詳細' }).click()
+    await page.getByRole('button', { name: 'トップバーのその他の操作' }).click()
     await page.locator('[data-reopen-quick-setup]').click()
     await onlyBanner(page, BANNERS[2])
   })
