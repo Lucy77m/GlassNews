@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { FilterChip } from '@/components/common/FilterChip'
 import { useI18n } from '@/i18n/useI18n'
+import { usePopoverLayer } from '@/lib/use-popover-layer'
 import { LiveWireRuleNotice } from './LiveWireControls'
 import type { PulseLifecycleFilter } from './LiveWireRail'
 
@@ -28,26 +29,8 @@ export function LiveWireFilterPanel({ filters }: { filters: LiveWireFilters }) {
   const { region, status, hideUnverified, onToggleHideUnverified } = filters
   const count = Number(Boolean(region && region.value !== 'all')) + Number(Boolean(status && status.value !== 'all')) + Number(hideUnverified)
 
-  useEffect(() => {
-    if (!open) return
-    const outside = (event: Event) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    // Captured first, so the same key does not also leave the story behind the panel.
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return
-      event.preventDefault()
-      event.stopPropagation()
-      setOpen(false)
-      trigger.current?.focus()
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', key, true)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', key, true)
-    }
-  }, [open])
+  // The panel stays inside the list column, so the original page beside it may keep showing.
+  usePopoverLayer({ open, root, trigger, onClose: () => setOpen(false), covers: false })
 
   const leave = (event: FocusEvent<HTMLDivElement>) => {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)

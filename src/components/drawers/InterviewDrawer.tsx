@@ -41,7 +41,7 @@ export function InterviewDrawer({
   const { t } = useI18n()
 
   const drawerRef = useRef<HTMLElement>(null)
-  useDialogFocus(drawerRef, onClose)
+  useDialogFocus(drawerRef, onClose, !exiting)
   const { settings, credentials } = useDesktopSettings()
   const slot = resolveSwarmSlot(settings, credentials)
 

@@ -22,7 +22,6 @@ interface GitHubRepoToolbarProps {
   bilingual: boolean
   translating: boolean
   onSwitchTab: (tab: GitHubRepoTab) => void
-  onMenuOpenChange: (open: boolean) => void
   onToggleToc: () => void
   onTranslate: () => void
   onBrief: () => void
@@ -31,7 +30,7 @@ interface GitHubRepoToolbarProps {
 
 export function GitHubRepoToolbar({
   repoName, url, tab, stats, releaseCount, canOpenWeb, readmeReady, busy, pending,
-  tocAvailable, tocOpen, bilingual, translating, onSwitchTab, onMenuOpenChange,
+  tocAvailable, tocOpen, bilingual, translating, onSwitchTab,
   onToggleToc, onTranslate, onBrief, onRefreshReadme,
 }: GitHubRepoToolbarProps) {
   const { t } = useI18n()
@@ -62,7 +61,7 @@ export function GitHubRepoToolbar({
           onClick={onTranslate} title={t('github.originalTextAndKeylessTranslation')}>
           {bilingual ? translating ? t('github.translating') : t('reader.bilingualShort') : t('github.freeBilingual')}
         </EditorialButton>}
-        <MoreActions label={t('github.warehousemore')} onOpenChange={onMenuOpenChange}>
+        <MoreActions label={t('github.warehousemore')}>
           <button type="button" disabled={busy || !readmeReady} onClick={onBrief}>{t('github.aiWarehouseQuickTour')}</button>
           <button type="button" disabled={pending} onClick={onRefreshReadme}>{t('github.refreshReadme')}</button>
         </MoreActions>

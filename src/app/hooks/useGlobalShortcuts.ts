@@ -3,6 +3,7 @@ import { showToast } from '@/lib/toast-store'
 import { type CaptureSubmitPayload } from '@/components/modals/QuickCaptureModal'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { isReaderShortcutView, readReaderShortcutMenuCommand, resolveReaderShortcut, type ReaderShortcut } from '@/core/reader-shortcuts-pure'
+import { hasOpenLayer } from '@/lib/layer-stack'
 import { getPlatformAdapter } from '@/platform'
 import { matchesAcceleratorEvent } from '@/settings/defaults'
 import { useDesktopSettings, updateSettings } from '@/settings/store'
@@ -124,6 +125,8 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
         return
       }
       if (event.key === 'Escape') {
+        if (event.repeat || hasOpenLayer()) return
+        // A dialog that is still loading has not joined the layer stack yet.
         if (hasAnyOverlay) {
           setDrawer(null)
           setCommandPaletteOpen(false)
@@ -133,13 +136,7 @@ export function useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskT
           setBriefingOpen(false)
           return
         }
-        if (settingsOpen) {
-          setSettingsOpen(false)
-          return
-        }
-        if (focusMode) {
-          exitFocusMode()
-        }
+        if (focusMode) exitFocusMode()
         return
       }
       const target = event.target as HTMLElement | null

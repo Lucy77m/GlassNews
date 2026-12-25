@@ -13,7 +13,6 @@ export function useArticleReaderTools({
   fallbackSummary?: string | null
   bodyScrollRef: RefObject<HTMLDivElement | null>
 }) {
-  const [readerMenuOpen, setReaderMenuOpen] = useState(false)
   const [tocOpen, setTocOpen] = useState(false)
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
@@ -90,7 +89,7 @@ export function useArticleReaderTools({
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [bodyScrollRef])
   return {
-    readerMenuOpen, setReaderMenuOpen, tocOpen, setTocOpen, findOpen, setFindOpen, findQuery,
+    tocOpen, setTocOpen, findOpen, setFindOpen, findQuery,
     setFindQuery, setFindActiveIndex, lightboxIndex, closeLightbox, resolvedImages, tocItems,
     readingMinutes, findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
     handleImageResolved, handleOpenLightbox, handleJumpToc,

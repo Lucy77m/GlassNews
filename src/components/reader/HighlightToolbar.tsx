@@ -6,6 +6,7 @@ import type { I18nKey } from '@/i18n'
 import { HIGHLIGHT_COLOR_LABELS } from '@/lib/highlight-anchor'
 import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import { useI18n } from '@/i18n/useI18n'
+import { usePopoverLayer } from '@/lib/use-popover-layer'
 
 const COLORS: HighlightColor[] = ['amber', 'pine', 'vermilion']
 
@@ -66,26 +67,7 @@ export function HighlightToolbar({
     }
   }
 
-  useEffect(() => {
-    const onPointerDown = (event: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-        onClose()
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [onClose])
+  usePopoverLayer({ open: true, root: rootRef, onClose, covers: false })
 
   return (
     <div

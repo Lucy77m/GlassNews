@@ -52,12 +52,7 @@ export function DailyBriefingModal({
   const { t } = useI18n()
   const panelRef = useRef<HTMLDivElement>(null)
   const bodyScrollRef = useRef<HTMLDivElement | null>(null)
-  useDialogFocus(panelRef, () => {
-    const menu = panelRef.current?.querySelector<HTMLDetailsElement>('details[open]')
-    if (!menu) { onClose(); return }
-    menu.open = false
-    menu.querySelector('summary')?.focus()
-  })
+  useDialogFocus(panelRef, onClose)
 
   const {
     briefing, summaries, selectedDate, loading, dailyFailed, showingCurrent,

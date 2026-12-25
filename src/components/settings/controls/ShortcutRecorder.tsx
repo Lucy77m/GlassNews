@@ -1,3 +1,4 @@
+import { useLayer } from '@/lib/layer-stack'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { Keyboard, RotateCcw } from 'lucide-react'
@@ -62,17 +63,16 @@ export function ShortcutRecorder({ accelerator, defaultAccelerator = DEFAULT_CAP
   }
   const commitRecordedShortcut = useEffectEvent(commitShortcut)
 
+  useLayer(recording, () => {
+    setRecording(false)
+    setLocalError(null)
+  }, { kind: 'inline', covers: false })
   useEffect(() => {
     if (!recording) return
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') return
       event.preventDefault()
       event.stopPropagation()
-
-      if (event.key === 'Escape') {
-        setRecording(false)
-        setLocalError(null)
-        return
-      }
 
       const next = eventToAccelerator(event)
       if (!next) return

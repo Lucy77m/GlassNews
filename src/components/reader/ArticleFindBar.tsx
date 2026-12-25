@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
+import { useLayer } from '@/lib/layer-stack'
+import { READING_FLOW_ROOT } from '@/lib/reading-flow-keys'
 
 export interface ArticleFindBarProps {
   query: string
@@ -25,6 +27,12 @@ export function ArticleFindBar({
   
   const inputRef = useRef<HTMLInputElement>(null)
 
+  // Matches are marked on the page itself, so the original page keeps showing under the bar.
+  useLayer(true, () => {
+    const article = inputRef.current?.closest<HTMLElement>(READING_FLOW_ROOT)
+    onClose()
+    article?.focus({ preventScroll: true })
+  }, { kind: 'inline', covers: false })
   useEffect(() => {
     inputRef.current?.focus()
     inputRef.current?.select()
@@ -35,14 +43,6 @@ export function ArticleFindBar({
       aria-label={t('common.searchWithinTheText')}
       data-article-find-bar=""
       className="gn-find-bar"
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          onClose()
-        }
-      }}
     >
       <Search size={14} aria-hidden className="shrink-0 text-[var(--ink-subtle)]" />
       <input

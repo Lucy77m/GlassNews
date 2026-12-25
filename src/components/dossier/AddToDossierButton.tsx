@@ -3,6 +3,7 @@ import { FolderPlus, Plus } from 'lucide-react'
 import type { DossierItemKind, DossierSummary } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
 import { showToast } from '@/lib/toast-store'
+import { usePopoverLayer } from '@/lib/use-popover-layer'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { cn } from '@/lib/utils'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -55,20 +56,11 @@ export function AddToDossierButton({
     return () => { alive = false }
   }, [attempt, open])
 
+  usePopoverLayer({ open, root: rootRef, trigger: triggerRef, onClose: () => setOpen(false) })
   useEffect(() => {
-    if (!open) return
-    const focusFrame = readerFlow ? window.requestAnimationFrame(() =>
-      rootRef.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true })) : undefined
-    const onPointerDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false)
-      }
-    }
-    window.addEventListener('mousedown', onPointerDown)
-    return () => {
-      if (focusFrame !== undefined) window.cancelAnimationFrame(focusFrame)
-      window.removeEventListener('mousedown', onPointerDown)
-    }
+    if (!open || !readerFlow) return
+    const frame = window.requestAnimationFrame(() => rootRef.current?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true }))
+    return () => window.cancelAnimationFrame(frame)
   }, [open, readerFlow])
 
   const handleAddToExisting = async (dossierId: string, dossierTitle: string) => {
@@ -132,14 +124,7 @@ export function AddToDossierButton({
   }
 
   return (
-    <div ref={rootRef} className={cn('relative inline-flex', className)}
-      onKeyDown={(event) => {
-        if (!open || event.key !== 'Escape' || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
-        event.preventDefault()
-        event.stopPropagation()
-        setOpen(false)
-        triggerRef.current?.focus({ preventScroll: true })
-      }}>
+    <div ref={rootRef} className={cn('relative inline-flex', className)}>
       <button
         ref={triggerRef}
         type="button"

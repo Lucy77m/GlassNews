@@ -27,9 +27,7 @@ type DesktopSettings = ReturnType<typeof useDesktopSettings>['settings']
 export function useShellOverlays({ isCaptureWindow }: {
   isCaptureWindow: boolean
 }) {
-  const [utilityMenuOpen, setUtilityMenuOpen] = useState(false)
   const [topicEditor, setTopicEditor] = useState<{ scope: CustomTopicRule['scope']; rule?: CustomTopicRule } | null>(null)
-  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false)
   const [settingsRailCollapsed, setSettingsRailCollapsed] = useState(false)
   const { openAtSettingsTarget, ...settingsNavigation } = useSettingsPanelNavigation()
   const [drawer, setDrawer] = useState<DrawerState>(null)
@@ -53,7 +51,7 @@ export function useShellOverlays({ isCaptureWindow }: {
   }, [])
   const [probe, setProbe] = useState<LiquidGlassProbe | null>(null)
   return {
-    utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed,
+    topicEditor, setTopicEditor, settingsRailCollapsed,
     setSettingsRailCollapsed, ...settingsNavigation, openSettingsTarget, drawer, setDrawer,
     commandPaletteOpen, setCommandPaletteOpen, quickCaptureOpen, setQuickCaptureOpen, exportOpen, setExportOpen, helpOpen,
     setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts, probe,

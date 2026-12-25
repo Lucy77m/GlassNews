@@ -25,7 +25,6 @@ type AppShellProps = {
   /** The page has nothing to put in its side column, so there is no column to show or hide. */
   railEmpty?: boolean
   contextNavigation?: ReactNode
-  onUtilityMenuOpenChange?: (open: boolean) => void
   onViewChange: (view: ViewId) => void
   domainFilter: ActiveCategoryKey
   onDomainFilterChange: (domain: ActiveCategoryKey) => void
@@ -35,7 +34,6 @@ type AppShellProps = {
   keymap?: KeymapSettings
   onCreateTopic: () => void
   getTopicActions: (id: ActiveCategoryKey) => ContextAction[]
-  onCategoryMenuOpenChange: (open: boolean) => void
   sidebarCollapsed: boolean
   onToggleSidebar: () => void
   rightRailCollapsed: boolean
@@ -83,7 +81,6 @@ export function AppShell({
   hideRailToggle = false,
   railEmpty = false,
   contextNavigation,
-  onUtilityMenuOpenChange,
   onViewChange,
   domainFilter,
   onDomainFilterChange,
@@ -93,7 +90,6 @@ export function AppShell({
   keymap,
   onCreateTopic,
   getTopicActions,
-  onCategoryMenuOpenChange,
   sidebarCollapsed,
   onToggleSidebar,
   rightRailCollapsed,
@@ -207,7 +203,6 @@ export function AppShell({
             motionOff={motionOff}
             onCreateTopic={onCreateTopic}
             getTopicActions={getTopicActions}
-            onCategoryMenuOpenChange={onCategoryMenuOpenChange}
             collapsed={sidebarCollapsed}
             onToggleCollapse={onToggleSidebar}
             onOpenCommandPalette={onOpenCommandPalette}
@@ -236,7 +231,6 @@ export function AppShell({
               cluster={cluster}
               contextLabel={contextLabel}
               hideRailToggle={hideRailToggle || railEmpty}
-              onMenuOpenChange={onUtilityMenuOpenChange}
               domainFilter={domainFilter}
               activeCategoryLabel={navigation.customTopics.find((rule) => `custom:${rule.id}` === domainFilter)?.label}
               onResetDomain={resetDomain}

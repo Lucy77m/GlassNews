@@ -38,7 +38,6 @@ type TopUtilityBarProps = {
   contextLabel?: ReactNode
   /** 报摊总览态没有独立列表栏，隐藏折叠键避免误操作。 */
   hideRailToggle?: boolean
-  onMenuOpenChange?: (open: boolean) => void
 }
 
 export const TopUtilityBar = memo(function TopUtilityBar({
@@ -64,7 +63,6 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   lastSyncedAt = null,
   contextLabel,
   hideRailToggle = false,
-  onMenuOpenChange,
 }: TopUtilityBarProps) {
   const i18n = useI18n()
   const { t } = i18n
@@ -93,7 +91,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
         railControl={leftRail ? railToggleControl : null} />
 
       <UtilityActions cluster={cluster} onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail}
-        onSyncAll={onSyncAll} onOpenContrast={onOpenContrast} onMenuOpenChange={onMenuOpenChange}
+        onSyncAll={onSyncAll} onOpenContrast={onOpenContrast}
         onOpenQuickSetup={onOpenQuickSetup} onOpenCapture={onOpenCapture} onOpenExport={onOpenExport}
         t={t} settingsOpen={settingsOpen} rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel}
         toggleShortcutHint={toggleShortcutHint} syncing={syncing} syncHint={syncHint} comparable={comparable} refreshable={refreshable && Boolean(onSyncAll)}
@@ -220,7 +218,7 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
 
 type UtilityActionsProps = Pick<TopUtilityBarProps,
   'cluster' | 'onCloseSettings' | 'onToggleRightRail' | 'onSyncAll' | 'onOpenContrast' |
-  'onMenuOpenChange' | 'onOpenQuickSetup' | 'onOpenCapture' | 'onOpenExport'> & {
+  'onOpenQuickSetup' | 'onOpenCapture' | 'onOpenExport'> & {
   t: ReturnType<typeof useI18n>['t']
   settingsOpen: boolean
   rightRailCollapsed: boolean
@@ -244,7 +242,7 @@ function UtilityRefresh({ onSyncAll, syncing, syncHint, t }: Pick<UtilityActions
 }
 
 function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
-  onMenuOpenChange, onOpenQuickSetup, onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
+  onOpenQuickSetup, onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
   toggleActionLabel, toggleShortcutHint, syncing, syncHint, comparable, refreshable, contrastOpen, railControl }: UtilityActionsProps) {
   return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
@@ -283,7 +281,7 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
           </>
         )}
         {(refreshable || comparable) && <GlassButtonGroupSeparator />}
-        <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item" onOpenChange={onMenuOpenChange}>
+        <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item">
           {onOpenQuickSetup && <button type="button" data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</button>}
           <button type="button" onClick={onOpenCapture}>{t('modals.importMaterial')}</button>
           {cluster && <button type="button" onClick={onOpenExport}>{t('common.exportReport')}</button>}

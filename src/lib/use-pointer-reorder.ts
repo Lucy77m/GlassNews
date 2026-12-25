@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent } from 'react'
 import type { CategoryDropTarget } from './category-preferences'
+import { useLayer } from './layer-stack'
 
 type Drag = { id: string; pointer: number; x: number; y: number; element: HTMLElement; started: boolean }
 
@@ -18,15 +19,7 @@ export function usePointerReorder(onDrop: (id: string, target: CategoryDropTarge
     setTarget(null)
   }
 
-  useEffect(() => {
-    function escape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || !pending.current?.started) return
-      event.stopPropagation()
-      cancel()
-    }
-    document.addEventListener('keydown', escape, true)
-    return () => document.removeEventListener('keydown', escape, true)
-  }, [])
+  useLayer(dragging !== null, cancel, { kind: 'inline', covers: false })
 
   function findTarget(x: number, y: number): CategoryDropTarget | null {
     const hit = document.elementFromPoint(x, y)

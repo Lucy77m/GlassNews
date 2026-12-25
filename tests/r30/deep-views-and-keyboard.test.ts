@@ -218,7 +218,7 @@ describe('R30 W3 Windows reader keyboard handoff', () => {
         clusters: fixtures, domainFilter: 'all', customTopicMatches: new Map(),
         settings: settings.DEFAULT_SETTINGS, trackings: {}, unreadCountByTopic: {}, savedUrls: new Set<string>(),
         selectedClusterId: id, onSelectCluster: select, readState, onEditTopic: noop,
-        getTopicActions: () => [], onSubfilterMenuOpenChange: noop, onResetDomain: noop,
+        getTopicActions: () => [], onResetDomain: noop,
         onSetTrackingStatus: trackToggle, onTogglePin: noop, onSaveSnapshot: noop, onToggleSaveArticle: saveToggle, onSyncAll: noop,
         onOpenChangeLog: noop, onContrast: noop, onDebate: noop, onOpenChannels: noop, onOpenSourcesSettings: noop, onCapture: noop,
       }))

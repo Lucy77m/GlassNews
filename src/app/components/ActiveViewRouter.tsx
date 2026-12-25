@@ -38,7 +38,6 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'newsstandFilter'
   | 'setNewsstandFilter'
   | 'syncingChannelKey'
-  | 'setCategoryMenuOpen'
   | 'activeCustomTopic'
   | 'domainFilter'
   | 'rightRailCollapsed'
@@ -178,7 +177,6 @@ function RealtimeRoute(props: ActiveViewRouterProps) {
       customTopicMatches={props.customTopicMatches}
       onEditTopic={props.openTopicEditor}
       getTopicActions={props.getTopicActions}
-      onSubfilterMenuOpenChange={props.setCategoryMenuOpen}
       defaultLens={props.settings.reading.defaultLens}
       defaultSortMode={props.settings.reading.liveWireSort}
       rightRailCollapsed={props.rightRailCollapsed}

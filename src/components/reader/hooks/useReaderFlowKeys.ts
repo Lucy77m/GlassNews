@@ -7,7 +7,8 @@ import {
 
 type Handler = () => void
 type ReaderActions = Partial<Record<'save' | 'follow' | 'read', Handler>>
-type EscapeActions = Partial<Record<Exclude<ReaderEscapeLayer, 'dossier' | 'more'>, Handler>>
+/** Menus, the find bar and the contents list close through the layer stack before this runs. */
+type EscapeActions = Partial<Record<Extract<ReaderEscapeLayer, 'original' | 'related' | 'exit'>, Handler>>
 
 export function useReaderFlowKeys(
   rootRef: RefObject<HTMLElement | null>,
@@ -25,23 +26,15 @@ export function useReaderFlowKeys(
     const action = resolveReadingFlowKey(event, isReadingFlowGloballyBlocked(blocked || editorialOpen))
     if (!action) return
 
-    const dossier = root.querySelector<HTMLButtonElement>('[data-r30-reader-dossier][aria-expanded="true"]')
-    const more = root.querySelector<HTMLButtonElement>('[data-r30-reader-more][aria-expanded="true"]')
     if (action === 'escape') {
       const layer = readerEscapeLayer({
-        dossier: Boolean(dossier), more: Boolean(more), find: Boolean(escape.find), toc: Boolean(escape.toc),
-        highlight: Boolean(escape.highlight), original: Boolean(escape.original), related: Boolean(escape.related), exit: Boolean(escape.exit),
+        original: Boolean(escape.original), related: Boolean(escape.related), exit: Boolean(escape.exit),
       })
-      if (!layer) return
+      const run = layer && escape[layer as keyof EscapeActions]
+      if (!run) return
       event.preventDefault()
-      if (layer === 'dossier' || layer === 'more') {
-        const trigger = layer === 'dossier' ? dossier : more
-        trigger?.click()
-        trigger?.focus({ preventScroll: true })
-      } else {
-        escape[layer]?.()
-        if (layer !== 'exit') root.focus({ preventScroll: true })
-      }
+      run()
+      if (layer !== 'exit') root.focus({ preventScroll: true })
       return
     }
     if (hasReadingFlowMenu()) return

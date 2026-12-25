@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useCopilotDrawerOpen } from '@/components/drawers/copilot-visibility'
 import { dismissEditorialMenu, useEditorialMenuOpen } from '@/lib/editorial-context-menu'
 import { useConfirmRequest } from '@/lib/confirm-store'
+import { useCoveringLayer, useLayer } from '@/lib/layer-stack'
 import { useAnimatedPresence } from '@/lib/use-animated-presence'
 import type { useWorkspace } from '@/lib/workspace-store'
 import { getPlatformAdapter } from '@/platform'
@@ -10,7 +10,7 @@ import type { useNavigationState } from './useNavigationState'
 
 type OverlayControls = Pick<ReturnType<typeof useShellOverlays>,
   'drawer' | 'commandPaletteOpen' | 'quickCaptureOpen' | 'exportOpen' | 'helpOpen'
-  | 'briefingOpen' | 'topicEditor' | 'utilityMenuOpen' | 'categoryMenuOpen' | 'settingsOpen'>
+  | 'briefingOpen' | 'topicEditor' | 'settingsOpen' | 'setSettingsOpen'>
 
 interface OverlayInput extends OverlayControls {
   view: ReturnType<typeof useNavigationState>['view']
@@ -21,13 +21,13 @@ interface OverlayInput extends OverlayControls {
 /** Keep native reading views behind every actual top layer, including exit animations. */
 export function useWorkspaceOverlayState(input: OverlayInput) {
   const { drawer, commandPaletteOpen, quickCaptureOpen, exportOpen, helpOpen, briefingOpen, topicEditor,
-    utilityMenuOpen, categoryMenuOpen, settingsOpen, recovery, view, channelMode } = input
+    settingsOpen, setSettingsOpen, recovery, view, channelMode } = input
   const hasDrawer = drawer !== null
   const confirming = useConfirmRequest()
   const hasBlockingModal = [commandPaletteOpen, quickCaptureOpen, exportOpen, helpOpen, briefingOpen, topicEditor, confirming].some(Boolean)
   const editorialMenuOpen = useEditorialMenuOpen()
-  // It covers the native page but closes itself, so it stays out of the workspace's close-everything set.
-  const copilotOpen = useCopilotDrawerOpen()
+  const layerCovers = useCoveringLayer()
+  useLayer(settingsOpen, () => setSettingsOpen(false), { kind: 'page' })
   const hasAnyOverlay = hasDrawer || hasBlockingModal || editorialMenuOpen
   useEffect(() => {
     if (hasDrawer || hasBlockingModal || settingsOpen || recovery) dismissEditorialMenu()
@@ -42,7 +42,7 @@ export function useWorkspaceOverlayState(input: OverlayInput) {
   const helpPresence = useAnimatedPresence(helpOpen, 160)
 
   const coveringLayers = [
-    utilityMenuOpen, categoryMenuOpen, settingsOpen, hasAnyOverlay, copilotOpen,
+    layerCovers, settingsOpen, hasAnyOverlay,
     settingsPresence.mounted, drawerPresence.mounted, commandPalettePresence.mounted,
     capturePresence.mounted, exportPresence.mounted, helpPresence.mounted,
   ]

@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 export function TopicUnavailableDrawer({ exiting = false, onClose }: { exiting?: boolean; onClose: () => void }) {
   const { t } = useI18n()
   const drawerRef = useRef<HTMLElement>(null)
-  useDialogFocus(drawerRef, onClose)
+  useDialogFocus(drawerRef, onClose, !exiting)
   return (
     <dialog open aria-modal="true" aria-label={t('r31.topic.unavailable')}
       className={cn(

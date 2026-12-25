@@ -7,6 +7,7 @@ import {AddToDossierButton} from '@/components/dossier/AddToDossierButton'
 import {useState} from 'react'
 import type {SavedArticleItem} from '@/contracts/workspace'
 import { useI18n } from '@/i18n/useI18n'
+import { useLayer } from '@/lib/layer-stack'
 export function SavedArticleMetaBar({
   item,
   onUpdateMeta,
@@ -22,6 +23,10 @@ export function SavedArticleMetaBar({
 
   const [addingTag, setAddingTag] = useState(false)
   const [tagDraft, setTagDraft] = useState('')
+  useLayer(addingTag, () => {
+    setAddingTag(false)
+    setTagDraft('')
+  }, { kind: 'inline', covers: false })
   const note = useUnsavedDraft('saved-note:' + item.url, item.note ?? '')
   const [noteOpen, setNoteOpen] = useState(Boolean(item.note) || note.dirty)
 
@@ -149,12 +154,6 @@ export function SavedArticleMetaBar({
               value={tagDraft}
               onChange={(e) => setTagDraft(e.target.value)}
               onBlur={commitTag}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setAddingTag(false)
-                  setTagDraft('')
-                }
-              }}
               placeholder={t('watchlist.enterTheLabelAndPress')}
               aria-label={t('watchlist.addFavoriteTag')}
               className="gn-saved-tag-input"

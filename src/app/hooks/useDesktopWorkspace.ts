@@ -1,468 +1,79 @@
-import { welcomeProgress } from '@/lib/welcome-progress'
-import { saveGeneratedFile } from '@/platform/save-generated-file'
-import {useTopicHistory} from './useTopicHistory'
-import { useI18n } from '@/i18n/useI18n'
-import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
-import { customCategoryKey } from '@/lib/category-preferences'
-import type { CustomTopicRule } from '@/settings/schema'
-import { buildChannelDirectory, resolveActiveChannel, type ChannelDirectoryModel } from '@/lib/channel-directory'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { showToast } from '@/lib/toast-store'
-import { requestConfirm } from '@/lib/confirm-store'
 import { useReadState } from '@/lib/use-read-state'
-import { filterCurationCategory } from '@/core/personal-curation-pure'
-import type { TopicCluster, SwarmCohortSnapshot } from '@/contracts/glassnews'
-import type { TopicChange, TopicSnapshot, TopicTracking } from '@/contracts/workspace'
-import { probeLiquidGlass } from '@/lib/liquid-glass-probe'
-import { filterCapsulesByCategory, filterClustersByCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
-import { alignSnapshotBacktest, buildSwarmDigest } from '@/lib/swarm-engine'
-import { resolveModelSlotReadiness } from '@/core/model-slot-pure'
-import { isWindowsShellCommand } from '@/core/windows-shell-pure'
-import { mergeTopicChanges } from '@/core/topic-change-identity'
-import { getDueReviewCapsules, getEffectiveTracking, getWatchingTimelineUnreadCounts, resetWorkspaceStore, useWorkspace } from '@/lib/workspace-store'
-import { getPlatformAdapter } from '@/platform'
-import { formatAcceleratorForDisplay } from '@/settings/defaults'
-import { resolveEffectivePaperTheme } from '@/settings/apply'
-import { setWindowsTrayAutoSyncPaused, toggleWindowsTrayPaper } from '@/settings/windows-tray-settings'
-import { SETTINGS_SECTIONS } from '@/settings/schema'
-import { updateSessionMemory, updateSettings, useDesktopSettings } from '@/settings/store'
-import { getPaperTheme, type PaperThemeId } from '@/styles/palette'
-import { useBackendSync } from './useBackendSync'
-import { useDebateRunner } from './useDebateRunner'
-import { useSwarmRunner } from './useSwarmRunner'
+import { useWorkspace } from '@/lib/workspace-store'
+import { useDesktopSettings } from '@/settings/store'
 import { useShellOverlays } from './useShellOverlays'
 import { useNavigationState } from './useNavigationState'
 import { useWorkspaceHandlers } from './useWorkspaceHandlers'
 import { useGlobalShortcuts } from './useGlobalShortcuts'
-import { useWorkspaceTopicProjection } from './useWorkspaceTopicProjection'
-import { useWorkspaceOverlayState } from './useWorkspaceOverlayState'
+import { useWorkspaceData } from './useWorkspaceData'
+import { useWorkspaceReading } from './useWorkspaceReading'
+import { useWorkspaceLayers } from './useWorkspaceLayers'
+import { useWorkspaceNavigation } from './useWorkspaceNavigation'
 
-const EMPTY_SAVED_ARTICLES: NonNullable<ReturnType<typeof useWorkspace>['workspace']['savedArticles']> = []
-
+/** Joins navigation, layers, reading and data into the one object the shell and views read. */
 export function useDesktopWorkspace(isCaptureWindow: boolean) {
-  const { t } = useI18n()
   const readState = useReadState()
+  const desktop = useDesktopSettings()
+  const store = useWorkspace()
+  const { settings, hydrated, storageBackend, credentials, shortcutStatus } = desktop
+  const { workspace, hydrated: workspaceHydrated, persistence } = store
+  const overlays = useShellOverlays({ isCaptureWindow })
   const {
-    settings,
-    hydrated,
-    storageBackend,
-    credentials,
-    shortcutStatus,
-  } = useDesktopSettings()
-  const { workspace, hydrated: workspaceHydrated, persistence } = useWorkspace()
-
+    topicEditor, settingsRailCollapsed, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection,
+    setSettingsSection, settingsFocusRequest, openSettingsTarget, drawer, setDrawer, setCommandPaletteOpen,
+    setQuickCaptureOpen, setExportOpen, setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts,
+    probe,
+  } = overlays
+  const nav = useNavigationState({ settings, hydrated, setDrawer, setSettingsOpen })
   const {
-    utilityMenuOpen, setUtilityMenuOpen, topicEditor, setTopicEditor, categoryMenuOpen, setCategoryMenuOpen, settingsRailCollapsed, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, settingsFocusRequest, openSettingsTarget, drawer, setDrawer, commandPaletteOpen, setCommandPaletteOpen, quickCaptureOpen, setQuickCaptureOpen, exportOpen, setExportOpen, helpOpen, setHelpOpen, briefingOpen, setBriefingOpen, alerts, dismissAlert, clearAlerts, probe, setProbe,
-  } = useShellOverlays({ isCaptureWindow })
+    view, githubLanguage, setGitHubLanguage, githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab,
+    highlightsCount, channelTarget, channelMode, setChannelMode, newsstandFilter, setNewsstandFilter, setDomainFilter,
+    customTopics, activeCustomTopic, domainFilter, sidebarCollapsed, rightRailCollapsed, focusMode,
+    setSelectedClusterId, ledgerQueueFilter, setLedgerQueueFilter, ledgerQueueToken, setLedgerQueueToken,
+    openChannelEntry, toggleChannelPin, reorderChannelPin, exitFocusMode, toggleFocusMode, navigateView,
+    openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail, toggleSidebar, expandWorkspaceRightRail, activeAiTab,
+  } = nav
 
+  const data = useWorkspaceData({ isCaptureWindow, desktop, store, overlays, nav })
   const {
-    userInteractedRef, view, githubLanguage, setGitHubLanguage, githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, channelTarget, channelMode, setChannelMode, newsstandFilter, setNewsstandFilter, selectedCategory, setDomainFilter, customTopics, activeCustomTopic, domainFilter, sidebarCollapsed, rightRailCollapsed, focusMode, selectedClusterId, setSelectedClusterId, ledgerQueueFilter, setLedgerQueueFilter, ledgerQueueToken, setLedgerQueueToken, openChannelEntry, toggleChannelPin, reorderChannelPin, exitFocusMode, toggleFocusMode, navigateView, openAiDeskDebate, openChannelsAt, toggleWorkspaceRightRail, toggleSidebar, expandWorkspaceRightRail, activeAiTab,
-  } = useNavigationState({ settings, hydrated, setDrawer, setSettingsOpen })
-
-  useEffect(() => {
-    const desktop = getPlatformAdapter().desktop
-    if (!desktop?.onMenuCommand) return
-    return desktop.onMenuCommand((command) => {
-      if (isWindowsShellCommand(command)) {
-        if (isCaptureWindow || !hydrated) return false
-        if (command === 'windows-shell:briefing') {
-          if (topicEditor) return true
-          setDrawer(null)
-          setCommandPaletteOpen(false)
-          setQuickCaptureOpen(false)
-          setExportOpen(false)
-          setHelpOpen(false)
-          setSettingsOpen(false)
-          setBriefingOpen(true)
-        } else if (command === 'windows-shell:paper') {
-          updateSettings(prev => toggleWindowsTrayPaper(prev, resolveEffectivePaperTheme(prev)))
-        } else {
-          updateSettings(prev => setWindowsTrayAutoSyncPaused(prev, command === 'windows-shell:pause-sync'))
-        }
-        return true
-      }
-      if (command === 'open-settings') {
-        setDrawer(null)
-        setSettingsOpen(true)
-      } else if (command === 'open-search') {
-        setCommandPaletteOpen(true)
-      } else if (command === 'toggle-sidebar') {
-        toggleSidebar()
-      }
-    })
-  }, [hydrated, isCaptureWindow, setBriefingOpen, setCommandPaletteOpen, setDrawer, setExportOpen,
-    setHelpOpen, setQuickCaptureOpen, setSettingsOpen, toggleSidebar, topicEditor])
-  useEffect(() => { setCategoryMenuOpen(false) }, [view, selectedCategory, setCategoryMenuOpen])
-  useEffect(() => {
-    const adapter = getPlatformAdapter()
-    if (isCaptureWindow || !adapter.desktop?.onOpenUpdateCheck) return
-    return adapter.desktop.onOpenUpdateCheck(() => {
-      setDrawer(null)
-      setSettingsSection('diagnostics')
-      setSettingsOpen(true)
-    })
-  }, [isCaptureWindow, setDrawer, setSettingsOpen, setSettingsSection])
-
-  useEffect(() => {
-    if (settingsOpen) {
-      setSettingsRailCollapsed(false)
-    }
-  }, [settingsOpen, setSettingsRailCollapsed])
-
-  useEffect(() => {
-    const openAudioSettings = () => {
-      setDrawer(null)
-      setSettingsSection('reading')
-      setSettingsOpen(true)
-    }
-    window.addEventListener('gn:open-audio-settings', openAudioSettings)
-    return () => window.removeEventListener('gn:open-audio-settings', openAudioSettings)
-  }, [setDrawer, setSettingsOpen, setSettingsSection])
+    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses,
+    backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters,
+    ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
+    refreshChannel, syncConfiguredFeeds, syncFolderFeeds, effectiveClusters, keywordFiltered, customTopicIndex,
+    customTopicMatches, filteredClusters, activeCluster, categoryCounts, resolveEffectiveCluster, captureShortcutLabel,
+    hasConfiguredAiProvider, debateModelReady, debateModelBlockedReason, translationEngineReady,
+    handleExportRecoveryReport, handleBackupAndReset, activeClusterHasBilingual, channelDirectory, activeChannel,
+  } = data
 
   const {
-    directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses, backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds, syncFolderFeeds,
-  } = useBackendSync({ settings, isCaptureWindow, view })
-
-  const [readingTarget,setReadingTarget]=useState<{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}>()
-  const { effectiveClusters, categoryExclusions, keywordFiltered, customTopicIndex, customTopicMatches,
-    includeBroadAi, filteredClusters, activeCluster, categoryCounts } = useWorkspaceTopicProjection({
-    backendClusters, workspace, hasTopicEditor: Boolean(topicEditor), isCaptureWindow, view,
-    settings, t, customTopics, domainFilter, selectedClusterId,
-  })
+    readingTarget, setReadingTarget, setBackendDebates, backendDebateRuns, debateRunning, debateError, activeDebate,
+    runActiveDebate, retryDebateHistory, swarmRunner, visibleSnapshots, visibleChanges, swarmDigest, swarmBacktest,
+    openSwarmForCluster, applySuggestedSwarmModel, openSwarmInterview, filteredCapsules, effectiveTrackings,
+    unreadCountByTopic, unreadWatchingCount, savedArticles, savedUrlSet, dueReviewCapsules,
+  } = useWorkspaceReading({ desktop, store, overlays, nav, data })
 
   const {
-    setBackendDebates, backendDebateRuns, setBackendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate, retryDebateHistory,
-  } = useDebateRunner({ settings, activeCluster, credentials })
+    refreshProbe, hasDrawer, hasBlockingModal, hasAnyOverlay, webViewSuppressed, settingsPresence, drawerPresence,
+    commandPalettePresence, capturePresence, exportPresence, helpPresence, activeDrawerPayload, handleSelectPaperTheme,
+    openTranslationSettings, openSourcesSettings, settingsSectionLabel,
+  } = useWorkspaceLayers({ store, overlays, nav })
 
-  const swarmRunner = useSwarmRunner({ settings, cluster: activeCluster, credentials })
-
-  const historyId=drawer?.kind==='changelog'?drawer.clusterId:activeCluster?.id
-  const watchedTopicIds = useMemo(
-    () => Object.keys(workspace.trackings).filter((topicId) => {
-      const tracking = getEffectiveTracking(workspace, topicId)
-      return tracking.pinned || tracking.status !== 'untracked'
-    }),
-    [workspace],
-  )
-  const {backendSnapshots,backendChanges}=useTopicHistory(historyId,view==='watchlist',watchedTopicIds,clustersRevision)
-  const ensuredTrackedRef = useRef(new Set<string>())
-  useEffect(() => {
-    if (view !== 'watchlist') return
-    const present = new Set(effectiveClusters.map((cluster) => cluster.id))
-    for (const topicId of watchedTopicIds) {
-      if (present.has(topicId) || ensuredTrackedRef.current.has(topicId)) continue
-      ensuredTrackedRef.current.add(topicId)
-      void ensureBackendCluster(topicId)
-    }
-  }, [effectiveClusters, ensureBackendCluster, view, watchedTopicIds])
-  const visibleSnapshots = useMemo<TopicSnapshot[]>(
-    () => [
-      ...workspace.snapshots,
-      ...backendSnapshots.map((snapshot) => ({ ...snapshot, version: 1 as const })),
-    ],
-    [backendSnapshots, workspace.snapshots],
-  )
-  const visibleChanges = useMemo<TopicChange[]>(
-    () => mergeTopicChanges([...backendChanges, ...workspace.changes], workspace.backendChangeReadAt),
-    [backendChanges, workspace.changes, workspace.backendChangeReadAt],
-  )
-
-  const swarmDigest = useMemo(() => {
-    const run = swarmRunner.activeRun ?? swarmRunner.baselineRun
-    if (!run) return null
-    return buildSwarmDigest(run)
-  }, [swarmRunner.activeRun, swarmRunner.baselineRun])
-
-  const swarmBacktest = useMemo(() => {
-    const run = swarmRunner.activeRun ?? swarmRunner.baselineRun
-    if (!run) return []
-    const scoped = visibleSnapshots.filter((snapshot) => snapshot.topicId === run.topicId)
-    return alignSnapshotBacktest(
-      scoped.map((snapshot) => ({
-        id: snapshot.id,
-        createdAt: snapshot.createdAt,
-        cnSentimentAvg: snapshot.cnSentimentAvg,
-        enSentimentAvg: snapshot.enSentimentAvg,
-        sourceIds: snapshot.sourceIds,
-      })),
-      run.startedAt,
-    )
-  }, [swarmRunner.activeRun, swarmRunner.baselineRun, visibleSnapshots])
-
-  const openSwarmForCluster = useCallback((clusterId: string) => {
-    setSelectedClusterId(clusterId)
-    setDrawer(null)
-    setAiDeskTab('swarm')
-    navigateView('ai_desk')
-  }, [navigateView, setAiDeskTab, setDrawer, setSelectedClusterId])
-
-  const applySuggestedSwarmModel = useCallback(() => {
-    const suggestion = swarmRunner.slot.suggestion
-    if (!suggestion) return
-    updateSettings((current) => ({
-      ...current,
-      byok: {
-        ...current.byok,
-        slots: {
-          ...current.byok.slots,
-          swarmAgentModel: { providerId: suggestion.providerId, model: suggestion.model },
-        },
-      },
-    }))
-    showToast(t('common.theDeductionModelHasBeen', { label: suggestion.label }), 'success')
-  }, [swarmRunner.slot.suggestion, t])
-
-  const openSwarmInterview = useCallback(
-    (payload: {
-      runId: string
-      cohort: SwarmCohortSnapshot['cohorts'][number]
-      stepHour: number
-      activeVariables: string[]
-    }) => {
-      if (!activeCluster) return
-      setDrawer({
-        kind: 'interview',
-        clusterId: activeCluster.id,
-        cohort: payload.cohort,
-        stepHour: payload.stepHour,
-        activeVariables: payload.activeVariables,
-        runId: payload.runId,
-      })
-    },
-    [activeCluster, setDrawer],
-  )
-
-  const filteredCapsules = useMemo(
-    () => filterCapsulesByCategory(workspace.capsules, keywordFiltered.visible, activeCustomTopic?.scope ?? (isCustomCategoryKey(domainFilter) ? 'all' : domainFilter), { includeBroad: includeBroadAi }),
-    [workspace.capsules, keywordFiltered.visible, domainFilter, activeCustomTopic?.scope, includeBroadAi],
-  )
-
-  const effectiveTrackings = useMemo(() => {
-    const map: Record<string, TopicTracking> = {}
-    for (const item of effectiveClusters) {
-      map[item.id] = getEffectiveTracking(workspace, item.id)
-    }
-    return map
-  }, [effectiveClusters, workspace])
-
-  const { byTopic: unreadCountByTopic, total: unreadWatchingCount } = useMemo(
-    () => getWatchingTimelineUnreadCounts(workspace, visibleChanges),
-    [workspace, visibleChanges],
-  )
-
-  const savedArticles = workspace.savedArticles ?? EMPTY_SAVED_ARTICLES
-  const savedUrlSet = useMemo(
-    () => new Set(savedArticles.map((item) => item.url)),
-    [savedArticles],
-  )
-
-  const dueReviewCapsules = useMemo(
-    () => getDueReviewCapsules(workspace, settings),
-    [settings, workspace],
-  )
-
-  const resolveEffectiveCluster = useCallback(
-    (id: string) => effectiveClusters.find((item) => item.id === id) ?? null,
-    [effectiveClusters],
-  )
-
-  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
-  const captureShortcutLabel = formatAcceleratorForDisplay(
-    settings.shortcuts.globalCapture,
-    isMac,
-  )
-
-  const hasConfiguredAiProvider = useMemo(
-    () =>
-      settings.byok.providers.some(
-        (provider) =>
-          provider.enabled &&
-          (provider.kind === 'ollama' || Boolean(credentials[provider.id]?.configured)),
-      ),
-    [credentials, settings.byok.providers],
-  )
-
-  const debateSlotReadiness = useMemo(
-    () => resolveModelSlotReadiness(settings.byok, credentials, 'fastDebateModel'),
-    [credentials, settings.byok],
-  )
-  const debateModelReady = debateSlotReadiness.ready
-  const debateModelBlockedReason = debateSlotReadiness.ready ? undefined : debateSlotReadiness.reason
-
-  const refreshProbe = useCallback(() => {
-    setProbe(probeLiquidGlass())
-  }, [setProbe])
-
-  useEffect(() => { refreshProbe() }, [refreshProbe])
-
-  useEffect(() => {
-    if (!settingsOpen || settingsSection !== 'diagnostics') return
-    const fastTimer = window.setTimeout(refreshProbe, 120)
-    const settleTimer = window.setTimeout(refreshProbe, 480)
-    return () => {
-      window.clearTimeout(fastTimer)
-      window.clearTimeout(settleTimer)
-    }
-  }, [settingsOpen, settingsSection, refreshProbe])
-
-  const { hasDrawer, hasBlockingModal, hasAnyOverlay, webViewSuppressed, settingsPresence,
-    drawerPresence, commandPalettePresence, capturePresence, exportPresence, helpPresence, activeDrawerPayload } = useWorkspaceOverlayState({
-    drawer, commandPaletteOpen, quickCaptureOpen, exportOpen, helpOpen, briefingOpen, topicEditor,
-    utilityMenuOpen, categoryMenuOpen, settingsOpen, recovery: persistence.recovery, view, channelMode,
-  })
-
-  const handleDomainSelect = useCallback((category: ActiveCategoryKey) => {
-    if (category !== domainFilter) welcomeProgress.navigate()
-    userInteractedRef.current = true
-    setDomainFilter(category)
-    setSettingsOpen(false)
-    if (category !== 'all') {
-      const matching = isCustomCategoryKey(category) ? customTopicMatches.get(category) ?? []
-        : filterClustersByCategory(keywordFiltered.visible, category, { includeBroad: includeBroadAi })
-      const subset = filterCurationCategory(matching, category, categoryExclusions)
-      if (subset.length > 0) {
-        setSelectedClusterId((current) => subset.some((c) => c.id === current) ? current : subset[0]!.id)
-      }
-    }
-    updateSessionMemory(isCustomCategoryKey(category)
-      ? { lastCustomTopicId: category.slice('custom:'.length), lastDomain: 'all' }
-      : { lastCustomTopicId: undefined, lastDomain: category })
-  }, [domainFilter, customTopicMatches, keywordFiltered.visible, setDomainFilter, setSelectedClusterId, setSettingsOpen, userInteractedRef, includeBroadAi, categoryExclusions])
-
-  const openTopicEditor = useCallback((scope: CustomTopicRule['scope'], rule?: CustomTopicRule) => {
-    setTopicEditor({ scope, rule })
-  }, [setTopicEditor])
-  const closeTopicEditor = useCallback(() => setTopicEditor(null), [setTopicEditor])
-  const createTopicFromSidebar = useCallback(() => {
-    openTopicEditor(activeCustomTopic?.scope ?? (isCustomCategoryKey(domainFilter) ? 'all' : domainFilter))
-  }, [activeCustomTopic?.scope, domainFilter, openTopicEditor])
-  const saveCustomTopic = (rule: CustomTopicRule) => {
-    updateSettings((current) => {
-      const topics = current.navigation.customTopics
-      const customTopics = topics.some((item) => item.id === rule.id)
-        ? topics.map((item) => item.id === rule.id ? rule : item)
-        : [...topics, rule]
-      return { ...current, navigation: { ...current.navigation, customTopics } }
-    })
-    closeTopicEditor()
-  }
-  const getTopicActions = (id: string) => {
-    const rule = customTopics.find((item) => customCategoryKey(item.id) === id)
-    if (!rule) return []
-    return [
-      { label: t('common.editorialTopic'), run: () => openTopicEditor(rule.scope, rule) },
-      { label: rule.promotedToSidebar ? t('common.moveOutSidebar') : t('common.showInSidebar'),
-        run: () => updateSettings((current) => ({ ...current, navigation: { ...current.navigation,
-          customTopics: current.navigation.customTopics.map((item) => item.id === rule.id
-            ? { ...item, promotedToSidebar: !item.promotedToSidebar } : item) } })) },
-      { label: t('common.deleteTopic'),
-        run: async () => {
-          if (!await requestConfirm({ title: t('r31.confirm.deleteTopicTitle', { label: rule.label }),
-            body: t('r31.confirm.deleteTopicBody'), confirmLabel: t('common.deleteTopic'), danger: true })) return
-          updateSettings((current) => ({ ...current, navigation: { ...current.navigation,
-            customTopics: current.navigation.customTopics.filter((item) => item.id !== rule.id) } }))
-        } },
-    ]
-  }
-
-  const handleSelectPaperTheme = (nextTheme: PaperThemeId) => {
-    updateSettings((s) => ({
-      ...s,
-      appearance: { ...s.appearance, paperTheme: nextTheme },
-    }))
-    const spec = getPaperTheme(nextTheme)
-    showToast(t('common.switchedTo', { label: spec.label, inkLabel: spec.inkLabel }), 'success')
-  }
-
-  const effectiveRightRailCollapsed = settingsOpen ? settingsRailCollapsed : rightRailCollapsed
-  const handleToggleRightRail = () => {
-    if (settingsOpen) {
-      setSettingsRailCollapsed((c) => !c)
-    } else {
-      toggleWorkspaceRightRail()
-    }
-  }
-
-  const translationEngineReady = useMemo(() => {
-    if (settings.translation.engine === 'free-direct') {
-      return true
-    }
-    if (settings.translation.engine === 'deepl') {
-      return Boolean(credentials.deepl?.configured)
-    }
-    const slot = settings.byok.slots.translateModel
-    const provider =
-      settings.byok.providers.find((p) => p.id === slot.providerId) ?? settings.byok.providers[0]
-    if (!provider || !provider.enabled) return false
-    return provider.kind === 'ollama' || Boolean(credentials[provider.id]?.configured)
-  }, [credentials, settings])
-
-  const openTranslationSettings = useCallback(() => {
-    setDrawer(null)
-    setSettingsSection('byok')
-    setSettingsOpen(true)
-  }, [setDrawer, setSettingsOpen, setSettingsSection])
-
-  const openSourcesSettings = useCallback(() => {
-    setDrawer(null)
-    setSettingsSection('sources')
-    setSettingsOpen(true)
-  }, [setDrawer, setSettingsOpen, setSettingsSection])
+  const {
+    handleDomainSelect, openTopicEditor, closeTopicEditor, createTopicFromSidebar, saveCustomTopic, getTopicActions,
+    effectiveRightRailCollapsed, handleToggleRightRail,
+  } = useWorkspaceNavigation({ isCaptureWindow, desktop, overlays, nav, data })
 
   const {
     saveCapsule, handleVerifyCapsule, handleDeleteCapsule, handleSnoozeCapsule, handleResumeCapsule, handleMuteReminders7d, handleSetTrackingStatus, handleTogglePin, handleSaveSnapshot, runOfflineSnapshotForArticle, handleToggleSaveArticle, handleUpdateSavedArticleMeta, handleMarkArticleRead, handleCaptureSubmit,
   } = useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, workspace, workspaceHydrated, setAiDeskTab, setDomainFilter, domainFilter, setSelectedClusterId, setQuickCaptureOpen, backendClusters, refreshBackendState, ensureBackendCluster, activeCluster, effectiveTrackings, resolveEffectiveCluster, navigateView, openTranslationSettings })
   useGlobalShortcuts({ isCaptureWindow, settings, view, setAiDeskTab, topicEditor, focusMode, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, setDrawer, setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, setBriefingOpen, setLedgerQueueFilter, setLedgerQueueToken, filteredClusters, activeCluster, hasAnyOverlay, exitFocusMode, toggleFocusMode, navigateView, toggleWorkspaceRightRail, toggleSidebar, handleCaptureSubmit })
 
-  const settingsSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[settingsSection])
-
-  const handleExportRecoveryReport = useCallback(async () => {
-    const report = [
-      t('common.glassnewsWorkbenchRecoveryDiagnosticReport'),
-      t('common.generationTime', { v0: new Date().toISOString() }),
-      t('common.runtime', { runtime: getPlatformAdapter().runtime }),
-      t('common.storageBackend', { storageBackend: getPlatformAdapter().storageBackend }),
-      '',
-      t('common.readError'),
-      persistence.recovery ?? t('common.unknownError'),
-      '',
-      t('common.noteTheOriginalArchiveFile'),
-    ].join('\n')
-    try {
-      const filename = `glassnews-recovery-${Date.now()}.txt`
-      const result = await saveGeneratedFile(filename, report)
-      if (result === 'canceled') return
-      if (result === 'failed') return showToast(t('common.exportFailedPleaseManuallyRecord'), 'error')
-      showToast(t('common.recoveryDiagnosticReportExported'), 'success')
-    } catch {
-      showToast(t('common.exportFailedPleaseManuallyRecord'), 'error')
-    }
-  }, [persistence.recovery, t])
-
-  const handleBackupAndReset = useCallback(() => {
-    void resetWorkspaceStore([], [])
-      .then(() => window.location.reload())
-      .catch(() => showToast(t('common.resetFailedOriginalArchiveIs'), 'error'))
-  }, [t])
-
-  const activeClusterHasBilingual = Boolean(
-    activeCluster && activeCluster.cnStances.length > 0 && activeCluster.enStances.length > 0,
-  )
-
-  const channelDirectory: ChannelDirectoryModel = useMemo(
-    () => view === 'channels'
-      ? buildChannelDirectory(settings, adapterStatuses, directoryFeeds)
-      : { groups: [], entries: [], pinned: [], customSubscriptions: [] },
-    [view, settings, adapterStatuses, directoryFeeds],
-  )
-  const activeChannel = resolveActiveChannel(channelDirectory, channelTarget)
-
   return {
     refreshBackendState,
     settings, storageBackend, credentials, shortcutStatus, view, githubLanguage, setGitHubLanguage,
-    githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount, setUtilityMenuOpen,
+    githubTopic, setGitHubTopic, setAiDeskTab, watchTab, setWatchTab, highlightsCount,
     readingTarget,setReadingTarget,setDomainFilter,
-    channelMode, setChannelMode, setNewsstandFilter, setCategoryMenuOpen, domainFilter, sidebarCollapsed, focusMode,
+    channelMode, setChannelMode, setNewsstandFilter, domainFilter, sidebarCollapsed, focusMode,
     settingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, settingsFocusRequest, openSettingsTarget, drawer, setDrawer,
     setCommandPaletteOpen, setQuickCaptureOpen, setExportOpen, setHelpOpen, probe, backendSyncStatuses, adapterStatuses, directoryFeeds,
     backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, openChannelEntry,

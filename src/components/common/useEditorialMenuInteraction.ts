@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useLayer } from '@/lib/layer-stack'
 import { dismissEditorialMenu, editorialMenuPosition, type EditorialRequest } from '@/lib/editorial-context-menu'
 
 function enabledMenuItems(menu: HTMLElement): HTMLButtonElement[] {
@@ -23,7 +24,8 @@ function navigate(menu: HTMLElement, key: string) {
 }
 
 function handleMenuKey(event: KeyboardEvent, menu: HTMLElement, request: EditorialRequest) {
-  if (event.isComposing) return
+  // Escape belongs to the layer stack.
+  if (event.isComposing || event.key === 'Escape') return
   if (event.key === 'Tab') {
     dismissEditorialMenu(true, request)
     event.stopPropagation()
@@ -32,9 +34,7 @@ function handleMenuKey(event: KeyboardEvent, menu: HTMLElement, request: Editori
   // The portal owns keys until dismissal; never also trigger a shell shortcut.
   event.preventDefault()
   event.stopImmediatePropagation()
-  if (event.key === 'Escape') {
-    dismissEditorialMenu(true, request)
-  } else if (menu.getAttribute('aria-hidden') === 'true') {
+  if (menu.getAttribute('aria-hidden') === 'true') {
     return
   } else if (event.key === 'Enter' || event.key === ' ') {
     enabledMenuItems(menu).find((button) => button === document.activeElement)?.click()
@@ -47,6 +47,7 @@ export function useEditorialMenuInteraction(
   menuRef: RefObject<HTMLDivElement | null>, request: EditorialRequest, returnAction: string | undefined, ready: boolean,
 ) {
   const backTo = useRef<{ request: EditorialRequest; id: string } | null>(null)
+  useLayer(true, () => dismissEditorialMenu(true, request), { kind: 'menu' })
   useLayoutEffect(() => {
     const menu = menuRef.current
     if (!menu) return

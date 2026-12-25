@@ -37,7 +37,7 @@ describe('frontend reliability regressions', () => {
 
     const router = readFileSync(resolve(root, 'src/app/components/ActiveViewRouter.tsx'), 'utf8')
     const recovery = readFileSync(resolve(root, 'src/app/components/WorkspaceRecoveryView.tsx'), 'utf8')
-    const workspace = readFileSync(resolve(root, 'src/app/hooks/useDesktopWorkspace.ts'), 'utf8')
+    const workspace = readFileSync(resolve(root, 'src/app/hooks/useWorkspaceData.ts'), 'utf8')
     expect(app).toMatch(/<AppShell[\s\S]*?<ActiveViewRouter[\s\S]*?<\/AppShell>/)
     expect(router).toContain('<WorkspaceRecoveryView')
     expect(router).toContain('onReset={props.handleBackupAndReset}')

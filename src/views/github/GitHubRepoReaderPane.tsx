@@ -66,7 +66,6 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
   const stats = useMemo(() => new Intl.NumberFormat(locale), [locale])
 
   const [tab, setTab] = useState<Tab>('readme')
-  const [menuOpen, setMenuOpen] = useState(false)
   const [tocOpen, setTocOpen] = useState(false)
   const [lightboxImageKey, setLightboxImageKey] = useState<string | null>(null)
   const [resolvedImages, setResolvedImages] = useState<LightboxImageItem[]>([])
@@ -221,7 +220,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
       <GitHubRepoToolbar repoName={repo.name} url={url} tab={tab} stats={stats} releaseCount={releases?.data?.length}
         canOpenWeb={Boolean(adapter.desktop?.readerWeb)} readmeReady={Boolean(readme?.data)}
         busy={busy} pending={pending} tocAvailable={tocItems.length > 0} tocOpen={tocOpen} bilingual={bilingual}
-        translating={translating} onSwitchTab={switchTab} onMenuOpenChange={setMenuOpen}
+        translating={translating} onSwitchTab={switchTab}
         onToggleToc={() => setTocOpen((prev) => !prev)} onTranslate={() => void translate()}
         onBrief={showRepoBrief} onRefreshReadme={refreshReadme} />
       {tocOpen && tab === 'readme' && (
@@ -232,7 +231,7 @@ export function GitHubRepoReaderPane({ repo, track, settings, suppressed, onTrac
         />
       )}
       {tab === 'web' ?
-        <GitHubNativePage url={url} suppressed={suppressed || menuOpen || tocOpen || lightboxIndex >= 0} /> :
+        <GitHubNativePage url={url} suppressed={suppressed || tocOpen || lightboxIndex >= 0} /> :
         <>
           <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 pb-7 sm:px-7">
             <GitHubRepositoryDetails name={repo.name} url={url} metadata={metadata} track={track} status={status} busy={busy} stats={stats}

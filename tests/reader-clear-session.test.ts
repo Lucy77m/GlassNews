@@ -98,7 +98,7 @@ async function renderReader() {
           cacheKey: 'local-example', sourceText: 'Article', translatedText: '文章', detectedLang: 'en', targetLang: 'zh-CN',
           style: 'editorial', engineLabel: 'sample', origin: 'sample', createdAt: source.publishedAt, lastAccessedAt: source.publishedAt,
         }, handleTranslateArticle: vi.fn(), activeSaved: false, onToggleSave: vi.fn(),
-        setReaderMenuOpen: vi.fn(), displayMode: 'original', onOpenAiDesk: undefined, hasFreeOrSampleInArticle: false,
+        displayMode: 'original', onOpenAiDesk: undefined, hasFreeOrSampleInArticle: false,
         handleForceRefresh: vi.fn(), doc: null, highlights: [], savedNote: undefined, savedTags: undefined, onToast, extraActions: null,
       }),
     )

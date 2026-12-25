@@ -14,7 +14,7 @@ import { useI18n } from '@/i18n/useI18n'
 
 
 export function SubfilterBar({ category, items, hidden, topics, active, total, onSelect, onCreate,
-  onHide, onRestore, getTopicActions, onMenuOpenChange,
+  onHide, onRestore, getTopicActions,
   broadAiCount = 0, includeBroadAi = false, onToggleIncludeBroadAi }: {
   category: 'all' | BuiltInCategoryId
   items: SubfilterItem[]
@@ -27,7 +27,6 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   onHide: (id: string) => void
   onRestore: (id: string) => void
   getTopicActions: (id: string) => ContextAction[]
-  onMenuOpenChange: (open: boolean) => void
   broadAiCount?: number
   includeBroadAi?: boolean
   onToggleIncludeBroadAi?: () => void
@@ -45,7 +44,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
   const scrollerId = useId()
   const { scrollerRef, barRef, trackRef, thumb, scrollState, scrollLeftPx, scrollByStep, setScrollLeft }
     = useSubfilterScrollLayout({ expanded, items, topics, hidden, category })
-  const { menu, closeMenu, options } = useSubfilterContext(onMenuOpenChange)
+  const { menu, closeMenu, options } = useSubfilterContext()
 
   const showRail = !expanded && scrollState.hasOverflow
   const showExpandToggle = scrollState.hasOverflow || expanded
@@ -70,7 +69,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
           </button>
         )}
         <SubfilterActions {...{ category, expanded, showExpandToggle, toggleExpanded, hidden, onCreate, onRestore,
-          onMenuOpenChange, broadAiCount, includeBroadAi, onToggleIncludeBroadAi }} />
+          broadAiCount, includeBroadAi, onToggleIncludeBroadAi }} />
       </div>
       {showRail && <SubfilterScrollTrack
         {...{ trackRef, scrollerId, thumb, scrollLeftPx, scrollByStep, setScrollLeft }}

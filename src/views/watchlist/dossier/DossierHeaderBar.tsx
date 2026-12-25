@@ -4,6 +4,7 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import { SelectField } from '@/components/common/Field'
 import type { DossierEvidencePacket, DossierStatus } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
+import { useLayer } from '@/lib/layer-stack'
 import { DOSSIER_STATUSES, dossierStatusLabel } from './dossier-labels'
 
 interface DossierHeaderBarProps {
@@ -32,6 +33,7 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
     returnFocus.current = true
     setConfirming(false)
   }
+  useLayer(confirming && !busy, cancel, { kind: 'inline', covers: false })
   return (
     <>
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-[var(--rule)] pb-4">
@@ -52,13 +54,7 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
           <SelectField size="sm" labelHidden label={t('dossier.editStatus')} value={packet.dossier.status} disabled={busy} onChange={onStatus}
             options={DOSSIER_STATUSES.map((status) => ({ value: status, label: dossierStatusLabel(t, status) }))} />
           {confirming ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-1" onKeyDown={(event) => {
-              if (event.key === 'Escape' && !busy && !event.nativeEvent.isComposing) {
-                event.preventDefault()
-                event.stopPropagation()
-                cancel()
-              }
-            }}>
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
               <EditorialButton size="sm" variant="danger" disabled={busy} onClick={onDelete}>{t('dossier.deleteConfirm')}</EditorialButton>
               <EditorialButton ref={cancelRef} size="sm" variant="ghost" disabled={busy} onClick={cancel}>{t('dossier.cancel')}</EditorialButton>
             </div>

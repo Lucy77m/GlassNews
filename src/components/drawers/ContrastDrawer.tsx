@@ -40,7 +40,7 @@ export function ContrastDrawer({
   const { t } = useI18n()
   const drawerRef = useRef<HTMLElement>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  useDialogFocus(drawerRef, onClose)
+  useDialogFocus(drawerRef, onClose, !exiting)
 
   const theme = getDomainTheme(cluster)
   const metrics = computeRegionMetrics(cluster)

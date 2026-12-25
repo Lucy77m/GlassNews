@@ -1,6 +1,7 @@
-import { useEffectEvent, useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '@/i18n/useI18n'
+import { usePopoverLayer } from '@/lib/use-popover-layer'
 
 export type ContextAction = { label: string; run: () => void; disabled?: boolean }
 export type ContextAnchor = { x: number; y: number; opener: HTMLElement }
@@ -13,28 +14,15 @@ export function ContextActions({ anchor, actions, onClose }: {
   const { t } = useI18n()
   
   const root = useRef<HTMLDivElement>(null)
-  const closeMenu = useEffectEvent(() => onClose())
+  const trigger = useRef(anchor.opener)
+  usePopoverLayer({ open: true, root, trigger, onClose })
   useLayoutEffect(() => {
     const menu = root.current!
     const bounds = menu.getBoundingClientRect()
     menu.style.left = `${Math.max(4, Math.min(anchor.x, window.innerWidth - bounds.width - 4))}px`
     menu.style.top = `${Math.max(4, Math.min(anchor.y, window.innerHeight - bounds.height - 4))}px`
     menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
-    function outside(event: PointerEvent) {
-      if (!menu.contains(event.target as Node)) closeMenu()
-    }
-    function key(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      closeMenu()
-      anchor.opener.focus()
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', key, true)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', key, true)
-    }
+    trigger.current = anchor.opener
   }, [anchor])
 
   return createPortal(

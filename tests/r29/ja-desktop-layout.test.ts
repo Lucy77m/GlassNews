@@ -62,7 +62,7 @@ describe('R29 Japanese Windows layout', () => {
       view: 'realtime', domainFilter: 'all', domainCounts: { tech: 1234 }, navigation, motionOff: true,
       unreadWatchingCount: 1234, dueReviewCount: 12,
       onViewChange: noOp, onDomainFilterChange: noOp, onCreateTopic: noOp, getTopicActions: () => [],
-      onCategoryMenuOpenChange: noOp, onToggleCollapse: noOp, onOpenCommandPalette: noOp, onOpenHelp: noOp,
+      onToggleCollapse: noOp, onOpenCommandPalette: noOp, onOpenHelp: noOp,
       onOpenSourcesSettings: noOp, settingsOpen: false, onToggleSettings: noOp, collapsed: false, probe: null,
     }
     const doc = toDocument(createElement(Sidebar, props))

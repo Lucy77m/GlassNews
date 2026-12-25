@@ -2,10 +2,10 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { findShortcutActionForEvent } from '@/lib/keymap'
+import { useLayer } from '@/lib/layer-stack'
 import { getR20Bridge } from '@/platform/r20-bridge'
 import { useDesktopSettings } from '@/settings/store'
 import { COPILOT_OPEN_EVENT, type CopilotOpenContext } from './copilot-open'
-import { setCopilotDrawerOpen } from './copilot-visibility'
 import { CopilotComposer, CopilotHistory, CopilotMessages, type CopilotChip } from './CopilotDrawerPanels'
 import { copilotModelReadiness, copilotQuestionInput, useCopilotConversation, type CopilotQuestionMode } from './use-copilot-conversation'
 
@@ -43,19 +43,13 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
 
   const openFromEvent = useEffectEvent((event: Event) => show((event as CustomEvent<CopilotOpenContext>).detail ?? {}))
   const keyFromEvent = useEffectEvent((event: KeyboardEvent) => {
-    // Dialogs and menus above the drawer handle their own Escape first; one press closes one layer.
     if (event.defaultPrevented) return
-    if (event.key === 'Escape') {
-      if (!visible || event.isComposing || event.keyCode === 229) return
-      event.preventDefault()
-      close()
-      return
-    }
     if (findShortcutActionForEvent(event, desktopSettings.settings.shortcuts.keymap) !== 'openCopilot') return
     event.preventDefault()
     if (visible) close()
     else show({})
   })
+  useLayer(visible, close, { kind: 'drawer' })
   useEffect(() => {
     const onOpen = (event: Event) => openFromEvent(event)
     const onKeyDown = (event: KeyboardEvent) => keyFromEvent(event)
@@ -68,9 +62,7 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
   }, [])
 
   useEffect(() => {
-    setCopilotDrawerOpen(visible)
     if (visible) (drawerRef.current?.querySelector<HTMLElement>('textarea') ?? drawerRef.current?.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true })
-    return () => setCopilotDrawerOpen(false)
   }, [visible])
 
   if (!context) return null

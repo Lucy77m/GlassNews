@@ -62,7 +62,7 @@ export function ChangeLogDrawer({
   const { t } = useI18n()
   const ref = useRef<HTMLElement>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  useDialogFocus(ref, onClose)
+  useDialogFocus(ref, onClose, !exiting)
 
   const topicSnapshots = useMemo(
     () => snapshots.filter((item) => item.topicId === cluster.id),

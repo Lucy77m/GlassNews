@@ -136,7 +136,7 @@ describe('R30 renderer responsibility splits preserve behavior', () => {
     const props: ComponentProps<typeof SubfilterBar> = {
       category: 'ai', items: [{ id: 'fixture', label: 'Fixture', count: 3 }], topics: [], hidden: [],
       active: 'all', total: 3, onSelect: select, onHide: noop, onRestore: noop,
-      onCreate: noop, onMenuOpenChange: noop, getTopicActions: () => [],
+      onCreate: noop, getTopicActions: () => [],
     }
     await act(() => root.render(h(SubfilterBar, props)))
     const scroller = host.querySelector<HTMLDivElement>('.gn-subfilters')!

@@ -3,6 +3,7 @@ import { Pin, Search, X } from 'lucide-react'
 import { hasSectionModifications } from '@/lib/byok-helpers'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
+import { useLayer } from '@/lib/layer-stack'
 import { getPlatformAdapter } from '@/platform'
 import { getR20Bridge } from '@/platform/r20-bridge'
 import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -154,11 +155,6 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      setOpen(false)
-      return
-    }
     if (options.length === 0) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -174,6 +170,7 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
   }
 
   const dropdownVisible = open && (!!term || modifiedOnly)
+  useLayer(dropdownVisible, () => setOpen(false), { kind: 'inline', covers: false })
 
   return (
     <div ref={rootRef} className="relative min-w-0 flex-1">

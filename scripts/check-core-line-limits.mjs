@@ -34,6 +34,8 @@ const LIMITS = [
   ['src/components/settings/sections/SourcesSection.tsx', 420],
   ['src/views/swarm/SwarmView.tsx', 380],
   ['src/views/watchlist/dossier/DossierWorkspace.tsx', 380],
+  ...['DesktopWorkspace', 'WorkspaceNavigation', 'WorkspaceLayers', 'WorkspaceReading', 'WorkspaceData']
+    .map(name => [`src/app/hooks/use${name}.ts`, 380]),
 ]
 
 function countLines(rel) {

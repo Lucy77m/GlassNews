@@ -56,7 +56,6 @@ export interface ArticleToolbarProps {
   handleTranslateArticle: ArticleData['handleTranslateArticle']
   activeSaved: boolean
   onToggleSave: ArticleReaderPaneProps['onToggleSave']
-  setReaderMenuOpen: ReaderTools['setReaderMenuOpen']
   displayMode: ArticleData['displayMode']
   onOpenAiDesk: ArticleReaderPaneProps['onOpenAiDesk']
   hasFreeOrSampleInArticle: boolean
@@ -145,7 +144,7 @@ function ReaderPodcastAction({ activeSource }: Pick<ArticleToolbarProps, 'active
 
 function ReaderQuickActions({
   inWebMode, isForeignArticle, settings, bilingualActive, translatingArticle, loading, showOriginal, titleTranslation,
-  handleTranslateArticle, activeSaved, activeSource, onToggleSave, setReaderMenuOpen, doc, onOpenAiDesk,
+  handleTranslateArticle, activeSaved, activeSource, onToggleSave, doc, onOpenAiDesk,
   hasFreeOrSampleInArticle, handleForceRefresh, displayMode, readerWebApi, clearWebSession, clearingWebSession, hasValidExternalUrl,
   highlights, savedNote, savedTags, onToast, extraActions, t,
 }: ArticleToolbarProps & { t: ToolbarTranslate }) {
@@ -167,7 +166,7 @@ function ReaderQuickActions({
         {activeSaved ? <BookmarkCheck size={15} className="text-[var(--accent)]" /> : <Bookmark size={15} />}
       </GlassButtonGroupItem>
       <GlassButtonGroupSeparator />
-      <MoreActions label={t('common.readMore')} triggerVariant="glass-group-item" onOpenChange={setReaderMenuOpen} readerFlow>
+      <MoreActions label={t('common.readMore')} triggerVariant="glass-group-item" readerFlow>
         <ArticleToolbarMenu
           inWebMode={inWebMode} doc={doc} isForeignArticle={isForeignArticle} onOpenAiDesk={onOpenAiDesk}
           activeSource={activeSource} hasFreeOrSampleInArticle={hasFreeOrSampleInArticle}

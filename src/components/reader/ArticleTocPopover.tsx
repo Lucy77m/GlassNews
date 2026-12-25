@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { ListTree, X } from 'lucide-react'
 import type { ArticleTocItem } from '@/lib/article-toc'
 import { useI18n } from '@/i18n/useI18n'
+import { usePopoverLayer } from '@/lib/use-popover-layer'
 
 export interface ArticleTocPopoverProps {
   items: ArticleTocItem[]
@@ -19,26 +20,7 @@ export function ArticleTocPopover({
   const { t } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
 
-  useEffect(() => {
-    const onMouseDown = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        onClose()
-      }
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
-      }
-    }
-    document.addEventListener('mousedown', onMouseDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onMouseDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [onClose])
+  usePopoverLayer({ open: true, root: ref, onClose, covers: false })
 
   return (
     <dialog

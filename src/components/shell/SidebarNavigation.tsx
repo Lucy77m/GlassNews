@@ -22,7 +22,6 @@ export type SidebarNavigationProps = {
   motionOff: boolean
   onCreateTopic: () => void
   getTopicActions: (id: ActiveCategoryKey) => ContextAction[]
-  onCategoryMenuOpenChange: (open: boolean) => void
   collapsed: boolean
   onOpenCommandPalette: () => void
   settingsOpen: boolean
@@ -173,10 +172,10 @@ function SidebarQuickJump({
 
 function SidebarCategoryNavigation({
   collapsed, navigation, motionOff, domainFilter, domainCounts, onDomainFilterChange,
-  onCreateTopic, getTopicActions, onCategoryMenuOpenChange, compactCategories,
+  onCreateTopic, getTopicActions, compactCategories,
 }: Pick<SidebarNavigationProps,
   'collapsed' | 'navigation' | 'motionOff' | 'domainFilter' | 'domainCounts' |
-  'onDomainFilterChange' | 'onCreateTopic' | 'getTopicActions' | 'onCategoryMenuOpenChange'
+  'onDomainFilterChange' | 'onCreateTopic' | 'getTopicActions'
 > & { compactCategories?: NonNullable<ReturnType<typeof desktopCompactLabels>>['categories'] }) {
   const { t } = useI18n()
   const categoryModel = resolveSidebarCategoryModel(navigation)
@@ -200,14 +199,14 @@ function SidebarCategoryNavigation({
       <div className="my-3.5 border-t border-[var(--rule)]" />
       <CategoryNavList navigation={navigation} motionOff={motionOff} compactLabels={compactCategories}
         active={domainFilter} counts={domainCounts} onSelect={onDomainFilterChange}
-        onCreate={onCreateTopic} getTopicActions={getTopicActions} onMenuOpenChange={onCategoryMenuOpenChange} />
+        onCreate={onCreateTopic} getTopicActions={getTopicActions} />
     </>
   )
 }
 
 export function SidebarNavigation({
   view, contextNavigation, onViewChange, domainFilter, onDomainFilterChange, domainCounts, navigation, motionOff,
-  onCreateTopic, getTopicActions, onCategoryMenuOpenChange, collapsed, isMac, onOpenCommandPalette, settingsOpen,
+  onCreateTopic, getTopicActions, collapsed, isMac, onOpenCommandPalette, settingsOpen,
   unreadWatchingCount = 0, savedArticlesCount = 0, dueReviewCount = 0,
 }: SidebarNavigationProps & { isMac: boolean }) {
   const { t, locale } = useI18n()
@@ -247,7 +246,7 @@ export function SidebarNavigation({
 
       {!settingsOpen && view === 'realtime' && (
         <SidebarCategoryNavigation {...{ collapsed, navigation, motionOff, domainFilter, domainCounts, onDomainFilterChange,
-          onCreateTopic, getTopicActions, onCategoryMenuOpenChange }} compactCategories={compactLabels?.categories} />
+          onCreateTopic, getTopicActions }} compactCategories={compactLabels?.categories} />
       )}
 
       {!collapsed && !settingsOpen && contextNavigation && (

@@ -6,7 +6,7 @@ import { MoreActions } from './MoreActions'
 
 export function SubfilterActions({
   category, expanded, showExpandToggle, toggleExpanded, hidden, onCreate, onRestore,
-  onMenuOpenChange, broadAiCount, includeBroadAi, onToggleIncludeBroadAi,
+  broadAiCount, includeBroadAi, onToggleIncludeBroadAi,
 }: {
   category: 'all' | BuiltInCategoryId
   expanded: boolean
@@ -15,7 +15,6 @@ export function SubfilterActions({
   hidden: { id: string; label: string }[]
   onCreate: () => void
   onRestore: (id: string) => void
-  onMenuOpenChange: (open: boolean) => void
   broadAiCount: number
   includeBroadAi: boolean
   onToggleIncludeBroadAi?: () => void
@@ -46,7 +45,7 @@ export function SubfilterActions({
         {expanded ? <ChevronUp size={13} aria-hidden /> : <ChevronDown size={13} aria-hidden />}
       </button>
     )}
-    {hidden.length > 0 && <MoreActions label={t('common.restoreHiddenCategories')} onOpenChange={onMenuOpenChange}>
+    {hidden.length > 0 && <MoreActions label={t('common.restoreHiddenCategories')}>
       {hidden.map(({ id, label }) => <button key={id} type="button" onClick={() => onRestore(id)}>{t('common.recover')}{label}」</button>)}
     </MoreActions>}
     </>

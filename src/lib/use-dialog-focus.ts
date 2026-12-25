@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { isTopDialog, openLayer, topDialog, type Layer } from './layer-stack'
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -8,7 +9,6 @@ const FOCUSABLE_SELECTOR = [
   'textarea:not([disabled])',
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ')
-const dialogStack: HTMLElement[] = []
 
 function getFocusableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -23,6 +23,7 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   )
 }
 
+/** Registers a dialog with the layer stack, keeps Tab inside it and returns focus when it closes. */
 export function useDialogFocus(
   containerRef: RefObject<HTMLElement | null>,
   onClose: () => void,
@@ -39,10 +40,11 @@ export function useDialogFocus(
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     const container = containerRef.current
     if (!container) return
-    dialogStack.push(container)
+    const layer: Layer = { kind: 'dialog', element: container, close: () => onCloseRef.current() }
+    const removeLayer = openLayer(layer)
 
     const focusTimer = window.requestAnimationFrame(() => {
-      if (dialogStack.at(-1) !== container) return
+      if (!isTopDialog(layer)) return
       const currentActive = document.activeElement
       if (currentActive instanceof HTMLElement && currentActive !== container && container.contains(currentActive)) {
         return
@@ -58,15 +60,7 @@ export function useDialogFocus(
     })
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing || event.keyCode === 229 || dialogStack.at(-1) !== container) return
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        onCloseRef.current()
-        return
-      }
-
-      if (event.key !== 'Tab' || !container) return
+      if (event.key !== 'Tab' || event.isComposing || event.keyCode === 229 || !isTopDialog(layer)) return
       const focusables = getFocusableElements(container)
       if (focusables.length === 0) {
         event.preventDefault()
@@ -96,11 +90,10 @@ export function useDialogFocus(
     return () => {
       window.cancelAnimationFrame(focusTimer)
       window.removeEventListener('keydown', handleKeyDown, true)
-      const index = dialogStack.lastIndexOf(container)
-      if (index >= 0) dialogStack.splice(index, 1)
+      removeLayer()
       window.requestAnimationFrame(() => {
-        const activeDialog = dialogStack.at(-1)
-        if (previousFocus?.isConnected && !previousFocus.closest('[inert]') && (!activeDialog || activeDialog.contains(previousFocus))) previousFocus.focus({ preventScroll: true })
+        const above = topDialog()?.element
+        if (previousFocus?.isConnected && !previousFocus.closest('[inert]') && (!above || above.contains(previousFocus))) previousFocus.focus({ preventScroll: true })
       })
     }
   }, [active, containerRef])

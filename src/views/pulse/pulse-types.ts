@@ -20,7 +20,6 @@ export type PulseViewProps = {
   customTopicMatches: Map<CustomCategoryKey, TopicCluster[]>
   onEditTopic: (scope: CustomTopicRule['scope'], rule?: CustomTopicRule) => void
   getTopicActions: (id: string) => ContextAction[]
-  onSubfilterMenuOpenChange: (open: boolean) => void
   defaultLens?: LensMode
   defaultSortMode?: PulseSortMode
   rightRailCollapsed?: boolean

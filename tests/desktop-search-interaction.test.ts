@@ -379,7 +379,7 @@ async function renderTopicWorkspace({ indexedOnly = false, initialView = 'realti
       view === 'realtime' && createElement(PulseView, {
         settings, clusters, domainFilter: domain, selectedClusterId, onSelectCluster: setSelectedClusterId,
         customTopicMatches: new Map(), trackings: {}, unreadCountByTopic: {}, savedUrls: new Set<string>(),
-        onEditTopic: noop, getTopicActions: () => [], onSubfilterMenuOpenChange: noop, onResetDomain: () => setDomainFilter('all'),
+        onEditTopic: noop, getTopicActions: () => [], onResetDomain: () => setDomainFilter('all'),
         onSetTrackingStatus: noop, onTogglePin: noop, onSaveSnapshot: noop, onToggleSaveArticle: noop, onSyncAll: noop,
         onOpenChangeLog: noop, onContrast: noop, onDebate: noop, onOpenChannels: noop, onOpenSourcesSettings: noop, onCapture: noop,
       }),

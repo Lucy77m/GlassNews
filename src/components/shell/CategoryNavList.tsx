@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { GripVertical, Pin, Plus, RotateCcw } from 'lucide-react'
 import { ContextActions, type ContextAction, type ContextAnchor } from '@/components/common/ContextActions'
 import {
@@ -13,7 +13,7 @@ import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 
 export function CategoryNavList({ navigation, active, counts, onSelect, motionOff, compactLabels, onCreate,
-  getTopicActions, onMenuOpenChange }: {
+  getTopicActions }: {
   navigation: NavigationSettings
   active: ActiveCategoryKey
   counts: Partial<Record<ActiveCategoryKey, number>>
@@ -22,17 +22,12 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
   compactLabels?: Readonly<Record<CategoryFilter, string>>
   onCreate?: () => void
   getTopicActions?: (id: ActiveCategoryKey) => ContextAction[]
-  onMenuOpenChange?: (open: boolean) => void
 }) {
   const { t } = useI18n()
 
   const { pinned, regular, labels } = resolveSidebarCategoryModel(navigation)
   const [menu, setMenu] = useState<{ anchor: ContextAnchor; id: ActiveCategoryKey } | null>(null)
-  const closeMenu = useCallback(() => {
-    setMenu(null)
-    onMenuOpenChange?.(false)
-  }, [onMenuOpenChange])
-  useEffect(() => () => onMenuOpenChange?.(false), [onMenuOpenChange])
+  const closeMenu = () => setMenu(null)
   const update = (fn: (nav: NavigationSettings) => NavigationSettings) =>
     updateSettings((settings) => ({ ...settings, navigation: fn(settings.navigation) }))
   const resetOrder = () => update(resetNavigationCategoryOrder)
@@ -58,7 +53,6 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
           event.preventDefault()
           const opener = event.currentTarget.querySelector('button')!
           setMenu({ anchor: { x: event.clientX, y: event.clientY, opener }, id })
-          onMenuOpenChange?.(true)
         } : undefined}
         onPointerDown={group ? (event) => {
           if (event.pointerType === 'touch' && !(event.target as Element).closest('[data-category-grip]')) return
@@ -79,7 +73,6 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
               event.preventDefault()
               const rect = event.currentTarget.getBoundingClientRect()
               setMenu({ id, anchor: { x: rect.left, y: rect.bottom, opener: event.currentTarget } })
-              onMenuOpenChange?.(true)
             }
           } : undefined}
           className={cn('gn-caption flex h-[30px] w-full cursor-pointer items-center justify-between rounded-[var(--r-sm)] px-2.5',

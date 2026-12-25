@@ -1,13 +1,9 @@
-import { useCallback, useEffect, useState, type MouseEvent, type KeyboardEvent } from 'react'
+import { useState, type MouseEvent, type KeyboardEvent } from 'react'
 import type { ContextAction, ContextAnchor } from './ContextActions'
 
-export function useSubfilterContext(onMenuOpenChange: (open: boolean) => void) {
+export function useSubfilterContext() {
   const [menu, setMenu] = useState<{ anchor: ContextAnchor; actions: ContextAction[] } | null>(null)
-  const closeMenu = useCallback(() => {
-    setMenu(null)
-    onMenuOpenChange(false)
-  }, [onMenuOpenChange])
-  useEffect(() => () => onMenuOpenChange(false), [onMenuOpenChange])
+  const closeMenu = () => setMenu(null)
 
   function openMenu(event: MouseEvent<HTMLButtonElement> | KeyboardEvent<HTMLButtonElement>, actions: ContextAction[]) {
     event.preventDefault()
@@ -15,7 +11,6 @@ export function useSubfilterContext(onMenuOpenChange: (open: boolean) => void) {
     const rect = opener.getBoundingClientRect()
     setMenu({ anchor: { opener, x: 'clientX' in event ? event.clientX : rect.left,
       y: 'clientY' in event ? event.clientY : rect.bottom }, actions })
-    onMenuOpenChange(true)
   }
 
   function options(actions: ContextAction[]) {

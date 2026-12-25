@@ -96,12 +96,12 @@ function ArticleReaderSession({
     handleTranslateArticle, handleForceRefresh, resetDocument,
   } = article
   const {
-    readerMenuOpen, setReaderMenuOpen, tocOpen, setTocOpen, findOpen, setFindOpen, findQuery,
+    tocOpen, setTocOpen, findOpen, setFindOpen, findQuery,
     setFindQuery, setFindActiveIndex, lightboxIndex, closeLightbox, resolvedImages, tocItems,
     readingMinutes, findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
     handleImageResolved, handleOpenLightbox, handleJumpToc,
   } = useArticleReaderTools({ doc, fallbackSummary, bodyScrollRef })
-  const hasReaderOverlay = readerOverlaySuppressesWeb(webViewSuppressed, readerMenuOpen, lightboxIndex)
+  const hasReaderOverlay = webViewSuppressed || lightboxIndex !== null
   const effectiveWebViewSuppressed = hasReaderOverlay || tocOpen
   const {
     inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode, clearWebSession, clearingWebSession, suppressAutoTranslation,
@@ -146,9 +146,8 @@ function ArticleReaderSession({
     activeSource, displayTitle, activeSaved, onToggleSave, onEditorialOpenTab,
   )
   useReaderFlowKeys(articleRootRef, webViewSuppressed, editActiveArticle.actions, readerEscapeActions({
-    findOpen, tocOpen, toolbarOpen: Boolean(toolbarState), inWebMode, hasRelatedArticle: sourceStack.length > 1,
-    onBack, onKeyboardExit, handleBackNavigation, closeFind, closeToc: () => setTocOpen(false),
-    closeHighlight: () => setToolbarState(null), closeOriginal: () => switchToMode('pure'),
+    inWebMode, hasRelatedArticle: sourceStack.length > 1, onBack, onKeyboardExit, handleBackNavigation,
+    closeOriginal: () => switchToMode('pure'),
   }))
   const dossierAction = <AddToDossierButton itemKind="saved" entityId={activeSource.url}
     title={activeSource.title} url={activeSource.url} excerpt={activeSource.excerpt} compact readerFlow={windowsFlow} />
@@ -192,7 +191,6 @@ function ArticleReaderSession({
         handleTranslateArticle={handleTranslateArticle}
         activeSaved={activeSaved}
         onToggleSave={editActiveArticle.bookmark}
-        setReaderMenuOpen={setReaderMenuOpen}
         displayMode={displayMode}
         onOpenAiDesk={onOpenAiDesk}
         hasFreeOrSampleInArticle={hasFreeOrSampleInArticle}
@@ -278,10 +276,6 @@ function describeReadingFocus(audioSnapshot: ReturnType<ReturnType<typeof getBro
   return { activeReadBlockIndex, spotlightKeywords }
 }
 
-function readerOverlaySuppressesWeb(suppressed: boolean, menuOpen: boolean, lightboxIndex: number | null) {
-  return suppressed || menuOpen || lightboxIndex !== null
-}
-
 function readerFindBlocked(blockedByOverlay: boolean, inWebMode: boolean, doc: ArticleDocument | null) {
   return blockedByOverlay || (!inWebMode && !doc?.blocks.length)
 }
@@ -334,17 +328,12 @@ function useReaderEditorialActions(
 }
 
 function readerEscapeActions({
-  findOpen, tocOpen, toolbarOpen, inWebMode, hasRelatedArticle, onBack, onKeyboardExit, handleBackNavigation,
-  closeFind, closeToc, closeHighlight, closeOriginal,
+  inWebMode, hasRelatedArticle, onBack, onKeyboardExit, handleBackNavigation, closeOriginal,
 }: {
-  findOpen: boolean; tocOpen: boolean; toolbarOpen: boolean; inWebMode: boolean; hasRelatedArticle: boolean
-  onBack?: () => void; onKeyboardExit?: () => void; handleBackNavigation: () => void
-  closeFind: () => void; closeToc: () => void; closeHighlight: () => void; closeOriginal: () => void
+  inWebMode: boolean; hasRelatedArticle: boolean; onBack?: () => void; onKeyboardExit?: () => void
+  handleBackNavigation: () => void; closeOriginal: () => void
 }) {
   return {
-    find: findOpen ? closeFind : undefined,
-    toc: tocOpen ? closeToc : undefined,
-    highlight: toolbarOpen ? closeHighlight : undefined,
     original: inWebMode ? closeOriginal : undefined,
     related: hasRelatedArticle ? handleBackNavigation : undefined,
     exit: onKeyboardExit ?? (onBack ? handleBackNavigation : undefined),

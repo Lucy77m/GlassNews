@@ -39,7 +39,7 @@ export function PulseView(props: PulseViewProps) {
 }
 
 function PulseCategoryControls({ model, rail }: PulseWorkspaceParts) {
-  const { customTopic, onEditTopic, getTopicActions, onSubfilterMenuOpenChange, t } = model
+  const { customTopic, onEditTopic, getTopicActions, t } = model
   const {
     category, subfiltersModel, subfilter, regionClusters, selectSubfilter, setHidden,
     broadAiCount, includeBroadAi, toggleIncludeBroadAi,
@@ -64,7 +64,6 @@ function PulseCategoryControls({ model, rail }: PulseWorkspaceParts) {
       topics={subfiltersModel.topics} active={subfilter} total={regionClusters.length}
       onSelect={selectSubfilter} onCreate={() => onEditTopic(category)} onHide={(id) => setHidden(id, true)}
       onRestore={(id) => setHidden(id, false)} getTopicActions={getTopicActions}
-      onMenuOpenChange={onSubfilterMenuOpenChange}
       broadAiCount={broadAiCount} includeBroadAi={includeBroadAi} onToggleIncludeBroadAi={toggleIncludeBroadAi} />
   ) : null
 }

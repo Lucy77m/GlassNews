@@ -4,6 +4,7 @@ import { CornerDownLeft, Pin, Search, X } from 'lucide-react'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type { SearchHit, SearchScope, SearchTimeRange } from '@/contracts/r8'
 import type { SavedSearch } from '@/contracts/r23'
+import { useLayer } from '@/lib/layer-stack'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import { FilterChip } from '@/components/common/FilterChip'
@@ -170,6 +171,11 @@ export function CommandPaletteModal({
   useEffect(() => {
     if (namingSaved) savedNameRef.current?.focus()
   }, [namingSaved])
+  const cancelNaming = () => {
+    setNamingSaved(false)
+    inputRef.current?.focus({ preventScroll: true })
+  }
+  useLayer(namingSaved, cancelNaming, { kind: 'inline', covers: false })
 
   const applySavedSearch = (saved: SavedSearch) => {
     setHighlightedId(null)
@@ -333,7 +339,7 @@ export function CommandPaletteModal({
 
         {renderSearchScopes({ t, scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange })}
 
-        {renderSavedSearches({ t, savedSearches, applySavedSearch, toggleSavedPinned, removeSavedSearch, namingSaved, savedNameRef, savedName, setSavedName, saveCurrentSearch, setNamingSaved, inputRef, query })}
+        {renderSavedSearches({ t, savedSearches, applySavedSearch, toggleSavedPinned, removeSavedSearch, namingSaved, savedNameRef, savedName, setSavedName, saveCurrentSearch, setNamingSaved, cancelNaming, query })}
 
         <PaletteResultsList
           groupedSections={groupedSections}
@@ -533,7 +539,7 @@ function renderSavedSearches({
   setSavedName,
   saveCurrentSearch,
   setNamingSaved,
-  inputRef,
+  cancelNaming,
   query,
 }: {
   t: ReturnType<typeof useI18n>['t']
@@ -547,7 +553,7 @@ function renderSavedSearches({
   setSavedName: React.Dispatch<React.SetStateAction<string>>
   saveCurrentSearch: () => Promise<void>
   setNamingSaved: React.Dispatch<React.SetStateAction<boolean>>
-  inputRef: React.RefObject<HTMLInputElement | null>
+  cancelNaming: () => void
   query: string
 }) {
   return (
@@ -611,11 +617,6 @@ function renderSavedSearches({
                 if (event.key === 'Enter') {
                   event.preventDefault()
                   void saveCurrentSearch()
-                } else if (event.key === 'Escape') {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  setNamingSaved(false)
-                  inputRef.current?.focus({ preventScroll: true })
                 }
               }}
               className="gn-caption h-6 w-[150px] rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)]"
@@ -630,10 +631,7 @@ function renderSavedSearches({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setNamingSaved(false)
-                inputRef.current?.focus({ preventScroll: true })
-              }}
+              onClick={cancelNaming}
               className="gn-meta cursor-pointer rounded-[var(--r-xs)] px-1 py-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
             >
               {t('r23.palette.saveSearchCancel')}

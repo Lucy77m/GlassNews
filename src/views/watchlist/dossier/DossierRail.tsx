@@ -5,6 +5,7 @@ import { SelectField, TextField } from '@/components/common/Field'
 import { RailColumn } from '@/components/common/RailColumn'
 import type { DossierStatus, DossierSummary } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
+import { useLayer } from '@/lib/layer-stack'
 import { DossierFailureNotice, DossierProgress, type DossierFailure } from './DossierFeedback'
 import { DOSSIER_STATUSES, dossierStatusLabel } from './dossier-labels'
 
@@ -21,6 +22,7 @@ export interface DossierCreateFormProps {
 export function DossierCreateForm({ title, busy, failure, inputRef, onChange, onSubmit, onCancel }: DossierCreateFormProps) {
   const { t } = useI18n()
   const composing = useRef(false)
+  useLayer(!busy, onCancel, { kind: 'inline', covers: false })
   return (
     <form aria-label={t('dossier.newDossier')} aria-busy={busy} onSubmit={(event) => {
       event.preventDefault()
@@ -36,13 +38,6 @@ export function DossierCreateForm({ title, busy, failure, inputRef, onChange, on
         onChange={(event) => onChange(event.target.value)}
         onCompositionStart={() => { composing.current = true }}
         onCompositionEnd={() => { composing.current = false }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && !busy && !event.nativeEvent.isComposing && !composing.current) {
-            event.preventDefault()
-            event.stopPropagation()
-            onCancel()
-          }
-        }}
         placeholder={t('dossier.createPrompt')}
         className="gn-field-control"
       />

@@ -32,9 +32,7 @@ function MainDesktopApp() {
   const {
     settings,
     view,
-    setUtilityMenuOpen,
     channelMode,
-    setCategoryMenuOpen,
     domainFilter,
     sidebarCollapsed,
     focusMode,
@@ -90,7 +88,6 @@ function MainDesktopApp() {
       })}
       contextLabel={desktopContextLabel(workspace, t)}
       contextNavigation={desktopContextNavigation(workspace, t)}
-      onUtilityMenuOpenChange={setUtilityMenuOpen}
       onViewChange={navigateView}
       domainFilter={domainFilter}
       onDomainFilterChange={handleDomainSelect}
@@ -98,7 +95,6 @@ function MainDesktopApp() {
       navigation={settings.navigation}
       onCreateTopic={createTopicFromSidebar}
       getTopicActions={getTopicActions}
-      onCategoryMenuOpenChange={setCategoryMenuOpen}
       motionOff={settings.motion.mode === 'off'}
       keymap={settings.shortcuts.keymap}
       sidebarCollapsed={sidebarCollapsed}
@@ -172,7 +168,7 @@ function MainDesktopApp() {
         </>
       }
     >
-      <ActiveViewRouter {...workspace} webViewSuppressed={workspace.webViewSuppressed || drop.dragging || localDropOpen} />
+      <ActiveViewRouter {...workspace} webViewSuppressed={workspace.webViewSuppressed || drop.dragging} />
     </AppShell>
   )
 }

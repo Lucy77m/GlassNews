@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef } from 'react'
 import type { ArticleBlock } from '@/contracts/backend'
 import type { LocalImportedDoc } from '@/contracts/r23'
 import { useI18n } from '@/i18n/useI18n'
+import { useLayer } from '@/lib/layer-stack'
 import { articleBlockIdentity, withContentKeys } from '@/lib/reader-content-keys'
 
 function LocalPaperBlock({ block }: { block: ArticleBlock }) {
@@ -22,6 +23,7 @@ function LocalPaperDialog({ document, onClose }: { document: LocalImportedDoc; o
   const { t } = useI18n()
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
+  useLayer(true, onClose, { kind: 'dialog' })
 
   useLayoutEffect(() => {
     const panel = dialog.current
