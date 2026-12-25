@@ -14,7 +14,7 @@ export function RetryArticleImagesButton({ scope }: { scope: ArticleImageRetrySc
       event.currentTarget.closest<HTMLElement>('[role="toolbar"]')?.focus({ preventScroll: true })
       scope.retryFailures()
     }}>
-    <RotateCw size={13} aria-hidden />
+    <RotateCw size={14} aria-hidden />
     <span aria-hidden className="gn-meta tabular-nums">{count}</span>
   </button>
 }

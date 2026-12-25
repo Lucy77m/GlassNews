@@ -100,7 +100,7 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
     <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Sparkles size={13} className="text-[var(--accent)]" aria-hidden />
+          <Sparkles size={14} className="text-[var(--accent)]" aria-hidden />
           <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('r22.comments.synthesis.action')}</h3>
         </div>
         <button
@@ -109,7 +109,7 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
           onClick={() => void runSynthesis()}
           className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 gn-meta font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] disabled:cursor-not-allowed disabled:opacity-55"
         >
-          {running ? <Loader2 size={12} className="animate-spin" aria-hidden /> : <Sparkles size={12} aria-hidden />}
+          {running ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} aria-hidden />}
           <span>
             {running
               ? t('r22.comments.synthesis.running')

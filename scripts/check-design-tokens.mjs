@@ -6,7 +6,7 @@
  *    src/styles/desktop/ does not count for code the mobile entry also loads.
  * 2. Every `gn-*` class in a component has a CSS rule. Pure markers belong in data-* attributes.
  * 3. src/styles/desktop/ is imported by src/main.tsx only, and its rules stay in @layer gn-components.
- * 4. Known debts (native dialogs, fixed black/white) may only shrink; W3–W5 lower the budgets.
+ * 4. Native dialogs, fixed black/white, icon sizes other than 14/16/20 and font sizes in pixels stay at zero.
  *
  * Usage: node scripts/check-design-tokens.mjs [--json] [--root <dir>]
  */
@@ -15,7 +15,7 @@ import { dirname, join, posix, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 const root = args.includes('--root') ? resolve(args[args.indexOf('--root') + 1]) : process.cwd()
-const BUDGETS = { nativeDialogs: 0, fixedBlackWhite: 0 }
+const BUDGETS = { nativeDialogs: 0, fixedBlackWhite: 0, iconSizes: 0, fixedFontSizes: 0 }
 const DESKTOP_DIR = 'src/styles/desktop/'
 const GLASS_DIR = 'src/components/liquid-glass/'
 const MOBILE_ENTRY = 'src/mobile/main.tsx'
@@ -123,6 +123,8 @@ const count = (pattern) => desktopCode.reduce((total, file) => total + (source.g
 const debts = {
   nativeDialogs: count(/window\.(?:confirm|alert|prompt)\(/g),
   fixedBlackWhite: count(/(?<![\w-])(?:text-white|bg-black|bg-white)(?![\w-])/g),
+  iconSizes: count(/\bsize=\{(?!(?:14|16|20)\})\d+(?:\.\d+)?\}/g),
+  fixedFontSizes: count(/(?<![\w-])text-\[[\d.]+(?:px|rem|em)\]/g),
 }
 const overBudget = Object.entries(debts).filter(([key, value]) => value > BUDGETS[key])
   .map(([key, value]) => ({ key, value, budget: BUDGETS[key] }))

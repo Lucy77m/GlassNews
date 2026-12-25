@@ -231,7 +231,7 @@ export function InterviewDrawer({
               variant="primary"
               size="sm"
               aria-label={t('modals.sendAQuestion')}
-              icon={<Send size={13} />}
+              icon={<Send size={14} />}
               disabled={!question.trim() || asking}
               onClick={() => void submitQuestion()}
             >{t('modals.askAQuestion')}</EditorialButton>
@@ -277,13 +277,13 @@ function renderInterviewTranscript({
       <div className="gn-panel gn-caption grid grid-cols-2 gap-4 p-4 tabular-nums">
         <div>
           <div className="gn-meta text-[var(--ink-subtle)]">{t('modals.currentSoundVolumeRatio')}</div>
-          <div className="mt-0.5 text-[20px] font-bold text-[var(--ink)]">
+          <div className="gn-section-title mt-0.5 font-bold text-[var(--ink)]">
             {cohort.sharePercent.toFixed(1)}%
           </div>
         </div>
         <div>
           <div className="gn-meta text-[var(--ink-subtle)]">{t('modals.currentAverageAttitude')}</div>
-          <div className="mt-0.5 text-[20px] font-bold text-[var(--accent)]">
+          <div className="gn-section-title mt-0.5 font-bold text-[var(--accent)]">
             {cohort.avgSentiment > 0 ? '+' : ''}
             {cohort.avgSentiment.toFixed(2)}
           </div>
@@ -315,7 +315,7 @@ function renderInterviewTranscript({
               onClick={() => void clearHistory()}
               className="inline-flex cursor-pointer items-center gap-1 text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
             >
-              <Trash2 size={11} />{' '}{t('modals.clearAndAskAgain')}</button>
+              <Trash2 size={14} />{' '}{t('modals.clearAndAskAgain')}</button>
           )}
         </div>
         <div className="flex flex-wrap gap-1.5">

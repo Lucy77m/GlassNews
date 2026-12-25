@@ -90,7 +90,7 @@ export function RumorEvidencePanel({
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
               >
                 <span>{t('r18.rumor.viewSource')}</span>
-                <ExternalLink size={11} />
+                <ExternalLink size={14} />
               </button>
             </div>
           </div>
@@ -107,7 +107,7 @@ export function RumorEvidencePanel({
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
               >
                 <span>{t('r18.rumor.viewSource')}</span>
-                <ExternalLink size={11} />
+                <ExternalLink size={14} />
               </button>
             </div>
           </div>
@@ -140,7 +140,7 @@ export function RumorEvidencePanel({
               size="sm"
               variant="ghost"
               disabled={busy}
-              icon={<RotateCcw size={12} />}
+              icon={<RotateCcw size={14} />}
               onClick={() => void onOverride(item.topicId, null)}
             >
               {t('r18.rumor.resetOverride')}

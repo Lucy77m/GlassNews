@@ -157,7 +157,7 @@ export function OpticalPerspectiveLens({
                   <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + source.title}
                     onClick={() => onToggleSaveSource(source)}
                     className={cn('gn-icon-btn gn-row-action size-7', saved && 'opacity-100 text-[var(--accent)]')}>
-                    {saved ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                    {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
                   </button>
                 )}
                 {/^(http|https):/i.test(source.url) && (
@@ -199,7 +199,7 @@ export function OpticalPerspectiveLens({
                 className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
               >
                 <span>{formatCitationLabel(metrics.leadCnQuote.sourceId, cluster.sources)}</span>
-                <ExternalLink size={12} />
+                <ExternalLink size={14} />
               </button>
             </div>
           </blockquote>}
@@ -236,7 +236,7 @@ export function OpticalPerspectiveLens({
                 className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
               >
                 <span>{formatCitationLabel(metrics.leadEnQuote.sourceId, cluster.sources)}</span>
-                <ExternalLink size={12} />
+                <ExternalLink size={14} />
               </button>
             </div>
           </blockquote>}
@@ -376,7 +376,7 @@ function StanceList({
                     className="gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
                   >
                     <span>{t('common.original')}</span>
-                    <ExternalLink size={12} />
+                    <ExternalLink size={14} />
                   </button>
                 </div>
               )}

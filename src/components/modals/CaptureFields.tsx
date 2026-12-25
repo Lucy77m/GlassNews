@@ -45,14 +45,14 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
         <EditorialButton
           variant="secondary"
           size="sm"
-          icon={<Link2 size={13} />}
+          icon={<Link2 size={14} />}
           onClick={() => setValue('https://demo.invalid/demo-source')}
         >{t('modals.fillInTheDemoPlaceholder')}</EditorialButton>
 
         <EditorialButton
           variant="secondary"
           size="sm"
-          icon={<Clipboard size={13} />}
+          icon={<Clipboard size={14} />}
           onClick={() => void handlePasteClipboard()}
         >{t('modals.readClipboard')}</EditorialButton>
 
@@ -78,7 +78,7 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
         <EditorialButton
           variant="secondary"
           size="sm"
-          icon={<FileText size={13} />}
+          icon={<FileText size={14} />}
           onClick={() => fileInputRef.current?.click()}
         >{t('r23.capture.importLocalDoc')}</EditorialButton>
         <span className="gn-meta text-[var(--ink-muted)]">{t('r23.capture.importLocalDocHint')}</span>

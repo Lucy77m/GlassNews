@@ -25,7 +25,7 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
           <span
             key={saved.id}
             className={cn(
-              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[12px] transition-colors',
+              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 gn-meta transition-colors',
               saved.pinned
                 ? 'border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)]'
                 : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]',
@@ -47,7 +47,7 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
               onClick={() => void toggleSavedPinned(saved)}
               className="gn-icon-btn size-4"
             >
-              <Pin size={10} aria-hidden />
+              <Pin size={14} aria-hidden />
             </button>
             <button
               type="button"
@@ -56,7 +56,7 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
               onClick={() => void removeSavedSearch(saved)}
               className="gn-icon-btn size-4"
             >
-              <X size={10} aria-hidden />
+              <X size={14} aria-hidden />
             </button>
           </span>
         ))}
@@ -109,7 +109,7 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
           </button>
         )}
       </div>
-      <p className="gn-meta text-[12px] text-[var(--ink-subtle)]">{t('r23.palette.operatorHint')}</p>
+      <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.palette.operatorHint')}</p>
     </div>
   )
 }

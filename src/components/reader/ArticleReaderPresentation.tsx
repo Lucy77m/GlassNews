@@ -75,7 +75,7 @@ export function ArticleOriginalFrame({ effectiveWebViewSuppressed, readerWebApi,
               <EditorialButton
                 variant="ghost"
                 size="sm"
-                icon={<ExternalLink size={13} />}
+                icon={<ExternalLink size={14} />}
                 onClick={() => void openExternalUrl(url)}
               >{t('common.openInSystemBrowser')}</EditorialButton>
             </div>

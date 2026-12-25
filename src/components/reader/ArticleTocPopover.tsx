@@ -40,7 +40,7 @@ export function ArticleTocPopover({
           aria-label={t('common.closeDirectory')}
           onClick={onClose}
         >
-          <X size={13} aria-hidden />
+          <X size={14} aria-hidden />
         </button>
       </div>
 

@@ -94,9 +94,9 @@ function CapturePanel(props: CapturePanelProps) {
         onClick={() => setAiOpen((prev) => !prev)}
         className="gn-meta inline-flex cursor-pointer items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
       >
-        <Sparkles size={13} />
+        <Sparkles size={14} />
         <span>{t('r23.capture.aiOptional')}</span>
-        <ChevronDown size={13} className={cn('transition-transform', aiOpen && 'rotate-180')} />
+        <ChevronDown size={14} className={cn('transition-transform', aiOpen && 'rotate-180')} />
       </button>
       <span className="ml-auto" />
       <EditorialButton
@@ -133,7 +133,7 @@ function CapturePanel(props: CapturePanelProps) {
     >
       <div>
         <div className="gn-meta flex items-center gap-2 font-medium text-[var(--ink-muted)]">
-          <GlassNewsMark size={15} />
+          <GlassNewsMark size={14} />
           <span>{t('modals.importMaterial')}</span>
         </div>
         <h2 className={cn('font-editorial mt-2 font-semibold text-[var(--ink)]', compactCapture ? 'text-lg' : 'gn-section-title')}>

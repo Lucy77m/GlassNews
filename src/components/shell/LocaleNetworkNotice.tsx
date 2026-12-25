@@ -67,7 +67,7 @@ export function LocaleNetworkNotice({
         onClick={dismiss}
         className="gn-icon-btn size-6 shrink-0"
       >
-        <X size={13} aria-hidden />
+        <X size={14} aria-hidden />
       </button>
     </div>
   )

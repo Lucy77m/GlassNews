@@ -59,7 +59,7 @@ function PulseTopicHeader({ model, leadCluster }: PulseTopicProps) {
           <EditorialButton
             variant="ghost"
             size="sm"
-            icon={<Newspaper size={13} />}
+            icon={<Newspaper size={14} />}
             onClick={onOpenBriefing}
           >{t('modals.todaySQuickFacts2')}{unreadAlertCount > 0 ? ` (${unreadAlertCount})` : ''}
           </EditorialButton>
@@ -71,7 +71,7 @@ function PulseTopicHeader({ model, leadCluster }: PulseTopicProps) {
           excerpt={leadCluster.neutralSummary}
           compact
         />
-        <EditorialButton variant="ghost" size="sm" icon={<Eye size={13} />}
+        <EditorialButton variant="ghost" size="sm" icon={<Eye size={14} />}
           aria-pressed={watching} onClick={toggleWatch}>
           {watching ? t('pulse.following') : t('pulse.focusOn2')}
         </EditorialButton>

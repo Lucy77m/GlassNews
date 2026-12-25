@@ -98,7 +98,7 @@ export function BurstRadarHeatStrip({ buckets, maxIntensity }: {
                 }}
                 aria-hidden
               />
-              <span className="gn-meta mt-1 text-[12px] tabular-nums text-[var(--ink-subtle)]">
+              <span className="gn-meta mt-1 tabular-nums text-[var(--ink-subtle)]">
                 {emphasized ? bucket.hourLabel.slice(0, 2) : ''}
               </span>
             </li>
@@ -156,7 +156,7 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
                   {index + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="font-editorial block truncate text-[15px] font-semibold text-[var(--ink)]">
+                  <span className="font-editorial gn-lead block truncate font-semibold text-[var(--ink)]">
                     {item.headline}
                   </span>
                   <span className="gn-meta mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--ink-subtle)]">

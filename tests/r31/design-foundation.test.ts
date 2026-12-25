@@ -87,6 +87,18 @@ describe('R31 W2 design variable gate', () => {
     }))
     expect(report.isolation).toHaveLength(2)
   })
+
+  it('rejects icon sizes off the 14/16/20 scale and font sizes written in pixels', () => {
+    const files = {
+      'src/main.tsx': `import './ui/Bad'`,
+      'src/mobile/main.tsx': `import '../styles/globals.css'`,
+      'src/styles/globals.css': ':root { --ink: #111 }',
+      'src/ui/Good.tsx': `export const Good = () => <><Icon size={14} /><Icon size={16} /><Icon size={20} /><p className="text-[var(--ink)]" /></>`,
+    }
+    expect(runGate(fixture(files))).toMatchObject({ exit: 0, debts: { iconSizes: 0, fixedFontSizes: 0 } })
+    const report = runGate(fixture({ ...files, 'src/ui/Bad.tsx': `export const Bad = () => <><Icon size={13} /><Icon size={18} /><p className="text-[15px]" /></>` }))
+    expect(report).toMatchObject({ exit: 1, ok: false, debts: { iconSizes: 2, fixedFontSizes: 1 } })
+  })
 })
 
 describe('R31 W2 desktop foundation', () => {

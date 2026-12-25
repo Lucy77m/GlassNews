@@ -79,7 +79,7 @@ export function EntityArchiveSearchRail({
     <RailColumn ariaLabel={t('r23.entity.title')}>
       <div className="space-y-3">
         <div className="gn-watchlist-search">
-          <Search size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
+          <Search size={14} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
           <input ref={inputRef}
             type="search"
             value={query}
@@ -91,12 +91,12 @@ export function EntityArchiveSearchRail({
           />
           {query && (
             <button type="button" aria-label={t('common.close')} onClick={() => onQueryChange('')} className="gn-icon-btn size-5">
-              <X size={12} aria-hidden />
+              <X size={14} aria-hidden />
             </button>
           )}
         </div>
         <div className="flex items-center gap-1.5">
-          <EditorialButton variant="primary" size="sm" icon={<Search size={13} />} onClick={onSearch}>
+          <EditorialButton variant="primary" size="sm" icon={<Search size={14} />} onClick={onSearch}>
             {t('r23.entity.search')}
           </EditorialButton>
           <div className="gn-pill-strip" role="group" aria-label={t('r23.entity.days30')}>
@@ -122,10 +122,10 @@ export function EntityArchiveSearchRail({
               {t('r23.entity.topicCount', { count: profile.topicCount })} · {t('r23.entity.sourceCount', { count: profile.sourceCount })}
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1">
-              <EditorialButton variant="secondary" size="sm" icon={<Download size={13} />} onClick={onExport}>
+              <EditorialButton variant="secondary" size="sm" icon={<Download size={14} />} onClick={onExport}>
                 {t('r23.entity.exportBrief')}
               </EditorialButton>
-              <EditorialButton variant="secondary" size="sm" icon={<Sparkles size={13} />} onClick={onAddToMainline}>
+              <EditorialButton variant="secondary" size="sm" icon={<Sparkles size={14} />} onClick={onAddToMainline}>
                 {t('r23.entity.addMainline')}
               </EditorialButton>
               <AddToDossierButton

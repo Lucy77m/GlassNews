@@ -127,9 +127,9 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
         <span>{t('common.contentClassification')}</span>
         <span className="flex">
           {canReset && <button type="button" className="gn-icon-btn size-6" aria-label={t('common.restoreDefaultOrder')} title={t('common.restoreDefaultOrder')}
-            onClick={resetOrder}><RotateCcw size={13} /></button>}
+            onClick={resetOrder}><RotateCcw size={14} /></button>}
           {onCreate && <button type="button" className="gn-icon-btn size-6" aria-label={t('modals.createANewCustomTopic')} title={t('modals.createANewCustomTopic')}
-            onClick={onCreate}><Plus size={15} /></button>}
+            onClick={onCreate}><Plus size={14} /></button>}
         </span>
       </div>
       {renderCategoryList()}

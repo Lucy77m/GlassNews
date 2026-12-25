@@ -75,7 +75,7 @@ export function TemperatureSpectrumBar({
         <span className="truncate text-[var(--ink-muted)]">{cluster.temperatureGapLabel}</span>
         <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-[var(--accent)] group-hover:underline">
           <span>{isLead ? t('common.details') : t('common.control')}</span>
-          <ChevronRight size={13} />
+          <ChevronRight size={14} />
         </span>
       </div>
       </>}

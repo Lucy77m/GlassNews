@@ -49,7 +49,7 @@ export function CopilotHistory({ t, copilot }: PaperProps) {
             className="gn-icon-btn size-7 shrink-0" disabled={Boolean(copilot.busy)}
             onClick={() => { if (copilot.sessionId) void copilot.removeSession(copilot.sessionId) }}
           >
-            <Trash2 size={13} aria-hidden />
+            <Trash2 size={14} aria-hidden />
           </button>
         )}
       </div>
@@ -198,16 +198,16 @@ function CopilotComposerActions({ t, hintId, modelReady, canAsk, waiting, hasAns
     <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
       <button type="button" data-copilot-ask-local="" disabled={waiting || !canAsk} onClick={() => onAsk('local')}
         className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
-      ><Send size={12} aria-hidden />{t('r20.copilot.askLocal')}</button>
+      ><Send size={14} aria-hidden />{t('r20.copilot.askLocal')}</button>
       <button type="button" data-copilot-ask-grounded="" aria-describedby={hintId} disabled={waiting || !canAsk || !modelReady} onClick={() => onAsk('grounded')}
         className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
       >{t('r20.copilot.askGrounded')}</button>
       {onStop && <button type="button" onClick={onStop} className="gn-caption inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)]">
-        <Square size={11} aria-hidden />{t('r20.copilot.abort')}
+        <Square size={14} aria-hidden />{t('r20.copilot.abort')}
       </button>}
       <button type="button" onClick={onSave} disabled={waiting || !hasAnswer}
         className="gn-caption ml-auto inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
-      ><BookmarkPlus size={12} aria-hidden />{t('r20.copilot.saveToDossier')}</button>
+      ><BookmarkPlus size={14} aria-hidden />{t('r20.copilot.saveToDossier')}</button>
     </div>
   )
 }

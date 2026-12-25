@@ -144,7 +144,7 @@ export function TranslationToolbar({
   const renderTranslationActions = () => (
     isTranslating ? (
       <span className="gn-meta inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 font-medium text-[var(--accent)] tabular-nums whitespace-nowrap">
-        <Loader2 size={12} className="animate-spin" />
+        <Loader2 size={14} className="animate-spin" />
         <span>{t('common.translating2')}{pendingCount})…</span>
         <button type="button" onClick={() => controllerRef.current?.abort()} className="cursor-pointer underline">{t('common.cancel')}</button>
       </span>
@@ -157,7 +157,7 @@ export function TranslationToolbar({
           compact ? 'px-2 py-1' : 'px-2.5 py-1',
         )}
       >
-        <Languages size={12} />
+        <Languages size={14} />
         <span>{translateButtonLabel}</span>
       </button>
     ) : (
@@ -171,7 +171,7 @@ export function TranslationToolbar({
             compact ? 'px-2 py-1' : 'px-2.5 py-1',
           )}
         >
-          <RefreshCw size={11} />
+          <RefreshCw size={14} />
           <span>{uncachedLiveCount > 0 ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
         </button>
 
@@ -185,7 +185,7 @@ export function TranslationToolbar({
               compact ? 'px-2 py-1' : 'px-2.5 py-1',
             )}
           >
-            <Sparkles size={11} />
+            <Sparkles size={14} />
             <span>{t('common.switchToAiRefinedTranslation')}</span>
           </button>
         )}

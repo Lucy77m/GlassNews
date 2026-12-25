@@ -69,7 +69,7 @@ export function ReprintSummaryBanner({
         onClick={onToggleCollapse}
         className="inline-flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
       >
-        {collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+        {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
         <span>{collapsed ? t('r18.provenance.expandReprints') : t('r18.provenance.collapseReprints')}</span>
       </button>
     </div>

@@ -90,7 +90,7 @@ export function PaletteResultsList({
                               </span>
                             ) : Icon ? (
                               <Icon
-                                size={15}
+                                size={14}
                                 className={cn(
                                   'shrink-0',
                                   highlighted || item.active
@@ -106,7 +106,7 @@ export function PaletteResultsList({
                                 <span className="truncate">{item.label}</span>
                                 {item.active && (
                                   <Check
-                                    size={13}
+                                    size={14}
                                     className="shrink-0 text-[var(--accent)]"
                                     aria-label={t('modals.currentItem')}
                                   />

@@ -158,12 +158,12 @@ function ReaderQuickActions({
             else if (showOriginal && titleTranslation) setSessionDisplayMode('bilingual')
             else void handleTranslateArticle()
           }}>
-          <Languages size={15} className={bilingualActive ? 'text-[var(--accent)]' : undefined} />
+          <Languages size={14} className={bilingualActive ? 'text-[var(--accent)]' : undefined} />
         </GlassButtonGroupItem>
       )}
       <GlassButtonGroupItem aria-label={activeSaved ? t('common.cancelFavorites') : t('modals.collect')} title={activeSaved ? t('common.cancelFavorites') : t('modals.collect')}
         aria-pressed={activeSaved} className="!px-0 w-7" onClick={() => onToggleSave(activeSource)}>
-        {activeSaved ? <BookmarkCheck size={15} className="text-[var(--accent)]" /> : <Bookmark size={15} />}
+        {activeSaved ? <BookmarkCheck size={14} className="text-[var(--accent)]" /> : <Bookmark size={14} />}
       </GlassButtonGroupItem>
       <GlassButtonGroupSeparator />
       <MoreActions label={t('common.readMore')} triggerVariant="glass-group-item" readerFlow>
@@ -234,7 +234,7 @@ function ReaderToolbarMeta({ onBack, sourceStack, backLabel, handleBackNavigatio
         <button type="button" className="gn-icon-btn size-7 shrink-0"
           aria-label={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
           title={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
-          onClick={handleBackNavigation}><ArrowLeft size={15} /></button>
+          onClick={handleBackNavigation}><ArrowLeft size={14} /></button>
       )}
       {inWebMode && readerWebApi && (
         <>

@@ -65,7 +65,7 @@ export function FeedDiscoveryButton({
         role="menuitem"
         size="sm"
         variant="ghost"
-        icon={<Rss size={13} />}
+        icon={<Rss size={14} />}
         disabled={probing}
         onClick={() => void handleDiscover()}
       >
@@ -105,7 +105,7 @@ export function FeedDiscoveryButton({
                         size="sm"
                         variant={already ? 'ghost' : 'secondary'}
                         disabled={already}
-                        icon={already ? <Check size={12} /> : <Plus size={12} />}
+                        icon={already ? <Check size={14} /> : <Plus size={14} />}
                         onClick={() => handleSubscribe(cand)}
                       >
                         {already ? t('r18.discovery.alreadySubscribed') : t('r18.discovery.subscribe')}

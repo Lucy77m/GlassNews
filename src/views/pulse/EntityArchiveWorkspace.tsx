@@ -90,7 +90,7 @@ function DailyHeatChart({ profile }: { profile: EntityProfileResult }) {
   return (
     <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-hidden className="h-24 w-full text-[var(--accent)]">
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" />
-      <text x={4} y={12} className="fill-[var(--ink-subtle)] text-[12px]">max {max}</text>
+      <text x={4} y={12} className="gn-meta fill-[var(--ink-subtle)]">max {max}</text>
     </svg>
   )
 }
@@ -221,7 +221,7 @@ export function EntityArchiveWorkspace({
         <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-6 text-center">
           <p role="alert" className="gn-caption text-[var(--ink)]">{error}</p>
           <div className="mt-2 flex justify-center">
-            <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={13} />} onClick={() => void load(entity, days)}>
+            <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={14} />} onClick={() => void load(entity, days)}>
               {t('common.retry')}
             </EditorialButton>
           </div>

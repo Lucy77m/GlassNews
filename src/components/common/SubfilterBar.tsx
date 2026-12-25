@@ -57,7 +57,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
         {showRail && (
           <button type="button" aria-label={t('common.labelScrollLeft')} title={t('common.scrollTabLeft')} disabled={!scrollState.canScrollLeft}
             className="gn-subfilter-arrow" onClick={() => scrollByStep(-subfilterPageStep(scrollerRef.current?.clientWidth ?? 0))}>
-            <ChevronLeft size={13} aria-hidden />
+            <ChevronLeft size={14} aria-hidden />
           </button>
         )}
         <SubfilterLabels {...{ scrollerId, scrollerRef, scrollState, expanded, setScrollLeft, onSelect,
@@ -65,7 +65,7 @@ export function SubfilterBar({ category, items, hidden, topics, active, total, o
         {showRail && (
           <button type="button" aria-label={t('common.labelScrollRight')} title={t('common.scrollLabelRight')} disabled={!scrollState.canScrollRight}
             className="gn-subfilter-arrow" onClick={() => scrollByStep(subfilterPageStep(scrollerRef.current?.clientWidth ?? 0))}>
-            <ChevronRight size={13} aria-hidden />
+            <ChevronRight size={14} aria-hidden />
           </button>
         )}
         <SubfilterActions {...{ category, expanded, showExpandToggle, toggleExpanded, hidden, onCreate, onRestore,

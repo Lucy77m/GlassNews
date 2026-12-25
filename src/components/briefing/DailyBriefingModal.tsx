@@ -283,7 +283,7 @@ function renderBriefingAlerts({
       <section className="space-y-2 rounded-[var(--r-md)] border border-[var(--amber-border)] bg-[var(--amber-soft)]/50 p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-            <Bell size={13} className="text-[var(--amber)]" aria-hidden="true" />{t('modals.recentRulesReminder')}{alerts.length})
+            <Bell size={14} className="text-[var(--amber)]" aria-hidden="true" />{t('modals.recentRulesReminder')}{alerts.length})
           </span>
           <EditorialButton variant="ghost" size="sm" onClick={onClearAlerts}>{t('modals.clearAll')}</EditorialButton>
         </div>
@@ -322,7 +322,7 @@ function renderBriefingAlerts({
                 onClick={() => onDismissAlert(alert.id)}
                 className="gn-icon-btn size-6 shrink-0"
               >
-                <X size={12} />
+                <X size={14} />
               </button>
             </div>
           ))}
@@ -362,7 +362,7 @@ function renderBriefingTopics({
         {/* 1. Top topics */}
         <section className="space-y-2.5">
           <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-            <Sparkles size={13} aria-hidden="true" />{t('modals.frontPageHotSpots')}{briefing.topTopics.length})
+            <Sparkles size={14} aria-hidden="true" />{t('modals.frontPageHotSpots')}{briefing.topTopics.length})
           </h2>
           {briefing.topTopics.length === 0 ? (
             <p className="gn-caption text-[var(--ink-subtle)]">{t('modals.thereIsCurrentlyNoHotspot')}</p>
@@ -395,7 +395,7 @@ function renderBriefingTopics({
                       onClick={() => void openExternalUrl(topic.leadUrl)}
                       className="gn-icon-btn size-7 shrink-0"
                     >
-                      <ExternalLink size={13} />
+                      <ExternalLink size={14} />
                     </button>
                   )}
                 </li>
@@ -408,7 +408,7 @@ function renderBriefingTopics({
         {briefing.keywordHits.length > 0 && (
           <section className="space-y-2">
             <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-              <Tag size={13} aria-hidden="true" />{t('modals.payAttentionToKeywordHits')}{briefing.keywordHits.length})
+              <Tag size={14} aria-hidden="true" />{t('modals.payAttentionToKeywordHits')}{briefing.keywordHits.length})
             </h2>
             <ul className="space-y-1.5">
               {briefing.keywordHits.map((hit) => (
@@ -429,7 +429,7 @@ function renderBriefingTopics({
                       onClick={() => void openExternalUrl(hit.url)}
                       className="gn-icon-btn size-7 shrink-0"
                     >
-                      <ExternalLink size={13} />
+                      <ExternalLink size={14} />
                     </button>
                   )}
                 </li>
@@ -467,7 +467,7 @@ function renderBriefingTopics({
         {briefing.githubReleases.length > 0 && (
           <section className="space-y-2">
             <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-              <GitBranch size={13} aria-hidden="true" />{t('modals.githubNewVersionReleased')}{briefing.githubReleases.length})
+              <GitBranch size={14} aria-hidden="true" />{t('modals.githubNewVersionReleased')}{briefing.githubReleases.length})
             </h2>
             <ul className="space-y-1.5">
               {briefing.githubReleases.map((rel) => (
@@ -488,7 +488,7 @@ function renderBriefingTopics({
                       onClick={() => void openExternalUrl(rel.url)}
                       className="gn-icon-btn size-7 shrink-0"
                     >
-                      <ExternalLink size={13} />
+                      <ExternalLink size={14} />
                     </button>
                   )}
                 </li>

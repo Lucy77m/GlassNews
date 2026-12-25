@@ -124,7 +124,7 @@ export function RumorDeskWorkspace({
           </div>
           <div className="flex items-center gap-2">
             <div className="relative">
-              <Search size={13} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
+              <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[var(--ink-subtle)]" />
               <input
                 type="text"
                 value={query}
@@ -133,7 +133,7 @@ export function RumorDeskWorkspace({
                 className="gn-caption rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] py-1 pr-2.5 pl-7 text-[var(--ink)]"
               />
             </div>
-            <EditorialButton size="sm" variant="ghost" icon={<RefreshCw size={13} className={loading ? 'animate-spin' : ''} />} onClick={() => void load()}>
+            <EditorialButton size="sm" variant="ghost" icon={<RefreshCw size={14} className={loading ? 'animate-spin' : ''} />} onClick={() => void load()}>
               {t('r18.common.refresh')}
             </EditorialButton>
           </div>

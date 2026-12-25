@@ -81,19 +81,19 @@ export function BroadsheetAudioBar() {
           </span>
           <div className="flex shrink-0 items-center gap-1">
             <button type="button" aria-label={t('r21.podcast.back15')} title={t('r21.podcast.back15')} className="gn-icon-btn size-7" onClick={() => audio.skipPodcast(-15)}>
-              <RotateCcw size={13} aria-hidden />
+              <RotateCcw size={14} aria-hidden />
             </button>
             <button type="button" aria-label={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')} title={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')} className="gn-icon-btn size-7" onClick={() => audio.toggle()}>
               {isPlaying ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
             </button>
             <button type="button" aria-label={t('r21.podcast.forward30')} title={t('r21.podcast.forward30')} className="gn-icon-btn size-7" onClick={() => audio.skipPodcast(30)}>
-              <RotateCw size={13} aria-hidden />
+              <RotateCw size={14} aria-hidden />
             </button>
             <button type="button" aria-label={t('r23.audio.queue')} title={t('r23.audio.queue')} className="gn-icon-btn size-7" onClick={openQueue}>
-              <ListMusic size={13} aria-hidden />
+              <ListMusic size={14} aria-hidden />
             </button>
             <button type="button" aria-label={t('r20.audio.stop')} title={t('r20.audio.stop')} className="gn-icon-btn size-7" onClick={() => audio.stop()}>
-              <Square size={12} aria-hidden />
+              <Square size={14} aria-hidden />
             </button>
             <label className="gn-meta ml-1 flex items-center gap-1 text-[var(--ink-muted)]">
               <span>{t('r20.audio.rate')}</span>
@@ -178,7 +178,7 @@ export function BroadsheetAudioBar() {
             className="gn-icon-btn size-7"
             onClick={() => audio.stop()}
           >
-            <Square size={12} aria-hidden />
+            <Square size={14} aria-hidden />
           </button>
           <button
             type="button"
@@ -187,7 +187,7 @@ export function BroadsheetAudioBar() {
             className="gn-icon-btn size-7"
             onClick={openQueue}
           >
-            <ListMusic size={13} aria-hidden />
+            <ListMusic size={14} aria-hidden />
           </button>
           <label className="gn-meta ml-1 flex items-center gap-1 text-[var(--ink-muted)]">
             <span>{t('r20.audio.rate')}</span>

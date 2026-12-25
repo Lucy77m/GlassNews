@@ -37,9 +37,9 @@ function DirectionIcon({ direction }: { direction?: TopicChange['direction'] }) 
     return <ArrowDownRight size={14} className="shrink-0 text-[var(--amber)]" aria-hidden />
   }
   if (direction === 'reversed') {
-    return <RefreshCw size={13} className="shrink-0 text-[var(--accent)]" aria-hidden />
+    return <RefreshCw size={14} className="shrink-0 text-[var(--accent)]" aria-hidden />
   }
-  return <Minus size={13} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
+  return <Minus size={14} className="shrink-0 text-[var(--ink-subtle)]" aria-hidden />
 }
 
 export function ChangeLogDrawer({
@@ -182,7 +182,7 @@ export function ChangeLogDrawer({
                         variant={isUnread ? 'secondary' : 'ghost'}
                         size="sm"
                         aria-label={isUnread ? t('modals.markAsRead') : t('modals.read')}
-                        icon={<Check size={13} />}
+                        icon={<Check size={14} />}
                         onClick={() => onMarkRead(change.id)}
                         disabled={!isUnread}
                       >
@@ -222,7 +222,7 @@ export function ChangeLogDrawer({
                               {source?.title && (
                                 <span className="max-w-[180px] truncate">{source.title}</span>
                               )}
-                              <ExternalLink size={11} />
+                              <ExternalLink size={14} />
                             </button>
                           )
                         })}

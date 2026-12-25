@@ -45,7 +45,7 @@ export function UncachedBilingualText({
           onClick={(event) => { event.stopPropagation(); void runSingleTranslate(false) }}
           className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {pending ? <Loader2 size={11} className="animate-spin" /> : <Languages size={11} />}
+          {pending ? <Loader2 size={14} className="animate-spin" /> : <Languages size={14} />}
           <span>{pending ? t('common.translating') : t('common.translate')}</span>
         </button>
         {error && <TranslationError error={error} inline onOpenSettings={onOpenSettings} />}
@@ -70,7 +70,7 @@ export function CachedBilingualOriginal({
         <button type="button" onClick={(event) => { event.stopPropagation(); onRevealTranslation() }}
           className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
         >
-          <Languages size={11} />
+          <Languages size={14} />
           <span>{t('common.showTranslation')}</span>
         </button>
       </div>
@@ -111,7 +111,7 @@ function TranslationRetriggers({
         onClick={(event) => { event.stopPropagation(); void runSingleTranslate(true) }}
         className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {pending ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
+        {pending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
         <span>{t(pending ? 'common.retranslating' : fallbackKey)}</span>
       </button>
       {(entry.engineTier === 'free' || entry.origin === 'sample') && (
@@ -119,7 +119,7 @@ function TranslationRetriggers({
           onClick={(event) => { event.stopPropagation(); void runSingleTranslate(true, 'byok-llm') }}
           className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Sparkles size={10} />
+          <Sparkles size={14} />
           <span>{t('engine.byok-llm')}</span>
         </button>
       )}

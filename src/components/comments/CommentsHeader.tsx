@@ -30,7 +30,7 @@ export function CommentsPanelHeader({
         </div>
         {!expanded && (
           <button type="button" onClick={onLoad} disabled={loading} className={PRIMARY_BUTTON_CLASS}>
-            {loading ? <Loader2 size={13} className="animate-spin" aria-hidden /> : <MessageSquare size={13} aria-hidden />}
+            {loading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <MessageSquare size={14} aria-hidden />}
             <span>{loading ? t('r22.comments.loading') : t('r22.comments.load')}</span>
           </button>
         )}
@@ -59,7 +59,7 @@ export function CommentsToolbar({
       <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
         {loading && !result && (
           <span className="inline-flex items-center gap-1">
-            <Loader2 size={12} className="animate-spin" aria-hidden />
+            <Loader2 size={14} className="animate-spin" aria-hidden />
             <span>{t('r22.comments.loading')}</span>
           </span>
         )}
@@ -80,9 +80,9 @@ export function CommentsToolbar({
           className={SECONDARY_BUTTON_CLASS}
         >
           {loading && !searchingHn ? (
-            <Loader2 size={12} className="animate-spin" aria-hidden />
+            <Loader2 size={14} className="animate-spin" aria-hidden />
           ) : (
-            <RefreshCw size={12} aria-hidden />
+            <RefreshCw size={14} aria-hidden />
           )}
           <span>{t('r22.comments.refresh')}</span>
         </button>
@@ -94,9 +94,9 @@ export function CommentsToolbar({
           className={SECONDARY_BUTTON_CLASS}
         >
           {searchingHn ? (
-            <Loader2 size={12} className="animate-spin" aria-hidden />
+            <Loader2 size={14} className="animate-spin" aria-hidden />
           ) : (
-            <Search size={12} aria-hidden />
+            <Search size={14} aria-hidden />
           )}
           <span>{searchingHn ? t('r22.comments.searchingHn') : t('r22.comments.searchHn')}</span>
         </button>

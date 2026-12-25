@@ -141,7 +141,7 @@ export function AudioQueueDrawer() {
                   })
                 }
               >
-                <RotateCcw size={12} className="shrink-0 text-[var(--accent)]" aria-hidden />
+                <RotateCcw size={14} className="shrink-0 text-[var(--accent)]" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="gn-caption block truncate text-[var(--ink)]">{state.audioUrl}</span>
                   <span className="gn-meta block font-mono tabular-nums text-[var(--ink-muted)]">
@@ -156,7 +156,7 @@ export function AudioQueueDrawer() {
                 title={t('r23.audio.removeRecent')}
                 onClick={() => void removeRecent(state.audioUrl)}
               >
-                <Trash2 size={12} aria-hidden />
+                <Trash2 size={14} aria-hidden />
               </button>
             </li>
           ))}
@@ -177,7 +177,7 @@ export function AudioQueueDrawer() {
             className="gn-reader-mini-btn"
             onClick={() => audio.clearQueue()}
           >
-            <Trash2 size={12} aria-hidden />
+            <Trash2 size={14} aria-hidden />
             <span>{t('r23.audio.clearQueue')}</span>
           </button>
         )}
@@ -222,7 +222,7 @@ export function AudioQueueDrawer() {
                   disabled={index === 0}
                   onClick={() => audio.moveSegment(index, -1)}
                 >
-                  <ArrowUp size={12} aria-hidden />
+                  <ArrowUp size={14} aria-hidden />
                 </button>
                 <button
                   type="button"
@@ -232,7 +232,7 @@ export function AudioQueueDrawer() {
                   disabled={index === snapshot.segments.length - 1}
                   onClick={() => audio.moveSegment(index, 1)}
                 >
-                  <ArrowDown size={12} aria-hidden />
+                  <ArrowDown size={14} aria-hidden />
                 </button>
                 <button
                   type="button"
@@ -241,7 +241,7 @@ export function AudioQueueDrawer() {
                   title={t('r23.audio.removeSegment')}
                   onClick={() => audio.removeSegment(index)}
                 >
-                  <X size={12} aria-hidden />
+                  <X size={14} aria-hidden />
                 </button>
               </li>
             )
@@ -312,7 +312,7 @@ export function AudioQueueDrawer() {
           </div>
           {sleepEndsAt ? (
             <p className="gn-meta inline-flex items-center gap-1 text-[var(--ink-muted)]" role="status">
-              <Clock size={12} aria-hidden />
+              <Clock size={14} aria-hidden />
               <span>{t('r23.audio.sleepRemaining', { time: formatClock(sleepRemaining) })}</span>
             </p>
           ) : null}

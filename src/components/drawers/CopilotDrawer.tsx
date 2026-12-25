@@ -95,7 +95,7 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
           <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{t('r20.copilot.subtitle')}</p>
         </div>
         <button type="button" className="gn-icon-btn size-7 shrink-0" aria-label={t('r20.copilot.close')} title={t('r20.copilot.close')} onClick={() => close()}>
-          <X size={15} aria-hidden />
+          <X size={14} aria-hidden />
         </button>
       </header>
 

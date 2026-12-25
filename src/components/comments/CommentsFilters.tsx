@@ -70,7 +70,7 @@ export function CommentsFilters({
           </button>
         ))}
         <label className="gn-focus-frame gn-meta ml-1 inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-[var(--ink-muted)]">
-          <Search size={11} aria-hidden />
+          <Search size={14} aria-hidden />
           <input
             type="search"
             value={keyword}

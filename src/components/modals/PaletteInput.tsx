@@ -82,7 +82,7 @@ export function PaletteFooter({ searchResult, searchingLocal, searchFailed, coun
         </span>
         <span className="inline-flex items-center gap-1">
           <kbd className="gn-kbd">
-            <CornerDownLeft size={11} />
+            <CornerDownLeft size={14} />
           </kbd>
           <span>{t('modals.open')}</span>
         </span>

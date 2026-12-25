@@ -62,7 +62,7 @@ export function SidebarFooter({
       </button>
       <button type="button" aria-label={t('common.instructionsAndTerminology')} title={t('common.instructionsAndTerminology')}
         onClick={onOpenHelp} className="gn-icon-btn size-8 shrink-0">
-        <HelpCircle size={15} aria-hidden />
+        <HelpCircle size={14} aria-hidden />
       </button>
     </div>
   )

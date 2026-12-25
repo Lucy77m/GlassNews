@@ -30,14 +30,14 @@ export function BriefingExportActions(props: Omit<BriefingExportTarget, 't'>) {
 
   return (
     <>
-      <EditorialButton variant="primary" size="sm" icon={<Copy size={13} />} disabled={disabled}
+      <EditorialButton variant="primary" size="sm" icon={<Copy size={14} />} disabled={disabled}
         onClick={() => void copyBriefingMarkdown(target)}>{t('common.copyMarkdown')}</EditorialButton>
       <BriefingExportMenu>
         {isDaily && (
           <>
-            <EditorialButton variant="secondary" size="sm" icon={<Download size={13} />} disabled={disabled}
+            <EditorialButton variant="secondary" size="sm" icon={<Download size={14} />} disabled={disabled}
               onClick={event => runExport(event, saveBriefingMarkdown)}>{t('modals.saveAsMd')}</EditorialButton>
-            <EditorialButton variant="secondary" size="sm" icon={<FolderOutput size={13} />} disabled={disabled}
+            <EditorialButton variant="secondary" size="sm" icon={<FolderOutput size={14} />} disabled={disabled}
               onClick={event => runExport(event, writeBriefingToVault)}>{t('modals.writeToNoteLibrary')}</EditorialButton>
           </>
         )}

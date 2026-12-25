@@ -64,7 +64,7 @@ export function ArticleMediaMetadata({ richMeta, durationLabel, displayTitle, ha
         )}
         {durationLabel && (
           <span className="inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-0.5 tabular-nums text-[var(--ink)]">
-            <Clock size={11} aria-hidden />
+            <Clock size={14} aria-hidden />
             <span>{t('common.duration')}{' '}{durationLabel}</span>
           </span>
         )}

@@ -105,7 +105,7 @@ export function ContrastDrawer({
               <div className="shrink-0">
                 <span className="gn-meta block font-medium text-[var(--ink-subtle)]">{t('common.temperatureDifferenceBetweenInsideAnd')}</span>
                 <div className="mt-1 flex items-baseline gap-1 tabular-nums">
-                  <strong className="text-[34px] font-bold leading-none tracking-[-0.03em] text-[var(--accent)]">
+                  <strong className="gn-headline font-bold tracking-[-0.03em] text-[var(--accent)]">
                     {cluster.temperatureGapScore}
                   </strong>
                   <span className="gn-ui text-[var(--ink-subtle)]">/ 100</span>
@@ -293,7 +293,7 @@ function PlatformColumn({
                       onClick={() => void openExternalUrl(quote.url)}
                       className="gn-icon-btn mt-0.5 size-7 shrink-0 text-[var(--ink-subtle)] hover:text-[var(--accent)]"
                     >
-                      <ExternalLink size={13} />
+                      <ExternalLink size={14} />
                     </button>
                   </div>
                 ))}

@@ -188,7 +188,7 @@ export function HelpGlossaryModal({
               />
               {query.length > 0 && (
                 <button type="button" className="gn-icon-btn size-6 shrink-0" aria-label={t('r23.settings.clearSearch')}
-                  onClick={() => { filterHelp(''); searchRef.current?.focus() }}><X size={13} aria-hidden="true" /></button>
+                  onClick={() => { filterHelp(''); searchRef.current?.focus() }}><X size={14} aria-hidden="true" /></button>
               )}
             </search>
             {directory.length > 0 && (

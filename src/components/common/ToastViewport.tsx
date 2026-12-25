@@ -66,7 +66,7 @@ function ToastItem({ toast, glass }: { toast: Toast; glass: boolean }) {
     >
       {glass && <GlassLayer material="tinted" tint={0.78} blur={10} swell={false} pull={false} />}
       <span data-toast-icon="" className={cn('relative z-10 grid size-5 shrink-0 place-items-center rounded-full', badge)}>
-        <Icon size={12} aria-hidden />
+        <Icon size={14} aria-hidden />
       </span>
       <span className="relative z-10 min-w-0 break-words">{toast.message}</span>
       {toast.actionLabel && toast.onAction && (
@@ -85,7 +85,7 @@ function ToastItem({ toast, glass }: { toast: Toast; glass: boolean }) {
       {problem && (
         <button type="button" aria-label={t('common.close')} title={t('common.close')} onClick={() => dismissToast(id)}
           className="gn-icon-btn relative z-10 size-6 shrink-0">
-          <X size={13} aria-hidden />
+          <X size={14} aria-hidden />
         </button>
       )}
     </div>

@@ -117,7 +117,7 @@ export function ImageLightbox({
               title={t('common.reset0')}
               onClick={() => setZoom(1)}
             >
-              <RotateCcw size={13} aria-hidden />
+              <RotateCcw size={14} aria-hidden />
             </button>
             {current.originalUrl && /^https?:\/\//i.test(current.originalUrl) && (
               <button
@@ -126,7 +126,7 @@ export function ImageLightbox({
                 title={t('common.openOriginalImageInBrowser')}
                 onClick={() => void openExternalUrl(current.originalUrl!)}
               >
-                <ExternalLink size={13} aria-hidden />
+                <ExternalLink size={14} aria-hidden />
                 <span>{t('common.originalPicture')}</span>
               </button>
             )}
@@ -138,7 +138,7 @@ export function ImageLightbox({
               title={t('common.closeEsc')}
               onClick={onClose}
             >
-              <X size={15} aria-hidden />
+              <X size={14} aria-hidden />
             </button>
           </div>
         </div>
@@ -154,7 +154,7 @@ export function ImageLightbox({
                 setZoom(1)
               }}
             >
-              <ChevronLeft size={18} aria-hidden />
+              <ChevronLeft size={20} aria-hidden />
             </button>
           )}
           <img
@@ -173,7 +173,7 @@ export function ImageLightbox({
                 setZoom(1)
               }}
             >
-              <ChevronRight size={18} aria-hidden />
+              <ChevronRight size={20} aria-hidden />
             </button>
           )}
         </div>

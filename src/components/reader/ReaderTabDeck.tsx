@@ -151,7 +151,7 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
                     closeReaderTabInDeck(tab.id)
                   }}
                 >
-                  <X size={11} aria-hidden />
+                  <X size={14} aria-hidden />
                 </button>
               </div>
             )

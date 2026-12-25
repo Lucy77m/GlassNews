@@ -34,7 +34,7 @@ function ReaderBodyUnavailable({ needsLogin, summary: fallbackSummary, error }: 
     <div className="mt-6 space-y-5">
       {needsLogin ? (
         <div className="flex items-start gap-3 rounded-[var(--r-md)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-4 py-3.5 text-[var(--ink)]">
-          <ShieldAlert size={17} className="mt-0.5 shrink-0 text-[var(--amber)]" aria-hidden />
+          <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--amber)]" aria-hidden />
           <div className="space-y-1">
             <div className="gn-caption font-semibold text-[var(--amber)]">{t('common.thisSiteRequiresLoginTo')}</div>
             <p className="gn-meta text-[var(--ink-muted)]">{t('common.glassnewsDoesNotBypassAny')}</p>

@@ -92,7 +92,7 @@ export function ArticleNotesPanel({
                       title={t('common.copyWithCitation')}
                       onClick={() => onCopyCitation(hl)}
                     >
-                      <Copy size={12} aria-hidden />
+                      <Copy size={14} aria-hidden />
                     </button>
                     <button
                       type="button"
@@ -101,7 +101,7 @@ export function ArticleNotesPanel({
                       title={t('common.deleteExcerpt')}
                       onClick={() => onDelete(hl.id)}
                     >
-                      <Trash2 size={12} aria-hidden />
+                      <Trash2 size={14} aria-hidden />
                     </button>
                   </div>
                 </div>

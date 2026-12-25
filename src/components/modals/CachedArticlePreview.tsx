@@ -92,7 +92,7 @@ export function CachedArticlePreview({ hit, query, onBack, onClose }: CachedArti
         </button>
         <span className="text-[var(--ink-muted)]">{sourceOnly ? t('modals.localSourcesSummary') : t('modals.localTextCachePlainText')}</span>
         <button type="button" className="gn-icon-btn size-7" aria-label={t('modals.closeSearchPanel')} onClick={onClose}>
-          <X size={15} aria-hidden />
+          <X size={14} aria-hidden />
         </button>
       </div>
       {renderArticlePreview()}

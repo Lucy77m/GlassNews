@@ -103,7 +103,7 @@ export function HighlightToolbar({
                 }
               }}
             >
-              {active && <Check size={11} aria-hidden />}
+              {active && <Check size={14} aria-hidden />}
             </button>
           )
         })}
@@ -117,7 +117,7 @@ export function HighlightToolbar({
           title={t('common.addOrEditComments')}
           onClick={() => setNoteOpen((open) => !open)}
         >
-          <MessageSquarePlus size={13} aria-hidden />
+          <MessageSquarePlus size={14} aria-hidden />
           <span>{t('common.annotation')}</span>
         </button>
 
@@ -139,7 +139,7 @@ export function HighlightToolbar({
           title={t('common.copyWithCitation')}
           onClick={onCopyCitation}
         >
-          <Copy size={13} aria-hidden />
+          <Copy size={14} aria-hidden />
           <span>{t('common.citation')}</span>
         </button>
 
@@ -151,7 +151,7 @@ export function HighlightToolbar({
             title={t('common.removeHighlights')}
             onClick={() => onDelete(existing.id)}
           >
-            <Trash2 size={13} aria-hidden />
+            <Trash2 size={14} aria-hidden />
           </button>
         )}
 
@@ -162,7 +162,7 @@ export function HighlightToolbar({
           title={t('common.close')}
           onClick={onClose}
         >
-          <X size={13} aria-hidden />
+          <X size={14} aria-hidden />
         </button>
       </div>
 

@@ -158,7 +158,7 @@ export function ScrollToTopButton({
           data-gn-scroll-undo=""
           className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--rule)] bg-[var(--paper)] px-3 py-1.5 gn-meta font-medium text-[var(--ink)] shadow-[var(--shadow-popover)] hover:text-[var(--accent)]"
         >
-          <RotateCcw size={12} aria-hidden />
+          <RotateCcw size={14} aria-hidden />
           <span>{t('r22.scroll.undo')}</span>
         </button>
       )}

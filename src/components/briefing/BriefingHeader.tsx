@@ -28,20 +28,20 @@ export function BriefingHeader({ loading, refresh, onClose, ...target }: Briefin
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] px-6 py-4">
       <div className="flex items-center gap-2.5">
-        <Newspaper size={18} className="text-[var(--accent)]" aria-hidden="true" />
+        <Newspaper size={16} className="text-[var(--accent)]" aria-hidden="true" />
         <div>
-          <h1 className="font-editorial text-[18px] font-semibold leading-tight text-[var(--ink)]">{t('modals.todaySQuickFacts2')}{dateSuffix}</h1>
+          <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('modals.todaySQuickFacts2')}{dateSuffix}</h1>
           <p className="gn-meta text-[var(--ink-subtle)]">{t('modals.summaryOfLocalZeroAi')}{' '}{status}</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={13} className={loading ? 'animate-spin' : undefined} />}
+        <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={14} className={loading ? 'animate-spin' : undefined} />}
           disabled={loading} onClick={() => void refresh()}>{refreshLabel}</EditorialButton>
         <EditorialButton variant="secondary" size="sm" disabled={tab === 'weekly' || !briefing} onClick={listen}>
           {t('r20.audio.listenBriefing')}
         </EditorialButton>
         <BriefingExportActions {...target} />
-        <button type="button" onClick={onClose} aria-label={t('modals.closeTodaySSnapshot')} className="gn-icon-btn size-7"><X size={15} /></button>
+        <button type="button" onClick={onClose} aria-label={t('modals.closeTodaySSnapshot')} className="gn-icon-btn size-7"><X size={14} /></button>
       </div>
     </div>
   )

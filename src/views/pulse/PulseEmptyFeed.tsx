@@ -55,7 +55,7 @@ function SyncingFeed({ syncProgress, networkMode }: Pick<EmptyFeedProps, 'syncPr
   return (
     <div className="mx-auto w-full max-w-[680px] space-y-5" aria-busy="true">
       <div className="gn-caption inline-flex items-center gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-1.5 text-[var(--ink-muted)]">
-        <RefreshCw size={13} className="animate-spin text-[var(--accent)]" aria-hidden />
+        <RefreshCw size={14} className="animate-spin text-[var(--accent)]" aria-hidden />
         <span>{progress ?? (networkMode === 'global' ? t('pulse.synchronizingGlobalAllSourceAnd') : t('pulse.directlyConnectingToObtainDomestic'))}</span>
       </div>
       <div className="h-9 w-4/5 animate-pulse rounded bg-[var(--surface-subtle)]" />

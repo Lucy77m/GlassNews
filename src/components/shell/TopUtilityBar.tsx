@@ -152,7 +152,7 @@ function UtilityRailControl({ leftRail, rightRailCollapsed, onToggleRightRail, t
             : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
         )}
       >
-        <RailIcon size={15} aria-hidden />
+        <RailIcon size={14} aria-hidden />
       </GlassButtonGroupItem>
     </GlassButtonGroup>
   )
@@ -195,7 +195,7 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
               className="app-no-drag gn-meta inline-flex min-h-6 min-w-0 max-w-[20ch] cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
             >
               <span className="truncate">{categoryLabel}</span>
-              <X size={12} className="shrink-0" aria-hidden />
+              <X size={14} className="shrink-0" aria-hidden />
             </button>
           )}
           {focusMode && onExitFocusMode && (
@@ -206,7 +206,7 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
               title={t('shell.exitFocusTitle', { shortcut: isMac ? '⌘⇧F' : 'Ctrl+Shift+F' })}
               className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
             >
-              <Minimize2 size={11} aria-hidden />
+              <Minimize2 size={14} aria-hidden />
               <span>{t('shell.exitFocus')}</span>
             </button>
           )}
@@ -235,7 +235,7 @@ type UtilityActionsProps = Pick<TopUtilityBarProps,
 function UtilityRefresh({ onSyncAll, syncing, syncHint, t }: Pick<UtilityActionsProps, 'onSyncAll' | 'syncing' | 'syncHint' | 't'>) {
   return (
     <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint} aria-label={t('shell.refreshHint')}>
-      <RefreshCw size={13} className={syncing ? 'animate-spin' : undefined} />
+      <RefreshCw size={14} className={syncing ? 'animate-spin' : undefined} />
       <span className="max-[940px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
     </GlassButtonGroupItem>
   )
@@ -250,7 +250,7 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
         {settingsOpen && onCloseSettings && (
           <>
             <GlassButtonGroupItem onClick={onCloseSettings}>
-              <ArrowLeft size={13} />{t('common.return')}</GlassButtonGroupItem>
+              <ArrowLeft size={14} />{t('common.return')}</GlassButtonGroupItem>
             <GlassButtonGroupSeparator />
           </>
         )}
@@ -263,7 +263,7 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
               className="!px-0 w-7"
               onClick={onToggleRightRail}
             >
-              <PanelRight size={15} aria-hidden />
+              <PanelRight size={14} aria-hidden />
             </GlassButtonGroupItem>
             <GlassButtonGroupSeparator />
           </>
@@ -275,7 +275,7 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
           <>
             {refreshable && <GlassButtonGroupSeparator />}
             <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label={t('reader.bilingual')} title={t('reader.bilingual')}>
-              <ArrowLeftRight size={13} />
+              <ArrowLeftRight size={14} />
               <span className="max-[940px]:hidden">{t('reader.bilingual')}</span>
             </GlassButtonGroupItem>
           </>

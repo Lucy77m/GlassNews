@@ -385,7 +385,7 @@ function renderExportOptions({
           <EditorialButton
             variant="secondary"
             size="sm"
-            icon={<Copy size={12} />}
+            icon={<Copy size={14} />}
             onClick={() => void copyMarkdown()}
             className="text-[var(--accent)]"
           >{t('modals.copyFullText')}</EditorialButton>

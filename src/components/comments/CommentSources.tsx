@@ -47,13 +47,13 @@ export function LoginWallCard({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {onOpenWebMode && (
             <button type="button" onClick={onOpenWebMode} className={SECONDARY_BUTTON_CLASS}>
-              <ExternalLink size={12} aria-hidden />
+              <ExternalLink size={14} aria-hidden />
               <span>{t('r22.comments.openOriginalPage')}</span>
             </button>
           )}
           {canOpenBrowser && (
             <button type="button" onClick={() => void openExternalUrl(browserUrl)} className={SECONDARY_BUTTON_CLASS}>
-              <Globe size={12} aria-hidden />
+              <Globe size={14} aria-hidden />
               <span>{t('r22.comments.openInBrowser')}</span>
             </button>
           )}

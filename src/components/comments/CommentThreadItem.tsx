@@ -105,7 +105,7 @@ function CommentTranslationControls({ state }: { state: CommentTranslationState 
         onClick={() => void state.runTranslate(false)}
         className={ACTION_BUTTON_CLASS}
       >
-        {state.pending ? <Loader2 size={11} className="animate-spin" aria-hidden /> : <Languages size={11} aria-hidden />}
+        {state.pending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Languages size={14} aria-hidden />}
         <span>{state.pending ? t('r22.comments.translating') : t('r22.comments.translate')}</span>
       </button>
     )
@@ -118,7 +118,7 @@ function CommentTranslationControls({ state }: { state: CommentTranslationState 
         onClick={() => state.setShowTranslation((previous) => !previous)}
         className={ACTION_BUTTON_CLASS}
       >
-        <Languages size={11} aria-hidden />
+        <Languages size={14} aria-hidden />
         <span>{state.showTranslation ? t('r22.comments.showOriginal') : t('r22.comments.showTranslation')}</span>
       </button>
       <button
@@ -127,7 +127,7 @@ function CommentTranslationControls({ state }: { state: CommentTranslationState 
         onClick={() => void state.runTranslate(true)}
         className={ACTION_BUTTON_CLASS}
       >
-        {state.pending ? <Loader2 size={11} className="animate-spin" aria-hidden /> : <RefreshCw size={11} aria-hidden />}
+        {state.pending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />}
         <span>{state.pending ? t('r22.comments.translating') : t('r22.comments.retranslate')}</span>
       </button>
       <span className="rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5">
@@ -157,7 +157,7 @@ function CommentItemActions({
             title={t('r22.comments.viewOriginalComment')}
             className={ACTION_BUTTON_CLASS}
           >
-            <ExternalLink size={11} aria-hidden />
+            <ExternalLink size={14} aria-hidden />
             <span>{t('r22.comments.openInBrowser')}</span>
           </button>
         )}
@@ -200,7 +200,7 @@ function CommentReplies({
         onClick={() => setOpen((previous) => !previous)}
         className={cn(ACTION_BUTTON_CLASS, 'border border-[var(--rule)] bg-[var(--surface-tint)]')}
       >
-        {open ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
+        {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
         <span>
           {open
             ? t('r22.comments.replies.collapse')
