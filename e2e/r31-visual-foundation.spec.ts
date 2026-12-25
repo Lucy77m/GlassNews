@@ -145,6 +145,16 @@ test('R31 W6 the night paper lifts small text and tones down the top-bar glass',
     await expect(page.locator('[data-pulse-key-row]').first()).toBeVisible()
     const measured = await page.evaluate(() => {
       const root = getComputedStyle(document.documentElement)
+      const probe = document.createElement('div')
+      document.body.append(probe)
+      const resolved = (name: string) => {
+        probe.style.color = `var(${name})`
+        return getComputedStyle(probe).color
+      }
+      const subtle = resolved('--ink-subtle')
+      const surfaceSubtle = resolved('--surface-subtle')
+      const focusRing = resolved('--focus-ring')
+      probe.remove()
       const glass = document.querySelector('header .gn-tinted-capsule[data-glass-material="tinted"]') as HTMLElement | null
       const item = glass?.querySelector('button') ?? null
       let glassBg: string | null = null
@@ -157,9 +167,9 @@ test('R31 W6 the night paper lifts small text and tones down the top-bar glass',
       }
       const style = glass ? getComputedStyle(glass) : null
       return {
-        subtle: root.getPropertyValue('--ink-subtle').trim(),
-        surfaceSubtle: root.getPropertyValue('--surface-subtle').trim(),
-        focusRing: root.getPropertyValue('--focus-ring').trim(),
+        subtle,
+        surfaceSubtle,
+        focusRing,
         inputBorder: root.getPropertyValue('--input-border').trim(),
         glassBg,
         glassColor: style?.color ?? null,

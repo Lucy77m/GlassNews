@@ -142,8 +142,18 @@ describe('R31 W2 desktop foundation', () => {
 })
 
 describe('R31 W6 night paper contrast and glass', () => {
-  const nightSubtle = () => desktopCss('tokens').match(/html\[data-paper='charcoal-ink'\]\s*\{([^}]*)\}/)?.[1]
-    ?.match(/--ink-subtle:\s*(#[0-9a-fA-F]{6})/)?.[1]
+  const hex = (color: Rgb) => '#' + color.map((part) => Math.round(part).toString(16).padStart(2, '0')).join('')
+  const nightSubtle = () => {
+    const night = PAPER_THEMES.find(({ id }) => id === 'charcoal-ink')!.palette
+    const value = desktopCss('tokens').match(/html\[data-paper='charcoal-ink'\]\s*\{([^}]*)\}/)?.[1]
+      ?.match(/--ink-subtle:\s*([^;]+);/)?.[1].trim()
+    if (!value) return null
+    const mix = value.match(/^color-mix\(in srgb, var\(--ink-muted\) (\d+)%, var\(--ink-subtle\)\)$/)
+    if (!mix) return value
+    const weight = Number(mix[1]) / 100
+    const muted = rgb(night.inkMuted)
+    return hex(rgb(night.inkSubtle).map((part, index) => part * (1 - weight) + muted[index]! * weight) as Rgb)
+  }
 
   it('keeps small text at 4.5:1 on every paper surface, including the desktop night override', () => {
     const override = nightSubtle()
