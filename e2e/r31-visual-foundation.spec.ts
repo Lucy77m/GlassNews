@@ -117,6 +117,8 @@ test('R31 W2 deleting a topic asks in the page, defaults to cancel and names the
 function rgbOf(value: string): [number, number, number] {
   const hex = value.trim().match(/^#([0-9a-f]{6})$/i)
   if (hex) return [0, 2, 4].map((at) => Number.parseInt(hex[1].slice(at, at + 2), 16)) as [number, number, number]
+  const srgb = value.trim().match(/^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/)
+  if (srgb) return srgb.slice(1, 4).map((part) => Number(part) * 255) as [number, number, number]
   const parts = (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
   if (parts.length !== 3) throw new Error('Unsupported colour: ' + value)
   return parts as [number, number, number]
@@ -152,8 +154,11 @@ test('R31 W6 the night paper lifts small text and tones down the top-bar glass',
         return getComputedStyle(probe).color
       }
       const subtle = resolved('--ink-subtle')
+      const ink = resolved('--ink')
       const surfaceSubtle = resolved('--surface-subtle')
       const focusRing = resolved('--focus-ring')
+      const rawSubtle = root.getPropertyValue('--ink-subtle').trim()
+      const scrollThumb = root.getPropertyValue('--gn-scroll-thumb').trim()
       probe.remove()
       const glass = document.querySelector('header .gn-tinted-capsule[data-glass-material="tinted"]') as HTMLElement | null
       const item = glass?.querySelector('button') ?? null
@@ -168,6 +173,9 @@ test('R31 W6 the night paper lifts small text and tones down the top-bar glass',
       const style = glass ? getComputedStyle(glass) : null
       return {
         subtle,
+        ink,
+        rawSubtle,
+        scrollThumb,
         surfaceSubtle,
         focusRing,
         inputBorder: root.getPropertyValue('--input-border').trim(),
@@ -179,6 +187,9 @@ test('R31 W6 the night paper lifts small text and tones down the top-bar glass',
       }
     })
     expect(contrastRatio(measured.subtle, measured.surfaceSubtle)).toBeGreaterThanOrEqual(4.5)
+    expect(measured.rawSubtle).not.toBe('')
+    expect(measured.scrollThumb).not.toBe('')
+    expect(measured.subtle).not.toBe(measured.ink)
     expect(contrastRatio(measured.focusRing, measured.surfaceSubtle)).toBeGreaterThanOrEqual(3)
     expect(measured.glassBg).toBe('rgba(38, 37, 34, 0.86)')
     expect(measured.glassColor).toBe('rgb(184, 178, 167)')

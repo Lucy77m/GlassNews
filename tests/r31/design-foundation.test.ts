@@ -148,11 +148,12 @@ describe('R31 W6 night paper contrast and glass', () => {
     const value = desktopCss('tokens').match(/html\[data-paper='charcoal-ink'\]\s*\{([^}]*)\}/)?.[1]
       ?.match(/--ink-subtle:\s*([^;]+);/)?.[1].trim()
     if (!value) return null
-    const mix = value.match(/^color-mix\(in srgb, var\(--ink-muted\) (\d+)%, var\(--ink-subtle\)\)$/)
+    const mix = value.match(/^color-mix\(in srgb, var\(--ink-muted\) (\d+)%, var\(--surface-subtle\)\)$/)
     if (!mix) return value
     const weight = Number(mix[1]) / 100
     const muted = rgb(night.inkMuted)
-    return hex(rgb(night.inkSubtle).map((part, index) => part * (1 - weight) + muted[index]! * weight) as Rgb)
+    const back = rgb(night.surfaceSubtle)
+    return hex(back.map((part, index) => part * (1 - weight) + muted[index]! * weight) as Rgb)
   }
 
   it('keeps small text at 4.5:1 on every paper surface, including the desktop night override', () => {

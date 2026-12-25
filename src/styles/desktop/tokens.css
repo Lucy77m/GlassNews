@@ -29,9 +29,9 @@
     --gn-scroll-thumb-hover: var(--ink-muted);
   }
 
-  /* The shared night subtle ink is 4.23:1 on --surface-subtle; lift it to 4.94:1 on desktop only. */
+  /* The shared night subtle ink is 4.23:1 on --surface-subtle; lift it to 4.93:1 on desktop only. */
   html[data-paper='charcoal-ink'] {
-    --ink-subtle: color-mix(in srgb, var(--ink-muted) 30%, var(--ink-subtle));
+    --ink-subtle: color-mix(in srgb, var(--ink-muted) 80%, var(--surface-subtle));
   }
 
   /* These choices and languages keep the title stack they already had. */
