@@ -30,7 +30,7 @@
 
 ## 4. `v0.1.2` 正式发布回读与校验清单
 
-- **发布时间**：`2026-12-25T10:05:09Z`；公开、非草稿、非预发布、设为 Latest：[v0.1.2 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2)。
+- **发布时间**：`2026-12-25T10:08:16Z`；公开、非草稿、非预发布、设为 Latest：[v0.1.2 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2)。
 - **标签锁定**：附注标签 `v0.1.2` 指向 `feedf7b042c0eed1e93520e3a54e55c7ba271bee`（仅工作流与 `a711225` 差 2 行 `runs-on: macos-15`，与本地打包 Windows/Skill 生产输入等价；本收口文档提交不移动标签）。
 - **Android 范围**：本版仅更新桌面端与 Agent Skill；`src/mobile/` 与 `android/` 零改动，Android 伴侣端沿用 [v0.1.1 维护者签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)。
 - **公开回读**：GitHub API 回读 10/10 附件的字节数与 `sha256` 摘要全部与本地封存件一致；匿名下载回读 `SHA256SUMS.txt`、`latest.yml` 与 `glassnews-skill-0.1.2.zip`（3/3）字节与 SHA-256 完全一致（其余 7 份大文件未二次下载）。

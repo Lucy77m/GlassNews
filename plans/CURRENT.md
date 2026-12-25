@@ -1,6 +1,6 @@
 # GlassNews 当前开发状态 · Stage R32 · v0.1.2 桌面发版收口
 
-**阶段：R32 已完成（[`v0.1.2` 桌面版正式发布](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2)）。** 经用户确认，本版仅发桌面端（Windows x64 Setup/Portable、Linux x64 AppImage/deb、macOS arm64/x64 DMG 与 `glassnews-skill-0.1.2.zip`），Android 伴侣端在 R29–R31 零改动，继续使用 `v0.1.1` 维护者签名 APK。标签 `v0.1.2` 锁定于 `feedf7b`，发布时间 `2026-12-25T10:05:09Z`。
+**阶段：R32 已完成（[`v0.1.2` 桌面版正式发布](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2)）。** 经用户确认，本版仅发桌面端（Windows x64 Setup/Portable、Linux x64 AppImage/deb、macOS arm64/x64 DMG 与 `glassnews-skill-0.1.2.zip`），Android 伴侣端在 R29–R31 零改动，继续使用 `v0.1.1` 维护者签名 APK。标签 `v0.1.2` 锁定于 `feedf7b`，发布时间 `2026-12-25T10:08:16Z`。
 
 [R32 验收账本](../docs/design/r32/acceptance.md) · [R31 验收账本](../docs/design/r31/acceptance.md) · [R30 验收](../docs/design/r30/acceptance.md) · [R28 发版记录](../docs/design/r28/acceptance.md)
 
