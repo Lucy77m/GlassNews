@@ -152,4 +152,11 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+
+  /* Night paper: tinted capsules use the warm night glass fill instead of the shared white body.
+     The glass module declares its utilities layer after this one, so these two marks need weight. */
+  html[data-paper='charcoal-ink'] .gn-tinted-capsule[data-glass-material='tinted'] {
+    background-color: var(--surface-glass-pill) !important;
+    color: var(--ink-muted) !important;
+  }
 }

@@ -141,6 +141,42 @@ describe('R31 W2 desktop foundation', () => {
   })
 })
 
+describe('R31 W6 night paper contrast and glass', () => {
+  const nightSubtle = () => desktopCss('tokens').match(/html\[data-paper='charcoal-ink'\]\s*\{([^}]*)\}/)?.[1]
+    ?.match(/--ink-subtle:\s*(#[0-9a-fA-F]{6})/)?.[1]
+
+  it('keeps small text at 4.5:1 on every paper surface, including the desktop night override', () => {
+    const override = nightSubtle()
+    expect(override, 'desktop charcoal-ink --ink-subtle override').toBeDefined()
+    for (const { id, palette } of PAPER_THEMES) {
+      const subtle = id === 'charcoal-ink' ? override! : palette.inkSubtle
+      for (const name of ['canvas', 'paper', 'sheet', 'surface', 'surfaceTint', 'surfaceSubtle'] as const) {
+        const back = palette[name]
+        if (!/^#[0-9a-fA-F]{6}$/.test(back)) continue
+        expect(contrast(rgb(subtle), rgb(back)), `${id} ${name}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('uses the desktop night override to keep input edges and scrollbars at 3:1', () => {
+    const override = nightSubtle()
+    expect(override).toBeDefined()
+    const mixes = [...desktopCss('tokens').matchAll(/color-mix\(in srgb, var\(--ink-subtle\) (\d+)%, transparent\)/g)].map((match) => Number(match[1]) / 100)
+    expect(mixes).toHaveLength(2)
+    const night = PAPER_THEMES.find(({ id }) => id === 'charcoal-ink')!
+    for (const alpha of mixes) for (const name of ['canvas', 'paper', 'sheet', 'surface', 'surfaceTint', 'surfaceSubtle'] as const) {
+      const back = rgb(night.palette[name])
+      const edge = rgb(override!).map((part, index) => part * alpha + back[index]! * (1 - alpha)) as Rgb
+      expect(contrast(edge, back), `charcoal-ink ${name}`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('tones the tinted night capsules with the night surface and muted ink in desktop styles only', () => {
+    expect(desktopCss('controls')).toMatch(/html\[data-paper='charcoal-ink'\]\s+\.gn-tinted-capsule\[data-glass-material='tinted'\]\s*\{[^}]*background-color:\s*var\(--surface-glass-pill\)\s*!important;[^}]*color:\s*var\(--ink-muted\)\s*!important;/s)
+    expect(readFileSync('src/styles/global/themes.css', 'utf8')).not.toContain('gn-tinted-capsule')
+  })
+})
+
 describe('R31 W2 bundled serif titles', () => {
   it('applies to large titles only and yields to the title font, language and reader settings', () => {
     expect(desktopCss('typography')).toMatch(/\.font-editorial:is\(\.gn-headline, \.gn-view-title, \.gn-section-title\)\s*\{\s*font-family: var\(--font-display, var\(--font-editorial\)\)/)

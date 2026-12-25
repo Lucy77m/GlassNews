@@ -113,3 +113,69 @@ test('R31 W2 deleting a topic asks in the page, defaults to cancel and names the
     expect(native).toBe(0)
   })
 })
+
+function rgbOf(value: string): [number, number, number] {
+  const hex = value.trim().match(/^#([0-9a-f]{6})$/i)
+  if (hex) return [0, 2, 4].map((at) => Number.parseInt(hex[1].slice(at, at + 2), 16)) as [number, number, number]
+  const parts = (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+  if (parts.length !== 3) throw new Error('Unsupported colour: ' + value)
+  return parts as [number, number, number]
+}
+function contrastRatio(a: string, b: string) {
+  const luminance = (color: [number, number, number]) => {
+    const [r, g, blue] = color.map((part) => {
+      const value = part / 255
+      return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * blue
+  }
+  const [low, high] = [luminance(rgbOf(a)), luminance(rgbOf(b))].sort((x, y) => x - y)
+  return (high + 0.05) / (low + 0.05)
+}
+
+test('R31 W6 the night paper lifts small text and tones down the top-bar glass', async ({}, info) => {
+  await withR30Window({}, async (fixture) => {
+    const settings = readSettings(fixture)
+    settings.appearance = { ...settings.appearance, paperTheme: 'charcoal-ink' }
+    await fixture.app.close()
+    writeFileSync(settingsPath(fixture), JSON.stringify(settings))
+    await restartR30(fixture)
+    const { page } = fixture
+    await expect(page.locator('html')).toHaveAttribute('data-paper', 'charcoal-ink')
+    await expect(page.locator('[data-pulse-key-row]').first()).toBeVisible()
+    const measured = await page.evaluate(() => {
+      const root = getComputedStyle(document.documentElement)
+      const glass = document.querySelector('header .gn-tinted-capsule[data-glass-material="tinted"]') as HTMLElement | null
+      const item = glass?.querySelector('button') ?? null
+      let glassBg: string | null = null
+      if (glass) {
+        // The glass layer reads its own fill while its `data-glass-ready` attribute is briefly lifted.
+        const ready = glass.hasAttribute('data-glass-ready')
+        if (ready) glass.removeAttribute('data-glass-ready')
+        glassBg = getComputedStyle(glass).backgroundColor
+        if (ready) glass.setAttribute('data-glass-ready', '')
+      }
+      const style = glass ? getComputedStyle(glass) : null
+      return {
+        subtle: root.getPropertyValue('--ink-subtle').trim(),
+        surfaceSubtle: root.getPropertyValue('--surface-subtle').trim(),
+        focusRing: root.getPropertyValue('--focus-ring').trim(),
+        inputBorder: root.getPropertyValue('--input-border').trim(),
+        glassBg,
+        glassColor: style?.color ?? null,
+        itemColor: item ? getComputedStyle(item).color : null,
+        glassHosts: document.querySelectorAll('[data-glass-host]').length,
+        overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }
+    })
+    expect(contrastRatio(measured.subtle, measured.surfaceSubtle)).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(measured.focusRing, measured.surfaceSubtle)).toBeGreaterThanOrEqual(3)
+    expect(measured.glassBg).toBe('rgba(38, 37, 34, 0.86)')
+    expect(measured.glassColor).toBe('rgb(184, 178, 167)')
+    expect(measured.itemColor).toBe(measured.glassColor)
+    expect(measured.glassHosts).toBeLessThanOrEqual(8)
+    expect(measured.overflowX).toBe(0)
+    await info.attach('r31-w6-night-contrast-glass', { body: JSON.stringify(measured), contentType: 'application/json' })
+    await shot(fixture, 'night-contrast-glass')
+  })
+})
