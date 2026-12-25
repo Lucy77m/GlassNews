@@ -24,42 +24,42 @@ Instead of opening ten feeds to follow one story, read the coverage together. Gl
 There’s no account, sign-in, or model key required to read. The default is a light newspaper layout, with **Warm Charcoal Ink** for night reading. Your library stays on your device by default. Refreshing sources and free translation use the network; sync and configured models are opt-in.
 
 <a id="download" name="download"></a>
-## Download v0.1.1
+## Download v0.1.2
 
 > [!IMPORTANT]
-> **v0.1.1 is available.** Choose the file for your platform below, then verify its SHA-256 against the checksum list from the same [v0.1.1 release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1). The older [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) remains Windows x64 only.
+> **v0.1.2 (Desktop) is available.** Choose the file for your platform below, then verify its SHA-256 against the checksum list from the same [v0.1.2 release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2). This is a desktop-only update; **Android has no changes and continues using the signed [v0.1.1 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)**. The older [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) remains Windows x64 only.
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows x64 | [GlassNews-Setup-0.1.1-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-Setup-0.1.1-x64.exe) | Installer for day-to-day use |
-| Windows x64 | [GlassNews-Portable-0.1.1-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-Portable-0.1.1-x64.exe) | Portable, no installation |
-| Linux x64 | [GlassNews-0.1.1-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-x86_64.AppImage) | AppImage |
-| Linux x64 | [GlassNews-0.1.1-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-amd64.deb) | Debian / Ubuntu package |
-| macOS | [GlassNews-0.1.1-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-arm64.dmg) | Apple silicon (ARM64) |
-| macOS | [GlassNews-0.1.1-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-x64.dmg) | Intel (x86_64) |
-| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | APK signed by the maintainer |
-| Agent Skill | [glassnews-skill-0.1.1.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/glassnews-skill-0.1.1.zip) | Optional agent setup and tool reference |
+| Windows x64 | [GlassNews-Setup-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Setup-0.1.2-x64.exe) | Installer for day-to-day use |
+| Windows x64 | [GlassNews-Portable-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Portable-0.1.2-x64.exe) | Portable, no installation |
+| Linux x64 | [GlassNews-0.1.2-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x86_64.AppImage) | AppImage |
+| Linux x64 | [GlassNews-0.1.2-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-amd64.deb) | Debian / Ubuntu package |
+| macOS | [GlassNews-0.1.2-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-arm64.dmg) | Apple silicon (ARM64) |
+| macOS | [GlassNews-0.1.2-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x64.dmg) | Intel (x86_64) |
+| Agent Skill | [glassnews-skill-0.1.2.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/glassnews-skill-0.1.2.zip) | Optional agent setup and tool reference |
+| Android (v0.1.1) | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | APK signed by the maintainer (unchanged) |
 
 - **Windows:** The installer lets you download an update and confirm installation; Portable only checks and notifies, so replace it manually. The builds are not code-signed and may trigger SmartScreen. Only download from the official Release; do not run a file with a mismatched checksum.
 - **Linux:** Run as a normal user and keep the Chromium sandbox on. Check for an update on demand, then manually replace the matching package. There is no automatic installation. See the [Linux guide](docs/linux-release.md).
 - **macOS:** The DMGs are not Developer ID signed or notarized. Gatekeeper may block first launch. `xattr -dr com.apple.quarantine` removes quarantine metadata. It does not verify, sign or notarize an app and is not a routine installation step. Verify the source and checksum first.
-- **Android:** The companion is `0.1.1`, version code `102`, minimum API 26. A debug build or emulator preview is not a signed release or evidence of coverage on physical devices. Use it to browse headlines and feeds, read saved content offline, or listen. Desktop and companion features are not identical.
+- **Android:** The companion remains on `v0.1.1` (version code `102`, minimum API 26); verify against [v0.1.1 SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt). A debug build or emulator preview is not a signed release or evidence of coverage on physical devices. Use it to browse headlines and feeds, read saved content offline, or listen. Desktop and companion features are not identical.
 
 > [!TIP]
-> Get [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt) from the same Release and compare your file’s SHA-256 with the line for that **exact filename**. This checks integrity, not publisher identity. For example:
+> Get [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/SHA256SUMS.txt) from the same Release and compare your file’s SHA-256 with the line for that **exact filename**. This checks integrity, not publisher identity. For example:
 
 ```powershell
-Get-FileHash .\GlassNews-Setup-0.1.1-x64.exe -Algorithm SHA256
+Get-FileHash .\GlassNews-Setup-0.1.2-x64.exe -Algorithm SHA256
 ```
 
 ```bash
-sha256sum ./GlassNews-0.1.1-x86_64.AppImage
-shasum -a 256 ./GlassNews-0.1.1-arm64.dmg
+sha256sum ./GlassNews-0.1.2-x86_64.AppImage
+shasum -a 256 ./GlassNews-0.1.2-arm64.dmg
 ```
 
-`latest.yml` and `GlassNews-Setup-0.1.1-x64.exe.blockmap` are Windows update metadata, not files to install. The SHA-512 in `latest.yml` checks the installer’s contents.
+`latest.yml` and `GlassNews-Setup-0.1.2-x64.exe.blockmap` are Windows update metadata, not files to install. The SHA-512 in `latest.yml` checks the installer’s contents.
 
-**Upgrading from Windows v0.1.0:** Export a backup before opening the new version with your existing profile. The SQLite migration upgrades v13 to v23 and retains a pre-migration snapshot. The backup format remains v4. The upgrade test uses an isolated sample profile to check bookmarks, highlights, notes, follows, subscriptions and non-credential settings. See the [acceptance record](docs/design/r28/acceptance.md) for results. Do not open an upgraded database directly with the old version.
+**Upgrading from Windows v0.1.0 / v0.1.1:** Export a backup before opening the new version with your existing profile. The SQLite migration upgrades v13/v23 to v24 and retains a pre-migration snapshot. The backup format remains v4. The upgrade test uses an isolated sample profile to check bookmarks, highlights, notes, follows, subscriptions and non-credential settings. See the [R32 acceptance record](docs/design/r32/acceptance.md) for results. Do not open an upgraded database directly with the old version.
 
 <a id="shots" name="shots"></a>
 ## Gallery
@@ -101,7 +101,7 @@ The mobile capture shows the real Library screen on an offline Android 17 (API 3
 ```mermaid
 flowchart LR
   Sources["Public trends · RSS · Public comments"] --> Desktop["Electron main process · Guarded network access"]
-  Desktop <--> DB["Local SQLite WAL · schema v23"]
+  Desktop <--> DB["Local SQLite WAL · schema v24"]
   Desktop --> UI["React · 65/35 newspaper layout"]
   DB --> Tools["CLI · MCP · Optional Agent Skill"]
   DB <-->|"User-chosen backup / transfer / sync"| Phone["Android · Capacitor · Local storage"]

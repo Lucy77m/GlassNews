@@ -50,7 +50,9 @@ export function MoreActions({ label, children, triggerVariant = 'icon', readerFl
             trigger.current?.focus({ preventScroll: true })
           }}
           onClick={(event) => {
-            if (!(event.target as Element).closest('button:not(:disabled), a')) return
+            const target = event.target as Element
+            if (target.closest('[data-keep-menu-open]')) return
+            if (!target.closest('button:not(:disabled), a')) return
             setOpen(false)
             trigger.current?.focus()
           }}>

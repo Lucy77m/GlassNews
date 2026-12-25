@@ -11,6 +11,9 @@ overrides:
   'semver@>=7.0.0 <7.8.6': '7.8.6'
   # R24 W6: ejs 模板注入/原型污染修正在 3.1.10（3.1.x 补丁级），仅构建期使用。
   'ejs@>=3.1.0 <3.1.10': '3.1.10'
+  # R32 (v0.1.2): linkedom -> htmlparser2 传递依赖 domutils@3.2.2 存在多个高/中危 ReDoS/栈溢出公告，
+  # 统一对齐到 linkedom -> css-select 已使用的 domutils@4.1.2（BSD-2-Clause）。
+  'htmlparser2>domutils': '4.1.2'
 minimumReleaseAgeExclude:
   - lucide-react@1.91.0
   - '@electron/get@3.1.0'

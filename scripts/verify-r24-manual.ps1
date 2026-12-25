@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [switch]$SkipPortable,
-    [string]$Package = 'release/GlassNews-Portable-0.1.1-x64.exe'
+    [string]$Package = 'release/GlassNews-Portable-0.1.2-x64.exe'
 )
 
 $ErrorActionPreference = 'Continue'

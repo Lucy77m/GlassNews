@@ -511,7 +511,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.modelServiceList': 'Model service list',
   'settings.modelServiceList2': 'Model service list (',
   'settings.modelSettingsForEachLink': 'Model settings for each link',
-  'settings.modelsSyncedFrom': '{name} models synced from {length}',
+  'settings.modelsSyncedFrom': '{length} models synced from {name}',
   'settings.msFrame': 'ms/frame',
   'settings.multiPartyResearchAndAnalysis': 'Multi-party research and analysis',
   'settings.multiPartyResearchAndJudgment': 'Multi-party research and judgment on the default number of rounds',

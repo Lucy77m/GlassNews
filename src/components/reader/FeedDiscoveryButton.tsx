@@ -60,7 +60,7 @@ export function FeedDiscoveryButton({
   }
 
   return (
-    <div className="relative inline-flex items-center">
+    <div data-keep-menu-open="" className="relative inline-flex items-center">
       <EditorialButton
         role="menuitem"
         size="sm"

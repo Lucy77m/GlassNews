@@ -1,7 +1,7 @@
-# 冻结规范与验收底线（SPEC · v0.1.1 / Stage R31 已收口）
+# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R32）
 
-> 2026-12-24，W6 于 2026-12-25 收口。R31 整理桌面前端、只验收 Windows、零发布；[当前状态](CURRENT.md)，[R31 验收](../docs/design/r31/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
-> 版本：`0.1.1`；桌面 SQLite **v24**，迁移前留 pre-v24 快照；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
+> 2026-12-25。R32 为 `v0.1.2` 仅桌面端发版收口（Windows / Linux / macOS + Skill ZIP），Android 伴侣端无变更沿用 `v0.1.1` 签名 APK；[当前状态](CURRENT.md)，[R32 验收](../docs/design/r32/acceptance.md)，[R31 验收](../docs/design/r31/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
+> 版本：桌面 `0.1.2` / Android `0.1.1`；桌面 SQLite **v24**，迁移前留 pre-v24 快照；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
 
 ## 目标受众与产品第一原则
 
@@ -45,7 +45,7 @@
 4. **禁暗黑赛博风与纯黑**：默认亮色大报；唯一夜间纸面 `charcoal-ink` 克制出版级（默认关、不发光、不霓虹、无纯 `#000000`），不增额外暗黑主题。
 5. **禁滥用 WebGL 与不安全注入**：滚动卡/列表不堆玻璃；外图必经本地代理；正文只渲染受控 `ArticleBlock[]`，禁未清洗 HTML 注入与 `dangerouslySetInnerHTML` 渲染评论/译文。
 6. **禁无出处 AI 与隐私外传**：事实论断绑定真实 `SourceItem` ID 与原文链接；合成内容标「模拟推演 · 非真实发言」；禁强制登录、云端托管、遥测或未触发外传密钥/本地数据；备份 v4 不含密钥、口令、Cookie、离线正文或图片。
-7. **禁放宽门禁**：`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 0 绘制、行数上限、MCP 51/9/7、`plans/` 顶层 2 份、四语等价不得删减或放宽；R31 禁 push/tag/Release/`release/r31/`；不改未跟踪 `docs/assets/social-preview.miora`。
+7. **禁放宽门禁**：`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 0 绘制、行数上限、MCP 51/9/7、`plans/` 顶层 2 份、四语等价不得删减或放宽；不改未跟踪 `docs/assets/social-preview.miora`。
 8. **时间、差异与聚类诚实**：榜单采集时刻不得伪装为发布时间，未知不显示“报道于”；转载/跨型号年份地区的相似数字不算确认变化；AI 不参与头版排序/变化判定/证据生成；首屏最多五条且同事件不重复占位；部分失败/离线/无缓存如实标覆盖与空态；冻结语料只读、不偷看留出集，未达 97%/90% 记 `WARN_NOT_MET`。
 9. **凭据隔离**：Webhook/思源/TTS/Search/WebDAV/SMTP/同步/加密迁移凭据仅经 `safeStorage`（`credentials.enc`），不入 `settings.json`、SQLite、日志、备份 v4、同步明文或 MCP 输出；SMTP/WebDAV/评论/网页监测严守 SSRF 逐跳、TLS、大小/超时与零 JS 护栏。
 10. **零 Key 能力与双端边界**：精读舱、听读、本地副驾驶、盲点条、网页监测、零 Key 搜索源、回顶/键盘速览、源包目录与公开评论不得绑付费 Key；`src/mobile/` 与 `src/core/` 保持 0 Node/Electron 导入，新配置仅可选带默认值。

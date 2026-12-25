@@ -16,8 +16,8 @@ import { DatabaseSync } from 'node:sqlite'
 
 const exe = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const fixture = 'artifacts/e2e/fixture-v12.sqlite'
-const expectedVersion = '0.1.1'
-const expectedSchema = 23
+const expectedVersion = '0.1.2'
+const expectedSchema = 24
 const quickClose = process.argv.includes('--quick-close')
 const verifyShortcuts = process.argv.includes('--verify-shortcuts')
 const offline = quickClose || process.argv.includes('--offline')

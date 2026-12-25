@@ -195,6 +195,7 @@ jobs:
           ls -lh release/*.dmg
           test -d release/mac-arm64/GlassNews.app
           test -f release/mac-arm64/GlassNews.app/Contents/Resources/licenses/NotoSansSC-OFL.txt
+          test -f release/mac-arm64/GlassNews.app/Contents/Resources/licenses/NotoSerifSC-OFL.txt
           test -z "${CSC_NAME:-}"
 
   verify-a11y:

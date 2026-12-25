@@ -1,7 +1,7 @@
 {
   "name": "glassnews",
   "desktopName": "com.glassnews.app.desktop",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A Zero-AI First, 100% Local-First bright broadsheet desktop reader for free real-time trending news, clean local article reading and optional on-demand AI debate/trend simulation.",
   "private": true,
   "license": "MIT",

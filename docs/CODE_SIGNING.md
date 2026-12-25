@@ -1,16 +1,16 @@
-# GlassNews 代码签名与分发说明 · `v0.1.1`
+# GlassNews 代码签名与分发说明 · `v0.1.2`（桌面） / `v0.1.1`（Android）
 
 > 本页区分候选构建、完整性核验、开发者签名、公证与正式发布。R28 的公开资产须以 [GitHub Releases](https://github.com/Lucy77m/GlassNews/releases) 实际上传结果为准；本地输出或工作流 artifact 并非已发布。未到 [R28 发版关口](design/r28/spec-handoff.md) 不打标签、不创建 Release。R14–R27 的零发布要求保留在各自历史记录，不能当作 R28 永久禁令。
 
-## 1. `v0.1.1` 各平台目标与边界
+## 1. `v0.1.2` 各平台目标与边界
 
 | 平台 | 目标资产 | 可核验内容与限制 |
 | --- | --- | --- |
 | Windows x64 | NSIS Setup、Portable、Setup 的 `.exe.blockmap`、`latest.yml` | 不接入 Authenticode 发布者签名。对照官方 SHA-256；`latest.yml` 的 SHA-512 用来校验 Setup 内容，不能替代签名。 |
 | Linux x64 | AppImage、deb | 不宣称有发行方代码签名；核对 SHA-256、实际包和许可证。保留 Chromium 沙箱；更新只做手动发现。 |
-| macOS arm64 / x64 | 两个独立 DMG | 不使用 Apple Developer ID、不公证；在成品 DMG 内对主程序用 `lipo` 校验精确架构。即使存在系统要求的临时签名，也不是发布者签名或公证。 |
-| Android | `GlassNews-0.1.1-android.apk` | 发行 APK 必须由维护者签名。验证安装包签名、包名、版本 `0.1.1` / `102`、精确 7 项权限、不可调试以及 N09 离线法律材料。Debug、未签名 APK/AAB 不作正式附件。 |
-| Agent Skill | `glassnews-skill-0.1.1.zip` | 校验 ZIP 与 MCP/Skill 契约，不是原生安装包。 |
+| macOS arm64 / x64 | 两个独立 DMG | 不使用 Apple Developer ID、不公证；在成品 DMG 内对主程序用 `lipo` 校验精确架构并核对 Noto Sans/Serif SC 许可。即使存在系统要求的临时签名，也不是发布者签名或公证。 |
+| Android（沿用 `v0.1.1`） | `GlassNews-0.1.1-android.apk` | `v0.1.2` 为桌面端体验更新，Android 端无改动，继续使用 `v0.1.1` 维护者签名 APK（版本 `0.1.1` / `102`、精确 7 项权限、不可调试）。Debug、未签名 APK/AAB 不作正式附件。 |
+| Agent Skill | `glassnews-skill-0.1.2.zip` | 校验 ZIP 与 MCP/Skill 契约，不是原生安装包。 |
 
 旧 `v0.1.0` 只发布未签名 Windows x64 安装包与便携版，不因这份计划而产生 macOS、Linux 或 Android 旧版资产。各端安装包构建时不得打入真实用户数据或凭据。
 

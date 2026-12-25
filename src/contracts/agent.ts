@@ -1,7 +1,7 @@
 export const DEFAULT_AGENT_PORT = 18421
 export const AGENT_TOKEN_CREDENTIAL_KEY = 'local-agent-token'
 export const AGENT_MCP_SERVER_NAME = 'glassnews'
-export const AGENT_MCP_SERVER_VERSION = '0.1.1'
+export const AGENT_MCP_SERVER_VERSION = '0.1.2'
 
 export interface AgentApiSettings {
   /** 是否启用桌面端本机回环 Agent/MCP 端点（默认关闭）。 */

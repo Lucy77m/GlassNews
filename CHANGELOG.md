@@ -4,6 +4,24 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-25
+
+> [v0.1.2 桌面版正式发布](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2)：Windows x64（Setup / Portable）、Linux x64（AppImage / deb）、macOS（Apple Silicon / Intel DMG）与 Agent Skill（`glassnews-skill-0.1.2.zip`）。**本版为桌面端体验更新，Android 伴侣端无功能变更，继续使用 [v0.1.1 维护者签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)。** 下载校验以本版 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/SHA256SUMS.txt) 为准，验收证据见 [R32 验收账本](docs/design/r32/acceptance.md)。
+
+### 桌面端升级（R29–R32 · SQLite v24 / Backup v4 / MCP 51·9·7）
+
+- **R29 · 精准分层与状态诚实**：桌面 SQLite 升级至 **v24**（迁移前自动留 `pre-v24` 快照，`v13–v23` 幂等升级）；新增 AI 圈三层分级与「宽泛提及」可选开关；刷新/离线/降级状态与来源覆盖可解释；打磨 Windows 新手引导、证据流、原貌阅读快捷键与日语界面布局。
+- **R30 · Windows 原生交互与个人筛选规则**：新增 Windows 编辑右键菜单、文件拖放导入（仅限白名单文件或预填公开链接）与系统外壳集成；新增可逆的本地个人筛选规则（屏蔽/降权/关注词）；加固 Windows 精读舱、125%/150% 高缩放与深视图体验。
+- **R31 · 桌面视觉与交互大整理**：
+  - 修复快捷键保存被覆盖、头版切换误跳阅读、提示条分级与防顶掉、原貌网页打开时抽屉遮挡与逐层 Esc 焦点归还等交互回归。
+  - 实时热点首条前控件精简为 2 行，1180×760 / 1440×900 完整可见话题由 6/8 条提升至 8/10 条；全宽标题、行尾操作悬停/聚焦浮出、返回保位、无真实摘要不显导语。
+  - 默认标题字体改为内置衬线字体（Noto Serif SC，OFL-1.1 许可随包），已存自定义选择不受影响；未定义设计变量与原生弹窗清零；频道、GitHub、收藏、选题单、AI 台与设置统一加载/空/失败/离线/旧数据状态与表单就地校验。
+  - 统一弹层栈与方向键导航，拆分大组件；修复暖炭黑墨夜间小字对比度（≥4.93:1）与夜间顶栏玻璃过亮问题；校对热点/频道/GitHub/收藏/设置五区日语并修复 OPML 导出闭合标签。
+- **R32 · v0.1.2 桌面发版收口**：
+  - 将 `htmlparser2` 传递依赖 `domutils` 对齐至 `4.1.2`（BSD-2-Clause），消除生产依赖审计 2 高危 / 4 中危告警（`pnpm audit:prod` 归零）。
+  - 修复英文设置项 `settings.modelsSyncedFrom` 占位符语序、`BriefingExportMenu` 原生 `<details>` 异步 `toggle` 与 Esc 竞态、以及阅读器「更多」菜单点击「发现本站订阅」后菜单关闭导致结果弹窗卸载的问题。
+  - 对齐 Linux/Windows 打包验收检具至 `0.1.2` / SQLite `v24`，并在 macOS DMG 校验中补充 `NotoSerifSC-OFL.txt` 许可文件核对。
+
 ## [0.1.1] - 2026-12-20
 
 > [v0.1.1 正式发布](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)：Windows x64、Linux x64、macOS Apple Silicon / Intel、维护者签名的 Android APK 与 Agent Skill。下载文件及 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt) 以本次 Release 为准，独立验收见 [R28 验收账本](docs/design/r28/acceptance.md)。原 `v0.1.0` Windows x64 保留不变。
@@ -115,8 +133,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 原貌网页模式运行于独立 `persist:reader-web` 沙箱分区，分区 Cookie 不与后台采集共享。
 - 备份文件与导出 Markdown 脱敏，不包含任何 API Key、Cookie、离线正文或图片；详情见 [SECURITY.md](SECURITY.md)。
 
+[0.1.2]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0
 
-[查看 v0.1.0 到 v0.1.1 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.0...v0.1.1)
+[查看 v0.1.1 到 v0.1.2 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.1...v0.1.2) · [查看 v0.1.0 到 v0.1.1 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.0...v0.1.1)
 

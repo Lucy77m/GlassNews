@@ -62,7 +62,7 @@ for (const target of targets) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 12_000)
     const response = await fetch(target.url, {
-      headers: { ...target.headers, 'user-agent': 'GlassNews/0.1.1 (+search-probe)' },
+      headers: { ...target.headers, 'user-agent': 'GlassNews/0.1.2 (+search-probe)' },
       signal: controller.signal,
     })
     clearTimeout(timer)

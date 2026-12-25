@@ -71,7 +71,7 @@ describe('R14 CLI · offline read commands with unified JSON envelope', () => {
 
       const status = await run(['status', '--format', 'json', '--data-dir', fixture.dir])
       expect(status.code).toBe(0)
-      expect(JSON.parse(status.stdout).data).toMatchObject({ app: 'GlassNews', version: '0.1.1', dbReady: true })
+      expect(JSON.parse(status.stdout).data).toMatchObject({ app: 'GlassNews', version: '0.1.2', dbReady: true })
       expect(status.stdout).not.toContain('sk-super-secret')
 
       const health = await run(['health', '--format', 'json', '--data-dir', fixture.dir])

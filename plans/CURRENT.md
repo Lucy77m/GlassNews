@@ -1,25 +1,16 @@
-# GlassNews 当前开发状态 · Stage R31 · v0.1.1（严格零发布）
+# GlassNews 当前开发状态 · Stage R32 · v0.1.2 桌面发版收口
 
-**阶段：R31 W0–W6 已完成（本地收口，严格零发布）。** 本地 `main` 从 `942a5d2` 接续至本轮 W6 收口提交；只整理桌面前端、不加功能；只验收 Windows，不推送、不打标签、不建 Release、不编 `release/r31/` 安装器，不启动 R32。R30 完成记录见[历史索引](archive/HISTORY_R12_R27.md)和 [R30 验收](../docs/design/r30/acceptance.md)。
+**阶段：R32 进行中（`v0.1.2` 仅桌面端发布收口）。** 经用户确认，本版仅发桌面端（Windows x64 Setup/Portable、Linux x64 AppImage/deb、macOS arm64/x64 DMG 与 `glassnews-skill-0.1.2.zip`），Android 伴侣端在 R29–R31 零改动，继续使用 `v0.1.1` 维护者签名 APK。
 
-[简报](../docs/design/r31/brief.md) · [交接](../docs/design/r31/spec-handoff.md) · [实施](../docs/design/r31/implementation-plan.md) · [验收账本](../docs/design/r31/acceptance.md) · [ADR](../docs/adr/r31-desktop-visual-foundation.md)
+[R32 验收账本](../docs/design/r32/acceptance.md) · [R31 验收账本](../docs/design/r31/acceptance.md) · [R30 验收](../docs/design/r30/acceptance.md) · [R28 发版记录](../docs/design/r28/acceptance.md)
 
-| 波次 | 范围 | 当前验证 |
+| 步骤 | 范围 | 当前状态 |
 | --- | --- | --- |
-| W0 | 入口切换、R30 归档、ADR、实窗与样式基线 | 仅文档与证据，产品代码零改动。文档、类型、四语、双构建通过；单测 1,885 过、2 条因夹具日期过期失败，W1 先修。基线见[验收账本](../docs/design/r31/acceptance.md) |
-| W1 | 过期用例固定时钟；止血：快捷键保留、头版误跳、提示条、抽屉与 Esc、焦点、失败提示 | 已完成。W1.1–W1.5 通过，单测 1,913 过、0 失败；新增 4 条实窗用例，旧代码全红、新代码全绿。视觉矩阵与 R7/R9/R10 留 W6 |
-| W2 | 视觉基础：桌面样式目录、未定义变量清零、基础控件、衬线标题、检查脚本 | 已完成。未定义变量 96 → 0，移动端 816 个计算值零差异；单测 1,930 通过、0 失败、22 跳过；实窗 33 条通过。字体增量 6.16 MB，冷启动无增幅 |
-| W3 | 实时热点：两行控件、筛选面板、全宽标题、头条分级、返回保位；标题字体默认改为内置衬线 | 已完成。W3.1–W3.4 通过：控件 6 → 2 行，完整可见话题 1180×760 为 6 → 8、1440×900 为 8 → 10；单测 1,959 过、0 失败、22 跳过；桌面实窗 44 条通过。移走的动作见[验收账本](../docs/design/r31/acceptance.md) |
-| W4 | 频道与 GitHub、收藏与选题单、AI 台与设置，三小波 | 已完成。W4.1–W4.3 通过：六处页面共用一套状态与表单校验，原生弹窗与固定黑白色为 0；单测 2,015 过、0 失败、22 跳过；实窗 44 条，首轮 43 条通过，1 条属启动时序，重复 3 遍通过。移走的动作见[验收账本](../docs/design/r31/acceptance.md) |
-| W5 | 弹层栈、状态与大文件拆分、方向键、日语校对 | 已完成。V3、V4、V7 通过；四个大组件拆后最大 269 行；日语改 1,726 条，未经母语者确认；单测 2,039 过、0 失败、21 跳过；桌面实窗 48 条一轮全过。V6、V8 未归波次，W6 验收前先处理。详见[验收账本](../docs/design/r31/acceptance.md) |
-| W6 | 完整串行验收与收口 | 已完成。先处理 V6 夜间小字对比度（夜间小字最低 4.93:1、边界最低 3.08:1）与 V8 夜间顶栏玻璃（组合对比度 7.54:1、截图复核）并补回移动主题变量（136 项对 W0 零差异）；全量单测 2,047 通过、22 跳过；R21 视觉矩阵 40/40；串行 E2E 49/49；R7 8/8、R9 8/8、R10 14/14；Doctor 0 error/security/a11y、桌面 5、总 12；移动首屏 521,516 B。详见[验收账本](../docs/design/r31/acceptance.md) |
+| 1. 发版前修复与契约对齐 | `htmlparser2>domutils` 对齐 `4.1.2`（`pnpm audit:prod` 归零）；修复英文模型同步文案、`BriefingExportMenu` 异步 `toggle`/Esc 竞态、`MoreActions` + `FeedDiscoveryButton`；桌面版本号与打包/升级/Linux 检具切至 `0.1.2` / SQLite `v24` | 已完成（定向单测、审计、许可、Skill 同步通过） |
+| 2. 文档与门面更新 | 更新 `CHANGELOG.md`、中英文 `README`、`SECURITY.md`、`docs/CODE_SIGNING.md`、`AGENTS.md`、`plans/SPEC.md`、`plans/CURRENT.md` 与 `docs/design/r32/acceptance.md` | 已完成（红线/链接/巡检全绿） |
+| 3. 本地门禁与 Windows 打包 | 全量类型、单测、四语、设计变量、红线、链接、行数、巡检、移动构建、`package:win`、`report-r11-resources.mjs`、`package:skill` | 已完成（单测 2,050 过、0 失败；审计 0 漏洞；字体许可 406/101/101 全过） |
+| 4. Windows 打包态串行验证 | `verify-v010-upgrade.mjs`（v13→v24）、`verify-r9-desktop.mjs --packaged`、`verify-r11-portable.ps1`、`verify-r25-window-shell.mjs`、`verify-r27-updater-checksum.mjs`、`e2e/r31-one-layer-at-a-time.spec.ts` | 已完成（全项通过，5 份候选包已封存） |
+| 5. 远端 CI 与跨平台产物构建 | 推送 `main` 跑通 6 项主 CI，触发 `release-artifacts.yml` 获取已核验的 Linux x64 与 macOS arm64/x64 产物 | 进行中 |
+| 6. 校验清单与 `v0.1.2` 发布 | 下载并核对全部跨平台产物 SHA-256、生成 `SHA256SUMS.txt`、打 `v0.1.2` 标签并创建正式 Release、公开回读核验 | 待执行 |
 
-**已确认的决定（2026-12-24）：** 桌面中文大标题内置衬线字体，超出体积或启动门槛就退回；研判页演示追问只留在演示数据；“飙升”不可用的原因移入筛选面板；Linux 共用界面、不验收。
-
-**已确认的决定（2026-12-25）：** “标题字体”默认改用内置衬线；已经存过其他选择的用户不受影响。
-
-**保持不变：** SQLite **v24**，Backup **v4**，MCP **51/9/7**，266 个既有 IPC 名，默认 27/56 源。`src/mobile/`、`android/`、`src/components/liquid-glass/`、受保护的历史产物、未跟踪预览与冻结语料原样；共享样式变量的既有值不改。移动首屏 ≤819,200 B、7 权限。
-
-**R30 带入的未关闭项：** 公网信源两轮 238/244、242/244 与原仓历史检具的 Doctor 告警为 `WARN_NOT_MET`；系统级 DPI、实体外设、实网 LAN、真实付费模型为 `NOT_RUN`。本轮不处理，也不当作已解决。
-
-**W6 遗留（如实记账）：** `pnpm audit:prod` 报 4 moderate / 2 high（`linkedom` 传递依赖 `domutils@3.2.2` 新公告），R31 不改依赖，记 `WARN_NOT_MET`；`verify:desktop --r5`、`verify-linux-debate.mjs`、`qa/verify-parity.mjs` 未跑；实网探针沿用 R30 记录；系统级 DPI、实体输入法/拖放、真实模型、Linux 实窗、Android 双产物复核、安装器包内核对与日语母语校对为 `NOT_RUN`。
+**保持不变：** SQLite **v24**，Backup **v4**，MCP **51/9/7**，266 个既有 IPC 名，默认 27/56 源；`src/mobile/`、`android/`、`src/components/liquid-glass/`、受保护历史产物与未跟踪 `docs/assets/social-preview.miora` 零改动。

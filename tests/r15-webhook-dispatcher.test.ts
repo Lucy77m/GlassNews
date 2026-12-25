@@ -214,7 +214,7 @@ describe('9 通道原生负载与 HMAC 签名', () => {
         expect((parsed!.blocks as Array<{ type: string }>)[0]!.type).toBe('header')
       } else if (type === 'generic') {
         expect(parsed!.source).toBe('glassnews')
-        expect(parsed!.version).toBe('0.1.1')
+        expect(parsed!.version).toBe('0.1.2')
         const expected = `sha256=${createHmac('sha256', 'test-signing-secret').update(body).digest('hex')}`
         expect(request.headers['x-glassnews-signature-256']).toBe(expected)
       }

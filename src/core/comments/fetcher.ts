@@ -112,7 +112,7 @@ export function createCommentHttpClient(options: CommentHttpClientOptions = {}):
         ...(requestOptions.body !== undefined ? { body: requestOptions.body } : {}),
         headers: {
           accept: 'application/json, application/rss+xml, application/atom+xml, application/xml, text/xml, */*;q=0.8',
-          'user-agent': 'GlassNews/0.1.1 (+comments)',
+          'user-agent': 'GlassNews/0.1.2 (+comments)',
           ...(requestOptions.headers ?? {}),
         },
       })

@@ -13,7 +13,7 @@ import { runInNewContext } from 'node:vm'
 import { rolldown } from 'rolldown'
 
 /**
- * Exercise the packaged Windows app's normal v0.1.0 -> v0.1.1 startup.
+ * Exercise the packaged Windows app's normal v0.1.0 -> v0.1.2 startup.
  *
  * The original v13 migration is executed on a fresh database straight from
  * the public v0.1.0 Git tag, not made by relabeling a newer database. The only
@@ -190,7 +190,7 @@ function openAndInspect(path, expectedVersion) {
       feedLink: db.prepare('SELECT feed_id,source_id FROM feed_sources WHERE feed_id=? AND source_id=?').get(assets.feed.id, assets.article.id),
     }
     for (const [label, value] of Object.entries(rows)) assert.ok(value, 'Missing synthetic asset: ' + label)
-    if (expectedVersion === 23) {
+    if (expectedVersion === 24) {
       const snapshotEvent = db.prepare("SELECT count(*) AS n FROM stability_events WHERE kind='snapshot-created'").get()
       assert.equal(snapshotEvent.n, 1, 'Expected exactly one recorded migration snapshot')
     }
@@ -258,7 +258,7 @@ async function verifyPackagedApp(profile, seeded) {
   }) : Promise.resolve({ code: child.exitCode, signal: child.signalCode })
   try {
     const identity = await bounded(app.evaluate(({ app, session }, profilePath) => {
-      if (!app.isPackaged || app.getVersion() !== '0.1.1' ||
+      if (!app.isPackaged || app.getVersion() !== '0.1.2' ||
           app.getPath('userData').toLowerCase() !== profilePath.toLowerCase()) return false
       // Profile settings disable scheduled fetches and updates. Start with DNS
       // blocked and an existing local front page; additionally put all active
@@ -267,7 +267,7 @@ async function verifyPackagedApp(profile, seeded) {
         .map((partition) => session.fromPartition(partition))]) item.enableNetworkEmulation({ offline: true })
       return true
     }, profile), 15_000, 'package identity and offline mode')
-    assert.equal(identity, true, 'Refusing to test outside the isolated 0.1.1 packaged profile')
+    assert.equal(identity, true, 'Refusing to test outside the isolated 0.1.2 packaged profile')
     // Electron session emulation may not update navigator.onLine for existing targets.
     // Also take the actual Chromium context offline; keep all other network restrictions.
     await bounded(app.context().setOffline(true), 10_000, 'offline Chromium targets')
@@ -310,7 +310,7 @@ async function verifyPackagedApp(profile, seeded) {
     assert.equal(loaded.topic?.headline, assets.topic.headline)
     await bounded(app.close(), 20_000, 'graceful packaged app shutdown')
     assert.deepEqual(await bounded(exit, 8000, 'packaged process exit'), { code: 0, signal: null })
-    return { appVersion: '0.1.1', packaged: true, offlineRenderer: true,
+    return { appVersion: '0.1.2', packaged: true, offlineRenderer: true,
       settingsHydrated: true, visibleRenderer: true, appAsarSha256, exitCode: 0 }
   } finally {
     if (running()) {
@@ -330,7 +330,7 @@ const fixtureOnly = args.length === 1
 const tmp = realpathSync(tmpdir())
 const profile = mkdtempSync(join(tmp, 'gn-r28-upgrade-'))
 const dbFile = join(profile, 'glassnews.db')
-const reportPath = join(root, 'artifacts', 'r28', 'logs', 'w4', 'verify-v010-upgrade.json')
+const reportPath = join(root, 'artifacts', 'r32', 'logs', 'verify-v010-upgrade.json')
 const report = {
   result: 'FAILED', oldCommit, sourceSchema: null, targetSchema: null,
   assets: [], snapshot: null, app: null, failedStep: null,
@@ -348,22 +348,22 @@ try {
   report.sourceSchema = 13
   report.assets = ['bookmark', 'highlight', 'note', 'following', 'rss-subscription']
   if (!fixtureOnly) {
-    step = 'launch-and-close-packaged-v0.1.1'
+    step = 'launch-and-close-packaged-v0.1.2'
     report.app = await verifyPackagedApp(profile, seeded)
     step = 'pre-migration-snapshot'
     const files = readdirSync(join(profile, 'db-snapshots'), { withFileTypes: true })
-    const snapshots = files.filter((file) => file.isFile() && /^pre-v23-\d+-[a-f0-9-]+\.db$/.test(file.name))
+    const snapshots = files.filter((file) => file.isFile() && /^pre-v24-\d+-[a-f0-9-]+\.db$/.test(file.name))
     assert.equal(snapshots.length, 1, 'Expected exactly one migration snapshot')
     assert.equal(files.length, 1, 'Unexpected partial migration snapshot or extra entry')
     assert.deepEqual(openAndInspect(join(profile, 'db-snapshots', snapshots[0].name), 13), before,
       'Pre-migration snapshot did not preserve the original v13 data')
     report.snapshot = { schema: 13, integrity: 'ok', foreignKeyViolations: 0, assetsIdentical: true }
     step = 'post-migration-sqlite-and-settings'
-    assert.deepEqual(openAndInspect(dbFile, 23), before, 'Migrated data changed or original links were lost')
+    assert.deepEqual(openAndInspect(dbFile, 24), before, 'Migrated data changed or original links were lost')
     verifySettingsFields(JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8')))
     assert.ok(!existsSync(dbFile + '.migration-failed') && !existsSync(dbFile + '.snapshot-restored'),
       'Migration recovery markers were left behind')
-    report.targetSchema = 23
+    report.targetSchema = 24
     report.integrity = 'ok'
     report.foreignKeyViolations = 0
     report.assetsPreserved = true

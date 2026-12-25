@@ -43,7 +43,7 @@ describe('R14 MCP · JSON-RPC 2.0 protocol', () => {
       const init = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'test', version: '1' } } })
       expect(init?.result).toMatchObject({
         protocolVersion: '2025-03-26',
-        serverInfo: { name: 'glassnews', version: '0.1.1' },
+        serverInfo: { name: 'glassnews', version: '0.1.2' },
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
       })
       expect(await handler.handleRequest({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeNull()

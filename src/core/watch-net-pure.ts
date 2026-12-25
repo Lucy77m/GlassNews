@@ -134,7 +134,7 @@ export async function fetchWatchText(
   let body = options.body
   let headers: Record<string, string> = {
     accept: 'application/json, application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.9, */*;q=0.1',
-    'user-agent': 'GlassNews/0.1.1 (+watch)',
+    'user-agent': 'GlassNews/0.1.2 (+watch)',
     ...(options.headers ?? {}),
   }
 

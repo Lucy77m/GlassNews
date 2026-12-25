@@ -4,7 +4,7 @@ const args = process.argv.slice(2)
 if (args.length && (args.length !== 2 || args[0] !== '--portable' || !args[1])) {
   throw new Error('Usage: node scripts/verify-r24-manual.mjs [--portable <path>]')
 }
-const portable = args[1] || 'release/GlassNews-Portable-0.1.1-x64.exe'
+const portable = args[1] || 'release/GlassNews-Portable-0.1.2-x64.exe'
 const checks=['verify-desktop-acceptance','verify-r7-desktop','verify-r9-desktop','verify-r10-desktop']
 for(const check of checks){
   const {status}=spawnSync(process.execPath,['scripts/'+check+'.mjs'],{stdio:'inherit'})

@@ -49,7 +49,7 @@ async function safeFetchText(
   const signal = AbortSignal.timeout(timeoutMs)
   const headers = {
     accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.9, */*;q=0.1',
-    'user-agent': 'GlassNews/0.1.1 (+feed-discovery)',
+    'user-agent': 'GlassNews/0.1.2 (+feed-discovery)',
   }
   let response = await fetchImpl(current.toString(), { redirect: 'manual', signal, headers })
   for (let hop = 0; hop < MAX_REDIRECTS && response.status >= 300 && response.status < 400; hop += 1) {

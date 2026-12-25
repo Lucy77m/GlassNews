@@ -1,4 +1,4 @@
-param([string]$Package = 'release/GlassNews-Portable-0.1.1-x64.exe')
+param([string]$Package = 'release/GlassNews-Portable-0.1.2-x64.exe')
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path -LiteralPath $Package).Path
 $dir = (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('gn-portable-'+[guid]::NewGuid()))).FullName
@@ -13,7 +13,7 @@ const integrity=db.prepare('PRAGMA integrity_check').get().integrity_check
 const item=db.prepare('SELECT id FROM sources ORDER BY rowid LIMIT 1').get()?.id
 const retained=!process.argv[3]||!!db.prepare('SELECT id FROM sources WHERE id=?').get(process.argv[3])
 db.close()
-if(version!=='23'||!count||!retained||integrity!=='ok')process.exit(1)
+if(version!=='24'||!count||!retained||integrity!=='ok')process.exit(1)
 console.log(JSON.stringify({version,count,integrity,item,retained}))
 '@
 $checkFile = Join-Path $dir 'portable-check.cjs'

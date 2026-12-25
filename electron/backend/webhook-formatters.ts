@@ -11,7 +11,7 @@ export interface WebhookFormatOptions {
   includeDeepLink?: boolean
 }
 
-export const GLASSNEWS_WEBHOOK_VERSION = '0.1.1'
+export const GLASSNEWS_WEBHOOK_VERSION = '0.1.2'
 
 export interface WebhookRequest {
   url: string

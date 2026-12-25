@@ -24,42 +24,42 @@
 看新闻不需要注册、登录或填模型 Key。默认是亮色报纸，也可以切换到**暖炭黑墨**。阅读库默认留在本机。刷新和免费直译会联网；工作台同步与自配模型要由你启用。
 
 <a id="download" name="download"></a>
-## 下载 v0.1.1
+## 下载 v0.1.2
 
 > [!IMPORTANT]
-> **v0.1.1 已发布。** 选择下表对应平台的文件，并用同一 [v0.1.1 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1) 的校验清单核对 SHA-256。较早的 [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) 仍仅提供 Windows x64 版。
+> **v0.1.2（桌面版）已发布。** 选择下表对应平台的文件，并用同一 [v0.1.2 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2) 的校验清单核对 SHA-256。本版为桌面端体验更新，**Android 伴侣端无改动，继续使用 [v0.1.1 签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)**。较早的 [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) 仍仅提供 Windows x64 版。
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows x64 | [GlassNews-Setup-0.1.1-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-Setup-0.1.1-x64.exe) | 安装版，适合日常使用 |
-| Windows x64 | [GlassNews-Portable-0.1.1-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-Portable-0.1.1-x64.exe) | 便携版，无需安装 |
-| Linux x64 | [GlassNews-0.1.1-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-x86_64.AppImage) | AppImage |
-| Linux x64 | [GlassNews-0.1.1-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-amd64.deb) | Debian / Ubuntu 安装包 |
-| macOS | [GlassNews-0.1.1-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-arm64.dmg) | Apple Silicon（ARM64） |
-| macOS | [GlassNews-0.1.1-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-x64.dmg) | Intel（x86_64） |
-| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | 维护者签名的 APK |
-| Agent Skill | [glassnews-skill-0.1.1.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/glassnews-skill-0.1.1.zip) | 可选的 Agent 接入说明与工具索引 |
+| Windows x64 | [GlassNews-Setup-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Setup-0.1.2-x64.exe) | 安装版，适合日常使用 |
+| Windows x64 | [GlassNews-Portable-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Portable-0.1.2-x64.exe) | 便携版，无需安装 |
+| Linux x64 | [GlassNews-0.1.2-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x86_64.AppImage) | AppImage |
+| Linux x64 | [GlassNews-0.1.2-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-amd64.deb) | Debian / Ubuntu 安装包 |
+| macOS | [GlassNews-0.1.2-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-arm64.dmg) | Apple Silicon（ARM64） |
+| macOS | [GlassNews-0.1.2-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x64.dmg) | Intel（x86_64） |
+| Agent Skill | [glassnews-skill-0.1.2.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/glassnews-skill-0.1.2.zip) | 可选的 Agent 接入说明与工具索引 |
+| Android（沿用 v0.1.1） | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | 维护者签名的 APK（本版未改动） |
 
 - **Windows：**安装版可手动下载更新，再由你确认安装；便携版只检查和提示，需要手动换文件。发行包未做代码签名，SmartScreen 可能提示。请只从官方 Release 下载，摘要不符就不要运行。
 - **Linux：**以普通用户运行并保留 Chromium 沙箱。更新检查由你发起，选本机对应格式手动替换，不自动安装。见 [Linux 说明](docs/linux-release.md)。
 - **macOS：**DMG 未做 Developer ID 签名及公证，Gatekeeper 可能阻止启动。`xattr -dr com.apple.quarantine` 会移除隔离标记，不能补上签名或公证；不要把它当成默认安装步骤。请先核对来源与摘要。
-- **Android：**伴侣端为 `0.1.1`，版本号 `102`，最低 API 26。调试包和模拟器预览不是签名发行包，也不代表每台实体设备已测。可以看热点、管理订阅、离线阅读已保存内容和听读；桌面端与伴侣端的功能范围不同。
+- **Android：**伴侣端继续使用 `v0.1.1`（版本号 `102`，最低 API 26），请核对 [v0.1.1 SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt)。调试包和模拟器预览不是签名发行包，也不代表每台实体设备已测。可以看热点、管理订阅、离线阅读已保存内容和听读；桌面端与伴侣端的功能范围不同。
 
 > [!TIP]
-> 从同一 Release 下载 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt)，把文件的 SHA-256 与**同名那一行**比对。它验证文件完整性，不等于发布者签名。例如：
+> 从同一 Release 下载 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/SHA256SUMS.txt)，把文件的 SHA-256 与**同名那一行**比对。它验证文件完整性，不等于发布者签名。例如：
 
 ```powershell
-Get-FileHash .\GlassNews-Setup-0.1.1-x64.exe -Algorithm SHA256
+Get-FileHash .\GlassNews-Setup-0.1.2-x64.exe -Algorithm SHA256
 ```
 
 ```bash
-sha256sum ./GlassNews-0.1.1-x86_64.AppImage
-shasum -a 256 ./GlassNews-0.1.1-arm64.dmg
+sha256sum ./GlassNews-0.1.2-x86_64.AppImage
+shasum -a 256 ./GlassNews-0.1.2-arm64.dmg
 ```
 
-`latest.yml` 和 `GlassNews-Setup-0.1.1-x64.exe.blockmap` 供 Windows 更新通道使用，不用手动安装；`latest.yml` 的 SHA-512 用于验证安装包内容。
+`latest.yml` 和 `GlassNews-Setup-0.1.2-x64.exe.blockmap` 供 Windows 更新通道使用，不用手动安装；`latest.yml` 的 SHA-512 用于验证安装包内容。
 
-**从 Windows v0.1.0 升级：**先导出备份，再在原配置上启动新版。SQLite 迁移从 v13 到 v23，迁移前会留快照，Backup 仍为 v4。升级验证使用隔离样本，检查收藏、高亮、笔记、关注、订阅和非凭据设置是否保留；结果见[验收账本](docs/design/r28/acceptance.md)。不要拿旧程序直接打开已升级的库。
+**从 Windows v0.1.0 / v0.1.1 升级：**先导出备份，再在原配置上启动新版。SQLite 迁移从 v13/v23 升级至 v24，迁移前会留快照，Backup 仍为 v4。升级验证使用隔离样本，检查收藏、高亮、笔记、关注、订阅和非凭据设置是否保留；结果见[R32 验收账本](docs/design/r32/acceptance.md)。不要拿旧程序直接打开已升级的库。
 
 <a id="shots" name="shots"></a>
 ## 界面预览
@@ -101,7 +101,7 @@ shasum -a 256 ./GlassNews-0.1.1-arm64.dmg
 ```mermaid
 flowchart LR
   Sources["公开热榜 · RSS · 公开评论"] --> Desktop["Electron 主进程 · 受控网络"]
-  Desktop <--> DB["本机 SQLite WAL · schema v23"]
+  Desktop <--> DB["本机 SQLite WAL · schema v24"]
   Desktop --> UI["React · 65/35 编辑大报"]
   DB --> Tools["CLI · MCP · 可选 Agent Skill"]
   DB <-->|"用户选择的备份 / 传输 / 同步"| Phone["Android · Capacitor · 本地存储"]

@@ -63,7 +63,7 @@ describe('R14 loopback · binding, auth and CORS guards', () => {
     try {
       const health = await jsonFetch(`${handle.url}/api/v1/health`)
       expect(health.status).toBe(200)
-      expect(health.body).toMatchObject({ ok: true, service: 'glassnews', version: '0.1.1' })
+      expect(health.body).toMatchObject({ ok: true, service: 'glassnews', version: '0.1.2' })
       expect(health.headers.get('access-control-allow-origin')).toBeNull()
 
       const originHealth = await jsonFetch(`${handle.url}/api/v1/health`, { headers: { Origin: 'https://evil.example' } })
