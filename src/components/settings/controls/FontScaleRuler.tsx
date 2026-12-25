@@ -1,4 +1,5 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
+import { onRovingKeyDown } from '@/lib/roving-keys'
 import { cn } from '@/lib/utils'
 import { computeEffectiveMinFontPx } from '@/settings/defaults'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -44,28 +45,15 @@ export function FontScaleRuler({
     }
   }
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    const delta = event.key === 'ArrowRight' ? 1 : -1
-    const nextIdx = (idx + delta + SCALE_STOPS.length) % SCALE_STOPS.length
-    const next = SCALE_STOPS[nextIdx]
-    if (next) {
-      endPreview()
-      onChange(next.value)
-      const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      radios?.[nextIdx]?.focus()
-    }
-  }
-
   return (
     <div className="w-[300px] max-w-full select-none">
       <div
         role="radiogroup"
         aria-label={t('settings.fontSizeScaling')}
+        onKeyDown={onRovingKeyDown}
         className="grid grid-cols-4 gap-1 rounded-[var(--r-md)] bg-[var(--segment-track)] p-1"
       >
-        {SCALE_STOPS.map((stop, idx) => {
+        {SCALE_STOPS.map((stop) => {
           const active = stop.value === value
           const previewing = stop.value === previewValue
           return (
@@ -79,7 +67,6 @@ export function FontScaleRuler({
                 endPreview()
                 onChange(stop.value)
               }}
-              onKeyDown={(e) => handleKeyDown(e, idx)}
               onPointerDown={() => {
                 if (!active) beginPreview(stop.value)
               }}

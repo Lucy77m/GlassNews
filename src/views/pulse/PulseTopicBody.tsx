@@ -1,3 +1,4 @@
+import { MenuItem } from '@/components/common/MoreActions'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { DifferenceEvidence } from './DifferenceEvidence'
@@ -70,9 +71,9 @@ function PulseArticleReader({ model, rail, leadCluster, article }: PulseTopicBod
       onToast={onToast}
       extraActions={leadCluster.sources.length === 1 ? (
         <>
-          <button type="button" onClick={toggleWatch}>{watching ? t('pulse.unfollow') : t('pulse.payAttentionToHotSpots')}</button>
+          <MenuItem onClick={toggleWatch}>{watching ? t('pulse.unfollow') : t('pulse.payAttentionToHotSpots')}</MenuItem>
           <PulseTrackingActions model={model} leadCluster={leadCluster} />
-          <button type="button" onClick={() => onOpenChannels(article.platform, article.url, article.sourceLabel)}>{t('pulse.goToChannelBrowsing')}</button>
+          <MenuItem onClick={() => onOpenChannels(article.platform, article.url, article.sourceLabel)}>{t('pulse.goToChannelBrowsing')}</MenuItem>
         </>
       ) : undefined}
     />

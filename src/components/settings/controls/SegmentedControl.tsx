@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import { onRovingKeyDown, rovingTabIndex } from '@/lib/roving-keys'
 import { cn } from '@/lib/utils'
 
 export type SegmentedOption<T extends string | number> = {
@@ -31,24 +31,11 @@ export function SegmentedControl<T extends string | number>({
 }: SegmentedControlProps<T>) {
   const activeIdx = options.findIndex((o) => o.value === value)
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    const delta = event.key === 'ArrowRight' ? 1 : -1
-    const nextIdx = (idx + delta + options.length) % options.length
-    const next = options[nextIdx]
-    if (next) {
-      onChange(next.value)
-      const parent = event.currentTarget.parentElement
-      const buttons = parent?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      buttons?.[nextIdx]?.focus()
-    }
-  }
-
   return (
     <div
       role="radiogroup"
       aria-label={ariaLabel}
+      onKeyDown={onRovingKeyDown}
       className="relative inline-grid rounded-[var(--r-md)] bg-[var(--segment-track)] p-1 select-none"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
@@ -69,7 +56,7 @@ export function SegmentedControl<T extends string | number>({
             role="radio"
             aria-checked={selected}
             disabled={disabled}
-            tabIndex={idx === Math.max(0, activeIdx) ? 0 : -1}
+            tabIndex={rovingTabIndex(idx, activeIdx)}
             title={option.hint}
             onClick={() => {
               onPreviewEnd?.()
@@ -81,7 +68,6 @@ export function SegmentedControl<T extends string | number>({
             onPointerUp={() => onPreviewEnd?.()}
             onPointerLeave={() => onPreviewEnd?.()}
             onPointerCancel={() => onPreviewEnd?.()}
-            onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
               'gn-segment relative z-10 cursor-pointer rounded-[var(--r-sm)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
               compact ? 'gn-meta px-2.5 py-1' : 'gn-caption px-3 py-1.5',

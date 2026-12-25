@@ -1,7 +1,7 @@
 import type { ToastFn } from '@/lib/toast-store'
 import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
 import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search } from 'lucide-react'
-import { MoreActions } from '@/components/common/MoreActions'
+import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import type { ArticleDocument } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight } from '@/contracts/r8'
@@ -201,8 +201,7 @@ function renderHighlightTools({
   t: ReturnType<typeof useI18n>['t']
 }) {
   return (
-    <button
-      type="button"
+    <MenuItem
       onClick={() => {
         const built = buildArticleMarkdown({
           source: activeSource,
@@ -221,7 +220,7 @@ function renderHighlightTools({
           .then(() => onToast?.(t('common.markdownNoteCopied'), 'success'))
           .catch(() => onToast?.(t('modals.copyFailedPleaseCheckClipboard'), 'error'))
       }}
-    >{t('common.copyMarkdown')}</button>
+    >{t('common.copyMarkdown')}</MenuItem>
   )
 }
 

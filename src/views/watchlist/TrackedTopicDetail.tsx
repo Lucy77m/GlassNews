@@ -3,7 +3,7 @@ import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { BookOpen, CheckCheck, ExternalLink, Eye, Scale } from 'lucide-react'
 import { BilingualText } from '@/components/common/BilingualText'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { MoreActions } from '@/components/common/MoreActions'
+import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicChange, TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
@@ -83,27 +83,24 @@ export function TrackedTopicDetail({
                         {trackings[activeTopic.id]?.status === 'watching' ? t('pulse.following') : t('pulse.restoreAttention')}
                       </EditorialButton>
                       <MoreActions label={t('watchlist.followMoreTopics')}>
-                        <button type="button" onClick={() => onTogglePin(activeTopic.id)}>
+                        <MenuItem onClick={() => onTogglePin(activeTopic.id)}>
                           {trackings[activeTopic.id]?.pinned ? t('pulse.unemphasis') : t('pulse.setAsFocus')}
-                        </button>
-                        <button type="button" onClick={() => onSaveSnapshot(activeTopic.id)}>{t('pulse.saveSnapshot')}</button>
+                        </MenuItem>
+                        <MenuItem onClick={() => onSaveSnapshot(activeTopic.id)}>{t('pulse.saveSnapshot')}</MenuItem>
                         {[1, 3, 7].map((days) => (
-                          <button
+                          <MenuItem
                             key={days}
-                            type="button"
                             onClick={() =>
                               onSetTrackingStatus(activeTopic.id, 'paused', { pauseDays: days })
                             }
-                          >{t('pulse.pause')}{' '}{days}{' '}{t('aiDesk.sky')}</button>
+                          >{t('pulse.pause')}{' '}{days}{' '}{t('aiDesk.sky')}</MenuItem>
                         ))}
-                        <button
-                          type="button"
+                        <MenuItem
                           onClick={() => onSetTrackingStatus(activeTopic.id, 'resolved')}
-                        >{t('pulse.flagProcessed')}</button>
-                        <button
-                          type="button"
+                        >{t('pulse.flagProcessed')}</MenuItem>
+                        <MenuItem
                           onClick={() => onSetTrackingStatus(activeTopic.id, 'closed')}
-                        >{t('pulse.turnOffHotspot')}</button>
+                        >{t('pulse.turnOffHotspot')}</MenuItem>
                       </MoreActions>
                       <EditorialButton
                         variant="secondary"

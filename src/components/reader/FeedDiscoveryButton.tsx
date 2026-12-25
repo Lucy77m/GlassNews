@@ -62,6 +62,7 @@ export function FeedDiscoveryButton({
   return (
     <div className="relative inline-flex items-center">
       <EditorialButton
+        role="menuitem"
         size="sm"
         variant="ghost"
         icon={<Rss size={13} />}

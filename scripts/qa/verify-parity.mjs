@@ -282,7 +282,7 @@ try {
     await check('capture-overlay', async () => {
       await page.getByRole('button', { name: '顶栏更多' }).click()
       await capture('top-menu')
-      await page.getByRole('button', { name: '导入素材' }).click()
+      await page.getByRole('menuitem', { name: '导入素材' }).click()
       const capturePanel = page.getByRole('dialog', { name: '导入素材' })
       await expect(capturePanel).toBeVisible()
       await capture('capture')

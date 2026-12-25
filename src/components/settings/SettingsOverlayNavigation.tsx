@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { onRovingKeyDown } from '@/lib/roving-keys'
 import { hasSectionModifications } from '@/lib/byok-helpers'
 import { cn } from '@/lib/utils'
 import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
@@ -40,25 +41,13 @@ export function SettingsOverlayNavigation({
     return () => ro.disconnect()
   }, [section, rightRailCollapsed, locale])
 
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    const delta = event.key === 'ArrowRight' ? 1 : -1
-    const nextIdx = (idx + delta + SETTINGS_SECTIONS.length) % SETTINGS_SECTIONS.length
-    const next = SETTINGS_SECTIONS[nextIdx]
-    if (next) {
-      onSectionChange(next.id)
-      const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-      tabs?.[nextIdx]?.focus()
-    }
-  }
-
   return (
     <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
       <div
         ref={tabListRef}
         className="relative flex min-w-0 max-w-full flex-wrap items-center gap-0.5 overflow-x-auto rounded-[var(--r-md)] bg-[var(--segment-track)] p-1 whitespace-nowrap"
         role="tablist"
+        onKeyDown={onRovingKeyDown}
         aria-label={t('settings.setCategories')}
       >
         {indicator.width > 0 && (
@@ -72,7 +61,7 @@ export function SettingsOverlayNavigation({
             }}
           />
         )}
-        {SETTINGS_SECTIONS.map((item, idx) => {
+        {SETTINGS_SECTIONS.map((item) => {
           const selected = item.id === section
           const modified = hasSectionModifications(settings, item.id)
           const fullLabel = t(SETTINGS_SECTION_I18N_KEYS[item.id])
@@ -89,7 +78,6 @@ export function SettingsOverlayNavigation({
               title={fullLabel}
               aria-label={compactLabels ? (modified ? fullLabel + ' · ' + t('settings.customized') : fullLabel) : undefined}
               onClick={() => onSectionChange(item.id)}
-              onKeyDown={(e) => handleTabKeyDown(e, idx)}
               className={cn(
                 'gn-caption relative z-10 inline-flex shrink-0 cursor-pointer items-center rounded-[var(--r-sm)] py-1.5 whitespace-nowrap transition-colors duration-150',
                 compactLabels ? 'gap-1 px-2' : 'gap-1.5 px-2.5',

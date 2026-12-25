@@ -110,7 +110,7 @@ try {
   const view = page.getByRole('navigation', { name: '核心视图' })
   await expect(view.getByRole('button', { name: /实时热点/ })).toBeVisible()
   await page.getByRole('button', { name: '顶栏更多' }).click()
-  await page.getByRole('button', { name: '导入素材' }).click()
+  await page.getByRole('menuitem', { name: '导入素材' }).click()
   const capture = page.getByRole('dialog', { name: '导入素材' })
   await capture.getByLabel('输入或粘贴链接与讨论摘录').fill(sourceUrl + '\n测试样例：公开材料要求重复测量。')
   await capture.getByRole('radio', { name: '新建本地热点' }).click()

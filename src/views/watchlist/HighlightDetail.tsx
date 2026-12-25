@@ -4,7 +4,7 @@ import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { BookOpen, Copy } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { FilterChip } from '@/components/common/FilterChip'
-import { MoreActions } from '@/components/common/MoreActions'
+import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { requestConfirm } from '@/lib/confirm-store'
 import { useUnsavedDraft } from '@/lib/unsaved-drafts'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
@@ -115,13 +115,13 @@ export function HighlightDetail({ active, state, settings, noteDraft, extraActio
               onClick={() => void handleCopyCitation()}
             >{t('common.copyCitation')}</EditorialButton>
             <MoreActions label={t('common.moreActions')}>
-              <button type="button" onClick={() => void handleSaveAllDigest()}>{t('watchlist.exportSummaryMd')}</button>
-              <button type="button" onClick={handleExportJson}>{t('r23.highlight.exportJson')}</button>
-              <button type="button" onClick={() => void handleWriteAllToVault()}>{t('modals.writeToNoteLibrary')}</button>
+              <MenuItem onClick={() => void handleSaveAllDigest()}>{t('watchlist.exportSummaryMd')}</MenuItem>
+              <MenuItem onClick={handleExportJson}>{t('r23.highlight.exportJson')}</MenuItem>
+              <MenuItem onClick={() => void handleWriteAllToVault()}>{t('modals.writeToNoteLibrary')}</MenuItem>
               {/^https?:\/\//i.test(active.articleUrl) && (
-                <button type="button" onClick={() => void openExternalUrl(active.articleUrl)}>{t('watchlist.originalWebPage')}</button>
+                <MenuItem onClick={() => void openExternalUrl(active.articleUrl)}>{t('watchlist.originalWebPage')}</MenuItem>
               )}
-              <button type="button" onClick={() => void handleDelete()}>{t('settings.delete')}</button>
+              <MenuItem onClick={() => void handleDelete()}>{t('settings.delete')}</MenuItem>
             </MoreActions>
           </div>
         </div>

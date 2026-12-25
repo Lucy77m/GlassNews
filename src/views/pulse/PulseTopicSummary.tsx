@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react'
 import { AI_TAG_LABELS } from '@/lib/ai-circle'
 import { BilingualText } from '@/components/common/BilingualText'
 import { Eye, Newspaper } from 'lucide-react'
-import { MoreActions } from '@/components/common/MoreActions'
+import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
 import { TemperatureSpectrumBar } from '@/components/charts/TemperatureSpectrumBar'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -31,16 +31,16 @@ export function PulseTrackingActions({ model, leadCluster }: PulseTopicProps) {
   const leadPinned = Boolean(tracking?.pinned)
   return (
     <>
-      <button type="button" onClick={() => onTogglePin(leadCluster.id)}>{leadPinned ? t('pulse.unemphasis') : t('pulse.setAsFocus')}</button>
-      <button type="button" onClick={() => onSaveSnapshot(leadCluster.id)}>{t('pulse.saveSnapshot')}</button>
+      <MenuItem onClick={() => onTogglePin(leadCluster.id)}>{leadPinned ? t('pulse.unemphasis') : t('pulse.setAsFocus')}</MenuItem>
+      <MenuItem onClick={() => onSaveSnapshot(leadCluster.id)}>{t('pulse.saveSnapshot')}</MenuItem>
       {leadStatus === 'paused' || leadStatus === 'closed' || leadStatus === 'resolved' ? (
-        <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'watching')}>{t('pulse.restoreAttention')}</button>
+        <MenuItem onClick={() => onSetTrackingStatus(leadCluster.id, 'watching')}>{t('pulse.restoreAttention')}</MenuItem>
       ) : [1, 3, 7].map((days) => (
-        <button key={days} type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'paused', { pauseDays: days })}>{t('pulse.pause')}{' '}{days}{' '}{t('aiDesk.sky')}</button>
+        <MenuItem key={days} onClick={() => onSetTrackingStatus(leadCluster.id, 'paused', { pauseDays: days })}>{t('pulse.pause')}{' '}{days}{' '}{t('aiDesk.sky')}</MenuItem>
       ))}
-      {leadStatus !== 'resolved' && <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'resolved')}>{t('pulse.flagProcessed')}</button>}
-      {leadStatus !== 'closed' && <button type="button" onClick={() => onSetTrackingStatus(leadCluster.id, 'closed')}>{t('pulse.turnOffHotspot')}</button>}
-      <button type="button" onClick={() => onOpenChangeLog(leadCluster.id)}>{t('pulse.viewChangeHistory')}</button>
+      {leadStatus !== 'resolved' && <MenuItem onClick={() => onSetTrackingStatus(leadCluster.id, 'resolved')}>{t('pulse.flagProcessed')}</MenuItem>}
+      {leadStatus !== 'closed' && <MenuItem onClick={() => onSetTrackingStatus(leadCluster.id, 'closed')}>{t('pulse.turnOffHotspot')}</MenuItem>}
+      <MenuItem onClick={() => onOpenChangeLog(leadCluster.id)}>{t('pulse.viewChangeHistory')}</MenuItem>
     </>
   )
 }

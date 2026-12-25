@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import { onRovingKeyDown } from '@/lib/roving-keys'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { TextAreaField, TextField } from '@/components/common/Field'
 import { useI18n } from '@/i18n/useI18n'
@@ -14,25 +14,17 @@ export function LedgerVerifyForm({ form, onChange, onCancel, onSubmit }: {
   /** Editing a field clears only its own message. */
   const edit = (field: keyof VerifyText, value: string) =>
     onChange({ ...form, [field]: value, errors: { ...form.errors, [field]: undefined } })
-  const moveOutcome = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (event.nativeEvent.isComposing || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
-    event.preventDefault()
-    const delta = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? VERIFY_OUTCOMES.length - 1 : (index + delta + VERIFY_OUTCOMES.length) % VERIFY_OUTCOMES.length
-    edit('status', VERIFY_OUTCOMES[next].value)
-    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
-  }
   return (
     <div role="group" aria-label={t('aiDesk.enterVerificationConclusion')} className="space-y-4 border-b border-[var(--rule)] pb-4">
       <h3 className="gn-ui font-semibold text-[var(--ink)]">{t('aiDesk.enterVerificationConclusion')}</h3>
       <div>
         <p className="gn-meta mb-1 text-[var(--ink-muted)]">{t('aiDesk.actualDirectionDeterminationRequired')}</p>
-        <div role="radiogroup" aria-label={t('aiDesk.actualTrendDetermination')} className="grid grid-cols-2 gap-1">
-          {VERIFY_OUTCOMES.map((option, index) => {
+        <div role="radiogroup" aria-label={t('aiDesk.actualTrendDetermination')} onKeyDown={onRovingKeyDown} className="grid grid-cols-2 gap-1">
+          {VERIFY_OUTCOMES.map((option) => {
             const active = form.status === option.value
             return (
               <button key={option.value} type="button" role="radio" aria-checked={active} tabIndex={active ? 0 : -1}
-                onKeyDown={(event) => moveOutcome(event, index)} onClick={() => edit('status', option.value)}
+                onClick={() => edit('status', option.value)}
                 className="gn-view-tab text-left">
                 <span aria-hidden className="mr-1.5">{option.glyph}</span>{option.label}
               </button>

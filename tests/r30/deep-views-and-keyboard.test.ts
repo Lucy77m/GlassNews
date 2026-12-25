@@ -259,7 +259,7 @@ describe('R30 W3 Windows reader keyboard handoff', () => {
     await frames()
     expect(element('[data-r30-reader-dossier]').getAttribute('aria-expanded')).toBe('true')
     expect(dossierAdd).not.toHaveBeenCalled()
-    await key('Escape', element('[role="menu"] input'))
+    await key('Escape', element('.gn-dossier-popover input'))
     expect(element('[data-r30-reader-dossier]').getAttribute('aria-expanded')).not.toBe('true')
     expect(host.querySelector('[data-r30-reading-flow]')).not.toBeNull()
     await key('Escape', element('[data-r30-reading-flow]'))

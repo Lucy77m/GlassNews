@@ -308,7 +308,7 @@ export function SmtpDeliveryCard() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <EditorialButton variant="primary" size="md" icon={<Save size={14} />} onClick={saveSettings}>{t('r21.smtp.save')}</EditorialButton>
-        <EditorialButton size="md" icon={<Send size={14} />} disabled={busy || dirty} title={dirty ? t('r31.smtp.saveFirst') : undefined}
+        <EditorialButton size="md" icon={<Send size={14} />} disabled={busy} blockedReason={dirty ? t('r31.smtp.saveFirst') : undefined}
           onClick={() => void sendTest()}>{t('r21.smtp.sendTest')}</EditorialButton>
         <FormNotice notice={notice} dirty={dirty} />
       </div>

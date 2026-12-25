@@ -1,6 +1,6 @@
 import { TextField } from '@/components/common/Field'
 import { FilterChip } from '@/components/common/FilterChip'
-import { MoreActions } from '@/components/common/MoreActions'
+import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { OrganizeActionBar, useBatchRead } from '@/components/common/BatchTriageBar'
 import type { useChannelFeed } from './useChannelFeed'
 import type { useChannelOverview } from './useChannelOverview'
@@ -31,12 +31,12 @@ export function ChannelRailControls({ model, feed }: {
           </FilterChip>
         )}
         <MoreActions label={t('r31.channels.listActions')}>
-          {readState && <button type="button" disabled={unreadItemCount === 0} onClick={handleMarkAllRead}>{t('channels.allMarkedAsRead')}</button>}
-          <button type="button" onClick={() => void markOlderRead('older_than_24h')}>{t('r21.batch.markOlder24h')}</button>
-          <button type="button" onClick={() => void markOlderRead('older_than_7d')}>{t('r21.batch.markOlder7d')}</button>
-          <button type="button" aria-pressed={organize} onClick={() => switchOrganize(!organize)}>
+          {readState && <MenuItem disabled={unreadItemCount === 0} onClick={handleMarkAllRead}>{t('channels.allMarkedAsRead')}</MenuItem>}
+          <MenuItem onClick={() => void markOlderRead('older_than_24h')}>{t('r21.batch.markOlder24h')}</MenuItem>
+          <MenuItem onClick={() => void markOlderRead('older_than_7d')}>{t('r21.batch.markOlder7d')}</MenuItem>
+          <MenuItem onClick={() => switchOrganize(!organize)}>
             {organize ? t('r21.batch.exitOrganize') : t('r21.batch.organize')}
-          </button>
+          </MenuItem>
         </MoreActions>
       </div>
       {organize && (

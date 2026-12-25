@@ -1,3 +1,4 @@
+import { MenuItem } from '@/components/common/MoreActions'
 import type { ToastFn } from '@/lib/toast-store'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { getPlatformAdapter } from '@/platform'
@@ -19,13 +20,13 @@ export function ArticleFileExportOptions(props: ExportProps) {
     <>
       {getR21Bridge() && (
         <>
-          <button type="button" onClick={() => void exportBroadsheetHtml()}>{t('r21.export.broadsheetHtml')}</button>
-          <button type="button" onClick={() => void exportBroadsheetPdf()}>{t('r21.export.broadsheetPdf')}</button>
+          <MenuItem onClick={() => void exportBroadsheetHtml()}>{t('r21.export.broadsheetHtml')}</MenuItem>
+          <MenuItem onClick={() => void exportBroadsheetPdf()}>{t('r21.export.broadsheetPdf')}</MenuItem>
         </>
       )}
-      <button type="button" onClick={handleExportCleanMd}>{t('r23.export.cleanMd')}</button>
-      <button type="button" onClick={handleExportCleanHtml}>{t('r23.export.cleanHtml')}</button>
-      <button type="button" onClick={() => void handleExportCleanPdf()}>{t('r23.export.cleanPdf')}</button>
+      <MenuItem onClick={handleExportCleanMd}>{t('r23.export.cleanMd')}</MenuItem>
+      <MenuItem onClick={handleExportCleanHtml}>{t('r23.export.cleanHtml')}</MenuItem>
+      <MenuItem onClick={() => void handleExportCleanPdf()}>{t('r23.export.cleanPdf')}</MenuItem>
     </>
   )
 }
@@ -160,8 +161,7 @@ export function ArticleSendToVault({
   savedTags: string[] | undefined
 }) {
   return (
-    <button
-      type="button"
+    <MenuItem
       onClick={() => {
         if (!settings?.vault.directory) {
           onToast?.(t('modals.pleaseFirstBindTheLocal'), 'warning')
@@ -199,7 +199,7 @@ export function ArticleSendToVault({
           })
           .catch(() => onToast?.(t('common.failedToWriteToLocal'), 'error'))
       }}
-    >{t('modals.writeToLocalNoteLibrary')}</button>
+    >{t('modals.writeToLocalNoteLibrary')}</MenuItem>
   )
 }
 
@@ -223,8 +223,7 @@ export function ArticleSaveNoteOptions({
   t: UseI18nResult['t']
 }) {
   return (
-    <button
-      type="button"
+    <MenuItem
       onClick={() => {
         const built = buildArticleMarkdown({
           source: activeSource,
@@ -249,6 +248,6 @@ export function ArticleSaveNoteOptions({
           })
           .catch(() => onToast?.(t('common.failedToSaveMarkdownPlease'), 'error'))
       }}
-    >{t('common.saveAsMd')}</button>
+    >{t('common.saveAsMd')}</MenuItem>
   )
 }

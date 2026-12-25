@@ -1,7 +1,7 @@
 import { Languages, ListTree } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { FilterChip } from '@/components/common/FilterChip'
-import { MoreActions } from '@/components/common/MoreActions'
+import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -62,8 +62,8 @@ export function GitHubRepoToolbar({
           {bilingual ? translating ? t('github.translating') : t('reader.bilingualShort') : t('github.freeBilingual')}
         </EditorialButton>}
         <MoreActions label={t('github.warehousemore')}>
-          <button type="button" disabled={busy || !readmeReady} onClick={onBrief}>{t('github.aiWarehouseQuickTour')}</button>
-          <button type="button" disabled={pending} onClick={onRefreshReadme}>{t('github.refreshReadme')}</button>
+          <MenuItem disabled={busy || !readmeReady} onClick={onBrief}>{t('github.aiWarehouseQuickTour')}</MenuItem>
+          <MenuItem disabled={pending} onClick={onRefreshReadme}>{t('github.refreshReadme')}</MenuItem>
         </MoreActions>
       </div>
     </div>

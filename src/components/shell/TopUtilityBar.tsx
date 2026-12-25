@@ -5,7 +5,7 @@ import {
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
 } from '@/components/liquid-glass'
-import { MoreActions } from '@/components/common/MoreActions'
+import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
 import { tr } from '@/i18n/runtime'
@@ -282,9 +282,9 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
         )}
         {(refreshable || comparable) && <GlassButtonGroupSeparator />}
         <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item">
-          {onOpenQuickSetup && <button type="button" data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</button>}
-          <button type="button" onClick={onOpenCapture}>{t('modals.importMaterial')}</button>
-          {cluster && <button type="button" onClick={onOpenExport}>{t('common.exportReport')}</button>}
+          {onOpenQuickSetup && <MenuItem data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</MenuItem>}
+          <MenuItem onClick={onOpenCapture}>{t('modals.importMaterial')}</MenuItem>
+          {cluster && <MenuItem onClick={onOpenExport}>{t('common.exportReport')}</MenuItem>}
         </MoreActions>
       </GlassButtonGroup>
       {railControl}

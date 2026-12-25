@@ -1,3 +1,4 @@
+import { onRovingKeyDown, rovingTabIndex } from '@/lib/roving-keys'
 import { cn } from '@/lib/utils'
 
 export function ContextTabs<T extends string>({ label, value, items, onChange }: {
@@ -7,9 +8,10 @@ export function ContextTabs<T extends string>({ label, value, items, onChange }:
   onChange: (value: T) => void
 }) {
   return (
-    <div role="tablist" aria-label={label} className="space-y-0.5">
-      {items.map(([id, title, count]) => (
-        <button key={id} type="button" role="tab" aria-selected={value === id} onClick={() => onChange(id)}
+    <div role="tablist" aria-label={label} aria-orientation="vertical" onKeyDown={onRovingKeyDown} className="space-y-0.5">
+      {items.map(([id, title, count], index) => (
+        <button key={id} type="button" role="tab" aria-selected={value === id}
+          tabIndex={rovingTabIndex(index, items.findIndex(([item]) => item === value))} onClick={() => onChange(id)}
           className={cn('gn-caption flex h-8 w-full cursor-pointer items-center justify-between rounded-[var(--r-sm)] px-2.5 text-left hover:bg-[var(--surface)]',
             value === id && 'gn-nav-current')}>
           {title}

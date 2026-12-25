@@ -10,6 +10,8 @@ export type EditorialButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ReactNode
   iconPosition?: 'start' | 'end'
   iconOnly?: boolean
+  /** Why the action is unavailable. The button stays reachable by keyboard so the reason can be read. */
+  blockedReason?: string
 }
 
 const SIZE_CLASSES: Record<EditorialButtonSize, string> = {
@@ -45,6 +47,7 @@ export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProp
       className,
       children,
       disabled,
+      blockedReason,
       ...rest
     },
     ref,
@@ -57,11 +60,13 @@ export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProp
         disabled={disabled}
         className={cn(
           'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--r-sm)] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] select-none active:translate-y-[0.5px] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:translate-y-0 disabled:active:scale-100',
+          blockedReason && 'cursor-not-allowed opacity-60',
           isIconOnly ? ICON_ONLY_SIZE_CLASSES[size] : SIZE_CLASSES[size],
           VARIANT_CLASSES[variant],
           className,
         )}
         {...rest}
+        {...(blockedReason && { 'aria-disabled': true, title: blockedReason, onClick: undefined })}
       >
         {icon && iconPosition === 'start' && (
           <span aria-hidden className="inline-flex shrink-0 items-center">

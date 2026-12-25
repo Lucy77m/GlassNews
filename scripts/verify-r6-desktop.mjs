@@ -404,7 +404,7 @@ async function verifyR6DesktopSteps({
   await expect(readmeRegion.getByRole('heading').first()).toBeVisible({ timeout: 16000 })
   await expect(readmeRegion.getByRole('region', { name: 'AI 仓库速览' })).toHaveCount(0)
   await reader.getByRole('button', { name: '仓库更多', exact: true }).click()
-  await reader.getByRole('button', { name: 'AI 仓库速览', exact: true }).click()
+  await reader.getByRole('menuitem', { name: 'AI 仓库速览', exact: true }).click()
   await expect(readmeRegion.getByText('回环验收 · 仓库速览', { exact: true })).toBeVisible({ timeout: 15000 })
   await page.reload()
   await open('GitHub 开源')

@@ -1,3 +1,4 @@
+import { MenuItem } from '@/components/common/MoreActions'
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n/useI18n'
 import type { I18nKey } from '@/i18n'
@@ -41,17 +42,17 @@ function ArticleTranslationMenu({
       {!inWebMode && isForeignArticle && (
         <div role="group" aria-label={t('common.translationDisplayMode')}>
           {([['bilingual', t('reader.bilingualShort')], ['translated', t('common.translation2')], ['original', t('common.original')]] as const).map(([mode, label]) => (
-            <button key={mode} type="button" aria-pressed={displayMode === mode}
-              onClick={() => setSessionDisplayMode(mode)}>{label}</button>
+            <MenuItem key={mode} checked={displayMode === mode}
+              onClick={() => setSessionDisplayMode(mode)}>{label}</MenuItem>
           ))}
         </div>
       )}
-      {onOpenAiDesk && <button type="button" onClick={() => onOpenAiDesk(activeSource)}>{t('common.aiInDepthResearchAnd')}</button>}
+      {onOpenAiDesk && <MenuItem onClick={() => onOpenAiDesk(activeSource)}>{t('common.aiInDepthResearchAnd')}</MenuItem>}
       {!inWebMode && hasFreeOrSampleInArticle && (
-        <button type="button" disabled={translatingArticle || loading}
-          onClick={() => void handleTranslateArticle('byok-llm')}>{t('common.switchToAiRefinedTranslation')}</button>
+        <MenuItem disabled={translatingArticle || loading}
+          onClick={() => void handleTranslateArticle('byok-llm')}>{t('common.switchToAiRefinedTranslation')}</MenuItem>
       )}
-      {!inWebMode && <button type="button" disabled={loading} onClick={handleForceRefresh}>{t('common.reCrawlTheText')}</button>}
+      {!inWebMode && <MenuItem disabled={loading} onClick={handleForceRefresh}>{t('common.reCrawlTheText')}</MenuItem>}
     </>
   )
 }
@@ -63,32 +64,30 @@ function ArticleTypographyOptions({ settings, t }: Pick<MenuProps, 'settings'> &
     <>
       <div role="group" aria-label={t('r23.typography.fontFamily')}>
         {READER_FONT_FAMILIES.map((font) => (
-          <button
+          <MenuItem
             key={font}
-            type="button"
-            aria-pressed={currentFont === font}
+            checked={currentFont === font}
             onClick={() =>
               updateSettings((prev) => ({
                 ...prev,
                 reading: { ...prev.reading, readerFontFamily: font },
               }))
             }
-          >{t(`r23.typography.${font}` as I18nKey)}</button>
+          >{t(`r23.typography.${font}` as I18nKey)}</MenuItem>
         ))}
       </div>
       <div role="group" aria-label={t('r23.typography.measure')}>
         {READER_MEASURES.map((measure) => (
-          <button
+          <MenuItem
             key={measure}
-            type="button"
-            aria-pressed={currentMeasure === measure}
+            checked={currentMeasure === measure}
             onClick={() =>
               updateSettings((prev) => ({
                 ...prev,
                 reading: { ...prev.reading, readerMeasure: measure },
               }))
             }
-          >{t(`r23.typography.${measure}` as I18nKey)}</button>
+          >{t(`r23.typography.${measure}` as I18nKey)}</MenuItem>
         ))}
       </div>
     </>
@@ -101,28 +100,26 @@ function ArticleSourceMenu({ inWebMode, readerWebApi, clearingWebSession, clearW
   return (
     <>
       {inWebMode && readerWebApi && (
-        <button type="button" disabled={clearingWebSession} onClick={() => {
+        <MenuItem disabled={clearingWebSession} onClick={() => {
           void clearWebSession()
             .then((ok) => onToast?.(
               ok ? t('common.theEmbeddedWebLoginSession') : t('common.failedToClearEmbeddedWeb'), ok ? 'success' : 'error',
             ))
             .catch(() => onToast?.(t('common.failedToClearEmbeddedWeb'), 'error'))
-        }}>{t('common.cleanLoginSession')}</button>
+        }}>{t('common.cleanLoginSession')}</MenuItem>
       )}
-      {hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(activeSource.url)}>{t('common.openOriginalTextInBrowser')}</button>}
+      {hasValidExternalUrl && <MenuItem onClick={() => void openExternalUrl(activeSource.url)}>{t('common.openOriginalTextInBrowser')}</MenuItem>}
       {!inWebMode && doc && doc.blocks.length > 0 && (
-        <button
-          type="button"
+        <MenuItem
           onClick={() => {
             const started = startArticleListening(activeSource.title || activeSource.sourceLabel || activeSource.url, doc.blocks)
             if (!started) onToast?.(t('r20.audio.noSegments'), 'warning')
           }}
-        >{t('r20.audio.listenArticle')}</button>
+        >{t('r20.audio.listenArticle')}</MenuItem>
       )}
-      <button
-        type="button"
+      <MenuItem
         onClick={() => openCopilotDrawer({ query: activeSource.title, scopeKind: 'article', scopeUrl: activeSource.url })}
-      >{t('r20.copilot.title')}</button>
+      >{t('r20.copilot.title')}</MenuItem>
     </>
   )
 }

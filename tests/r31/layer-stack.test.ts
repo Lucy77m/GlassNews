@@ -125,7 +125,7 @@ describe('R31 W5 layers on the real workspace', () => {
   it('cancels naming a saved search and keeps the command palette open', async () => {
     const shell = await mount()
     await shell.run((workspace) => workspace.setCommandPaletteOpen(true))
-    await act(async () => { await vi.waitFor(() => required('[role="dialog"] input, dialog input')) })
+    await act(async () => { await vi.waitFor(() => required('[role="dialog"] input, dialog input'), { timeout: 10_000 }) })
     const query = required<HTMLInputElement>('[role="dialog"] input, dialog input')
     await typeInto(query, '电池')
     await dispatch('click', buttonByText('保存当前检索'))

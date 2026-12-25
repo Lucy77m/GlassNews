@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
 import type { BuiltInCategoryId } from '@/settings/schema'
-import { MoreActions } from './MoreActions'
+import { MenuItem, MoreActions } from './MoreActions'
 
 export function SubfilterActions({
   category, expanded, showExpandToggle, toggleExpanded, hidden, onCreate, onRestore,
@@ -46,7 +46,7 @@ export function SubfilterActions({
       </button>
     )}
     {hidden.length > 0 && <MoreActions label={t('common.restoreHiddenCategories')}>
-      {hidden.map(({ id, label }) => <button key={id} type="button" onClick={() => onRestore(id)}>{t('common.recover')}{label}」</button>)}
+      {hidden.map(({ id, label }) => <MenuItem key={id} onClick={() => onRestore(id)}>{t('common.recover')}{label}」</MenuItem>)}
     </MoreActions>}
     </>
   )

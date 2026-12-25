@@ -114,10 +114,11 @@ export function SwarmHeaderBar({
           <button
             type="button"
             aria-label={t('aiDesk.deleteCurrentDeductionRecord')}
-            disabled={running || !activeRunId}
+            disabled={!activeRunId}
+            aria-disabled={running || undefined}
             title={running ? t('aiDesk.theDeductionIsInProgress') : t('aiDesk.deleteTheCurrentDeductionRecord')}
-            onClick={() => onDeleteRun(activeRunId)}
-            className="gn-icon-btn size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)] disabled:cursor-not-allowed disabled:opacity-40"
+            onClick={() => { if (!running) onDeleteRun(activeRunId) }}
+            className="gn-icon-btn size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)] aria-disabled:cursor-not-allowed aria-disabled:opacity-40 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Trash2 size={14} />
           </button>

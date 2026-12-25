@@ -253,7 +253,7 @@ test('R29 P14: empty voice list injected at the Web Speech boundary; honest stat
     await expect(moreTopics).toBeVisible()
     await expect(rail.getByText(/^热点\s*200$/)).toBeVisible()
     await page.getByRole('button', { name: '阅读更多', exact: true }).click()
-    await page.getByRole('button', { name: '听读正文', exact: true }).click()
+    await page.getByRole('menuitem', { name: '听读正文', exact: true }).click()
     const bar = page.locator('[data-broadsheet-audio-bar]')
     await expect(bar).toBeVisible()
     await expect(bar.getByText('无法朗读', { exact: true })).toBeVisible()

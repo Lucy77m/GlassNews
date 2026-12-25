@@ -1,4 +1,5 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
+import { onRovingKeyDown } from '@/lib/roving-keys'
 import { Check, Moon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
@@ -32,28 +33,14 @@ export function PaperSwatchBook({
     }
   }
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, idx: number) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    const delta = event.key === 'ArrowRight' ? 1 : -1
-    const nextIdx = (idx + delta + PAPER_THEMES.length) % PAPER_THEMES.length
-    const next = PAPER_THEMES[nextIdx]
-    if (next) {
-      endPreview()
-      onChange(next.id)
-      const radios =
-        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      radios?.[nextIdx]?.focus()
-    }
-  }
-
   return (
     <div
       role="radiogroup"
       aria-label={t('modals.paperAndInk')}
+      onKeyDown={onRovingKeyDown}
       className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5"
     >
-      {PAPER_THEMES.map((theme, idx) => {
+      {PAPER_THEMES.map((theme) => {
         const active = theme.id === value
         const previewing = theme.id === previewValue
         const p = theme.palette
@@ -70,7 +57,6 @@ export function PaperSwatchBook({
               endPreview()
               onChange(theme.id)
             }}
-            onKeyDown={(e) => handleKeyDown(e, idx)}
             onPointerDown={() => {
               if (!active) beginPreview(theme.id)
             }}

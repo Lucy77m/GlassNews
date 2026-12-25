@@ -28,7 +28,7 @@ export function isReadingFlowVisible(element: HTMLElement | null): element is HT
 }
 
 export function hasReadingFlowMenu(root: ParentNode = document): boolean {
-  return Array.from(root.querySelectorAll<HTMLElement>('[role="menu"], [data-editorial-context-menu]')).some(isReadingFlowVisible)
+  return Array.from(root.querySelectorAll<HTMLElement>('[role="menu"], [data-editorial-context-menu], .gn-dossier-popover')).some(isReadingFlowVisible)
 }
 
 export function isReadingFlowGloballyBlocked(blocked: boolean): boolean {

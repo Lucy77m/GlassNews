@@ -178,7 +178,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
 
       // 3) Broadsheet audio bar: start article listening, assert bar visible, stop hides it.
       await page.getByRole('button', { name: '阅读更多' }).first().click()
-      await page.getByRole('button', { name: '听读正文' }).click()
+      await page.getByRole('menuitem', { name: '听读正文' }).click()
       const audioBar = page.locator('[data-broadsheet-audio-bar]')
       await expect(audioBar).toBeVisible({ timeout: 10000 })
       await audioBar.getByRole('button', { name: '停止听读' }).click()
@@ -186,7 +186,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
 
       // 4) Copilot drawer: zero-AI local evidence with [S1] citation from local SQLite.
       await page.getByRole('button', { name: '阅读更多' }).first().click()
-      await page.getByRole('button', { name: '本地情报副驾驶' }).click()
+      await page.getByRole('menuitem', { name: '本地情报副驾驶' }).click()
       const drawer = page.getByRole('complementary', { name: '本地情报副驾驶' })
       await expect(drawer).toBeVisible({ timeout: 10000 })
       await drawer.getByLabel('输入问题或粘贴需要查证的文本…').fill('国产GPU良率突破')

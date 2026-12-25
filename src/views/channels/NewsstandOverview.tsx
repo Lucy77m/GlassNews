@@ -18,6 +18,7 @@ import { useOnline } from '@/lib/use-online'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { tr } from '@/i18n/runtime'
+import { onRovingKeyDown, rovingTabIndex } from '@/lib/roving-keys'
 import { useI18n } from '@/i18n/useI18n'
 
 const KIND_LABELS: Record<ChannelKind, string> = {
@@ -191,9 +192,9 @@ export function NewsstandOverview({
             )}
           </div>
         )}
-        <div role="tablist" aria-label={t('channels.newsstandClassification')} className="flex flex-wrap gap-1">
-          {filters.map((item) => (
-            <button key={item} type="button" role="tab" aria-selected={filter === item}
+        <div role="tablist" aria-label={t('channels.newsstandClassification')} onKeyDown={onRovingKeyDown} className="flex flex-wrap gap-1">
+          {filters.map((item, index) => (
+            <button key={item} type="button" role="tab" aria-selected={filter === item} tabIndex={rovingTabIndex(index, filters.indexOf(filter))}
               onClick={() => onFilterChange(item)}
               className="gn-view-tab">
               {filterLabel(item)}

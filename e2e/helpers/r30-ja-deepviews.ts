@@ -319,7 +319,7 @@ async function verifyReader(fixture: R30Fixture) {
     await measureVisibleText(mode, 'Reader Japanese clean-reading mode'),
   ]
   await more.click()
-  const action = article.getByRole('button', { name: ja('r20.copilot.title'), exact: true })
+  const action = article.getByRole('menuitem', { name: ja('r20.copilot.title'), exact: true })
   geometry.push(await measureVisibleText(action, 'Reader Japanese contextual Copilot menu action'))
   return { geometry, action }
 }

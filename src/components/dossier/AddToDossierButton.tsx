@@ -3,6 +3,7 @@ import { FolderPlus, Plus } from 'lucide-react'
 import type { DossierItemKind, DossierSummary } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
 import { showToast } from '@/lib/toast-store'
+import { onRovingKeyDown } from '@/lib/roving-keys'
 import { usePopoverLayer } from '@/lib/use-popover-layer'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { cn } from '@/lib/utils'
@@ -129,7 +130,7 @@ export function AddToDossierButton({
         ref={triggerRef}
         type="button"
         aria-expanded={open}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-label={t('dossier.addToDossier')}
         data-r30-reader-dossier={readerFlow ? '' : undefined}
         data-testid="add-to-dossier-btn"
@@ -148,10 +149,12 @@ export function AddToDossierButton({
       </button>
 
       {open && (
-        <div
-          role="menu"
+        <dialog
+          open
+          aria-label={t('dossier.addToDossier')}
+          onKeyDown={onRovingKeyDown}
           onClick={(e) => e.stopPropagation()}
-          className="gn-dossier-popover absolute right-0 top-full z-40 mt-1.5 w-64 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--paper)] p-2 shadow-lg"
+          className="gn-dossier-popover absolute right-0 left-auto m-0 top-full z-40 mt-1.5 w-64 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--paper)] p-2 shadow-lg"
         >
           <div className="mb-1.5 text-xs font-medium text-[var(--ink-muted)]">
             {t('dossier.addToDossier')}
@@ -166,11 +169,12 @@ export function AddToDossierButton({
             </button>
           )}
           {!listFailed && dossiers.length > 0 && (
-            <div className="mb-2 max-h-40 space-y-1 overflow-y-auto">
+            <div role="menu" aria-label={t('dossier.title')} className="mb-2 max-h-40 space-y-1 overflow-y-auto">
               {dossiers.map((d) => (
                 <button
                   key={d.id}
                   type="button"
+                  role="menuitem"
                   disabled={busy}
                   onClick={() => void handleAddToExisting(d.id, d.title)}
                   className="flex w-full items-center justify-between rounded-[var(--radius-sm)] px-2 py-1.5 text-left text-xs text-[var(--ink)] hover:bg-[var(--surface-tint)]"
@@ -201,7 +205,7 @@ export function AddToDossierButton({
               {t('dossier.quickCreateAndAdd')}
             </EditorialButton>
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   )

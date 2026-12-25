@@ -4,6 +4,7 @@ import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { openEditorialReaderTab } from '@/lib/editorial-workspace'
 import type { ReactNode } from 'react'
 import type { SourceItem } from '@/contracts/glassnews'
+import { onRovingKeyDown } from '@/lib/roving-keys'
 import { useI18n } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
 import {
@@ -109,7 +110,7 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
     <div ref={deckRef} className="flex h-full min-h-0 flex-col overflow-hidden" data-reader-tab-deck="">
       {snapshot.tabs.length > 0 && (
         <div className="flex shrink-0 items-center gap-1 border-b border-[var(--rule)] bg-[var(--paper)] px-2 py-1">
-          {snapshot.tabs.length > 1 ? <div role="tablist" aria-label={t('r20.tabs.deckLabel')} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {snapshot.tabs.length > 1 ? <div role="tablist" aria-label={t('r20.tabs.deckLabel')} onKeyDown={(event) => onRovingKeyDown(event, { select: false })} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {snapshot.tabs.map((tab) => {
             const isActive = tab.id === snapshot.activeId
             return (
@@ -127,6 +128,7 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
                   type="button"
                   role="tab"
                   aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
                   title={tab.title}
                   className="gn-caption min-w-0 max-w-44 cursor-pointer truncate text-left"
                   onClick={() => activateReaderTabInDeck(tab.id)}

@@ -41,7 +41,7 @@ export function SplitRailHandle(props: Props) {
       title={`${t('r20.split.dragHandle')} · ${t('r20.split.resetHint')}`}
       tabIndex={0}
       data-split-handle=""
-      className="absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none hover:bg-[var(--accent-soft)] focus-visible:bg-[var(--accent-soft)] focus-visible:outline-none"
+      className="absolute inset-y-0 z-20 w-2 cursor-col-resize touch-none hover:bg-[var(--accent-soft)] focus-visible:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
       style={{ [onLeft ? 'left' : 'right']: `calc(${percent}% - 4px)` }}
       onPointerDown={(event) => startSplitDrag(event, props)}
       onDoubleClick={reset}

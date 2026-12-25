@@ -176,7 +176,7 @@ export function ChannelDirectory({
                 <span className="tabular-nums text-[var(--ink-subtle)]">· {visible.length}</span>
               </button>
               {expanded && (
-                <div role="tablist" aria-label={CATEGORY_LABELS[category]} className="space-y-0.5">
+                <div className="space-y-0.5">
                   {visible.map((entry, index) => (
                     <div key={entry.key}>
                       {globalMode && entry.region === 'global' && index > 0 && visible[index - 1]?.region === 'cn' && (
