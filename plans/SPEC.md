@@ -1,6 +1,6 @@
-# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R32）
+# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R33）
 
-> 2026-12-25。R32 为 `v0.1.2` 仅桌面端发版收口（Windows / Linux / macOS + Skill ZIP），Android 伴侣端无变更沿用 `v0.1.1` 签名 APK；[当前状态](CURRENT.md)，[R32 验收](../docs/design/r32/acceptance.md)，[R31 验收](../docs/design/r31/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
+> 2026-12-26。R32 已完成 `v0.1.2` 桌面发版（Windows / Linux / macOS + Skill ZIP，Android 沿用 `v0.1.1` 签名 APK）；现行 **Stage R33** 为纯桌面端「正文抽取提质 × 旧机性能瘦身 × 冷静阅读 × 分发收口」，从 `main@8273106` 接续，**移动端暂停冻结直至用户指令解冻**、**严格零发布**。[当前状态](CURRENT.md)，[R33 验收](../docs/design/r33/acceptance.md)，[R32 验收](../docs/design/r32/acceptance.md)，[R31 验收](../docs/design/r31/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
 > 版本：桌面 `0.1.2` / Android `0.1.1`；桌面 SQLite **v24**，迁移前留 pre-v24 快照；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
 
 ## 目标受众与产品第一原则
@@ -17,13 +17,22 @@
 - **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑）、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
 - **MIT 开源保洁**：只收 MIT/Apache-2.0/ISC/BSD（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 与登录墙爬虫；字体 OFL（Android MPL-2.0 仅原样 PSL 数据），见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)；原貌网页隔离 `persist:reader-web`。
 - **持久层**：SQLite **v24**（含 `ai_circle_tier` 列与 `fts_rowid` 映射索引，v13–v23 幂等迁移并快照）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留 266 个 IPC 名；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=24`）。
-- **设置兼容**：`SettingsV1` 仅带默认值可选扩展（`network`/`appearance`/`reading`/`sources`/`byok`/`shortcuts`/`agentApi`/`automation`/`briefing`/`sync`/`maintenance`/`stability` 各域；R29 W1 新增 `reading.aiCircleIncludeBroadMentions?: boolean` 默认 `false`），旧 `settings.json` 与备份 v4 可读。
+- **设置兼容**：`SettingsV1` 仅带默认值可选扩展（`network`/`appearance`/`reading`/`sources`/`byok`/`shortcuts`/`agentApi`/`automation`/`briefing`/`sync`/`maintenance`/`stability`/`desktop` 各域；R29 W1 新增 `reading.aiCircleIncludeBroadMentions?: boolean` 默认 `false`；R33 计划新增 `reading.customSiteSelectors`、`desktop.lowLoadMode`、`reading.calmMode`，均带默认值可选），旧 `settings.json` 与备份 v4 可读。
 
 ## 移动 A1–A5 冻结摘要
 
 - 免费热点/聚合/搜索/阅读免登录免 Key；AI 按需；失败显真实状态、无缓存可重试；不移植桌面 R23–R25 新体验。`src/mobile/` 与 `src/core/` 禁 Node/Electron 依赖；保 Capacitor 9、8 桥插件、三驱动 schema v4；禁玻璃宿主、危险 HTML、可执行 localStorage、生产假数据；四语键与占位符等价；首屏 JS ≤ 819,200 B；`MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450` 行。
 - Android 精确 7 项权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止；清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP（default/script/connect 仅 self，object/frame none，禁内联/eval）；LAN 直传核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入普通备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。详见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
+
+## Stage R33 现行门槛（从 R32 `v0.1.2` 发布 `8273106` 接续）
+
+- **范围与冻结**：仅桌面端 W0–W4 分波本地提交。**移动端暂停冻结直至用户指令解冻**（`src/mobile/`、`android/` 0 diff，禁 Android Studio/Gradle/APK/模拟器，仅 `pnpm build:mobile` 验共享核心无 Node/Electron 导入与首屏 ≤819,200 B）。**严格零发布**：禁 push/tag/Release/`release/r33/` 安装器/上游包管理器 PR，`signpath-release.yml` 保持 `.example`；桌面版本不改号。`liquid-glass/`、`themes.css`、`palette.ts`、`sources-probe.json`、`artifacts/r28/`、R17/R24/R25/R26 冻结聚类语料 0 改动。
+- **契约与共享层**：SQLite **v24**、Backup **v4**、MCP **51/9/7**、既有 **266 IPC 名**零增删；新偏好仅入 `SettingsV1` 可选默认值字段（`reading.customSiteSelectors` 默认 `{}` 且严洗、`desktop.lowLoadMode` 与 `reading.calmMode` 默认 `false`）。站点配方与 HTML 预处理只入 `electron/backend/`，不改 `src/core/article-extractor-pure.ts` 与 `src/i18n/index.ts` 同步 `translate()`/`MESSAGE_BUNDLES`；默认 27/56 源、11 套全关源包、99 报刊、12 路评论源不变。
+- **抽取与阅读器**：登录墙与 WAF 三项检查在前；懒加载图安全归一与 `<noscript>` 展开；内置声明式配方 + 纯 `JSON.parse` 静态状态（禁 `eval`）+ 预处理后 Readability 多候选确定性打分；自定义选择器空匹配回退并提示；`content_source` 先核 `article_cache` DDL；失败卡片直达与选择器弹窗入 R31 弹层栈/`useDialogFocus`，0 `window.prompt`、0 新增玻璃宿主；正文仍只渲染 `ArticleBlock[]`。
+- **性能与模式**：默认消除启动串行瀑布与重复 `listFeeds`、延后启动告警检查（`main.ts` 守既有 ≤315 行断言）、`WatchlistView` 懒加载分包、WebView 90s 闲置回收可取消、同步让出且并发 6。`lowLoadMode` 开启才生效并发 3 / 回收 15s / 强制 `motion='off'`（不改 `appearance.motion`）/ 暂停非手动自动直译与晨报自动抓图；`calmMode` 只静默 4 处计数/热度噪音，保留未读筛选、已读降权与滚动续读；两者非空壳。
+- **分发与文档**：脚本确定性同步 Scoop/Winget/Homebrew 至 R32 已核验 `v0.1.2` SHA-256，清 `0.1.1`/`TO_BE_FILLED`；`CODE_SIGNING.md`/`DESIGN.md`/`roadmap.md` 对齐；5 块日语精校守四语等价（母语校对记 `NOT_RUN`）。新样式入 `src/styles/desktop/` 与 `@layer gn-components`，`AGENTS.md` ≤10 KB、`SPEC.md` ≤18 KB、`plans/` 顶层 2 份。
+- **执行纪律**：先红后绿留首红日志于 `artifacts/r33/`（不入库）；单测 `--maxWorkers=2`（或分片/1），`test:perf` 单跑；实窗 E2E、视觉矩阵、R7/R9/R10 严格串行；W4 同机前后交替冷启动（各 ≥8 次弃首次），未测 `NOT_RUN`、未达标 `WARN_NOT_MET`。明细见 [R33 计划](../docs/design/r33/implementation-plan.md) 与 [ADR](../docs/adr/r33-reading-extraction-and-desktop-performance.md)。
 
 ## Stage R31 现行门槛（从 R30 收口 `942a5d2` 接续）
 

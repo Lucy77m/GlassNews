@@ -1,10 +1,10 @@
-# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R32 · 移动 A1–A5 沿用 v0.1.1）
+# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R33 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
 ## 1. 冷启动最小读入
 
 先读本页、[规范](plans/SPEC.md)、[当前进度](plans/CURRENT.md)。
 
-**R32（v0.1.2 桌面发版收口）**：仅发桌面端（Windows / Linux / macOS + Skill ZIP），Android 沿用 `v0.1.1` 签名 APK。[R32 验收](docs/design/r32/acceptance.md) · [R31 验收](docs/design/r31/acceptance.md)。先核对 CURRENT 进度。
+**R33（纯桌面：正文抽取提质 × 旧机性能瘦身 × 冷静阅读 × 分发收口）**：起点 `main@8273106`（R32 `v0.1.2` 桌面已发布，Android 沿用 `v0.1.1`）。[R33 简报](docs/design/r33/brief.md) · [R33 验收](docs/design/r33/acceptance.md) · [R33 ADR](docs/adr/r33-reading-extraction-and-desktop-performance.md) · [R32 验收](docs/design/r32/acceptance.md)。**移动端暂停冻结直至用户指令解冻**（`src/mobile/`、`android/` 0 diff，禁 Gradle/APK/模拟器，仅用 `pnpm build:mobile` 守共享核心与首屏预算）；**严格零发布**（禁 push/tag/Release/`release/r33/`/上游 PR，`v0.1.3` 发版另等指令）。先核对 CURRENT 进度。
 
 ## 2. 项目硬红线（不可违背）
 
@@ -19,7 +19,7 @@
 9. **持久层与发版基线**：SQLite **v24**（自 R29 已实施；v13–v23 幂等迁移 + 迁移前 pre-v24 快照）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；桌面版本 `0.1.2`（Android 沿用 `0.1.1`），保留既有 266 个 IPC 名；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=24`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；正式发布须走 R32 打包、跨平台 CI 与校验清单复核。
 10. **核心行数上限**：`electron/main.ts ≤ 350`、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 420`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；W3 拆后锁 `DossierWorkspace.tsx ≤ 380`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
 
-R31 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/R25 语料。Ollama 免密、不主动探端口；新增拖放只导入允许的文件或预填公开链接。移动端直接引用 `src/styles/globals.css` 与 `palette.ts`，故共享变量的既有值不改，桌面新样式入 `src/styles/desktop/`。每波类型/定向和移动构建通过后提交，不扩 R32。
+R31 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/R25 语料。Ollama 免密、不主动探端口；新增拖放只导入允许的文件或预填公开链接。移动端直接引用 `src/styles/globals.css` 与 `palette.ts`，故共享变量的既有值不改，桌面新样式入 `src/styles/desktop/`。R33 站点配方与预处理只入 `electron/backend/`（不改 `src/core/` 共享抽取与 `src/i18n/index.ts` 同步导出）；`main.ts` 另守既有 ≤315 行断言；实窗严格串行，每波门禁通过后本地提交，不发布。
 
 ### 移动 A1–A5 冻结摘要
 
