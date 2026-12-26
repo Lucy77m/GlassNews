@@ -1,36 +1,32 @@
 # GlassNews 项目总设计文档（Master Design Document）
 
-> **文档状态**：v0.1.1 开发态 / Stage R16（本地开发，暂不发布；公开 `v0.1.0` 资产仍为 Windows x64）
+> **文档状态**：`v0.1.2` 桌面已发布（R32） / 现行 **Stage R33**（纯桌面端本地开发，严格零发布；Android 伴侣端沿用 `v0.1.1` 并暂停冻结直至用户指令解冻）
 > **现行规范入口**：[AGENTS.md](../AGENTS.md) · [plans/SPEC.md](../plans/SPEC.md) · [plans/CURRENT.md](../plans/CURRENT.md)  
-> **开源协议**：[MIT License](../LICENSE) · **应用版本**：`0.1.1`（开发态）
+> **开源协议**：[MIT License](../LICENSE) · **应用版本**：桌面 `0.1.2` / Android `0.1.1`
 >
-> **R16 范围**：本机观测、回访确认、可撤销证据排除、7/30 天趋势和个人主线。见 [阶段交接](design/r16/spec-handoff.md)。
->
-> **R15 补充**：热点生命周期（连榜/离榜重置、`rank_delta`、确定性徽章）、跨平台扩散时间线与 24h 爆发热力榜（实时热点顶栏双态，守住 `4+1` 导航）；If-Then 规则引擎、动态智能频道与 9 通道零依赖 Webhook 推送；4 套默认关闭的可选专业源包；第 5 套出版级夜间纸面「暖炭黑墨（`charcoal-ink`）」与可选跟随系统深浅色；四语全视图彻底收口与 `pnpm verify:i18n` 静态门禁；MCP / CLI / Agent Skill 扩展至 25 Tools / 4 Resources。SQLite 纯增量升级至 **v14**，备份保持 v4，`src/mobile/` 冻结，Zero-AI First 与 MIT 防火墙不变。详见 [CURRENT.md](../plans/CURRENT.md) 与 [roadmap.md](roadmap.md)。
->
-> **R14 补充**：三端跨平台（Win / Linux x64 / macOS 打包配置）、单源智能路由与连通性体检、原貌网页滚屏双语对照与静音、中英日韩四语壳层、本地零 Key MCP/CLI/Agent Skill 基础底座。详见 [CODE_SIGNING.md](CODE_SIGNING.md)。
+> **现行阶段 R33 范围**：正文抽取提质（Pre-Readability 预处理、20 站点声明式配方、纯静态 JSON 状态、多候选打分、单域名自定义选择器与失败卡片闭环）× 旧机性能瘦身与轻负载模式 × 冷静阅读模式 × 分发清单脚本、签名/总览文档对齐与 5 块日语精校。见 [R33 简报](design/r33/brief.md)、[R33 验收](design/r33/acceptance.md) 与 [R33 ADR](adr/r33-reading-extraction-and-desktop-performance.md)。
 
 ---
 
 ## 1. 项目总览与核心名片
 
-> **GlassNews** 是一款面向全球开源（MIT）、**100% Local-First + Zero-AI First** 的亮色桌面热点阅读器：零注册、零 API Key 开箱即可免费获取国内及全球实时热点与新闻，在 `65/35` 亮色编辑大报工作台中聚合成专题、内置干净本地正文阅读器与三层站内阅读，并在需要深挖时按需唤起可选 AI 多方研判、趋势推演与预测复盘。
+> **GlassNews** 是一款面向全球开源（MIT）、**100% Local-First + Zero-AI First** 的亮色大报桌面热点阅读器（配已冻结的 Android `v0.1.1` 伴侣端）：零注册、零 API Key 开箱即可免费获取国内及全球实时热点与新闻，在 `65/35` 亮色编辑大报工作台中聚合成专题、提供三层站内阅读与免 Key 直译，并在需要深挖时按需唤起可选 AI 多方研判、趋势推演与预测复盘。
 
-| 维度 | v0.1.0 最终设定 |
+| 维度 | 现行基线设定（`v0.1.2` / R33） |
 | :--- | :--- |
-| **第一性价值** | **Zero-AI First**：零配置、零登录、零 API Key 完成实时热点拉取、同题聚合、8 档分类、三层阅读、免 Key 免费直译、`Ctrl+K` 全库检索与关键词过滤；AI 严格为按需可选增强 |
-| **技术栈** | **Electron 主进程单栈**（TypeScript + `node:sqlite` + Electron `net.fetch`）+ React 19 + Tailwind CSS v4 + Vite |
-| **导航架构（方案 B）** | `4+1`：信息阅读 `实时热点` / `平台与频道` / `GitHub 开源` / `关注与收藏` ＋细线分隔可选 `AI 研判台`（`多方研判` / `趋势推演` / `预测复盘`）；统一 `65% / 35%` 纵向细线中轴 |
-| **双网络模式** | 默认 `纯国内直连` 100% 可用；显式切换 `全球全源` 叠加海外公开源并自动点亮中外温差/双语对照 |
-| **阅读与翻译** | 三层阅读（纯净增强 / 富媒体卡片与热搜关联全文 / 受控 `WebContentsView` 原貌网页）+ 默认免 Key 多路免费直译 + 按需 AI 精译重译 |
-| **个人工作台** | 关注追踪与变化日志、今日晨报、三色高亮批注、离线快照、本地笔记库直写、`Ctrl+K` FTS5 混合检索、备份 v4 |
-| **审美底座** | 亮色现代编辑大报（4 套亮色矿石纸面 + 第 5 套可选出版级夜间纸面「暖炭黑墨」`charcoal-ink`、`220/56px` 侧栏、`44px` 无边框融合顶栏、`liquid-glass` 焦点控件 `≤ 8` 宿主、静态/移鼠 0 绘制护栏） |
-| **合规与发布** | MIT 协议防火墙、无登录墙侵入爬虫、100% Local-First、零遥测；Windows NSIS + Portable 本地构建，未签名；已绑定 GitHub 仓库 `https://github.com/Lucy77m/GlassNews` 更新通道（支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 与本地 loopback 覆盖），Stage B 推送发布待确认 |
+| **第一性价值** | **Zero-AI First**：零配置、零登录、零 API Key 完成实时热点拉取、同题聚合（含离线双语词典跨语同题）、8 档分类（含独立 AI 圈与体育）、三层站内阅读、免 Key 免费直译、`Ctrl+K` 高级检索与关键词过滤；AI 严格为按需可选增强 |
+| **技术栈** | **Electron 主进程单栈**（TypeScript + `node:sqlite` WAL + Electron `net.fetch`）+ React 19 + Tailwind CSS v4 + Vite；零 Python/uv |
+| **导航架构（方案 B）** | `4+1`：信息阅读 `实时热点` / `平台与频道` / `GitHub 开源` / `关注与收藏` ＋细线分隔可选 `AI 研判台`（`多方研判` / `趋势推演` / `预测复盘`）；`220/56px` 侧栏、`44px` 融合顶栏、统一 `65% / 35%` 纵向细线中轴 |
+| **双网络与信源** | 默认「纯国内直连」27 源 100% 可用；显式切换「全球全源」56 源；另配 11 套默认全关专业源包、99 条静态只读报刊目录与 12 路公开只读外部评论源 |
+| **阅读与翻译** | 三层站内阅读（纯净增强多候选抽取 / 富媒体卡片 / `persist:reader-web` 受控原貌网页）+ 单域名自定义正文选择器 + 免 Key 免费直译 + 可选冷静阅读模式与轻负载模式 |
+| **个人工作台** | 关注追踪与变化日志、每日头版与报道差分、多素材选题单、多标签精读舱（≤6）、系统听读/播客队列、三色高亮批注、离线快照、本地笔记库、FreshRSS/Miniflux/OPML 与 Local-First 跨设备同步、定时备份与 Backup v4 |
+| **审美与性能底座** | 4 套亮色矿石纸面 + 可选出版级夜间纸面 `charcoal-ink`（默认 `studio-white`，禁黑底霓虹与纯黑）；`liquid-glass` 焦点控件同视口 `≤ 8` 宿主、静止/移鼠 0 绘制；旧机默认首屏瘦身与 `WebContentsView` 闲置回收 |
+| **合规与发布** | MIT 协议防火墙、零登录墙爬虫、100% Local-First、零遥测；`v0.1.2` 已公开发布 Win/Linux/macOS 未签名桌面产物与 Skill ZIP（详见 [R32 验收](design/r32/acceptance.md) 与 [CODE_SIGNING.md](CODE_SIGNING.md)）；R33 保持严格零发布 |
 
 ### 做什么 / 明确不做什么
 
-- **做**：开箱免费真热点、跨平台同题专题、三层站内精读与免费直译、GitHub 开源专栏、晨报/高亮/离线/备份、按需 BYOK/Ollama 研判与 Swarm 趋势推演、全局快捕与 Markdown/PNG 导出。
-- **不做**：不要求 API Key 才能看新闻；不在生产路径写死 Mock 假新闻；严禁黑底霓虹赛博风（夜间仅可选出版级暖炭黑墨纸面，默认仍亮色，不做纯黑暗黑模式）；不做云端账号、强制登录、遥测或上传本地数据；不拷入 GPL/AGPL 源码；不写绕过登录墙/反爬的侵入式爬虫；v0.1.0 不包含移动端迭代（`src/mobile/` 冻结）。
+- **做**：开箱免费真热点、跨平台同题专题与跨语同题、高质量三层站内精读与免 Key 直译、GitHub 开源专栏、晨报/选题单/高亮/离线/本地同步/备份、按需 BYOK/Ollama 研判与 Swarm 推演、MCP（51/9/7）与本地 CLI。
+- **不做**：不要求 API Key 才能看新闻；不在生产路径写死 Mock 假新闻或空壳开关；严禁黑底霓虹赛博风与纯黑 `#000000`；不做云端账号、强制登录、遥测或上传本地数据；不拷入 GPL/AGPL 源码；不写绕过登录墙/反爬的侵入式爬虫；R33 严禁修改冻结的移动端资产（`src/mobile/`、`android/`）或触发任何发布动作。
 
 ---
 
@@ -38,26 +34,23 @@
 
 | 视图 | 定位 | 关键体验（前 4 项零 AI 可用） |
 | :--- | :--- | :--- |
-| **1. 实时热点** *(默认)* | 65% 头版专题精读 + 35% 实时流 | 零 AI 同题聚合、自适应多源对照、全球模式中外温差、一键真刷新、骨架屏/离线诚实空态、关键词屏蔽与关心词置顶 |
-| **2. 平台与频道** | 报摊总览 `overview` ↔ 单源精读 `reader` | 单次批量 Top 5 卡片墙、常用置顶与按分类手风琴、RSS 单源刷新、65% 本地正文阅读器与原貌网页模式 |
+| **1. 实时热点** *(默认)* | 65% 头版专题精读 + 35% 实时流 | 每日头版与可核对变化、零 AI 同题聚合、中外温差、24h 爆发热力榜、风声观察室、实体 30 天档案、冷静阅读模式、一键真刷新与诚实空态 |
+| **2. 平台与频道** | 报摊总览 `overview` ↔ 单源精读 `reader` | 报摊文件夹树与 99 条精选报刊目录、单源刷新、多标签精读舱（≤6）、三层站内阅读（含站点配方与单域名选择器）、合规外部公开评论 |
 | **3. GitHub 开源** | 零登录、零 AI、零 Key 开源雷达 | Trending HTML 日/周/月、仓库搜索、受控 README 渲染、Releases、本地 Star 快照与追踪 |
-| **4. 关注与收藏** | 持续追踪与个人沉淀 | 追踪生命周期、快照变化日志、今日晨报、三色高亮批注、离线快照、本地笔记库、收藏稍后读 |
-| **5. AI 研判台** *(按需可选)* | 收拢增强能力 | `多方研判`（5 视角带 `[S#]` 引用）、`趋势推演`（群体动力学、中止/预算、分叉、模拟访谈）、`预测复盘`（45° 校准曲线） |
-| **桌面工具** | 高频工作流 | `Ctrl/Cmd+Shift+G` 独立快捕窗（失败可重试不丢输入）、`J/K/O/S` 刷流、2×/3× DPI 海报与 Markdown 导出、托盘与检查更新 |
+| **4. 关注与收藏** | 持续追踪与个人沉淀 | 追踪生命周期与变化日志、今日晨报与 7 天周报、多素材选题单与三平台创作导出、高亮批注、离线快照、最近阅读历史、本地阅读统计 |
+| **5. AI 研判台** *(按需可选)* | 收拢增强能力 | `多方研判`（5 视角带 `[S#]` 真实信源引用）、`趋势推演`（群体动力学、中止/预算、分叉、模拟访谈）、`预测复盘`（45° 校准曲线） |
+| **桌面工具与生态** | 高频工作流与自动化 | `Ctrl+K` 高级检索与保存搜索、`Ctrl/Cmd+Shift+G` 全局快捕与本地文档导入、`glassnews://` 只读深链、If-Then 规则与 9 通道 Webhook、51/9/7 MCP 与 `glassnews` CLI |
 
 ---
 
 ## 3. 核心架构与数据底座
 
-- **采集层**：MIT `newsnow` 风格免费热榜/RSS 适配器 + 公开官方 RSS；双网络模式路由；单源超时/冷却/熔断与真实健康遥测；89 源锁表存入 `tests/fixtures/sources-probe.json`。
-- **零 AI 聚类**：中文 bigram + 英文/数字/实体加权 + 72 小时候选窗 + 本地译文索引；8 档分类含独立「AI 圈」跨板块聚合与独立体育；同题重算保护用户关联议题并事务更新 FTS。
-- **阅读与翻译**：`linkedom` + `@mozilla/readability` + JSON-LD/`__NEXT_DATA__` 兜底输出受控 `ArticleBlock[]`；`WebContentsView` 独立 `persist:reader-web` 沙箱分区；`free-direct` 多路免 Key 免费直译默认开启，按需切换 AI 精译/DeepL。
-- **持久层**：SQLite **v14**（`sources` 含 `first_seen_at / last_seen_at / consecutive_runs / best_rank / prev_rank / rank_delta` 生命周期列 + `topics` / `topic_snapshots` / `topic_changes` / `article_cache` / `feeds` / `feed_sources` / `current_board` / `briefing_article_refs` / `topic_identity_map` / `index_pending` / `swarm_runs` / `swarm_interviews` / `interview_failed_usage` / `source_rank_history` / `rule_matches` / `webhook_deliveries` 等）；`search_index_docs` + FTS5 触发器队列增量维护；旧 v13 库幂等增量迁移。
-- **自动化与推送**：If-Then 规则引擎（`all/any`、7 动作、`rule_matches` 幂等）与 9 通道零依赖纯 HTTP Webhook（`feishu / dingtalk / wecom / telegram / bark / ntfy / discord / slack / generic`）；URL/Token/HMAC Secret/Auth Header 仅经 `safeStorage` 存 `credentials.enc` 键 `webhook-secret:<channelId>`，绝不进入 `settings.json`、SQLite、备份 v4 或日志；SSRF 护栏、合批摘要、去重、静默时段、速率限制与投递审计。
-- **可选专业源包**：4 套默认关闭（`ai-research` / `macro-markets` / `dev-security` / `east-asia-jp-kr`），默认 56 源开箱集不变，先实网探针后锁表。
-- **备份与恢复**：单文件 **v4** 关联证据备份（读取 v1–v3，包含新闻证据、运行记录与引用映射，绝不包含密钥、Cookie、离线正文或图片）；恢复前刷写队列、预检、确认并创建 `.bak` 回滚副本。
-- **模型路由（可选）**：统一 `settings.byok.slots`（`fastDebateModel` / `translateModel` / `reportModel` / `swarmAgentModel`）；支持 OpenAI-compatible / Anthropic / Ollama；密钥经 `safeStorage` 加密；所有 AI 事实必须绑定真实 `SourceItem` ID 与原链接；推演/访谈模拟内容永久标记「模拟推演 · 非真实发言」。
-- **桌面与安全**：单实例锁、窗口几何记忆、托盘与关闭策略、打包态开机自启（便携版禁用）、`electron-updater`（MIT）与代理穿透、2 MiB 脱敏轮转日志、渲染窗 CSP、Windows 三态 AUMID 隔离与便携壳层自愈。
+- **采集层**：MIT 风格免费热榜/RSS 适配器、零 JS 网页监测源与零 Key 搜索源；双网络模式路由与单源熔断/429 退避；`tests/fixtures/sources-probe.json` 锁表（默认 27/56 源、11 套默认全关源包、99 条目录、12 路评论源）。
+- **零 AI 聚类与信号**：中文 bigram + 英文/数字/实体加权 + 离线双语实体词典（3328 条 CC0/项目词条）与动词族 + 72 小时候选窗；8 档分类（含三层精准 AI 圈与独立体育）；转载折叠与报道版本差分；人工合并/拆分纠偏持久化。
+- **阅读与翻译**：`electron/backend/` 内置 Pre-Readability HTML 预处理、20 站点声明式配方、纯 `JSON.parse` 静态状态抽取、多候选确定性打分与单域名自定义选择器，输出受控 `ArticleBlock[]`；`WebContentsView` 独立 `persist:reader-web` 沙箱分区并带 90s（轻负载 15s）空闲进程回收；`free-direct` 多路免 Key 免费直译默认开启。
+- **持久层**：SQLite **v24**（含 `ai_circle_tier`、`fts_rowid`、生命周期、版本历史、选题单、本地同步、外部评论缓存、阅读历史、稳态自愈与健康快照表；v13–v23 幂等迁移并保留 pre-v24 快照）。`SettingsV1` 仅做带默认值的可选扩展（R33 新增 `reading.customSiteSelectors`、`desktop.lowLoadMode`、`reading.calmMode`）。
+- **备份与同步**：单文件 **Backup v4**（兼容 v1–v4，可选 `data.r16…r23`，绝不导出凭据、Cookie、离线正文/图片、评论/向量缓存、阅读历史与稳定性/健康表）；另支持同步文件夹 / 纯 TS WebDAV + 可选 AES-256-GCM 端到端加密与 FreshRSS/Miniflux/OPML 同步。
+- **稳态、安全与生态**：266 个既有 IPC 名稳定、MCP **51 Tools / 9 Resources / 7 Prompts**（`SUPPORTED_SCHEMA_VERSION=24`）；密钥与敏感凭据仅存 `safeStorage`（`credentials.enc`）；崩溃自愈与安全模式、逐跳 SSRF 护栏、脱敏轮转日志与一键脱敏诊断包；桌面样式隔离至 `src/styles/desktop/` 与 `@layer gn-components`。
 
 详细契约见 [system-architecture.md](system-architecture.md)，交互细节见 [product-spec.md](product-spec.md)，视觉与性能护栏见 [ui-design-system.md](ui-design-system.md)。
 
@@ -65,18 +58,18 @@
 
 ## 4. 上游开源与协议防火墙
 
-GlassNews 本身采用 **MIT License**。只允许整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom`、`bilalgursen/liquid-glass` 等）；严禁拷贝 GPL/AGPL 项目（`MiroFish`、`BettaFish`、`TrendRadar`、`Folo`、`RSSHub`）源码或引入 `NanmiCoder/MediaCrawler` 等违规爬虫。完整清单与合规姿势见 [upstream-ecosystem.md](upstream-ecosystem.md)。
+GlassNews 采用 **MIT License**。只整合 MIT / Apache-2.0 / ISC / BSD 等宽松协议底座（`@mozilla/readability`、`linkedom`、`bilalgursen/liquid-glass` 等）；字体为 OFL（Android 仅原样 MPL-2.0 PSL 数据）。严禁拷贝 GPL/AGPL 项目（`MiroFish`、`BettaFish`、`TrendRadar`、`Folo`、`RSSHub`）源码或引入 `MediaCrawler` 等绕登录墙爬虫。完整清单见 [upstream-ecosystem.md](upstream-ecosystem.md) 与 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
 
 ---
 
 ## 5. 演进路线与当前状态
 
-- **R0–R11 已收口**：方向复位 → 国内实时热点引擎 → 方案 B 复位 → 全球全源 → 阅读/扩源/翻译 → 滑轨/报摊/GitHub → Windows 桌面化 → 晨报/高亮/离线/FTS → 架构瘦身与源体检 → Swarm 推演 → 桌面可靠性收口（SQLite v13 / 备份 v4）。详见 [plans/archive/HISTORY_R0_R11.md](../plans/archive/HISTORY_R0_R11.md)。
-- **R12（已完成 · 2026-12-15）**：Windows 任务栏 AUMID 图标根治与便携壳层加固、R11 高感知缺口修补、全仓清理与归档压缩、文档/双语 README 刷新、v0.1.0 开源门面（CHANGELOG/SECURITY/元数据）与顺序全量门禁 + 最终 `release/` 出包；随后按审查清单完成 Phase 1–3（分页闭环与关注页变化读取、访谈超时/过滤语义/排序/自启清理、P3 快捕边界与最终门禁）。实际进度与证据见 [plans/CURRENT.md](../plans/CURRENT.md)。
-- **R13（完成准备 · 2026-12-15）**：Stage A 已完成历史隐私脱敏、GitHub 仓库与更新通道绑定（`https://github.com/Lucy77m/GlassNews`，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 与本地 loopback 覆盖）、开源元数据/CI/社区模板、双主题 Banner、5 张 1440×900 实窗截图与 `1280×640` 社交封面、双语 README 重构；随后公开发布 `v0.1.0`（Windows x64 资产）。
-- **R14（本地开发完成 · 2026-12-16）**：Linux x64 适配、单源智能路由与连通性体检、原貌网页双语与静音、四语壳层、本地零 Key MCP/CLI/Skill（19 工具 / 4 资源）、macOS 菜单与 dmg 配置、三端非发布 CI 与签名模板；未推送、未打 Tag、未发布 Release。
-- **R15（本地开发完成 · 2026-12-16）**：SQLite v14 热点生命周期与 24h 爆发热力榜、跨平台扩散时间线、If-Then 规则与动态智能频道、9 通道 Webhook 推送、可选专业源包、暖炭黑墨第 5 套纸面与跟随系统深浅色、全视图四语收口与静态门禁、MCP/CLI/Skill 扩展至 25 工具 / 4 资源；全部零 API Key 可用。**零发布保护**：仅在本地 `main` 提交，未 push、未打 Tag、未建 Release。实测门禁与未验证项见 [CURRENT.md](../plans/CURRENT.md)。
-- **v0.1.x 延后项**：大模块拆分、React Doctor 非错误风格告警清理、30/90 天容量压测、四纸面全键盘焦点矩阵、升级卸载矩阵与正式签名、长期趋势库与协作同步。
+- **R0–R11**：方向复位、国内/全球热点引擎、方案 B 复位、三层阅读与翻译、报摊与 GitHub、桌面化与更新、晨报/高亮/离线/FTS5、架构瘦身、Swarm 推演、SQLite v13 与 Backup v4。见 [plans/archive/HISTORY_R0_R11.md](../plans/archive/HISTORY_R0_R11.md)。
+- **R12–R27 & Mobile A1–A5**：`v0.1.0` 公开、Linux/macOS 适配、四语与 MCP 演进（至 51/9/7）、每日头版与差分、溯源/传闻、选题单与创作导出、精读舱/听读/副驾驶/网页监测、生态同步与大报出版、双轨源包/99 报刊目录/12 路公开评论、体验收口与深链、稳态自愈与跨语同题/无障碍、Windows 壳层精修、核心瘦身与 SSRF/更新链加固，以及 Android 伴侣端 A1–A5 冻结底座。见 [plans/archive/HISTORY_R12_R27.md](../plans/archive/HISTORY_R12_R27.md)。
+- **R28（`v0.1.1` 发布）**：完成 Windows/Linux/macOS 三端桌面与维护者签名 Android APK 公开发布。见 [R28 验收](design/r28/acceptance.md)。
+- **R29–R31（桌面体验升级）**：SQLite **v24** 与 AI 圈三层精准度、个人规则/拖放/深视图加固、桌面大报视觉与弹层栈统一及桌面样式隔离（移动端全程零改动）。见 [R29 验收](design/r29/acceptance.md) · [R30 验收](design/r30/acceptance.md) · [R31 验收](design/r31/acceptance.md)。
+- **R32（`v0.1.2` 桌面发布）**：完成生产审计清零、交互回归修复、三端跨平台 CI 6/6 + 3/3 与 `v0.1.2` 桌面正式发布（Android 沿用 `v0.1.1`）。见 [R32 验收](design/r32/acceptance.md)。
+- **R33（现行阶段 · 纯桌面 · 严格零发布）**：正文抽取提质、旧机性能瘦身与轻负载模式、冷静阅读模式、包清单同步脚本与文档/日语收口；实时进度见 [plans/CURRENT.md](../plans/CURRENT.md) 与 [roadmap.md](roadmap.md)。
 
 ---
 
@@ -85,14 +78,9 @@ GlassNews 本身采用 **MIT License**。只允许整合 MIT / Apache-2.0 / ISC 
 - 冷启动规范与防偏航守则：[../AGENTS.md](../AGENTS.md)
 - 冻结规范与验收底线：[../plans/SPEC.md](../plans/SPEC.md)
 - 当前阶段状态与证据：[../plans/CURRENT.md](../plans/CURRENT.md)
-- R0–R11 历史总归档：[../plans/archive/HISTORY_R0_R11.md](../plans/archive/HISTORY_R0_R11.md)
-- 变更日志：[../CHANGELOG.md](../CHANGELOG.md) · 安全与隐私：[../SECURITY.md](../SECURITY.md)
-- 产品规格：[product-spec.md](product-spec.md)
-- UI 设计系统：[ui-design-system.md](ui-design-system.md)
-- 系统架构与数据契约：[system-architecture.md](system-architecture.md)
-- 上游生态与协议防火墙：[upstream-ecosystem.md](upstream-ecosystem.md)
-- 路线图：[roadmap.md](roadmap.md)
-- R1–R5 原始施工蓝图（历史参考）：[realtime-news-reset-plan.md](realtime-news-reset-plan.md)
-- R11 ADR：[adr/r11-backup.md](adr/r11-backup.md) · [adr/r11-identity.md](adr/r11-identity.md)
+- 深度设计/阶段/ADR 完整索引：[INDEX.md](INDEX.md)
+- 历史总归档：[../plans/archive/HISTORY_R0_R11.md](../plans/archive/HISTORY_R0_R11.md) · [../plans/archive/HISTORY_R12_R27.md](../plans/archive/HISTORY_R12_R27.md)
+- 变更日志：[../CHANGELOG.md](../CHANGELOG.md) · 安全与隐私：[../SECURITY.md](../SECURITY.md) · 术语表：[../GLOSSARY.md](../GLOSSARY.md)
+- 签名与分发说明：[CODE_SIGNING.md](CODE_SIGNING.md) · 路线图：[roadmap.md](roadmap.md)
+- 产品/视觉/架构/生态：[product-spec.md](product-spec.md) · [ui-design-system.md](ui-design-system.md) · [system-architecture.md](system-architecture.md) · [upstream-ecosystem.md](upstream-ecosystem.md)
 - 中英双语首页：[../README.md](../README.md) · [../README.en.md](../README.en.md)
-- R17 每日头版与重要变化：[design/r17/brief.md](design/r17/brief.md) · [design/r17/spec-handoff.md](design/r17/spec-handoff.md) · [adr/r17-report-history.md](adr/r17-report-history.md) · [adr/r17-front-page.md](adr/r17-front-page.md) · [GLOSSARY](../GLOSSARY.md)
