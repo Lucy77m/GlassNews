@@ -1,4 +1,5 @@
-import { SiteSelectorModal, saveSiteRule } from './SiteSelectorModal'
+import { SiteSelectorModal } from './SiteSelectorModal'
+import { saveSiteRule } from './site-selector-rule'
 import { validSite } from '@/settings/site-selectors'
 import { MenuItem } from '@/components/common/MoreActions'
 import type { ToastFn } from '@/lib/toast-store'

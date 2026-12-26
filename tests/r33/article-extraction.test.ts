@@ -57,7 +57,8 @@ it('renders failure actions and returns focus after dismissing the selector', as
   const root = (await import('react-dom/client')).createRoot(host)
   try {
     const { ArticleReaderContent } = await import('@/components/reader/ArticleReaderContent')
-    const { SiteSelectorModal, saveSiteRule } = await import('@/components/reader/SiteSelectorModal')
+    const { SiteSelectorModal } = await import('@/components/reader/SiteSelectorModal')
+    const { saveSiteRule } = await import('@/components/reader/site-selector-rule')
     const { topDialog } = await import('@/lib/layer-stack')
     const retry = vi.fn(), switchToMode = vi.fn(), configureSite = vi.fn()
     const model = { activeSource: makeSource('test','Article'), hasValidExternalUrl: true,
@@ -81,7 +82,7 @@ it('renders failure actions and returns focus after dismissing the selector', as
     const close = vi.fn()
     const modal = h(SiteSelectorModal, {key: 2, host:'news.com',initial:'[',full:false,onClose:close,onSave:vi.fn()})
     await act(async () => root.render([card,modal]))
-    const dialog = document.querySelector('[role=dialog]')!
+    const dialog = document.querySelector('dialog, [role=dialog]')!
     expect(dialog.querySelector('input')?.getAttribute('aria-invalid')).toBe('true')
     topDialog()?.close()
     expect(close).toHaveBeenCalledOnce()

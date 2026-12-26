@@ -5,6 +5,10 @@ import { blocksToPlainText, extractArticleBlocksFromHtml, htmlFragmentToBlocks }
 import { extractStructuredFallbackFromHtml } from '../../src/core/article-extractor-pure'
 import { quality, type Candidate } from './article-quality'
 
+const STATE_KEYS = new Set(['articleBody', 'contentHtml', 'articleContent', 'content', 'body', 'content_html'])
+const DEFAULT_STATE_KEYS = new Set(['articleBody', 'contentHtml', 'articleContent', 'content', 'body'])
+const STATE_IDS = new Set(['__INITIAL_STATE__', '__NUXT__', '__data'])
+
 const recipes = [
   ['36kr.com', '.article-content,.common-width', '.article-footer'],
   ['ithome.com', '#paragraph,.post_content', '.statement'],
@@ -30,7 +34,7 @@ const recipes = [
 ].map(([domain, contentSelectors, stripSelectors]) => ({
   domain, contentSelectors, stripSelectors,
   author: '[rel="author"],.author,.byline', date: 'time', title: 'h1',
-  stateKeys: ['articleBody','contentHtml','articleContent','content','body','content_html'],
+  stateKeys: STATE_KEYS,
 }))
 
 function prepare(document: Document, url: string, strip?: string) {
@@ -57,10 +61,10 @@ function prepare(document: Document, url: string, strip?: string) {
   }
 }
 
-function* bodies(value: unknown, keys: string[], depth = 0): Generator<string> {
+function* bodies(value: unknown, keys: Set<string>, depth = 0): Generator<string> {
   if (depth > 14 || !value || typeof value !== 'object') return
   for (const [key, child] of Object.entries(value)) {
-    if (typeof child === 'string' && keys.includes(key) && child.length >= 60) yield child
+    if (typeof child === 'string' && keys.has(key) && child.length >= 60) yield child
     else if (typeof child === 'object') yield* bodies(child, keys, depth + 1)
   }
 }
@@ -114,11 +118,11 @@ export function extractBest(html: string, url: string, title: string, selector?:
   let budget = 24
   for (const script of document.querySelectorAll('script')) {
     const raw = script.textContent?.trim() ?? ''
-    const json = script === next || ['__INITIAL_STATE__','__NUXT__','__data'].includes(script.id)
+    const json = script === next || STATE_IDS.has(script.id)
       ? raw : /^(?:window\.)?(?:__INITIAL_STATE__|__NUXT__|__data)\s*=\s*([\s\S]+?)\s*;?$/.exec(raw)?.[1]
     if (!json || json.length > 4_000_000) continue
     try {
-      for (const body of bodies(JSON.parse(json), recipe?.stateKeys ?? ['articleBody','contentHtml','articleContent','content','body'])) {
+      for (const body of bodies(JSON.parse(json), recipe?.stateKeys ?? DEFAULT_STATE_KEYS)) {
         if (--budget < 0) break
         const page = parseHTML('<html><body><div>' + body + '</div></body></html>').document
         prepare(page,url)
