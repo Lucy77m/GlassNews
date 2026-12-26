@@ -273,3 +273,5 @@ export function sanitizeKeymap(raw: unknown): KeymapSettings {
   }
   return out
 }
+
+export { sanitizeSiteSelectors } from './site-selectors'

@@ -1,3 +1,4 @@
+import { openExternalUrl } from '@/lib/format'
 import { ShieldAlert } from 'lucide-react'
 import type { ArticleDocument } from '@/contracts/backend'
 import { useI18n } from '@/i18n/useI18n'
@@ -8,9 +9,14 @@ import type { ArticleReaderBodyModel } from './ArticleReaderBody'
 export function ArticleReaderContent({ model }: { model: ArticleReaderBodyModel }) {
   const { doc, loading, fallbackSummary } = model
   if (loading) return <ReaderBodySkeleton />
-  if (doc?.status === 'login_wall') return <ReaderBodyUnavailable needsLogin summary={fallbackSummary} />
-  if (!doc || doc.status === 'failed' || doc.blocks.length === 0) return <ReaderBodyUnavailable summary={fallbackSummary} error={doc?.error} />
-  return <ReaderArticleBlocks model={model} doc={doc} />
+  if (doc?.status === 'login_wall') return <ReaderBodyUnavailable model={model} needsLogin summary={fallbackSummary} />
+  if (!doc || doc.status === 'failed' || doc.blocks.length === 0) return <ReaderBodyUnavailable model={model} summary={fallbackSummary} error={doc?.error} />
+  return <>{doc.selectorMissed && <SelectorNotice />}<ReaderArticleBlocks model={model} doc={doc} /></>
+}
+
+function SelectorNotice() {
+  const { t } = useI18n()
+  return <p role="status">{t('r33.missed')}</p>
 }
 
 function ReaderBodySkeleton() {
@@ -26,7 +32,8 @@ function ReaderBodySkeleton() {
   )
 }
 
-function ReaderBodyUnavailable({ needsLogin, summary: fallbackSummary, error }: {
+function ReaderBodyUnavailable({ model, needsLogin, summary: fallbackSummary, error }: {
+  model: ArticleReaderBodyModel
   needsLogin?: boolean; summary: ArticleReaderBodyModel['fallbackSummary']; error?: string
 }) {
   const { t } = useI18n()
@@ -48,6 +55,12 @@ function ReaderBodyUnavailable({ needsLogin, summary: fallbackSummary, error }: 
           </p>
         </div>
       )}
+      <div className="flex flex-wrap gap-4">
+        {model.hasValidExternalUrl && <button type="button" onClick={() => model.switchToMode('web')}>{t('r33.web')}</button>}
+        <button type="button" onClick={model.handleForceRefresh}>{t('r33.retry')}</button>
+        {model.hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(model.activeSource.url)}>{t('common.openOriginalTextInBrowser')}</button>}
+        {!needsLogin && model.configureSite && <button type="button" onClick={model.configureSite}>{t('r33.selector')}</button>}
+      </div>
       {fallbackSummary && (
         <p className="gn-body rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] p-5 leading-[var(--leading-body)] text-[var(--ink)]">
           {fallbackSummary}

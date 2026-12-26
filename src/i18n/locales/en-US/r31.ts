@@ -1,4 +1,11 @@
 export const r31 = {
+  'r33.selector': 'Set article selector for this site',
+  'r33.clear': 'Clear site rule',
+  'r33.invalid': 'Enter a simple CSS selector such as .article-body or #content p (up to 256 characters)',
+  'r33.limit': 'Limit of 100 domains reached',
+  'r33.missed': 'Site rule missed. Showing automatic extraction.',
+  'r33.web': 'Show original page',
+  'r33.retry': 'Retry extraction',
   'r31.settings.motionOnly': 'Motion',
   'r31.settings.diagnosticsKept': 'Startup, update, storage and backup settings are unchanged',
   'r31.settings.readingKept': 'The daily briefing schedule and vault settings are unchanged',

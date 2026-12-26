@@ -23,6 +23,8 @@ type ReaderToolModel = ReturnType<typeof useArticleReaderTools>
 type ReaderWebHostModel = ReturnType<typeof useReaderWebHost>
 
 export type ArticleReaderBodyModel = {
+  handleForceRefresh: () => void
+  configureSite?: () => void
   titleMenu?: EditorialTriggerProps
   activeSource: SourceItem
   settings?: SettingsV1

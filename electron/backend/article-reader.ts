@@ -4,12 +4,13 @@ import { getDatabase, getDatabaseRevision, type DbRow } from './database'
 import { safeImageUrl } from './image-proxy'
 import { upsertSearchDoc } from './search-index'
 import { fetchResponseText, NetHttpError, type FetchLike } from './net-client'
-import { extractArticleBlocksFromHtml } from './article-blocks'
+import { readStoredSettings } from '../settings-service'
+import { sanitizeSiteSelectors } from '../../src/settings/site-selectors'
+import { extractBest } from './article-recipes'
 import {
   ARTICLE_CACHE_TTL_MS,
   extractFastPathFromSource,
   extractRichMetaFromPayload,
-  extractStructuredFallbackFromHtml,
   findRelatedLocalSources,
   hashUrl,
   isLoginWallHost,
@@ -217,7 +218,7 @@ export async function readAndCacheArticle(
     })
     if (isCanceled()) return canceled()
 
-    if (isRedirectedToLoginOrVerify(res.finalUrl) || isWafChallengeHtml(res.text)) {
+    if (isLoginWallHost(new URL(res.finalUrl).hostname) || isRedirectedToLoginOrVerify(res.finalUrl) || isWafChallengeHtml(res.text)) {
       const doc: ArticleDocument = {
         urlHash,
         url: canonicalUrl,
@@ -233,69 +234,16 @@ export async function readAndCacheArticle(
       return persist(doc)
     }
 
-    const readabilityExtracted = extractArticleBlocksFromHtml(
-      res.text,
-      res.finalUrl,
-      input.title?.trim() || '',
-    )
-
-    if (readabilityExtracted && readabilityExtracted.plainText.length >= 100) {
-      const doc: ArticleDocument = {
-        urlHash,
-        url: canonicalUrl,
-        status: 'ok',
-        contentSource: 'readability',
-        title: readabilityExtracted.title,
-        byline: readabilityExtracted.byline,
-        siteName: readabilityExtracted.siteName,
-        publishedAt: readabilityExtracted.publishedAt,
-        blocks: readabilityExtracted.blocks,
-        plainText: readabilityExtracted.plainText,
-        fallbackExcerpt: readabilityExtracted.excerpt ?? input.fallbackExcerpt,
-        fetchedAt,
-      }
-      return persist(doc)
-    }
-
-    const structured = extractStructuredFallbackFromHtml(
-      res.text,
-      res.finalUrl,
-      input.title?.trim() || '',
-    )
-    if (structured.payload) {
-      const doc: ArticleDocument = {
-        urlHash,
-        url: canonicalUrl,
-        status: 'ok',
-        contentSource: 'json_ld',
-        title: structured.payload.title,
-        byline: structured.payload.byline,
-        publishedAt: structured.payload.publishedAt,
-        blocks: structured.payload.blocks,
-        plainText: structured.payload.plainText,
-        fallbackExcerpt: structured.payload.excerpt ?? input.fallbackExcerpt,
-        fetchedAt,
-      }
-      return persist(doc)
-    }
-
-    if (readabilityExtracted) {
-      const doc: ArticleDocument = {
-        urlHash,
-        url: canonicalUrl,
-        status: 'ok',
-        contentSource: 'readability',
-        title: readabilityExtracted.title,
-        byline: readabilityExtracted.byline,
-        siteName: readabilityExtracted.siteName,
-        publishedAt: readabilityExtracted.publishedAt,
-        blocks: readabilityExtracted.blocks,
-        plainText: readabilityExtracted.plainText,
-        fallbackExcerpt:
-          structured.ogDescription ?? readabilityExtracted.excerpt ?? input.fallbackExcerpt,
-        fetchedAt,
-      }
-      return persist(doc)
+    const stored = readStoredSettings() as { reading?: { customSiteSelectors?: unknown } } | undefined
+    const rules = sanitizeSiteSelectors(stored?.reading?.customSiteSelectors)
+    const structured = extractBest(res.text, res.finalUrl, input.title?.trim() || '', rules[new URL(res.finalUrl).hostname])
+    if (structured.best) {
+      const { excerpt, ...article } = structured.best
+      return persist({
+        ...article, urlHash, url: canonicalUrl, status: 'ok', fetchedAt,
+        selectorMissed: structured.missed,
+        fallbackExcerpt: excerpt ?? input.fallbackExcerpt,
+      })
     }
 
     const doc: ArticleDocument = {

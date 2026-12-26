@@ -1,4 +1,11 @@
 export const r31 = {
+  'r33.selector': '配置本站正文选择器',
+  'r33.clear': '清除本站规则',
+  'r33.invalid': '请输入简单 CSS 选择器，如 .article-body 或 #content p，最长 256 字符',
+  'r33.limit': '最多配置 100 个域名',
+  'r33.missed': '本站选择器未匹配到正文，已使用自动抽取结果。',
+  'r33.web': '切换原貌网页',
+  'r33.retry': '重试抽取',
   'r31.settings.motionOnly': '动效',
   'r31.settings.diagnosticsKept': '启动、更新、存储与备份设置保持不变',
   'r31.settings.readingKept': '今日速览计划与笔记库设置保持不变',

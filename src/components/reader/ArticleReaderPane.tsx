@@ -1,3 +1,6 @@
+import { SiteSelectorModal, saveSiteRule } from './SiteSelectorModal'
+import { validSite } from '@/settings/site-selectors'
+import { MenuItem } from '@/components/common/MoreActions'
 import type { ToastFn } from '@/lib/toast-store'
 import { editorialTriggerProps, isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
@@ -101,7 +104,11 @@ function ArticleReaderSession({
     readingMinutes, findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
     handleImageResolved, handleOpenLightbox, handleJumpToc,
   } = useArticleReaderTools({ doc, fallbackSummary, bodyScrollRef })
-  const hasReaderOverlay = webViewSuppressed || lightboxIndex !== null
+  const [editingSite, setEditingSite] = useState('')
+  const site = URL.parse(activeSource.url)?.hostname ?? ''
+  const rules = settings?.reading.customSiteSelectors ?? {}
+  const configureSite = validSite(site) && doc?.status !== 'login_wall' ? () => setEditingSite(site) : undefined
+  const hasReaderOverlay = Boolean(editingSite) || webViewSuppressed || lightboxIndex !== null
   const effectiveWebViewSuppressed = hasReaderOverlay || tocOpen
   const {
     inWebMode, pageDomain, webHostRef, webState, readerWebApi, hasValidExternalUrl, switchToMode, resetWebMode, clearWebSession, clearingWebSession, suppressAutoTranslation,
@@ -154,6 +161,14 @@ function ArticleReaderSession({
   const articleByline = describeReaderByline(activeSource, topicMetrics, { byline, siteName, inWebMode, readingMinutes }, t)
   const show = describeVisibleReaderParts({ inWebMode, loading, doc, tocOpen, findOpen, lightboxIndex, resolvedImages })
   const rootAttributes = readerRootAttributes(windowsFlow, activeSource.id, doc)
+  async function saveRule(rule: string) {
+    try {
+      await saveSiteRule(site, rule)
+      setEditingSite('')
+      if (inWebMode) switchToMode('pure')
+      handleForceRefresh()
+    } catch { onToast?.(t('common.failedToSaveSettings'), 'error') }
+  }
   const toolbarDossier = distributeDossierAction(windowsFlow, dossierAction)
 
   return (
@@ -163,6 +178,8 @@ function ArticleReaderSession({
       aria-label={t('common.localTextReader')}
       className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
     >
+      {editingSite && editingSite === site && <SiteSelectorModal host={site} initial={rules[site]}
+        full={!rules[site] && Object.keys(rules).length >= 100} onClose={() => setEditingSite('')} onSave={saveRule} />}
       <ArticleToolbar contextMenu={editorialTriggerProps('toolbar', contextSubject)}
         imageRetries={imageRetries}
         onBack={onBack}
@@ -201,7 +218,10 @@ function ArticleReaderSession({
         savedTags={savedTags}
         onToast={onToast}
         dossierAction={toolbarDossier.primary}
-        extraActions={<>{extraActions}{toolbarDossier.extra}<FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
+        extraActions={<>
+          {configureSite && <MenuItem checked={Boolean(rules[site])} onClick={configureSite}>{t('r33.selector')}</MenuItem>}
+          {configureSite && rules[site] && <MenuItem onClick={() => void saveRule('')}>{t('r33.clear')}</MenuItem>}
+          {extraActions}{toolbarDossier.extra}<FeedDiscoveryButton articleUrl={activeSource.url} settings={settings} onToast={onToast} /></>}
       />
 
       {!inWebMode && <ScrollToTopButton scrollRef={bodyScrollRef} showProgressRing resetKey={activeSource.id} />}
@@ -227,7 +247,7 @@ function ArticleReaderSession({
             webHostRef={webHostRef} webState={webState} url={activeSource.url} />
         ) : (
           <ArticleReaderBody
-            model={{
+            model={{ handleForceRefresh, configureSite,
               activeSource, settings, displayTitle, articleByline, durationLabel, doc, loading, fallbackSummary,
               bilingualActive, canResume, savedPercent, resumeReading, dismissResume, bodyScrollRef,
               handleBodyMouseUp, handleOpenLightbox, handleImageResolved, highlights, highlightsByBlock,

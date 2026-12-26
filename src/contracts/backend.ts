@@ -227,6 +227,9 @@ export type ArticleBlock =
 
 export type ArticleContentSource =
   | 'fast_path'
+  | 'custom_selector'
+  | 'site_recipe'
+  | 'state_json'
   | 'readability'
   | 'json_ld'
   | 'rich_card'
@@ -242,6 +245,7 @@ export interface ArticleRichMeta {
 }
 
 export interface ArticleDocument {
+  selectorMissed?: boolean
   urlHash: string
   url: string
   status: 'ok' | 'login_wall' | 'failed'

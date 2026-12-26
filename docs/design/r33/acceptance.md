@@ -8,7 +8,7 @@
 | 波次 | 范围 | 本地提交 | 状态 |
 | --- | --- | --- | --- |
 | W0 | 立账本、冻结 SHA-256 快照、`out/renderer/assets/` chunk 明细、`8273106` 冷启动基线（8 次弃首次）、文档/卫生门禁 | 本地提交 `docs(r33-w0)`（hash 以 `git log` 为准） | 已完成（见第 3 节实测） |
-| W1 | 正文抽取提质、自定义选择器、失败卡片闭环、四语、离线夹具与单测 | 未提交 | `NOT_RUN`（未开始） |
+| W1 | 正文抽取提质、自定义选择器、失败卡片闭环、四语、离线夹具与单测 | 本地提交 | PASS（定向） |
 | W2 | 5 项默认性能优化、轻负载模式、冷静阅读模式、入口与单测 | 未提交 | `NOT_RUN`（未开始） |
 | W3 | 包清单同步脚本与 `v0.1.2` 清单刷新、签名/总览文档、5 块日语精校 | 未提交 | `NOT_RUN`（未开始） |
 | W4 | 实窗 spec、全量串行终检、同机前后交替冷启动、账本回填 | 未提交 | `NOT_RUN`（未开始） |
@@ -17,11 +17,11 @@
 
 | 编号 | 验收项 | 判定标准 | 当前状态 |
 | --- | --- | --- | --- |
-| A1 | `customSiteSelectors` 契约与清洗 | 默认 `{}`；非法域名/超 100 条/>256 字符/控制字符/伪协议/非法选择器被拒；SQLite v24、266 IPC 不变 | `NOT_RUN` |
-| A2 | Pre-Readability 预处理 | `data-src` 等懒加载属性安全归一 `src`、纯图片 `<noscript>` 展开、导航/推荐/评论/Cookie 容器剥离 | `NOT_RUN` |
-| A3 | 内置站点配方与静态 JSON | 覆盖任务书 20 个公开站点选择器/元信息/静态 JSON 键；禁 `eval`；登录墙与 WAF 前置拦截不误放 | `NOT_RUN` |
-| A4 | 多候选打分择优 | Cookie 短模板不冒充正文；选最干净完整 `ArticleBlock[]`；不破坏现有正文质量 | `NOT_RUN` |
-| A5 | 阅读器失败卡片与选择器弹窗 | 原貌网页（合法外链）/重试/外部浏览器直达；非登录墙提供配置入口；更多菜单入口与状态/清除；Esc 逐层归还焦点；0 `window.prompt`、0 新增玻璃宿主；保存/清除立即刷新 | `NOT_RUN` |
+| A1 | `customSiteSelectors` 契约与清洗 | 默认 `{}`；非法域名/超 100 条/>256 字符/控制字符/伪协议/非法选择器被拒；SQLite v24、266 IPC 不变 | PASS（离线定向） |
+| A2 | Pre-Readability 预处理 | `data-src` 等懒加载属性安全归一 `src`、纯图片 `<noscript>` 展开、导航/推荐/评论/Cookie 容器剥离 | PASS（离线定向） |
+| A3 | 内置站点配方与静态 JSON | 覆盖任务书 20 个公开站点选择器/元信息/静态 JSON 键；禁 `eval`；登录墙与 WAF 前置拦截不误放 | PASS（离线定向） |
+| A4 | 多候选打分择优 | Cookie 短模板不冒充正文；选最干净完整 `ArticleBlock[]`；不破坏现有正文质量 | PASS（离线定向） |
+| A5 | 阅读器失败卡片与选择器弹窗 | 原貌网页（合法外链）/重试/外部浏览器直达；非登录墙提供配置入口；更多菜单入口与状态/清除；Esc 逐层归还焦点；0 `window.prompt`、0 新增玻璃宿主；保存/清除立即刷新 | PASS（离线定向） |
 | A6 | 5 项默认性能优化 | `listClusters` 不等待状态查询、重复 `listFeeds()` 消除；告警检查延后且 `main.ts ≤ 315`；`WatchlistView` 懒加载且分包合规；WebView 90s 回收可取消竞态且重开正常；同步让出且默认并发 6 | `NOT_RUN` |
 | A7 | 轻负载模式（默认 `false`） | 并发 6→3、回收 90s→15s、`resolveMotionAttr()` 为 `'off'` 且还原 `appearance.motion`、非手动自动直译/抓图暂停且手动可用；设置行锚点 `desktop-low-load` 四语同步 | `NOT_RUN` |
 | A8 | 冷静阅读模式（默认 `false`） | 4 处计数/热度噪音隐藏；未读筛选/已读降权/滚动续读保留；设置（`reading-calm-mode`）与 `Ctrl+K` 可切换并持久化 | `NOT_RUN` |
@@ -144,3 +144,7 @@
 - 全量单测、React Doctor、实窗 E2E、视觉矩阵、R7/R9/R10 在 W0 不执行（W0 仅文档与基线测量），状态统一 `NOT_RUN`，留 W4 终检执行。
 - React Doctor 官方分、日语母语校对、Windows 代码签名/NSIS 真机安装卸载、macOS 公证与实体 Mac 验证、Linux 实窗验收：均非 R33 本轮可覆盖项，记 `NOT_RUN`（沿用 R32 口径）。
 - `docs/assets/social-preview.miora` 在本机当前不存在；R33 不创建、不跟踪、不修改该路径，保持 `sweep-workbench.ps1` 校验通过。
+
+## 5. W1 定向验收
+
+首红 3 项见本机 artifacts/r33/w1/first-red.log。双 worker 下已有弹层组超时，单 worker 原阈值复跑 7 文件 61 项全过。typecheck、四语、Skill 同步、设计变量、行数与双构建均通过（final1–8.log）。缓存 content_source 为 TEXT，沿用 settings:set 和原阅读通道。使用受限 CSS 子集，未联网逐站验证，实窗留 W4。

@@ -186,6 +186,7 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     /** R18：在实时信息流中隐藏未证实传闻（默认 false，标徽仍可见）。 */
     hideUnverifiedRumorsInWire?: boolean
     /** R29：AI 圈是否纳入泛 AI 讨论（默认 false，仅默认展示硬核核心 AI）。 */
+    customSiteSelectors?: Record<string, string>
     aiCircleIncludeBroadMentions?: boolean
     /** R18：在来源比较中自动折叠转载稿（默认 true）。 */
     collapseSyndicatedReprints?: boolean

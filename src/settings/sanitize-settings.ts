@@ -1,3 +1,4 @@
+import { sanitizeSiteSelectors } from './sanitize-preferences'
 import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filters'
 import { resolvePaperThemeId } from '@/styles/palette'
@@ -234,6 +235,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof reading.hideUnverifiedRumorsInWire === 'boolean'
           ? reading.hideUnverifiedRumorsInWire
           : false,
+      customSiteSelectors: sanitizeSiteSelectors(reading.customSiteSelectors),
       aiCircleIncludeBroadMentions:
         typeof reading.aiCircleIncludeBroadMentions === 'boolean'
           ? reading.aiCircleIncludeBroadMentions
