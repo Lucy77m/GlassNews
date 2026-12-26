@@ -270,3 +270,34 @@ it('R24 W2 runs a due Backup v4 from the production scheduler on SQLite v23', as
     background.dispose()
   }
 })
+
+it('uses the persisted low load setting in full sync and pauses automatic briefing prefetch', async () => {
+  const settings = { desktop: { lowLoadMode: true }, briefing: { autoOfflineOnGenerate: true } }
+  await writeStoredSettings(settings)
+  const request = holdFetch(() => new Response('offline', { status: 503 }), 3)
+  const sync = syncBackendAll({
+    enabledAdapterIds: [], customRssUrls: Array.from({ length: 8 }, (_, i) => feedUrl + i),
+    fetchImpl: request.fetch, retries: 0,
+  })
+  await request.started
+  await new Promise<void>(resolve => setImmediate(resolve))
+  const started = request.fetch.mock.calls.length
+  request.send()
+  await sync
+  expect(started).toBe(3)
+  expect(request.fetch).toHaveBeenCalledTimes(8)
+
+  const alerts = await import('../electron/backend/alerts')
+  const briefing = await import('../electron/backend/briefing')
+  vi.spyOn(alerts, 'evaluatePostSyncAlerts').mockReturnValue({
+    batch: null, shouldNotifyDesktop: false, generatedBriefingDateKey: '2026-12-26',
+  })
+  const lookup = vi.spyOn(briefing, 'getDailyBriefing').mockReturnValue(null)
+  const background = createBackgroundSync({ mainWindow: null, logger: null, backupRestoreInFlight: false, isQuitting: false })
+  try {
+    background.runPostSyncAlertCheck(settings)
+    expect(lookup).not.toHaveBeenCalled()
+    background.runPostSyncAlertCheck({ ...settings, desktop: { lowLoadMode: false } })
+    expect(lookup).toHaveBeenCalledOnce()
+  } finally { background.dispose() }
+})

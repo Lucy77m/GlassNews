@@ -158,7 +158,7 @@ function ArticleReaderSession({
   }))
   const dossierAction = <AddToDossierButton itemKind="saved" entityId={activeSource.url}
     title={activeSource.title} url={activeSource.url} excerpt={activeSource.excerpt} compact readerFlow={windowsFlow} />
-  const articleByline = describeReaderByline(activeSource, topicMetrics, { byline, siteName, inWebMode, readingMinutes }, t)
+  const articleByline = describeReaderByline(activeSource, topicMetrics, { byline, siteName, inWebMode, readingMinutes }, t, settings?.reading.calmMode)
   const show = describeVisibleReaderParts({ inWebMode, loading, doc, tocOpen, findOpen, lightboxIndex, resolvedImages })
   const rootAttributes = readerRootAttributes(windowsFlow, activeSource.id, doc)
   async function saveRule(rule: string) {
@@ -280,13 +280,13 @@ function describeReaderByline(
   { byline, siteName, inWebMode, readingMinutes }: {
     byline: string | undefined; siteName: string | undefined; inWebMode: boolean; readingMinutes: number
   },
-  t: UseI18nResult['t'],
+  t: UseI18nResult['t'], calmMode = false,
 ) {
   const score = readerTopicHeat(activeSource.url, topicMetrics)
   return [displaySourceName(activeSource), byline, siteName,
     formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
     activeSource.sourceRank && '#' + activeSource.sourceRank,
-    score !== undefined && t('r29.heat.topic', { score }), activeSource.heatRaw && t('r29.heat.raw', { value: activeSource.heatRaw })].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
+    !calmMode && score !== undefined && t('r29.heat.topic', { score }), !calmMode && activeSource.heatRaw && t('r29.heat.raw', { value: activeSource.heatRaw })].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
 }
 
 function describeReadingFocus(audioSnapshot: ReturnType<ReturnType<typeof getBroadsheetAudio>['getSnapshot']>, settings?: SettingsV1) {

@@ -8,8 +8,8 @@
 | 波次 | 范围 | 本地提交 | 状态 |
 | --- | --- | --- | --- |
 | W0 | 立账本、冻结 SHA-256 快照、`out/renderer/assets/` chunk 明细、`8273106` 冷启动基线（8 次弃首次）、文档/卫生门禁 | 本地提交 `docs(r33-w0)`（hash 以 `git log` 为准） | 已完成（见第 3 节实测） |
-| W1 | 正文抽取提质、自定义选择器、失败卡片闭环、四语、离线夹具与单测 | 本地提交 | PASS（定向） |
-| W2 | 5 项默认性能优化、轻负载模式、冷静阅读模式、入口与单测 | 未提交 | `NOT_RUN`（未开始） |
+| W1 | 正文抽取提质、自定义选择器、失败卡片闭环、四语、离线夹具与单测 | 本地提交 f1a05c2 | PASS（定向） |
+| W2 | 5 项默认性能优化、轻负载模式、冷静阅读模式、入口与单测 | 本地提交（见 git log） | PASS（定向） |
 | W3 | 包清单同步脚本与 `v0.1.2` 清单刷新、签名/总览文档、5 块日语精校 | 未提交 | `NOT_RUN`（未开始） |
 | W4 | 实窗 spec、全量串行终检、同机前后交替冷启动、账本回填 | 未提交 | `NOT_RUN`（未开始） |
 
@@ -22,20 +22,20 @@
 | A3 | 内置站点配方与静态 JSON | 覆盖任务书 20 个公开站点选择器/元信息/静态 JSON 键；禁 `eval`；登录墙与 WAF 前置拦截不误放 | PASS（离线定向） |
 | A4 | 多候选打分择优 | Cookie 短模板不冒充正文；选最干净完整 `ArticleBlock[]`；不破坏现有正文质量 | PASS（离线定向） |
 | A5 | 阅读器失败卡片与选择器弹窗 | 原貌网页（合法外链）/重试/外部浏览器直达；非登录墙提供配置入口；更多菜单入口与状态/清除；Esc 逐层归还焦点；0 `window.prompt`、0 新增玻璃宿主；保存/清除立即刷新 | PASS（离线定向） |
-| A6 | 5 项默认性能优化 | `listClusters` 不等待状态查询、重复 `listFeeds()` 消除；告警检查延后且 `main.ts ≤ 315`；`WatchlistView` 懒加载且分包合规；WebView 90s 回收可取消竞态且重开正常；同步让出且默认并发 6 | `NOT_RUN` |
-| A7 | 轻负载模式（默认 `false`） | 并发 6→3、回收 90s→15s、`resolveMotionAttr()` 为 `'off'` 且还原 `appearance.motion`、非手动自动直译/抓图暂停且手动可用；设置行锚点 `desktop-low-load` 四语同步 | `NOT_RUN` |
-| A8 | 冷静阅读模式（默认 `false`） | 4 处计数/热度噪音隐藏；未读筛选/已读降权/滚动续读保留；设置（`reading-calm-mode`）与 `Ctrl+K` 可切换并持久化 | `NOT_RUN` |
+| A6 | 5 项默认性能优化 | `listClusters` 不等待状态查询、重复 `listFeeds()` 消除；告警检查延后且 `main.ts ≤ 315`；`WatchlistView` 懒加载且分包合规；WebView 90s 回收可取消竞态且重开正常；同步让出且默认并发 6 | PASS（定向，实窗留 W4） |
+| A7 | 轻负载模式（默认 `false`） | 并发 6→3、回收 90s→15s、`resolveMotionAttr()` 为 `'off'` 且还原 `appearance.motion`、非手动自动直译/抓图暂停且手动可用；设置行锚点 `desktop-low-load` 四语同步 | PASS（定向，实窗留 W4） |
+| A8 | 冷静阅读模式（默认 `false`） | 4 处计数/热度噪音隐藏；未读筛选/已读降权/滚动续读保留；设置（`reading-calm-mode`）与 `Ctrl+K` 可切换并持久化 | PASS（定向，实窗留 W4） |
 | A9 | 包管理器清单脚本与刷新 | 三份清单对齐 `v0.1.2` 已核验 SHA-256，无 `0.1.1` / `TO_BE_FILLED` 残留；`--check` / `--json` 正常；篡改或缺失哈希拒绝 | `NOT_RUN` |
 | A10 | 签名与总览文档 | `CODE_SIGNING.md` 无 `v0.1.1` 现行口径遗留、含自查表；`.example` 未激活；`DESIGN.md` / `roadmap.md` 对齐 R32/R33 | `NOT_RUN` |
 | A11 | 5 块日语精校 | 术语统一、无简体字残留与生硬机翻；四语键集与 `{var}` 100% 等价 | `NOT_RUN`（母语校对 `NOT_RUN`） |
 | B1 | 静态、四语、MCP、设计变量、行数、红线、链接、巡检 | 全项 exit 0；React Doctor 干净源码 0 error/security/a11y、桌面 ≤10 / 总 ≤17（官方分 `NOT_RUN`） | `NOT_RUN` |
 | B2 | 全量单测与性能单测 | `vitest run --maxWorkers=2`（或分片/1 worker）通过 + `pnpm test:perf` 单独通过；首红有日志 | `NOT_RUN` |
 | B3 | 双构建与移动预算 | `pnpm build` 通过；`pnpm build:mobile` 通过、首屏 JS ≤ 819,200 B、移动端变量计算值零漂移 | `NOT_RUN` |
-| B4 | 冻结边界核对 | `src/mobile/`、`android/`、`src/components/liquid-glass/`、`themes.css`、`palette.ts`、`sources-probe.json`、冻结聚类语料、`artifacts/r28/` 与基线哈希/`git diff 8273106` 零差异；SQLite 24 / Backup 4 / MCP 51-9-7 / 266 IPC 不变 | W0 基线快照与当前 0 diff `PASS`；W1–W4 持续核对 `NOT_RUN` |
+| B4 | 冻结边界核对 | `src/mobile/`、`android/`、`src/components/liquid-glass/`、`themes.css`、`palette.ts`、`sources-probe.json`、冻结聚类语料、`artifacts/r28/` 与基线哈希/`git diff 8273106` 零差异；SQLite 24 / Backup 4 / MCP 51-9-7 / 266 IPC 不变 | W0 基线快照与当前 0 diff `PASS`；W1–W2 冻结清单与差异复核 PASS，W3–W4 待复核 |
 | B5 | 同机前后交替冷启动与包体 | `8273106` 基线构建 vs W4 构建交替各 ≥8 次弃首次，中位数与波动如实记录 | W0 基线已采集（见第 3 节）；W4 交替对比 `NOT_RUN` |
 | B6 | 可选只读 Readability 抽样 | `probe-sources.mjs --sample-readability`（禁 `--write-lock`）结果如实记录 | `NOT_RUN`（W4 可选） |
 | B7 | 严格串行桌面实窗 | `r33` spec（`--workers=1`）→ `test:e2e --workers=1` → 视觉矩阵 → R7 → R9 → R10 依次通过；玻璃宿主 ≤8、两类绘制 = 0、0 控制台/页面错误 | `NOT_RUN` |
-| B8 | 严格零发布与本地收口 | 无 push/tag/Release/`release/r33/`/上游 PR；W0–W4 均为本地 commit，最终工作区干净 | W0 本地提交；零发布持续遵守 |
+| B8 | 严格零发布与本地收口 | 无 push/tag/Release/`release/r33/`/上游 PR；W0–W4 均为本地 commit，最终工作区干净 | W0–W2 本地提交；零发布持续遵守 |
 
 ## 3. W0 基线与门禁实测（2026-12-26）
 
@@ -148,3 +148,12 @@
 ## 5. W1 定向验收
 
 首红 3 项见本机 artifacts/r33/w1/first-red.log。双 worker 下已有弹层组超时，单 worker 原阈值复跑 7 文件 61 项全过。typecheck、四语、Skill 同步、设计变量、行数与双构建均通过（final1–8.log）。缓存 content_source 为 TEXT，沿用 settings:set 和原阅读通道。使用受限 CSS 子集，未联网逐站验证，实窗留 W4。
+
+## 6. W2 定向验收
+
+- 本机 artifacts/r33/w2/red.log 保留首红 6 项。初跑发现 main.ts 按换行拆分为 316 行、搜索锚点前缀不兼容、默认设置精确断言缺新字段，以及服务端渲染不支持客户端订阅。精简空行后 315 行，诊断分组保留 diagnostics- 前缀，内层控件使用 desktop-low-load，精确断言增加默认 false，交互改用客户端挂载。
+- verified1–8.log 全部通过。双工程类型、单 worker 定向 25 文件 204 项、四语、MCP 51/9/7、设计检查全零、核心行数、桌面和移动构建。构建仍有大块及静态与动态混合导入提示。未调整告警阈值。
+- 延迟返回的首屏与状态请求验证并行和先显示正文列表，订阅复用状态快照。假时钟验证 90/15 秒回收、重开取消和销毁。持久化设置驱动全量同步并发 6/3、自动预取暂停与恢复。客户端验证计数、排名、阅读器热度显隐和命令切换。滚动续读未做实窗验证。
+- 构建初试手动合并收藏模块导致共享依赖预加载，改回自动划分延迟依赖。桌面入口从 W0 的 1,074,496 B 变为 619,791 B，收藏模块 213,592 B 不在 HTML 预加载列表。仅为入口块数据，冷启动对照留 W4。
+- W1 共享词典与设置曾进入移动产物。W2 利用既有移动构建标识排除新增桌面键，最终移动入口 521,516 B，符合项目单入口 819,200 B 预算。按 W0 脚本比较 frozen-hashes-w2.json 的 results 全部一致。相对 8273106，IPC 注册、preload、共享核心、同步 i18n 入口和冻结路径无差异。
+- W3、W4 未执行。全量测试、独立性能套件、React Doctor、实窗和视觉矩阵均为 NOT_RUN。

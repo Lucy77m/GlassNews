@@ -46,7 +46,7 @@ let activationRequested = false
 let backupRestoreInFlight = false
 let currentCloseBehavior: 'tray' | 'quit' = 'tray'
 let currentTrayHintShown = false
-const readerWebController = createReaderWebController(() => mainWindow)
+const readerWebController = createReaderWebController(() => mainWindow, () => asRecord(asRecord(readStoredSettings()).desktop).lowLoadMode === true)
 const isDev = !app.isPackaged
 const sessionPolicy = createDesktopSessionPolicyBridge({ getMainWindow: () => mainWindow, getLogger: () => logger })
 const capture = createCaptureWindowController(isDev, resolveAppIconPath, sessionPolicy)
@@ -256,12 +256,13 @@ if (gotSingleInstanceLock) {
         },
       },
     })
-
     if (isQuitting) return
     if (!mainWindow || mainWindow.isDestroyed()) createMainWindow(stored)
     configureBackgroundSyncScheduler(stored)
     backgroundSync.scheduleStartupPrune(stored)
-    if (listBackendClusters({ offset: 0, limit: 1 }).length) runPostSyncAlertCheck(stored ?? {})
+    setImmediate(() => {
+      if (!isQuitting && listBackendClusters({ offset: 0, limit: 1 }).length) runPostSyncAlertCheck(stored ?? {})
+    })
     capture.registerInitialShortcut(stored)
 
     registerAllIpcHandlers({

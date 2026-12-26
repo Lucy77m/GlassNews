@@ -29,6 +29,7 @@ type AppShellProps = {
   domainFilter: ActiveCategoryKey
   onDomainFilterChange: (domain: ActiveCategoryKey) => void
   domainCounts: Partial<Record<ActiveCategoryKey, number>>
+  calmMode?: boolean
   navigation: NavigationSettings
   motionOff: boolean
   keymap?: KeymapSettings
@@ -85,7 +86,7 @@ export function AppShell({
   domainFilter,
   onDomainFilterChange,
   domainCounts,
-  navigation,
+  navigation, calmMode,
   motionOff,
   keymap,
   onCreateTopic,
@@ -198,7 +199,7 @@ export function AppShell({
             onViewChange={onViewChange}
             domainFilter={domainFilter}
             onDomainFilterChange={onDomainFilterChange}
-            domainCounts={domainCounts}
+            calmMode={calmMode} domainCounts={domainCounts}
             navigation={navigation}
             motionOff={motionOff}
             onCreateTopic={onCreateTopic}

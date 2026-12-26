@@ -1,3 +1,5 @@
+declare const __GN_MOBILE_WEB_PACKAGE_VERSION__: string | undefined
+
 import { sanitizeSiteSelectors } from './sanitize-preferences'
 import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filters'
@@ -235,7 +237,10 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof reading.hideUnverifiedRumorsInWire === 'boolean'
           ? reading.hideUnverifiedRumorsInWire
           : false,
-      customSiteSelectors: sanitizeSiteSelectors(reading.customSiteSelectors),
+      ...(typeof __GN_MOBILE_WEB_PACKAGE_VERSION__ === 'undefined' ? {
+        calmMode: reading.calmMode === true,
+        customSiteSelectors: sanitizeSiteSelectors(reading.customSiteSelectors),
+      } : {}),
       aiCircleIncludeBroadMentions:
         typeof reading.aiCircleIncludeBroadMentions === 'boolean'
           ? reading.aiCircleIncludeBroadMentions
@@ -338,6 +343,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       mode: pickOne(motion.mode, ['system', 'off'] as const, DEFAULT_SETTINGS.motion.mode),
     },
     desktop: {
+      ...(typeof __GN_MOBILE_WEB_PACKAGE_VERSION__ === 'undefined' ? { lowLoadMode: desktop.lowLoadMode === true } : {}),
       closeBehavior: pickOne(
         desktop.closeBehavior,
         ['tray', 'quit'] as const,

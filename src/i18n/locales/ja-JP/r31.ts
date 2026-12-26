@@ -1,11 +1,4 @@
 export const r31 = {
-  'r33.selector': 'このサイトの本文セレクターを設定',
-  'r33.clear': 'サイトの設定を解除',
-  'r33.invalid': '簡単な CSS セレクターを入力してください（例 .article-body、#content p、最大256文字）',
-  'r33.limit': '100 ドメインまで設定できます',
-  'r33.missed': '設定に一致せず、自動抽出した本文を表示しています。',
-  'r33.web': '元のページを表示',
-  'r33.retry': '本文抽出を再試行',
   'r31.settings.motionOnly': 'モーション',
   'r31.settings.diagnosticsKept': '起動・更新・ストレージ・バックアップの設定は変更されません',
   'r31.settings.readingKept': '今日のダイジェストの予定と保管庫の設定は変更されません',

@@ -46,7 +46,8 @@ export default defineConfig({
             }
             if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react'
             if (id.includes('lucide-react')) return 'vendor-icons'
-            return 'vendor'
+            // Let dependencies used solely by lazy views stay off the startup path.
+            return undefined
           },
         },
       },

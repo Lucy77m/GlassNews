@@ -1,3 +1,4 @@
+import { EditorialToggle } from '../controls/EditorialToggle'
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -181,6 +182,13 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
     <section aria-label={t('settings.desktopBehaviorAndStartup')}>
       <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.desktopBehaviorAndStartup')}</h2>
 
+      <div data-settings-anchor="diagnostics-desktop-low-load">
+        <SettingRow anchor="desktop-low-load" label={t('r33.low')} description={t('r33.lowHelp')}
+          modified={settings.desktop.lowLoadMode} onReset={() => updateDesktop({ lowLoadMode: false })}>
+          <EditorialToggle ariaLabel={t('r33.low')} checked={Boolean(settings.desktop.lowLoadMode)}
+            onChange={lowLoadMode => updateDesktop({ lowLoadMode })} />
+        </SettingRow>
+      </div>
       <SettingRow
         label={t('settings.whenClosingTheWindow')}
         description={trayEnabled

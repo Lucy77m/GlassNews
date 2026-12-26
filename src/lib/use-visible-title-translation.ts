@@ -19,7 +19,7 @@ export function useVisibleTitleTranslation<T>(
   const mode = useTranslationDisplayMode(settings)
   const { start, end } = range
   useEffect(() => {
-    if (!enabled || settings?.translation.engine !== 'free-direct' ||
+    if (!enabled || settings?.desktop?.lowLoadMode || settings?.translation.engine !== 'free-direct' ||
       settings.translation.autoTranslateListTitles === false || mode === 'original' || end < start) return
     const controller = new AbortController()
     const timeout = window.setTimeout(() => {

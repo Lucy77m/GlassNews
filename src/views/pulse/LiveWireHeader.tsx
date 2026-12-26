@@ -12,7 +12,8 @@ const SORT_OPTIONS = [
 ] as const
 
 /** Two rows at most: title, count and order first; the reading controls below. */
-export function LiveWireHeader({ clusters, selectedClusterId, gapAvailable, sortMode, onSortChange, children }: {
+export function LiveWireHeader({ calmMode, clusters, selectedClusterId, gapAvailable, sortMode, onSortChange, children }: {
+  calmMode?: boolean
   clusters: TopicCluster[]
   selectedClusterId: string
   gapAvailable: boolean
@@ -26,7 +27,7 @@ export function LiveWireHeader({ clusters, selectedClusterId, gapAvailable, sort
     <div data-pulse-list-header="" className="relative flex w-full min-w-0 flex-col gap-1">
       <div className="flex min-h-7 items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="gn-ui whitespace-nowrap font-semibold">{t('r31.pulse.listTitle')}{' '}<span className="gn-meta font-normal text-[var(--ink-subtle)]">{clusters.length}</span>
+          <div className="gn-ui whitespace-nowrap font-semibold">{t('r31.pulse.listTitle')}{!calmMode && <span className="gn-meta ml-2 font-normal text-[var(--ink-subtle)]">{clusters.length}</span>}
           </div>
           {selectedCluster && selectedCluster.sparkline24h.length > 0 && (
             <RankSparklinePopover points={selectedCluster.sparkline24h.map((heat) => ({ heat }))} />

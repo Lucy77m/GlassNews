@@ -91,7 +91,7 @@ function MainDesktopApp() {
       onViewChange={navigateView}
       domainFilter={domainFilter}
       onDomainFilterChange={handleDomainSelect}
-      domainCounts={categoryCounts}
+      calmMode={settings.reading.calmMode} domainCounts={categoryCounts}
       navigation={settings.navigation}
       onCreateTopic={createTopicFromSidebar}
       getTopicActions={getTopicActions}

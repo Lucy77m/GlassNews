@@ -581,6 +581,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
 
   it('provides backward-compatible defaults and sanitization for R7 desktop, updates, and storage settings', () => {
     expect(DEFAULT_SETTINGS.desktop).toEqual({
+      lowLoadMode: false,
       closeBehavior: 'tray',
       trayHintShown: false,
       launchAtLogin: false,
@@ -620,6 +621,7 @@ describe('GlassNews settings schema, safety, and invariants', () => {
       },
     })
     expect(mixed.desktop).toEqual({
+      lowLoadMode: false,
       closeBehavior: 'tray',
       trayHintShown: true,
       launchAtLogin: true,

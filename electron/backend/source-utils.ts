@@ -238,6 +238,7 @@ export async function runWithConcurrency<T, R>(
       const item = items[current]
       if (item !== undefined) {
         results[current] = await worker(item)
+        if (index < items.length) await new Promise<void>(resolve => setImmediate(resolve))
       }
     }
   }

@@ -58,6 +58,11 @@ export function ReadingDefaultsSection({ settings }: { settings: SettingsV1 }) {
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.readingAndViewDefaults')}</h2>
 
         <div>
+          <SettingRow anchor="reading-calm-mode" label={t('r33.calm')} description={t('r33.calmHelp')}
+            modified={r.calmMode} onReset={() => patchReading({ calmMode: false })}>
+            <EditorialToggle ariaLabel={t('r33.calm')} checked={Boolean(r.calmMode)}
+              onChange={calmMode => patchReading({ calmMode })} />
+          </SettingRow>
           <SettingRow
             label={t('settings.realTimeHotspotDefaultPerspective')}
             description={t('settings.theComparisonTabThatIs')}

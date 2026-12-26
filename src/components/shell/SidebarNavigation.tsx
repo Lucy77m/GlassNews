@@ -18,6 +18,7 @@ export type SidebarNavigationProps = {
   domainFilter: ActiveCategoryKey
   onDomainFilterChange: (category: ActiveCategoryKey) => void
   domainCounts: Partial<Record<ActiveCategoryKey, number>>
+  calmMode?: boolean
   navigation: NavigationSettings
   motionOff: boolean
   onCreateTopic: () => void
@@ -171,10 +172,10 @@ function SidebarQuickJump({
 }
 
 function SidebarCategoryNavigation({
-  collapsed, navigation, motionOff, domainFilter, domainCounts, onDomainFilterChange,
+  collapsed, navigation, calmMode, motionOff, domainFilter, domainCounts, onDomainFilterChange,
   onCreateTopic, getTopicActions, compactCategories,
 }: Pick<SidebarNavigationProps,
-  'collapsed' | 'navigation' | 'motionOff' | 'domainFilter' | 'domainCounts' |
+  'calmMode' | 'collapsed' | 'navigation' | 'motionOff' | 'domainFilter' | 'domainCounts' |
   'onDomainFilterChange' | 'onCreateTopic' | 'getTopicActions'
 > & { compactCategories?: NonNullable<ReturnType<typeof desktopCompactLabels>>['categories'] }) {
   const { t } = useI18n()
@@ -197,7 +198,7 @@ function SidebarCategoryNavigation({
   return (
     <>
       <div className="my-3.5 border-t border-[var(--rule)]" />
-      <CategoryNavList navigation={navigation} motionOff={motionOff} compactLabels={compactCategories}
+      <CategoryNavList calmMode={calmMode} navigation={navigation} motionOff={motionOff} compactLabels={compactCategories}
         active={domainFilter} counts={domainCounts} onSelect={onDomainFilterChange}
         onCreate={onCreateTopic} getTopicActions={getTopicActions} />
     </>
@@ -207,14 +208,14 @@ function SidebarCategoryNavigation({
 export function SidebarNavigation({
   view, contextNavigation, onViewChange, domainFilter, onDomainFilterChange, domainCounts, navigation, motionOff,
   onCreateTopic, getTopicActions, collapsed, isMac, onOpenCommandPalette, settingsOpen,
-  unreadWatchingCount = 0, savedArticlesCount = 0, dueReviewCount = 0,
+  calmMode, unreadWatchingCount = 0, savedArticlesCount = 0, dueReviewCount = 0,
 }: SidebarNavigationProps & { isMac: boolean }) {
   const { t, locale } = useI18n()
   const desktop = getPlatformAdapter().desktop
   const compactLabels = desktopCompactLabels(locale, desktop?.platform)
   const viewButton = (item: ViewItem) => {
     const label = t(VIEW_I18N_KEYS[item.id])
-    const badge = describeViewBadge(item.id, unreadWatchingCount, savedArticlesCount, dueReviewCount, label, t)
+    const badge = calmMode ? { count: 0, aria: undefined } : describeViewBadge(item.id, unreadWatchingCount, savedArticlesCount, dueReviewCount, label, t)
     return <SidebarViewButton
       key={item.id} {...item} active={!settingsOpen && view === item.id} collapsed={collapsed}
       compactLabel={compactLabels?.views[item.id]} label={label}
@@ -245,7 +246,7 @@ export function SidebarNavigation({
       </nav>
 
       {!settingsOpen && view === 'realtime' && (
-        <SidebarCategoryNavigation {...{ collapsed, navigation, motionOff, domainFilter, domainCounts, onDomainFilterChange,
+        <SidebarCategoryNavigation {...{ calmMode, collapsed, navigation, motionOff, domainFilter, domainCounts, onDomainFilterChange,
           onCreateTopic, getTopicActions }} compactCategories={compactLabels?.categories} />
       )}
 

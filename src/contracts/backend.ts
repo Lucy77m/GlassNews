@@ -178,6 +178,9 @@ export interface BackendDebateRun {
 }
 
 export interface BackendSyncStatus extends FeedTelemetry {
+  enabled?: boolean
+  title?: string
+  itemCount?: number
   feedId: string
   url: string
   lastSyncedAt?: string

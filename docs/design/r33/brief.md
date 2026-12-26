@@ -1,6 +1,6 @@
 # R33 简报 · 正文抽取提质 × 旧机性能瘦身 × 冷静阅读 × 分发收口（仅桌面）
 
-> **状态：W0 立账已确认（2026-12-26），W1–W4 待实施。** 当前进度见 [CURRENT](../../../plans/CURRENT.md)，门槛见 [SPEC](../../../plans/SPEC.md)，边界见[交接](spec-handoff.md)，步骤见[计划](implementation-plan.md)，判定见[验收](acceptance.md)，决策理由见 [ADR](../../adr/r33-reading-extraction-and-desktop-performance.md)。
+> **状态：W0 立账已确认（2026-12-26），W1、W2 已完成定向验收，W3、W4 待实施。** 当前进度见 [CURRENT](../../../plans/CURRENT.md)，门槛见 [SPEC](../../../plans/SPEC.md)，边界见[交接](spec-handoff.md)，步骤见[计划](implementation-plan.md)，判定见[验收](acceptance.md)，决策理由见 [ADR](../../adr/r33-reading-extraction-and-desktop-performance.md)。
 > 基线：`main@8273106`（`8273106533d75d0769a6d114f9a0ed79034da113`），即 R32 `v0.1.2` 桌面正式发布收口后的本地 `main`。桌面版本保持 `0.1.2`（R33 不提前改版本号发版），Android 伴侣端沿用 `v0.1.1` 签名 APK。
 
 ## 目标

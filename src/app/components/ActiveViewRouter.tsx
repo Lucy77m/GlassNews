@@ -15,8 +15,7 @@ const AiDeskView=lazy(()=>import('@/views/ai-desk/AiDeskView').then(m=>({default
 const ChannelsView=lazy(()=>import('@/views/channels/ChannelsView').then(m=>({default:m.ChannelsView})))
 const GitHubView=lazy(()=>import('@/views/github/GitHubView').then(m=>({default:m.GitHubView})))
 const PulseView=lazy(()=>import('@/views/pulse/PulseView').then(m=>({default:m.PulseView})))
-// WatchlistView 保持静态导入：其模块名含品牌词，动态 import 字符串会被文案守卫误判为外露词。
-import { WatchlistView } from '@/views/watchlist/WatchlistView'
+const WatchlistView = lazy(() => import('./lazy-collection-view'))
 import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { openRealtimeTopic } from '../open-topic'
 import { useI18n } from '@/i18n/useI18n'

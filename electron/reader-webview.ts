@@ -65,6 +65,7 @@ export interface ReaderWebController {
 
 export function createReaderWebController(
   getMainWindow: () => BrowserWindow | null,
+  lowLoadMode: () => boolean = () => false,
 ): ReaderWebController {
   let view: WebContentsView | null = null
   let requestedVisible = false
@@ -127,6 +128,28 @@ export function createReaderWebController(
     },
   })
 
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+  function cancelRelease() {
+    clearTimeout(idleTimer)
+    idleTimer = undefined
+  }
+  function releaseView() {
+    const win = getMainWindow()
+    if (view) {
+      if (win && !win.isDestroyed()) {
+        try {
+          win.contentView.removeChildView(view)
+        } catch {
+          // Ignore already removed view
+        }
+      }
+      if (!view.webContents.isDestroyed()) {
+        view.webContents.close()
+      }
+      view = null
+    }
+  }
+
   const clearPage = (error?: string) => {
     revision++
     if (view && !view.webContents.isDestroyed()) {
@@ -150,6 +173,13 @@ export function createReaderWebController(
       syncVisibility()
       view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
       void view.webContents.loadURL('about:blank').catch(() => {})
+      cancelRelease()
+      const idleView = view
+      idleTimer = setTimeout(() => {
+        idleTimer = undefined
+        if (view === idleView && !currentUrl) releaseView()
+      }, lowLoadMode() ? 15_000 : 90_000)
+      idleTimer.unref?.()
     }
     emitState()
   }
@@ -342,6 +372,7 @@ export function createReaderWebController(
   }
 
   const openPage = async (rawUrl: string, bounds: ReaderWebBounds): Promise<ReaderWebState> => {
+      cancelRelease()
       let safeUrl: string
       try {
         safeUrl = validateReaderWebUrl(rawUrl)
@@ -578,20 +609,8 @@ export function createReaderWebController(
 
     destroy() {
       scheduler.dispose()
-      const win = getMainWindow()
-      if (view) {
-        if (win && !win.isDestroyed()) {
-          try {
-            win.contentView.removeChildView(view)
-          } catch {
-            // Ignore already removed view
-          }
-        }
-        if (!view.webContents.isDestroyed()) {
-          view.webContents.close()
-        }
-        view = null
-      }
+      cancelRelease()
+      releaseView()
       revision++
       requestedVisible = false
       hasArea = false

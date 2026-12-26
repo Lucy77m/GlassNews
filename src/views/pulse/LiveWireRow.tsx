@@ -55,7 +55,7 @@ export const LiveWireRow = memo(function LiveWireRow({
     }
   }
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0
-  const metadata = formatWireMetadata(cluster, index, tracking, unread, t)
+  const metadata = formatWireMetadata(cluster, index, tracking, unread, t, settings.reading.calmMode)
 
   return (
     <article data-updated-at={cluster.updatedAt} data-source-count={cluster.sources.length}
@@ -73,25 +73,25 @@ export const LiveWireRow = memo(function LiveWireRow({
 
 function formatWireMetadata(
   cluster: TopicCluster, index: number, tracking: TopicTracking | undefined, unread: number,
-  t: ReturnType<typeof useI18n>['t'],
+  t: ReturnType<typeof useI18n>['t'], calmMode = false,
 ): string {
   const unverifiedRumor = isWireUnverifiedRumor(cluster)
   const streak = Math.max(1, ...cluster.sources.map((source) => source.consecutiveRuns ?? 1))
   const maxRankDelta = cluster.maxRankDelta ?? Math.max(0, ...cluster.sources.map((source) => source.rankDelta ?? 0))
   const isNew = (cluster.lifecycleBadges ?? []).includes('new')
   return [
-    String(index + 1).padStart(2, '0'),
+    !calmMode && String(index + 1).padStart(2, '0'),
     unverifiedRumor && t('r18.rumor.wireBadge'),
     isNew && t('r29.pulse.newListing'),
-    maxRankDelta > 0 && '↑' + maxRankDelta,
-    streak >= 2 && t('pulse.continuousList') + streak + t('pulse.wheel'),
+    !calmMode && maxRankDelta > 0 && '↑' + maxRankDelta,
+    !calmMode && streak >= 2 && t('pulse.continuousList') + streak + t('pulse.wheel'),
     cluster.sources[0] && displaySourceName(cluster.sources[0]),
     formatRelativeTimeZh(cluster.updatedAt),
     cluster.sources.length > 1 && cluster.sources.length + t('pulse.source'),
     tracking?.status === 'watching' && t('r31.pulse.followed'),
     tracking?.pinned && t('pulse.focus'),
     cluster.boosted && t('pulse.care'),
-    unread > 0 && unread + t('pulse.updates'),
+    !calmMode && unread > 0 && unread + t('pulse.updates'),
   ].filter(Boolean).join(' · ')
 }
 

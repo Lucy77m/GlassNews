@@ -126,7 +126,7 @@ export const LiveWireRail = memo(function LiveWireRail({
     <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter}
       bodyStyle={{ paddingBottom: 'calc(2rem + var(--gn-audio-dock-offset, 0px))' }}
       footerStyle={{ paddingBottom: 'var(--gn-audio-dock-offset, 0px)' }}
-      header={<LiveWireHeader clusters={clusters} selectedClusterId={selectedClusterId} gapAvailable={gapAvailable}
+      header={<LiveWireHeader calmMode={settings.reading.calmMode} clusters={clusters} selectedClusterId={selectedClusterId} gapAvailable={gapAvailable}
         sortMode={sortMode} onSortChange={onSortChange}>
         {onToggleUnreadOnly && <LiveWireUnreadChip unreadOnly={unreadOnly} unreadCount={unreadClusterCount} onToggle={onToggleUnreadOnly} />}
         <LiveWireFilterPanel filters={{

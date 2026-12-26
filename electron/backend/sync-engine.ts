@@ -24,8 +24,13 @@ import { listEnabledSearchWatchIds, syncSearchWatchFeed } from './search-watch-e
 import { syncFeedSyncAccount } from './feed-sync-engine'
 import { applySourceAudioColumns, validatePodcastAudio } from './podcast-audio'
 import { createSyncProgressTracker } from '../../src/core/state-honesty-pure'
+import { readStoredSettings } from '../settings-service'
+import { syncLimit } from './sync-limit'
 
-const SYNC_CONCURRENCY_LIMIT = 6
+function concurrency() {
+  try { return syncLimit(readStoredSettings()) }
+  catch { return syncLimit(undefined) }
+}
 type BatchCandidates = { current?: CandidateIndex }
 type SyncControl = {
   shouldCancel?: () => boolean
@@ -266,7 +271,7 @@ export async function syncBackendFeeds(urls: string[], singleSource?: BackendFee
     defaultCategory: category && ['ai', 'hot', 'tech', 'finance', 'society', 'culture', 'sports'].includes(category) ? category : 'hot',
   } : undefined
   const rerankQuota = control.rerankQuota ?? new EmbeddingRerankQuota(control.embeddingRerank?.maxCallsPerSync ?? EMBEDDING_DEFAULT_MAX_CALLS_PER_SYNC)
-  return runWithConcurrency(targets, SYNC_CONCURRENCY_LIMIT, (url) => syncBackendFeed(url, {...meta,sensitivity}, {
+  return runWithConcurrency(targets, concurrency(), (url) => syncBackendFeed(url, {...meta,sensitivity}, {
     bypassCooldown: true, shouldCancel, sourceRouting: control.sourceRouting,
     embeddingRerank: control.embeddingRerank, rerankQuota,
   }))
@@ -536,7 +541,7 @@ export async function syncBackendAll(
   if (totalTasks > 0) progressTracker.start(taskLabels[0])
   const results = await runWithConcurrency(
     tasks.map((task, index) => ({ task, label: taskLabels[index] ?? '' })),
-    SYNC_CONCURRENCY_LIMIT,
+    concurrency(),
     async ({ task, label }) => {
       try {
         return await task()

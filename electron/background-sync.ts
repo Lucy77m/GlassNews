@@ -149,7 +149,7 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
     try {
       const evalSettings = extractAlertEvaluationSettings(rawSettings)
       const outcome = evaluatePostSyncAlerts(evalSettings)
-      if (outcome.generatedBriefingDateKey && evalSettings.briefing.autoOfflineOnGenerate) {
+      if (asRecord(asRecord(rawSettings).desktop).lowLoadMode !== true && outcome.generatedBriefingDateKey && evalSettings.briefing.autoOfflineOnGenerate) {
         const generated = getDailyBriefing(outcome.generatedBriefingDateKey)
         const leadInputs = (generated?.topTopics ?? [])
           .filter((t) => /^https?:\/\//i.test(t.leadUrl))

@@ -1,3 +1,5 @@
+import { getSettingsSnapshot } from '@/settings/store'
+import { toggleCalmReading } from './paletteWorkspace'
 import { ArrowLeftRight, Download, Globe, HelpCircle, Maximize2, Minimize2, Newspaper, PanelRight, Plus, RefreshCw, Settings } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { type CommandItem, type PaletteCommandItemOptions } from './palette-types'
@@ -64,6 +66,15 @@ export function paletteActions(options: PaletteCommandItemOptions, t: ReturnType
           },
         ]
       : []),
+    {
+      id: 'action-calm',
+      group: 'actions',
+      label: t(getSettingsSnapshot().settings.reading.calmMode ? 'r33.calmOff' : 'r33.calmOn'),
+      subtitle: t('r33.calmHelp'),
+      keywords: 'calm reading 冷静阅读 静かな読書 차분한 읽기',
+      icon: Newspaper,
+      run: () => { toggleCalmReading(); onClose() },
+    },
     {
       id: 'action-focus',
       group: 'actions',

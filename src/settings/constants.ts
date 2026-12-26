@@ -1,3 +1,5 @@
+declare const __GN_MOBILE_WEB_PACKAGE_VERSION__: string | undefined
+
 import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/rss-catalog'
 import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
@@ -137,7 +139,10 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     swarmStepHour: 6,
     autoWebViewOnFallback: false,
     frontPageDefault: 'overview',
-    customSiteSelectors: {},
+    ...(typeof __GN_MOBILE_WEB_PACKAGE_VERSION__ === 'undefined' ? {
+      calmMode: false,
+      customSiteSelectors: {},
+    } : {}),
     aiCircleIncludeBroadMentions: false,
     categoryExclusions: {},
     spotlightKeywords: [],
@@ -225,6 +230,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     mode: 'system',
   },
   desktop: {
+    ...(typeof __GN_MOBILE_WEB_PACKAGE_VERSION__ === 'undefined' ? { lowLoadMode: false } : {}),
     closeBehavior: 'tray',
     trayHintShown: false,
     launchAtLogin: false,

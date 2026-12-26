@@ -1,7 +1,7 @@
 import { welcomeProgress } from '@/lib/welcome-progress'
 import type { FeedSubscription } from '@/contracts/backend'
 import { type ChannelEntry } from '@/lib/channel-directory'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { showToast } from '@/lib/toast-store'
 import type { BackendSyncStatus, BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
@@ -47,7 +47,7 @@ export const BACKEND_CLUSTER_PAGE_SIZE = 200
 const BACKEND_CLUSTER_MAX_WINDOW = 1000
 
 import { inSafeMode } from '@/platform/stability'
-export function useBackendSync({ settings, isCaptureWindow, view }: {
+export function useBackendSync({ settings, isCaptureWindow }: {
   settings: DesktopSettings
   isCaptureWindow: boolean
   view: ViewId
@@ -64,7 +64,6 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
   const runSyncRef = useRef<((run: SyncRun) => Promise<void>) | null>(null)
   const [hasMoreClusters, setHasMoreClusters] = useState(false)
   const [clustersRevision, setClustersRevision] = useState(0)
-  const [directoryFeeds, setDirectoryFeeds] = useState<FeedSubscription[]>([])
   const [syncingChannelKey, setSyncingChannelKey] = useState<string | null>(null)
   const [backendClusters, setBackendClusters] = useState<TopicCluster[]>([])
   const [backendSyncStatuses, setBackendSyncStatuses] = useState<BackendSyncStatus[]>([])
@@ -353,17 +352,18 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     const coldStart = new AbortController()
     const backend = getPlatformAdapter().backend
     const request = generation.current
-    void backend.listClusters({ offset: 0, limit: BACKEND_CLUSTER_PAGE_SIZE }).then((first) => {
+    const initial = backend.listClusters({ offset: 0, limit: BACKEND_CLUSTER_PAGE_SIZE }).then((first) => {
       if (!active || request !== generation.current) return
       clusterLimitRef.current = BACKEND_CLUSTER_PAGE_SIZE
       commitClusters(first)
       setHasMoreClusters(
         first.length === BACKEND_CLUSTER_PAGE_SIZE && BACKEND_CLUSTER_PAGE_SIZE < BACKEND_CLUSTER_MAX_WINDOW,
       )
-      return Promise.all([
-        backend.getSyncStatus(),
-        backend.listAdapterStatuses(settings.sources.networkMode),
-      ]).then(([statuses, adapters]) => {
+      return first
+    })
+    void Promise.all([initial, backend.getSyncStatus(), backend.listAdapterStatuses(settings.sources.networkMode)])
+      .then(([first, statuses, adapters]) => {
+        if (!first) return
         if (!active || request !== generation.current) return
         setBackendSyncStatuses(statuses)
         setAdapterStatuses(adapters)
@@ -373,10 +373,9 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
           autoSyncedRef.current = true
           void runSyncRef.current?.({ intent: 'automatic', silent: true, coldStart: coldStart.signal })
         }
+      }).catch(() => {
+        if (active) showToast(t('common.theLocalSourceDatabaseFailed'), 'error')
       })
-    }).catch(() => {
-      if (active) showToast(t('common.theLocalSourceDatabaseFailed'), 'error')
-    })
     return () => {
       active = false
       coldStart.abort()
@@ -412,16 +411,10 @@ export function useBackendSync({ settings, isCaptureWindow, view }: {
     return () => window.clearInterval(timer)
   }, [isCaptureWindow, refreshBackendState, settings.sources.refreshIntervalMin, runSync])
 
-  useEffect(() => {
-    if (isCaptureWindow) return
-    let active = true
-    void getPlatformAdapter().backend.listFeeds().then((rows) => {
-      if (active) setDirectoryFeeds(rows)
-    }).catch(() => {
-      if (active) showToast(t('common.subscriptionReadFailedLastList'), 'error')
-    })
-    return () => { active = false }
-  }, [view, adapterStatuses, isCaptureWindow, t])
+  // listBackendSyncStatus already returns the subscription snapshot with a feedId alias.
+  const directoryFeeds = useMemo<FeedSubscription[]>(() => backendSyncStatuses.map(
+    row => ({ ...row, id: row.feedId, enabled: row.enabled ?? true }),
+  ), [backendSyncStatuses])
 
   return {
     directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses,

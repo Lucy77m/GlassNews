@@ -1,3 +1,4 @@
+import { updateSettings } from '@/settings/store'
 import { Activity, BookOpen, CloudDownload, Database, FileText, FolderOpen, History, Keyboard, MessageSquare, Play, Radio, Settings, Sparkles } from 'lucide-react'
 import type { I18nKey } from '@/i18n'
 import { showToast } from '@/lib/toast-store'
@@ -22,6 +23,10 @@ const SETTINGS_SECTION_ACTION_KEYS: Array<{ section: SettingsSectionId; label: I
   { section: 'diagnostics', label: 'r23.palette.setting.diagnostics', keywords: 'settings 设置 诊断 光学 备份 数据库 diagnostics backup' },
 ]
 /* i18n-exempt-end */
+
+export function toggleCalmReading() {
+  updateSettings(prev => ({ ...prev, reading: { ...prev.reading, calmMode: !prev.reading.calmMode } }))
+}
 
 export function paletteWorkspace(options: PaletteCommandItemOptions, t: ReturnType<typeof useI18n>['t']): CommandItem[] {
   const {

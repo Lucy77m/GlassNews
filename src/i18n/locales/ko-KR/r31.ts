@@ -1,11 +1,4 @@
 export const r31 = {
-  'r33.selector': '이 사이트의 본문 선택자 설정',
-  'r33.clear': '사이트 규칙 지우기',
-  'r33.invalid': '간단한 CSS 선택자를 입력하세요 (.article-body 또는 #content p, 최대 256자)',
-  'r33.limit': '최대 100개 도메인까지 설정할 수 있습니다',
-  'r33.missed': '선택자가 일치하지 않아 자동 추출 결과를 표시합니다.',
-  'r33.web': '원본 페이지 보기',
-  'r33.retry': '다시 추출',
   'r31.settings.motionOnly': '모션',
   'r31.settings.diagnosticsKept': '시작, 업데이트, 저장소 및 백업 설정은 그대로 유지됩니다',
   'r31.settings.readingKept': '오늘의 브리핑 일정과 보관함 설정은 그대로 유지됩니다',

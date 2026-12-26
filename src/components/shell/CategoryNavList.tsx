@@ -12,8 +12,9 @@ import type { NavigationSettings } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 
-export function CategoryNavList({ navigation, active, counts, onSelect, motionOff, compactLabels, onCreate,
+export function CategoryNavList({ calmMode, navigation, active, counts, onSelect, motionOff, compactLabels, onCreate,
   getTopicActions }: {
+  calmMode?: boolean
   navigation: NavigationSettings
   active: ActiveCategoryKey
   counts: Partial<Record<ActiveCategoryKey, number>>
@@ -61,7 +62,7 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
         onPointerMove={drag.move} onPointerUp={drag.finish} onPointerCancel={drag.cancel}
         onLostPointerCapture={drag.cancel}>
         <button type="button" data-category-id={id} aria-pressed={selected}
-          aria-label={t('common.hotspotsInTotal', { label, count })}
+          aria-label={calmMode ? label : t('common.hotspotsInTotal', { label, count })}
           title={label}
           onClick={() => { if (!drag.consumeClick()) onSelect(id) }}
           onKeyDown={group ? (event) => {
@@ -83,7 +84,7 @@ export function CategoryNavList({ navigation, active, counts, onSelect, motionOf
             <span data-r29-category-label={builtIn ? id : undefined} className="min-w-0 truncate whitespace-nowrap">{visibleLabel}</span>
             {isPinned && <Pin size={14} className="shrink-0" aria-hidden />}
           </span>
-          <span className={cn('gn-meta shrink-0 px-1.5 text-right tabular-nums', group && 'gn-category-count', compactLabels && 'min-w-8')} aria-hidden>{count}</span>
+          {!calmMode && <span className={cn('gn-meta shrink-0 px-1.5 text-right tabular-nums', group && 'gn-category-count', compactLabels && 'min-w-8')} aria-hidden>{count}</span>}
         </button>
         {group && <button type="button" data-category-pin="" className="gn-category-pin gn-icon-btn size-6"
           aria-label={`${pinLabel}${label}`} title={`${pinLabel}${label}`} onClick={togglePin}><Pin size={14} aria-hidden /></button>}

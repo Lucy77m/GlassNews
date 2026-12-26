@@ -46,8 +46,9 @@ export function resolveEffectivePaperTheme(
 
 /** 计算写入 data-motion 的动效档位（R24 三态 + 旧 motion.mode 兼容）。 */
 export function resolveMotionAttr(
-  settings: Pick<SettingsV1, 'appearance' | 'motion'>,
+  settings: Pick<SettingsV1, 'appearance' | 'motion'> & Partial<Pick<SettingsV1, 'desktop'>>,
 ): 'system' | 'off' | 'full' {
+  if (settings.desktop?.lowLoadMode) return 'off'
   const mode = settings.appearance.motion
   if (mode === 'full') return 'full'
   if (mode === 'reduce') return 'off'

@@ -15,6 +15,14 @@ export interface SettingsSearchEntry {
 /* i18n-exempt-start: settings search synonyms across zh-CN, en-US, ja-JP and ko-KR */
 const ENTRIES: SettingsSearchEntry[] = [
   {
+    id: 'desktop-low-load', section: 'diagnostics', anchor: 'diagnostics-desktop-low-load', titleKey: 'r33.low',
+    aliases: '轻负载模式 性能 low load mode performance 低負荷モード 저부하 모드',
+  },
+  {
+    id: 'reading-calm-mode', section: 'reading', anchor: 'reading-calm-mode', titleKey: 'r33.calm',
+    aliases: '冷静阅读模式 计数 calm reading mode 静かな読書モード 차분한 읽기 모드',
+  },
+  {
     id: 'appearance-language',
     section: 'appearance',
     anchor: 'appearance-language',

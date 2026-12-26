@@ -30,6 +30,7 @@ import { r30Drop } from './r30-drop'
 import { r30CurationSettings } from './r30-curation-settings'
 import { r30Reading } from './r30-reading'
 import { r31 } from './r31'
+import { r33 } from './r33'
 import type { Messages } from '../zh-CN'
 
 export const koKR: Messages = {
@@ -65,4 +66,5 @@ export const koKR: Messages = {
   ...r30CurationSettings,
   ...r30Reading,
   ...r31,
+  ...r33,
 }
