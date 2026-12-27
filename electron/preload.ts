@@ -9,6 +9,7 @@ import type { R21Bridge } from '../src/contracts/r21'
 import type { R22Bridge } from '../src/contracts/r22'
 import type { DeepLinkEventPayload, R23Bridge } from '../src/contracts/r23'
 import type { R34Bridge } from '../src/contracts/r34'
+import type { R35Bridge } from '../src/contracts/r35'
 import type { LanTransferBridge } from '../src/contracts/lan-transfer'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -247,6 +248,9 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     listHighlightReview: (input) => ipcRenderer.invoke('r34:highlight-review-list', input),
     actHighlightReview: (input) => ipcRenderer.invoke('r34:highlight-review-act', input),
   } satisfies R34Bridge,
+  r35: {
+    backtestRule: (input) => ipcRenderer.invoke('r35:rule-backtest', input),
+  } satisfies R35Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

@@ -5,6 +5,7 @@ const timingFiles = [
   'tests/r9-clustering-benchmark.test.ts',
   'tests/r11-performance.test.ts',
   'tests/r20-performance.test.ts',
+  'tests/r35-performance.test.ts',
 ]
 
 export default defineConfig({

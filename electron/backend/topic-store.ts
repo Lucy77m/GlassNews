@@ -697,10 +697,12 @@ export function writeBackendWorkspace(payload: unknown): void {
     .run(JSON.stringify(payload), new Date().toISOString())
 }
 
-export function listBackendClusters(page?:{offset:number;limit:number}, database: DatabaseSync = db()): TopicCluster[] {
+/** `since`（ISO 时间）只取此后更新过的话题。 */
+export function listBackendClusters(page?:{offset:number;limit:number}, database: DatabaseSync = db(), since = ''): TopicCluster[] {
   const rows=database.prepare(`SELECT t.* FROM topics t
     WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id=t.id)
-    ORDER BY t.heat_index DESC,t.updated_at DESC,t.id LIMIT ? OFFSET ?`).all(page?.limit??-1,page?.offset??0)
+      AND (?1 = '' OR julianday(t.updated_at) >= julianday(?1))
+    ORDER BY t.heat_index DESC,t.updated_at DESC,t.id LIMIT ?2 OFFSET ?3`).all(since,page?.limit??-1,page?.offset??0)
   const sourceRows = database.prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
       WHERE ts.topic_id IN (SELECT value FROM json_each(?)) ORDER BY s.published_at DESC,s.id`).all(JSON.stringify(rows.map(r=>r.id)))
   const members = loadRssCurationSourceKeys(database, sourceRows.map(({ id, platform }) => ({ id: String(id), platform: String(platform) })))

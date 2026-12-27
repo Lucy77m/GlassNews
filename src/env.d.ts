@@ -164,6 +164,7 @@ interface GlassNewsDesktopApi {
   frontPage?: import('./contracts/front-page').FrontPageBridge
   provenance?: import('./contracts/provenance').ProvenanceBridge
   r34?: import('./contracts/r34').R34Bridge
+  r35?: import('./contracts/r35').R35Bridge
   onFlush?: (fn: () => Promise<void>) => void
   platform: string
   openCapture: () => Promise<void>

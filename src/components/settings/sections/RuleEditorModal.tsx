@@ -13,6 +13,7 @@ import { optionalAmount } from '@/lib/form-checks'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 import { CheckField, CheckGroup, SettingsDialog } from '../SettingsDialog'
+import { RuleBacktestPanel } from './RuleBacktestPanel'
 
 const CATEGORY_OPTIONS: Array<{ id: Exclude<TopicCategory, 'all'>; label: string }> = [
   { id: 'ai', get label() { return tr('settings.aiCircle') } },
@@ -61,6 +62,21 @@ function formOf(rule: AutomationRule) {
 }
 type RuleForm = ReturnType<typeof formOf>
 
+/** The conditions as typed, and the amounts that are not numbers. */
+function conditionsOf(form: RuleForm) {
+  const amounts = AMOUNTS.map(({ key }) => [key, optionalAmount(form[key])] as const)
+  const conditions: AutomationRuleConditions = {
+    matchMode: form.matchMode,
+    keywords: splitList(form.keywords),
+    excludeKeywords: splitList(form.excludeKeywords),
+    platforms: splitList(form.platforms),
+    categories: form.categories,
+    lifecycleStates: form.lifecycleStates,
+    ...Object.fromEntries(amounts.filter(([, value]) => typeof value === 'number')),
+  }
+  return { conditions, wrong: amounts.filter(([, value]) => value === null).map(([key]) => key) }
+}
+
 const toggled = <T,>(list: T[], item: T) => list.includes(item) ? list.filter((other) => other !== item) : [...list, item]
 
 export function RuleEditorModal({ rule, isNew, channels, onClose, onSave }: {
@@ -76,6 +92,7 @@ export function RuleEditorModal({ rule, isNew, channels, onClose, onSave }: {
   const chosenChannels = new Set(form.actions.webhookChannelIds)
   const [errors, setErrors] = useState<Partial<Record<'name' | AmountKey, string>>>({})
   const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  const { conditions, wrong } = conditionsOf(form)
 
   /** Editing a field clears only its own message. */
   const edit = <K extends keyof RuleForm>(key: K, value: RuleForm[K]) => {
@@ -85,23 +102,12 @@ export function RuleEditorModal({ rule, isNew, channels, onClose, onSave }: {
 
   const submit = () => {
     const name = form.name.trim()
-    const amounts = AMOUNTS.map(({ key }) => [key, optionalAmount(form[key])] as const)
-    const wrong = amounts.filter(([, value]) => value === null)
     if (!name || wrong.length > 0) {
       setErrors({
         ...(name ? {} : { name: t('r31.form.ruleName') }),
-        ...Object.fromEntries(wrong.map(([key]) => [key, t('r31.form.amount')])),
+        ...Object.fromEntries(wrong.map((key) => [key, t('r31.form.amount')])),
       })
       return
-    }
-    const conditions: AutomationRuleConditions = {
-      matchMode: form.matchMode,
-      keywords: splitList(form.keywords),
-      excludeKeywords: splitList(form.excludeKeywords),
-      platforms: splitList(form.platforms),
-      categories: form.categories,
-      lifecycleStates: form.lifecycleStates,
-      ...Object.fromEntries(amounts.filter(([, value]) => value !== undefined)),
     }
     onSave({ ...rule, name, enabled: form.enabled, conditions, actions: form.actions, updatedAt: new Date().toISOString() })
   }
@@ -155,6 +161,7 @@ export function RuleEditorModal({ rule, isNew, channels, onClose, onSave }: {
           ))}
         </CheckGroup>
       )}
+      <RuleBacktestPanel ruleId={rule.id} draft={wrong.length ? null : { conditions, mute: form.actions.mute }} />
     </SettingsDialog>
   )
 }
