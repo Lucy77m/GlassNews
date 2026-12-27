@@ -36,6 +36,7 @@
 - R32 `v0.1.2` 桌面发版收口 → [验收](design/r32/acceptance.md)
 - R33 正文抽取提质 × 旧机性能瘦身 × 冷静阅读 × 分发收口（仅桌面） → [交接](design/r33/spec-handoff.md) · [简报](design/r33/brief.md) · [实施计划](design/r33/implementation-plan.md) · [验收](design/r33/acceptance.md)
 - R34 多视角报道对照 × PDF/.eml 多格式精读 × 知识回流闭环（仅桌面） → [交接](design/r34/spec-handoff.md) · [简报](design/r34/brief.md) · [实施计划](design/r34/implementation-plan.md) · [验收](design/r34/acceptance.md)
+- R35 规划草案（待用户确认，未实施） → [草案](design/r35/proposal.md)
 
 ## Mobile Stage A1–A5
 
