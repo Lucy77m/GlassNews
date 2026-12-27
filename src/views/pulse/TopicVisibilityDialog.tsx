@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { TopicCluster } from '@/contracts/glassnews'
+import type { TopicTracking } from '@/contracts/workspace'
 import type { I18nKey } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
 import {
@@ -92,8 +93,25 @@ function blockedEntries({ rules, blocked, excluded, unverified, category }: Topi
   ]
 }
 
+/** 打开屏蔽清单，或解释某一条话题。 */
+export type VisibilityRequest = 'blocked' | { topicId: string }
+
+export function TopicVisibilityDialogs({ request, visibility, trackings, sortMode, ...shared }: {
+  request: VisibilityRequest | null
+  visibility?: TopicVisibility
+  settings: DesktopSettingsV1
+  trackings: Record<string, TopicTracking>
+  sortMode: PulseSortMode
+  onClose: () => void
+  onOpenRules?: (target: RuleSettingsTarget) => void
+}) {
+  if (!request || !visibility) return null
+  if (request === 'blocked') return <BlockedTopicsDialog visibility={visibility} {...shared} />
+  return <TopicWhyDialog topicId={request.topicId} visibility={visibility} pinned={trackings[request.topicId]?.pinned === true} sortMode={sortMode} {...shared} />
+}
+
 /** 已加载话题里被挡掉的全部条目，按第一条原因分组，每条只出现一次。 */
-export function BlockedTopicsDialog({ visibility, settings, onClose, onOpenRules }: {
+function BlockedTopicsDialog({ visibility, settings, onClose, onOpenRules }: {
   visibility: TopicVisibility
   settings: DesktopSettingsV1
   onClose: () => void
@@ -150,7 +168,7 @@ function BlockedGroup({ kind, title, rows, settings, onOpenRules }: {
 const SORT_LABELS: Record<PulseSortMode, I18nKey> = { heat: 'r35.why.sortHeat', latest: 'r35.why.sortLatest', gap: 'r35.why.sortGap' }
 
 /** 当前可见话题受哪些规则影响，以及本来的排序依据。 */
-export function TopicWhyDialog({ topicId, visibility, settings, pinned, sortMode, onClose, onOpenRules }: {
+function TopicWhyDialog({ topicId, visibility, settings, pinned, sortMode, onClose, onOpenRules }: {
   topicId: string
   visibility: TopicVisibility
   settings: DesktopSettingsV1

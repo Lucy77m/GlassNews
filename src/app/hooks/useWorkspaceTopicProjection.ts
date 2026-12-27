@@ -95,6 +95,7 @@ export function useWorkspaceTopicProjection(input: ProjectionInput) {
   }, [categoryMatches, domainFilter, categoryExclusions, curatePulse, settings.sources.demotedSources,
     settings.sources.mutedSources, reading.interests, reading.interestsPaused, workspace.trackings])
 
+  const restoredTopics = useMemo(() => new Set(reading.restoredTopicIds), [reading.restoredTopicIds])
   /** 实时热点里「为什么看到 / 为什么没看到」需要的原始数据；原因在打开时才计算。 */
   const topicVisibility = useMemo<TopicVisibility>(() => ({
     rules,
@@ -103,9 +104,10 @@ export function useWorkspaceTopicProjection(input: ProjectionInput) {
     excluded: filteredClusters.length === categoryMatches.length ? []
       : categoryMatches.filter(({ id }) => isCurationTopicExcluded(id, domainFilter, categoryExclusions)),
     unverified: reading.hideUnverifiedRumorsInWire === true
-      ? filteredClusters.filter((cluster) => !reading.restoredTopicIds?.includes(cluster.id) && isWireUnverifiedRumor(cluster)) : [],
+      ? filteredClusters.filter((cluster) => !restoredTopics.has(cluster.id) && isWireUnverifiedRumor(cluster)) : [],
     category: domainFilter,
-  }), [rules, networkScopedClusters, projection.blocked, filteredClusters, categoryMatches, domainFilter, categoryExclusions, reading])
+  }), [rules, networkScopedClusters, projection.blocked, filteredClusters, categoryMatches, domainFilter, categoryExclusions,
+    reading.hideUnverifiedRumorsInWire, restoredTopics])
 
   const activeCluster = useMemo<TopicCluster | null>(
     () =>

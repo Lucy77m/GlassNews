@@ -15,8 +15,8 @@ import { LiveWireEmptyNotice, LiveWireMarkAllRead, LiveWireUnreadChip } from './
 import { LiveWireFilterPanel } from './LiveWireFilterPanel'
 import { LiveWireHeader } from './LiveWireHeader'
 import { LiveWireRow } from './LiveWireRow'
-import { BlockedTopicsDialog, TopicWhyDialog, type RuleSettingsTarget } from './TopicVisibilityDialog'
-import type { TopicVisibility } from '@/lib/topic-visibility'
+import { TopicVisibilityDialogs, type RuleSettingsTarget, type VisibilityRequest } from './TopicVisibilityDialog'
+import { blockedCount, type TopicVisibility } from '@/lib/topic-visibility'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
 
 export type PulseSortMode = 'heat' | 'latest' | 'gap'
@@ -70,9 +70,9 @@ export const LiveWireRail = memo(function LiveWireRail({
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [explain, setExplain] = useState<'blocked' | { topicId: string } | null>(null)
+  const [explain, setExplain] = useState<VisibilityRequest | null>(null)
   const explainTopic = useCallback((topicId: string) => setExplain({ topicId }), [])
-  const mutedCount = topicVisibility ? topicVisibility.blocked.length + topicVisibility.excluded.length + topicVisibility.unverified.length : 0
+  const mutedCount = blockedCount(topicVisibility)
   useVisibleTitleTranslation(clusters, range, settings, getTitle, !collapsed && translationVisible)
   const { mutedKeywords, boostKeywords } = settings.sources
   const rowHeight = Math.ceil(RAIL_ROW_HEIGHT * Math.max(1, settings.appearance.fontScale))
@@ -153,10 +153,8 @@ export const LiveWireRail = memo(function LiveWireRail({
           renderRow={renderLiveWireRow}
         />
       </div>
-      {topicVisibility && explain === 'blocked' && <BlockedTopicsDialog visibility={topicVisibility} settings={settings}
-        onClose={() => setExplain(null)} onOpenRules={onOpenRuleSettings} />}
-      {topicVisibility && explain && explain !== 'blocked' && <TopicWhyDialog topicId={explain.topicId} visibility={topicVisibility} settings={settings}
-        pinned={trackings[explain.topicId]?.pinned === true} sortMode={sortMode} onClose={() => setExplain(null)} onOpenRules={onOpenRuleSettings} />}
+      <TopicVisibilityDialogs request={explain} visibility={topicVisibility} settings={settings} trackings={trackings} sortMode={sortMode}
+        onClose={() => setExplain(null)} onOpenRules={onOpenRuleSettings} />
     </RailColumn>
   )
 })

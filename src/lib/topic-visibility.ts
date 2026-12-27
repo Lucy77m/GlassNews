@@ -53,6 +53,10 @@ export type TopicVisibility = {
   category: string
 }
 
+/** 筛选里显示的屏蔽数，等于清单条数。 */
+export const blockedCount = (visibility?: TopicVisibility) =>
+  visibility ? visibility.blocked.length + visibility.excluded.length + visibility.unverified.length : 0
+
 /** 来源静音与隐藏只在实时热点生效，其余视图沿用原范围。 */
 export function visibilityRules(
   { sources, reading, automation }: Pick<DesktopSettingsV1, 'sources' | 'reading' | 'automation'>, curatePulse: boolean,
