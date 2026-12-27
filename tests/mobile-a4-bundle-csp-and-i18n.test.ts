@@ -217,8 +217,10 @@ describe('Mobile Stage A4 W7 — Lazy i18n dictionaries, strict CSP, latin fonts
       'electron-updater',
       'linkedom',
       'lucide-react',
+      'postal-mime',
       'react',
       'react-dom',
+      'unpdf',
     ])
     expect(pkg.scripts['verify:mobile:a4']).toContain('tests/mobile-a4-a3-bugfixes-and-wiring.test.ts')
     expect(pkg.scripts['verify:mobile:a4']).toContain('tests/mobile-a4-desktop-lan-server.test.ts')

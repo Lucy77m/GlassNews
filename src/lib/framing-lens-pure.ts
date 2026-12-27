@@ -268,12 +268,15 @@ export function computeFramingLensFromSources(input: {
     }
   }
 
-  const coveredDimensions = COVERAGE_DIMENSIONS.filter((dim) => campBuckets.has(dim))
+  const covered = COVERAGE_DIMENSIONS.flatMap((dim) => {
+    const bucket = campBuckets.get(dim)
+    return bucket ? [{ dim, bucket }] : []
+  })
+  const coveredDimensions = covered.map(({ dim }) => dim)
   const blindspotDimensions = COVERAGE_DIMENSIONS.filter((dim) => !campBuckets.has(dim))
   const numFreq = new Map<string, { count: number; display: string }>()
   const entFreq = new Map<string, { count: number; display: string }>()
-  for (const dim of coveredDimensions) {
-    const bag = campBuckets.get(dim)!.tokens
+  for (const { bucket: { tokens: bag } } of covered) {
     for (const [k, v] of bag.numbers) {
       const cur = numFreq.get(k)
       if (cur) cur.count += 1
@@ -291,8 +294,7 @@ export function computeFramingLensFromSources(input: {
   let globalEarliestMs = Number.POSITIVE_INFINITY
   let earliestTrustedPublishedAt: string | undefined
   let earliestTrustedDimension: CoverageLensDimension | undefined
-  for (const dim of coveredDimensions) {
-    const bucket = campBuckets.get(dim)!
+  for (const { dim, bucket } of covered) {
     if (bucket.earliestTrustedIso && bucket.earliestTrustedMs < globalEarliestMs) {
       globalEarliestMs = bucket.earliestTrustedMs
       earliestTrustedPublishedAt = bucket.earliestTrustedIso
@@ -301,8 +303,7 @@ export function computeFramingLensFromSources(input: {
   }
   const hasTrustedTimeline = Number.isFinite(globalEarliestMs) && Boolean(earliestTrustedPublishedAt)
 
-  const camps: FramingCampColumn[] = coveredDimensions.map((dim) => {
-    const bucket = campBuckets.get(dim)!
+  const camps: FramingCampColumn[] = covered.map(({ dim, bucket }) => {
     bucket.headlines.sort((a, b) => {
       const aMs = a.publishedAt ? parseIsoMs(a.publishedAt) : parseIsoMs(a.observedAt)
       const bMs = b.publishedAt ? parseIsoMs(b.publishedAt) : parseIsoMs(b.observedAt)

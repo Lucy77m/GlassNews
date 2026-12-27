@@ -363,8 +363,12 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
               : kind === 'article'
                 ? 'article'
                 : 'source'
-      const basis = mapped === 'source' || mapped === 'article' || mapped === 'local_doc'
-        ? (str(doc.published_at) ? 'source-published' : 'unknown')
+      // 检索索引用导入时间给无日期的本地文档排序；引用只认文档自身的日期，不能把导入时间说成发布时间。
+      const publishedAt = mapped === 'local_doc'
+        ? str(safeRow(db, 'SELECT published_at FROM local_imported_docs WHERE id = ?', [str(doc.entity_id)])?.published_at)
+        : str(doc.published_at)
+      const basis = (mapped === 'source' || mapped === 'article' || mapped === 'local_doc') && publishedAt
+        ? 'source-published'
         : 'unknown'
       addCitation(collector, {
         kind: mapped,
@@ -377,7 +381,7 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
         ...(mapped === 'local_doc' ? { localDocId: str(doc.entity_id) } : {}),
         observedAt: str(doc.updated_at),
         timeBasis: basis as CopilotCitation['timeBasis'],
-        ...(basis === 'source-published' && str(doc.published_at) ? { publishedAt: str(doc.published_at) } : {}),
+        ...(basis === 'source-published' ? { publishedAt } : {}),
       })
       if (collector.citations.length >= MAX_CITATIONS) break
     }

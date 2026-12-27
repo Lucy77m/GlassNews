@@ -23,6 +23,14 @@ export function requestWatchlistSavedView(view: WatchlistSavedView): void {
   }
 }
 
+/**
+ * 只读待办意图，供 useState 初始化使用：React 可能丢弃并重跑首次渲染，
+ * 初始化里若直接取走，重跑时就只剩默认页。挂载完成或事件送达后再 consume。
+ */
+export const peekWatchlistSavedView = (): WatchlistSavedView | null => pendingView
+export const peekPendingLocalDocId = (): string | null => pendingLocalDocId
+export const peekPendingDossierId = (): string | null => pendingDossierId
+
 export function consumeWatchlistSavedView(): WatchlistSavedView | null {
   const view = pendingView
   pendingView = null

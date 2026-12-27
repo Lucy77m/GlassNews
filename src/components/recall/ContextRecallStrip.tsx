@@ -16,7 +16,12 @@ const KIND_I18N = {
   local_doc: 'r34.recall.kind.local_doc',
 } as const
 
-export function ContextRecallStrip({
+export function ContextRecallStrip(props: Parameters<typeof RecallResults>[0]) {
+  const key = JSON.stringify([props.topicId, props.articleUrl, props.headline, props.summary])
+  return <RecallResults key={key} {...props} />
+}
+
+function RecallResults({
   topicId,
   articleUrl,
   headline,
@@ -33,8 +38,6 @@ export function ContextRecallStrip({
 
   useEffect(() => {
     let active = true
-    setItems([])
-    setExpanded(false)
     const bridge = getR34Bridge()
     if (!bridge || !headline.trim()) return
     void bridge

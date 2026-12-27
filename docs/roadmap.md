@@ -1,6 +1,6 @@
-# GlassNews 分阶段演进路线图（Roadmap · `v0.1.2` 桌面 / Stage R33）
+# GlassNews 分阶段演进路线图（Roadmap · `v0.1.2` 桌面 / Stage R34）
 
-> 更新日期：2026-12-26（R32 已发布 `v0.1.2` 桌面版；现行 Stage R33 为纯桌面端本地开发，移动端暂停冻结直至用户指令解冻，严格零发布）
+> 更新日期：2026-12-27（R32 已发布 `v0.1.2` 桌面版；R33、R34 为纯桌面端本地开发并已收口，移动端暂停冻结直至用户指令解冻，严格零发布）
 > 坚持 **Zero-AI First**：先让免费实时热点与正文阅读真正好用，再按需增强可选 AI 研判/推演。完整历史证据见 [R0–R11 归档](../plans/archive/HISTORY_R0_R11.md) 与 [R12–R27 / Mobile A1–A5 归档](../plans/archive/HISTORY_R12_R27.md)，现行进度见 [CURRENT.md](../plans/CURRENT.md)。
 
 ```mermaid
@@ -11,10 +11,11 @@ flowchart LR
     R2227 --> R28["R28 + Mobile A1–A5\nv0.1.1 桌面与 Android 发布"]
     R28 --> R2931["R29–R31\nSQLite v24、个人规则/拖放、\n桌面大报视觉基础与样式隔离"]
     R2931 --> R32["R32（已发布）\nv0.1.2 三端桌面与 Skill ZIP\nAndroid 沿用 v0.1.1"]
-    R32 --> R33["R33（现行 · 严格零发布）\n正文抽取提质、旧机瘦身/轻负载、\n冷静阅读、清单脚本与日语收口"]
+    R32 --> R33["R33（本地收口 · 未发布）\n正文抽取提质、旧机瘦身/轻负载、\n冷静阅读、清单脚本与日语收口"]
+    R33 --> R34["R34（本地收口 · 未发布）\n多视角对照、PDF/.eml 精读、\n知识回流与高亮回顾"]
 ```
 
-## 已收口阶段总览（R0–R32）
+## 已收口阶段总览（R0–R34）
 
 | 阶段 | 核心交付 | 状态 | 详细记录 |
 | --- | --- | --- | --- |
@@ -30,16 +31,12 @@ flowchart LR
 | **R30** | Windows 原生入口与拖放安全导入、个人规则与策展加固、底座维护 | 已完成 | [R30 验收](design/r30/acceptance.md) |
 | **R31** | 桌面大报视觉基础、统一弹层栈与焦点管理、`src/styles/desktop/` 隔离、四语核心精校与移动端零改动守恒 | 已完成 | [R31 验收](design/r31/acceptance.md) |
 | **R32** | 生产审计清零、交互回归修复、跨平台 CI 6/6 + 3/3、`v0.1.2` 桌面与 Skill ZIP 正式发布（Android 沿用 `v0.1.1`） | 已发布 | [R32 验收](design/r32/acceptance.md) |
+| **R33** | 正文抽取提质、旧机性能瘦身与轻负载、冷静阅读、包清单脚本与日语收口 | 本地收口，未发布 | [R33 验收](design/r33/acceptance.md) |
+| **R34** | SQLite **v25**、多视角报道对照、PDF/`.eml` 精读、历史记忆回流、每日高亮回顾、副驾驶四档范围 | 本地收口，未发布 | [R34 验收](design/r34/acceptance.md) |
 
-## 现行阶段 · Stage R33（纯桌面 · 严格零发布）
+## 现行阶段
 
-从 `main@8273106` 接续，分 W0–W4 本地提交，移动端暂停冻结直至用户指令解冻，不改版本号、不创建 Release 或向上游提 PR：
-
-- **支柱一 · 正文抽取提质（W1）**：在 `electron/backend/` 实现 Pre-Readability 懒加载图归一与 `<noscript>` 展开、20 个高频公开站点声明式配方、纯 `JSON.parse` 静态状态解析、多候选确定性打分、单域名自定义选择器（`reading.customSiteSelectors`）与失败卡片直达动作。
-- **支柱二 · 旧机性能瘦身与轻负载模式（W2）**：并行启动查询消除重复 `listFeeds()`、延后启动告警检查、`WatchlistView` 懒加载分包、原貌网页 `WebContentsView` 空闲 90s 进程回收、同步任务协同让出；新增可选 `desktop.lowLoadMode`（并发 6→3、回收 90s→15s、强制 `motion='off'`、暂停非手动自动直译与晨报自动抓图）。
-- **支柱三 · 冷静阅读模式（W2）**：新增可选 `reading.calmMode`（设置与 `Ctrl+K` 切换），精确静默 4 处数字角标、分类计数、专题总数与排名/热度噪音，保留未读筛选、已读降权与滚动续读。
-- **支柱四 · 分发脚本、签名/总览文档与日语收口（W3）**：新建 `scripts/sync-packaging-manifests.mjs` 同步并校验 `v0.1.2` Scoop/Winget/Homebrew 清单；对齐 `CODE_SIGNING.md` / `DESIGN.md` / `roadmap.md`；精校剩余 5 块日语词典（母语校对仍记 `NOT_RUN`）。
-- **全量串行验收与账本回填（W4）**：新增 `e2e/r33-extraction-performance-calm.spec.ts`，执行静态/单测/双构建/React Doctor/同机前后交替冷启动对照与严格串行桌面实窗终检，如实回填 [R33 验收](design/r33/acceptance.md) 与 [CURRENT.md](../plans/CURRENT.md)。
+R34 已收口，R35 规划待用户确认，进度见 [CURRENT.md](../plans/CURRENT.md)。移动端继续冻结，严格零发布。
 
 ## 后续待规划项（需用户另行指令）
 

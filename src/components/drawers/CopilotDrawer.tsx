@@ -73,7 +73,7 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
     setSelectedDossierId(next.scopeKind === 'dossier' ? next.scopeEntityId ?? '' : '')
     setInput(next.query ?? next.selectionText?.slice(0, 500) ?? '')
     void loadSessions()
-    loadDossierOptions(next.scopeKind === 'dossier' ? next.scopeEntityId : undefined)
+    if (next.scopeKind === 'dossier') loadDossierOptions(next.scopeEntityId)
   }
 
   function close(restoreFocus = true) {
@@ -169,7 +169,7 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
             scope={scopePreset}
             onScopeChange={(next) => {
               setScopePreset(next)
-              if (next === 'dossier' && dossiers.length === 0) loadDossierOptions()
+              if (next === 'dossier') loadDossierOptions()
             }}
             dossiers={dossiers}
             selectedDossierId={selectedDossierId}

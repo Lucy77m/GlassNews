@@ -44,7 +44,12 @@ function buildFallbackLens(cluster: TopicCluster, collapseReprints: boolean): Fr
   })
 }
 
-export function FramingLensPanel({
+export function FramingLensPanel(props: Parameters<typeof TopicFraming>[0]) {
+  const key = JSON.stringify([props.cluster.id, props.collapseReprints ?? true])
+  return <TopicFraming key={key} {...props} />
+}
+
+function TopicFraming({
   cluster,
   settings,
   credentials,
@@ -76,9 +81,6 @@ export function FramingLensPanel({
 
   useEffect(() => {
     let active = true
-    setIpcLens(null)
-    setBrief(null)
-    setBriefLoading(false)
     const bridge = getR34Bridge()
     if (!bridge) return
     void bridge

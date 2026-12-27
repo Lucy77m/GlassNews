@@ -1,6 +1,6 @@
 # R34 简报 · 多视角报道对照 × PDF/.eml 多格式精读 × 知识回流闭环（仅桌面）
 
-> **状态：W0 立账进行中（2026-12-27），W1–W4 待实施。** 当前进度见 [CURRENT](../../../plans/CURRENT.md)，门槛见 [SPEC](../../../plans/SPEC.md)，边界见[交接](spec-handoff.md)，步骤见[计划](implementation-plan.md)，判定见[验收](acceptance.md)，决策理由见 [ADR](../../adr/r34-framing-multiformat-and-knowledge-loop.md)。
+> **状态：W0–W4 已本地收口（2026-12-27），未发布。** 当前进度见 [CURRENT](../../../plans/CURRENT.md)，门槛见 [SPEC](../../../plans/SPEC.md)，边界见[交接](spec-handoff.md)，步骤见[计划](implementation-plan.md)，判定见[验收](acceptance.md)，决策理由见 [ADR](../../adr/r34-framing-multiformat-and-knowledge-loop.md)。
 > 基线：`main@f8a755e`（R33 纯桌面终检收口后）。桌面版本保持 `0.1.2`（R34 不改版本号发版），Android 伴侣端沿用 `v0.1.1` 签名 APK 且继续绝对冻结。
 
 ## 目标

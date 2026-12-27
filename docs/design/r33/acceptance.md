@@ -68,7 +68,7 @@
 | `tests/fixtures/r17-corpus/` | 3 | `3a946666ca9c3091607e60503c1608f2a54917e135f8ae79f4a271a80a531865` | 一致 |
 | `tests/fixtures/r24-xlingual/` | 5 | `7b558b9515f7b8d7609348c3eb494af43a761e754307973902305ffbe2d0a3a2` | 一致 |
 | `tests/fixtures/r25-xlingual/` | 5 | `0cfaf3edb66469b56a69ab2c15e5844f42b891aafd3575829d58dd4a45b5a3eb` | 一致 |
-| `tests/fixtures/r26-cluster-benchmark/` | 3 | `f79bc863b15652737a0be9271a64201ffddbc223774d1e18ae19a550988d411` | 一致 |
+| `tests/fixtures/r26-cluster-benchmark/` | 3 | `f79bc863b15652737a0be9271a64201ffddbc223774d1e18ae19a550988d2411` | 一致 |
 | `tests/fixtures/clustering-golden.json` | 1 | `9d49372c4b870e23f1569f66353d79658437964f84e656193bdac770bcec51e0` | 一致 |
 
 `src/styles/themes.css`、`artifacts/r28/`、`docs/assets/social-preview.miora` 在基线与 W4 均不存在（`exists=false`），未新建、未跟踪。

@@ -12,16 +12,24 @@ const MAX_PARSED_BLOCKS = 4000
 const MAX_BLOCK_TEXT = 12000
 
 const UNSUBSCRIBE_LINE_PATTERNS: readonly RegExp[] = [
-  /\bunsubscribe\b/i,
+  /\bclick\s+(?:here|below|(?:the|this)\s+link)\b[^.!?]{0,40}\bunsubscribe\b/i,
+  /\bto\s+unsubscribe\s*[,:]/i,
+  /\bunsubscribe\s+(?:here|from\s+(?:this|these|our|all))\b/i,
   /\bmanage\s+(?:your\s+)?(?:email\s+)?preferences\b/i,
   /\bupdate\s+(?:your\s+)?(?:subscription|preferences)\b/i,
   /\bno\s+longer\s+wish\s+to\s+receive\b/i,
   /\bview\s+(?:this\s+email\s+)?in\s+(?:your\s+)?browser\b/i,
   /\byou(?:'re|\s+are)\s+receiving\s+this\s+email\s+because\b/i,
-  /(?:点击此处|点此)?(?:退订|取消订阅)(?:本邮件|此邮件|简报|通知)?/,
+  /(?:点此|点[击按](?:此处|这里|下方|以下|链接))[^。！？\n]{0,12}(?:退订|取消订阅)/,
+  /(?:退订|取消订阅)(?:本|此|该)(?:邮件|简报|通知|列表)/,
   /管理订阅偏好/,
   /如果您不想再收到|如不希望继续接收/,
 ]
+
+/** 单独出现的「退订 / Unsubscribe」链接文字；去掉它与连接词后若仍有实义内容，就是正文而非页脚。 */
+const UNSUBSCRIBE_LINK_WORDS =
+  /unsubscribe|preferences|privacy|policy|email|newsletter|here|退订|取消订阅|隐私政策|偏好设置|邮件|简报|[\s\p{P}\p{S}]/giu
+const UNSUBSCRIBE_WORD = /\bunsubscribe\b|退订|取消订阅/i
 
 export interface ParsedLocalDoc {
   blocks: ArticleBlock[]
@@ -186,7 +194,8 @@ function isTrackingPixelTag(tag: string): boolean {
 function isUnsubscribeNoise(text: string): boolean {
   const clean = text.trim()
   if (!clean || clean.length > 360) return false
-  return UNSUBSCRIBE_LINE_PATTERNS.some((pattern) => pattern.test(clean))
+  if (UNSUBSCRIBE_LINE_PATTERNS.some((pattern) => pattern.test(clean))) return true
+  return UNSUBSCRIBE_WORD.test(clean) && clean.replace(UNSUBSCRIBE_LINK_WORDS, '') === ''
 }
 
 function cleanNewsletterHtml(rawHtml: string): string {

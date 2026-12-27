@@ -19,6 +19,8 @@ import { DossierWorkspace } from './dossier/DossierWorkspace'
 import {
   consumePendingLocalDocId,
   consumeWatchlistSavedView,
+  peekPendingLocalDocId,
+  peekWatchlistSavedView,
   subscribeOpenLocalDoc,
   subscribeWatchlistSavedView,
   type WatchlistSavedView,
@@ -100,15 +102,24 @@ export function WatchlistView({
 }: WatchlistViewProps) {
   const { t } = useI18n()
   const [savedSubView, setSavedSubView] = useState(
-    (): WatchlistSavedView => consumeWatchlistSavedView() ?? 'saved',
+    (): WatchlistSavedView => peekWatchlistSavedView() ?? 'saved',
   )
   const [selectedLocalDocId, setSelectedLocalDocId] = useState<string | null>(
-    () => consumePendingLocalDocId(),
+    () => peekPendingLocalDocId(),
   )
-  useEffect(() => subscribeWatchlistSavedView((view) => setSavedSubView(view)), [])
+  useEffect(() => {
+    consumeWatchlistSavedView()
+    consumePendingLocalDocId()
+    return subscribeWatchlistSavedView((view) => {
+      consumeWatchlistSavedView()
+      setSavedSubView(view)
+    })
+  }, [])
   useEffect(
     () =>
       subscribeOpenLocalDoc((docId) => {
+        consumeWatchlistSavedView()
+        consumePendingLocalDocId()
         setSavedSubView('local')
         setSelectedLocalDocId(docId)
       }),

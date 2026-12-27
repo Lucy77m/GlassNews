@@ -22,7 +22,8 @@ function localDocToSourceItem(doc: LocalImportedDocMeta): SourceItem {
     excerpt: doc.author ? `${doc.author} · ${doc.fileName}` : doc.fileName,
     authorHandle: doc.author,
     url: doc.docUrl,
-    publishedAt: doc.publishedAt ?? doc.createdAt,
+    publishedAt: doc.publishedAt ?? '',
+    timeBasis: doc.publishedAt ? 'source-published' : 'unknown',
     engagementScore: 0,
     sentiment: 'neutral',
   }

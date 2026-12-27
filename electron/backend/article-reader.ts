@@ -82,7 +82,7 @@ export async function readAndCacheArticle(
       title: localDoc.title,
       ...(localDoc.author ? { byline: localDoc.author } : {}),
       siteName,
-      publishedAt: localDoc.publishedAt ?? localDoc.createdAt,
+      ...(localDoc.publishedAt ? { publishedAt: localDoc.publishedAt } : {}),
       blocks: input.cacheOnly ? [] : localDoc.blocks,
       plainText: localDoc.plainText,
       fetchedAt,

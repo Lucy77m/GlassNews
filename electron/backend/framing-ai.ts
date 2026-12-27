@@ -63,7 +63,9 @@ function buildFramingPrompt(lens: FramingLensResult, citations: FramingBriefCita
     const ratio = maxInputTokens / Math.max(1, estimateTokensFromText(prompt))
     prompt = prompt.slice(0, Math.max(360, Math.floor(prompt.length * ratio * 0.92)))
   }
-  return { prompt, maxOutputTokens }
+  // 截断后只保留完整出现的来源行；模型没见过的编号不能算有效引用。
+  const visible = citations.filter((_, index) => prompt.includes(lines[index]!))
+  return { prompt, maxOutputTokens, visible }
 }
 
 function parseRawBriefLists(rawText: string): { divergences: string[]; blindspots: string[] } {
@@ -135,9 +137,9 @@ export async function generateFramingBrief(
   if (!lens || lens.independentSourceCount < 2) {
     return { ok: false, topicId, errorCode: 'insufficient_sources', errorMessage: '独立来源不足 2 条，无法生成跨阵营分歧简报。' }
   }
-  const citations = collectBriefCitations(lens)
   const provider = resolution.provider
-  const { prompt, maxOutputTokens } = buildFramingPrompt(lens, citations, provider.tokenBudget)
+  const { prompt, maxOutputTokens, visible: citations } = buildFramingPrompt(
+    lens, collectBriefCitations(lens), provider.tokenBudget)
   const controller = new AbortController()
   activeBriefRuns.set(topicId, controller)
   const onAbort = () => controller.abort()

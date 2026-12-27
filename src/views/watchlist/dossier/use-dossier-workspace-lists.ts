@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { DossierStatus, DossierSummary } from '@/contracts/dossier'
-import { consumePendingDossierId, subscribeOpenDossier } from '@/lib/watchlist-intent'
+import { consumePendingDossierId, peekPendingDossierId, subscribeOpenDossier } from '@/lib/watchlist-intent'
 import { expectDossierValue, requireDossierBridge } from './use-dossier-action'
 import { useDossierRead } from './use-dossier-read'
 
 export function useDossierWorkspaceLists() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<DossierStatus | 'all'>('all')
-  const [selectedId, setSelectedId] = useState(() => consumePendingDossierId() ?? '')
-  useEffect(() => subscribeOpenDossier((id) => setSelectedId(id)), [])
+  const [selectedId, setSelectedId] = useState(() => peekPendingDossierId() ?? '')
+  useEffect(() => {
+    consumePendingDossierId()
+    return subscribeOpenDossier((id) => {
+      consumePendingDossierId()
+      setSelectedId(id)
+    })
+  }, [])
   const search = query.trim()
   const readRows = useCallback(() => requireDossierBridge().list({
     status: filter, query: search || undefined, limit: 100,
