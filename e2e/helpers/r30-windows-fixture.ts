@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, normalize } from 'node:path'
+import { DESKTOP_SCHEMA_VERSION } from './schema-version'
 
 const prefix = 'gn-r30-windows-qa-'
 const origin = 'https://glassnews-r30-qa.test'
@@ -220,7 +221,7 @@ export async function withR30Window(options: FixtureOptions, run: (fixture: R30F
     expect(await page.evaluate(async () => {
       const bridge = (window as unknown as { glassNewsDesktop: { storageGetStats: () => Promise<{ schemaVersion: number }> } }).glassNewsDesktop
       return (await bridge.storageGetStats()).schemaVersion
-    })).toBe(24)
+    })).toBe(DESKTOP_SCHEMA_VERSION)
     seedPublishedData(checkedProfile(profile, temporary), options.priorReading === true)
     await page.reload({ waitUntil: 'domcontentloaded' })
     await waitForR30Shell(fixture)

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { DESKTOP_SCHEMA_VERSION } from './helpers/schema-version'
 
 const hashUrl = (url: string) => createHash('sha256').update(url).digest('hex').slice(0, 24)
 const makeUrl = (host: string, path: string) => ['https:', '', host, path].join('/')
@@ -256,7 +257,7 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
         const search = db.prepare("SELECT name, query, region FROM search_watch_feeds WHERE name = 'R20 E2E 搜索追踪'").get() as { name?: string; query?: string; region?: string } | undefined
         expect(search).toMatchObject({ query: 'R20 国产 GPU', region: 'global' })
         const version = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value?: string }
-        expect(version.value).toBe('24')
+        expect(version.value).toBe(String(DESKTOP_SCHEMA_VERSION))
       } finally {
         db.close()
       }

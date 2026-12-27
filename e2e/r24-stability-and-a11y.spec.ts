@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { DESKTOP_SCHEMA_VERSION } from './helpers/schema-version'
 
 const ADAPTER_IDS = ['cls', 'weibo', 'baidu', 'toutiao', 'ithome', 'v2ex', 'hn', 'github']
 const DIALOG_HARNESS = resolve('e2e/helpers/electron-dialog-harness.mjs')
@@ -238,7 +239,7 @@ test('quick_check failure keeps the corrupt database on cancel and restores a co
   try {
     const page = await restoreApp.firstWindow()
     await expect(page.getByRole('navigation', { name: '核心视图' })).toBeVisible({ timeout: 30_000 })
-    expect(await page.evaluate(async () => (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(24)
+    expect(await page.evaluate(async () => (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(DESKTOP_SCHEMA_VERSION)
   } finally {
     await restoreApp.close().catch(() => {})
   }

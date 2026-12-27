@@ -47,6 +47,7 @@
     "audit:prod": "node scripts/audit-prod.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:100": "playwright test --config playwright.scale-100.config.ts",
     "benchmark:r16": "node scripts/benchmark-r16.mjs",
     "verify:r16": "vitest run tests/r16-progress.test.ts tests/r16-clustering-regression.test.ts tests/r15-source-packs.test.ts tests/r15-mcp-extensions.test.ts tests/r15-lifecycle-v14.test.ts tests/r9-recluster-safety.test.ts tests/r7-backup-restore.test.ts",
     "benchmark:r17": "node scripts/benchmark-r17.mjs",

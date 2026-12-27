@@ -1,10 +1,10 @@
-# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R34 · 移动 A1–A5 沿用 v0.1.1 冻结）
+# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R35 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
 ## 1. 冷启动最小读入
 
 先读本页、[规范](plans/SPEC.md)、[当前进度](plans/CURRENT.md)。
 
-**R34（纯桌面：多视角报道对照 × PDF/.eml 多格式精读 × 知识回流闭环）**：起点 `main@f8a755e`（R33 桌面收口后，R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`）。[R34 简报](docs/design/r34/brief.md) · [R34 验收](docs/design/r34/acceptance.md) · [R34 ADR](docs/adr/r34-framing-multiformat-and-knowledge-loop.md) · [R33 验收](docs/design/r33/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）；**严格零发布**（禁 push/tag/Release/`release/r34/`/上游 PR，`signpath-release.yml` 保持 `.example`）。先核对 CURRENT 进度。
+**R35（纯桌面：可解释的个人信噪比）**：起点 `main@ff74d63`（R34 本地收口后；R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`）。[R35 简报](docs/design/r35/brief.md) · [R35 计划](docs/design/r35/implementation-plan.md) · [R35 验收](docs/design/r35/acceptance.md) · [R35 ADR](docs/adr/r35-explainable-signal.md) · [R34 验收](docs/design/r34/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）；**严格零发布**（禁 push/tag/Release/上游 PR，`signpath-release.yml` 保持 `.example`）。SQLite v25 / Backup v4 / MCP 51·9·7 不变，仅增 1 个 `r35:rule-backtest`。先核对 CURRENT 进度。
 
 ## 2. 项目硬红线（不可违背）
 

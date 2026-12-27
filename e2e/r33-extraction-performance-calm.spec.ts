@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DESKTOP_SCHEMA_VERSION } from './helpers/schema-version'
 
 const ONE_PIXEL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8m4AAAAASUVORK5CYII=',
@@ -387,7 +388,7 @@ test('R33 W4 · extraction recipes, custom selector, webview reclaim, low-load a
       const boot = await launchIsolated(profile, loopback)
       app = boot.app
       const schemaVersion = await boot.page.evaluate(async () => (await window.glassNewsDesktop.storageGetStats()).schemaVersion)
-      expect(schemaVersion).toBe(24)
+      expect(schemaVersion).toBe(DESKTOP_SCHEMA_VERSION)
       await app.close()
       app = undefined
     }

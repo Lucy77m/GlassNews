@@ -78,7 +78,7 @@ test('R30 W1 Windows edge right-click: no new glass, real Escape/focus and store
   })
 })
 
-test('R30 W1 Windows drop: native modal Markdown, public URL prefill only; no navigation or outgoing request', async ({}, info) => {
+test('R30 W1 Windows drop: Markdown opens in the reader (R34), public URL prefill only; no navigation or outgoing request', async ({}, info) => {
   requireWindows()
   await withR30Window({ frontPageDefault: 'overview' }, async (fixture) => {
     const { page } = fixture
@@ -105,20 +105,13 @@ test('R30 W1 Windows drop: native modal Markdown, public URL prefill only; no na
       })), fileTransfer)).toBe(true)
     } finally { await fileTransfer.dispose() }
     await expect(cue).toHaveCount(0)
-    const dialog = page.locator('dialog[data-r30-drop-document]:modal')
-    await expect(dialog).toBeVisible({ timeout: 12_000 })
-    await expect(dialog.getByRole('heading', { level: 2, name: 'R30 隔离纸面', exact: true })).toBeVisible()
-    await expect(dialog.getByText('此次验收的本地 Markdown 正文。', { exact: true })).toBeVisible()
-    await expect(dialog.locator('[data-glass-host], img, iframe')).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: '关闭', exact: true })).toBeFocused()
-    const backgroundInert = () => page.locator('main').evaluate((node) => node instanceof HTMLElement ? node.inert : null)
-    await expect.poll(backgroundInert).toBe(true)
+    const reader = page.getByRole('article', { name: '本地正文阅读器' })
+    await expect(reader.getByText('此次验收的本地 Markdown 正文。', { exact: true })).toBeVisible({ timeout: 12_000 })
+    await expect(reader.getByRole('heading', { name: 'R30 隔离纸面', exact: true }).first()).toBeVisible()
+    await expect(reader.locator('[data-reader-body]').locator('[data-glass-host], img, iframe')).toHaveCount(0)
+    await expect(page.locator('dialog[data-r30-drop-document]')).toHaveCount(0)
     expect(page.url()).toBe(original)
     expect(r30DropDatabaseCounts(fixture)).toEqual({ ...initial, documents: initial.documents + 1 })
-    await page.keyboard.press('Escape')
-    await expect(dialog).toHaveCount(0)
-    await expect.poll(backgroundInert).toBe(false)
-    await expect(focusBefore).toBeFocused()
 
     const dropped = 'https://example.org/glassnews-r30-window-only-prefill'
     const observe = await observePrefillEgress(fixture, dropped)
@@ -140,7 +133,7 @@ test('R30 W1 Windows drop: native modal Markdown, public URL prefill only; no na
     expect(egress).toEqual({ rendererRequests: [], mainRequests: { default: 0, direct: 0, proxy: 0, reader: 0 } })
     await attachWindowsJson(info, 'r30-drag-and-drop-evidence', {
       input: 'synthetic Chromium DataTransfer sent through the real Windows Electron renderer',
-      physicalExplorerDrag: 'NOT_RUN', nativeModal: true, visibleDocument: true, escapedAndFocusRestored: true,
+      physicalExplorerDrag: 'NOT_RUN', nativeModal: false, visibleDocument: true, openedInReader: true,
       navigationUnchanged: true, beforeUrl, afterUrl, egress,
     })
   })

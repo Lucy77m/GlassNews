@@ -6,6 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { verificationArtifacts } from './qa/verification-artifacts.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { _electron as electron, expect } from '@playwright/test'
+import { DESKTOP_SCHEMA_VERSION } from '../e2e/helpers/schema-version.ts'
 
 const packaged = process.argv.includes('--packaged')
 const temp = realpathSync(tmpdir())
@@ -137,7 +138,7 @@ try {
   if (packaged) {
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true)
     const stats = await page.evaluate(() => window.glassNewsDesktop.storageGetStats())
-    expect(stats.schemaVersion).toBe(24)
+    expect(stats.schemaVersion).toBe(DESKTOP_SCHEMA_VERSION)
     passed('打包应用加载渲染器与 SQLite v24')
   } else {
     await expect.poll(() => page.evaluate(async () =>

@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { DESKTOP_SCHEMA_VERSION } from './helpers/schema-version'
 
 const hashUrl = (url: string) => {
   // 与主进程 offline/read-state 使用同一稳定哈希即可，这里只需唯一键。
@@ -301,7 +302,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       await dbPanel.getByRole('button', { name: '运行体检' }).click()
       await expect(dbPanel.getByText('正常').first()).toBeVisible({ timeout: 15000 })
       const diag = await page.evaluate(async () => (window as any).glassNewsDesktop.r21.diagnostics.runCheck())
-      expect(diag.schemaVersion).toBe(24)
+      expect(diag.schemaVersion).toBe(DESKTOP_SCHEMA_VERSION)
       expect(diag.integrity).toBe('ok')
       expect(diag.syncQueue.runningRuns).toBe(0)
 

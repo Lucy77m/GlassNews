@@ -4,6 +4,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, normalize } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { DESKTOP_SCHEMA_VERSION } from './schema-version'
 
 const PROFILE_PREFIX = 'gn-r29-qa-'
 const ADAPTERS = [
@@ -120,7 +121,7 @@ export async function withR29Window(
       expect(await page.evaluate(async () => {
         const bridge = (window as unknown as { glassNewsDesktop: { storageGetStats: () => Promise<{ schemaVersion: number }> } }).glassNewsDesktop
         return (await bridge.storageGetStats()).schemaVersion
-      })).toBe(24)
+      })).toBe(DESKTOP_SCHEMA_VERSION)
       seedTopics(dir, options.topics)
       await page.reload({ waitUntil: 'domcontentloaded' })
       await waitForApp()

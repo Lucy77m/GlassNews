@@ -2,6 +2,7 @@ import { _electron as electron, test, expect } from '@playwright/test'
 import {copyFileSync,readFileSync,mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import { DESKTOP_SCHEMA_VERSION } from './helpers/schema-version'
 
 test('desktop bridge, v20, capture, immediate search and relaunch',async()=>{
   const dir=mkdtempSync(join(tmpdir(),'gn-r11-e2e-'))
@@ -17,7 +18,7 @@ test('desktop bridge, v20, capture, immediate search and relaunch',async()=>{
         expect(await app.evaluate(({app})=>app.getPath('userData'))).toBe(dir)
         const page=await app.firstWindow()
         await expect(page.getByRole('navigation',{name:'核心视图'})).toBeVisible({timeout:20000})
-        expect(await page.evaluate(async()=> (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(24)
+        expect(await page.evaluate(async()=> (await window.glassNewsDesktop.storageGetStats()).schemaVersion)).toBe(DESKTOP_SCHEMA_VERSION)
         if(first && executablePath){
           const article = await page.evaluate(()=>window.glassNewsDesktop.backendReadArticle({url:'https://example.org/r11-fixture'}))
           expect(article.plainText).toBe('R11 离线正文')
