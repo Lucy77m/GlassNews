@@ -162,8 +162,8 @@ export const workspaceTools: McpToolDefinition[] = [
       type: 'object',
       properties: {
         query: { type: 'string', description: '要查证的问题或关键词' },
-        scopeKind: { type: 'string', enum: ['query', 'selection', 'topic', 'article'], description: '问答范围（缺省按 scopeEntityId/scopeUrl/selectionText 推断）' },
-        scopeEntityId: { type: 'string', description: 'scopeKind=topic 时的议题 ID' },
+        scopeKind: { type: 'string', enum: ['query', 'selection', 'topic', 'article', 'library', 'dossier'], description: '问答范围（支持 query / selection / topic / article / library 我的知识库 / dossier 指定选题单，缺省按参数推断）' },
+        scopeEntityId: { type: 'string', description: 'scopeKind=topic 时的议题 ID，或 scopeKind=dossier 时的选题单 ID' },
         scopeUrl: { type: 'string', description: 'scopeKind=article 时的文章 URL' },
         selectionText: { type: 'string', description: '当前选中的正文片段（最多 2000 字符）' },
       },

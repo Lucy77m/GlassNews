@@ -21,12 +21,13 @@ import type { HighlightsWallState } from './useHighlightsWallState'
 import { useHighlightExports } from './useHighlightExports'
 
 /** One highlight: its source, quote, colour, category and note, with the export actions in a menu. */
-export function HighlightDetail({ active, state, settings, noteDraft, extraActions, onToast, onLocate }: {
+export function HighlightDetail({ active, state, settings, noteDraft, extraActions, topSlot, onToast, onLocate }: {
   active: ArticleHighlight
   state: HighlightsWallState
   settings?: SettingsV1
   noteDraft: ReturnType<typeof useUnsavedDraft>
   extraActions?: React.ReactNode
+  topSlot?: React.ReactNode
   onToast?: ToastFn
   onLocate: () => void
 }) {
@@ -78,6 +79,7 @@ export function HighlightDetail({ active, state, settings, noteDraft, extraActio
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={scrollRef} className="gn-section-py min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
       <div className="mx-auto max-w-[760px] space-y-6">
+        {topSlot}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
           <div className="gn-caption flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
             <span className={cn('gn-hl-dot', `gn-hl-dot-${active.color}`)} aria-hidden="true" />

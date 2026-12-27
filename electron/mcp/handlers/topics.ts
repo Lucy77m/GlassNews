@@ -103,7 +103,7 @@ export function askLocalLibraryRead(host: HandlerHost, args: Record<string, unkn
     const scopeUrl = asString(args.scopeUrl).trim().slice(0, 1000)
     const rawScope = asString(args.scopeKind)
     const scopeKind: CopilotScopeKind =
-      rawScope === 'query' || rawScope === 'selection' || rawScope === 'topic' || rawScope === 'article'
+      rawScope === 'query' || rawScope === 'selection' || rawScope === 'topic' || rawScope === 'article' || rawScope === 'library' || rawScope === 'dossier'
         ? rawScope
         : scopeEntityId
           ? 'topic'

@@ -5,6 +5,12 @@ import type { I18nKey } from '@/i18n'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { getPlatformAdapter } from '@/platform'
 import { getDossierBridge } from '@/platform/dossier-bridge'
+import {
+  requestOpenDossier,
+  requestOpenHighlight,
+  requestOpenLocalDoc,
+  requestOpenTopic,
+} from '@/lib/watchlist-intent'
 import { flushSettings, getSettingsSnapshot } from '@/settings/store'
 import type { CopilotOpenContext } from './copilot-open'
 
@@ -257,6 +263,25 @@ export function useCopilotConversation(bridge: R20CopilotBridge | undefined) {
   }
 
   async function openCitation(citation: CopilotCitation) {
+    if (citation.kind === 'local_doc' || citation.localDocId || citation.url?.startsWith('local-doc://')) {
+      const docId = citation.localDocId || citation.url?.replace(/^local-doc:\/\//i, '') || ''
+      if (docId) {
+        requestOpenLocalDoc(docId)
+        return
+      }
+    }
+    if (citation.kind === 'highlight' && citation.highlightId) {
+      requestOpenHighlight(citation.highlightId, citation.url)
+      return
+    }
+    if (citation.kind === 'dossier' && citation.dossierId) {
+      requestOpenDossier(citation.dossierId)
+      return
+    }
+    if (citation.kind === 'topic' && citation.topicId) {
+      requestOpenTopic(citation.topicId)
+      return
+    }
     if (!citation.url) return
     const current = auxiliaries.begin()
     try {

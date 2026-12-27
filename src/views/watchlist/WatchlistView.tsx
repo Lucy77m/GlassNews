@@ -99,8 +99,8 @@ export function WatchlistView({
   onLoadMoreClusters,
 }: WatchlistViewProps) {
   const { t } = useI18n()
-  const [savedSubView, setSavedSubView] = useState<WatchlistSavedView>(
-    () => consumeWatchlistSavedView() ?? 'saved',
+  const [savedSubView, setSavedSubView] = useState(
+    (): WatchlistSavedView => consumeWatchlistSavedView() ?? 'saved',
   )
   const [selectedLocalDocId, setSelectedLocalDocId] = useState<string | null>(
     () => consumePendingLocalDocId(),

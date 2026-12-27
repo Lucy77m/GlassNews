@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n/useI18n'
 import { ArticleReaderContent } from './ArticleReaderContent'
 import { ArticleMediaMetadata, RelatedArticleSources } from './ArticleReaderMetadata'
 import { ArticleNotesPanel } from './ArticleNotesPanel'
+import { ContextRecallStrip } from '@/components/recall/ContextRecallStrip'
 import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPanel'
 import type { useArticleDocument } from './hooks/useArticleDocument'
 import type { useArticleHighlightsController } from './hooks/useArticleHighlightsController'
@@ -115,6 +116,11 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
           )}
         </h1>
         <p className="gn-meta mt-3 text-[var(--ink-subtle)]">{articleByline}</p>
+        <ContextRecallStrip
+          articleUrl={activeSource.url}
+          headline={displayTitle}
+          summary={activeSource.excerpt}
+        />
 
         {doc?.status === 'ok' && doc.error && <p role="status">{doc.error}</p>}
         <ArticleMediaMetadata richMeta={doc?.richMeta} durationLabel={model.durationLabel} displayTitle={displayTitle}

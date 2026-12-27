@@ -11,8 +11,10 @@ import type {
   HighlightReviewQueueResult,
 } from '../../src/contracts/r34'
 import { getDatabase } from '../backend/database'
+import { queryContextRecall } from '../backend/context-recall'
 import { generateFramingBrief } from '../backend/framing-ai'
 import { buildTopicFramingLens } from '../backend/framing-lens'
+import { actOnHighlightReview, listDailyHighlightReview } from '../backend/highlight-review'
 import { asRecord } from '../desktop-settings'
 import { readDecryptedCredential, readStoredSettings } from '../settings-service'
 import type { MainIpcContext } from './types'
@@ -108,19 +110,13 @@ export function registerR34KnowledgeIpc(_ctx: MainIpcContext): void {
   })
 
   ipcMain.handle('r34:context-recall', (_event, raw: unknown): ContextRecallResult => {
-    sanitizeRecallInput(raw)
-    return { items: [], queryTerms: [], generatedAt: new Date().toISOString() }
+    const input = sanitizeRecallInput(raw)
+    return queryContextRecall(getDatabase(), input)
   })
 
   ipcMain.handle('r34:highlight-review-list', (_event, raw: unknown): HighlightReviewQueueResult => {
-    sanitizeReviewListInput(raw)
-    return {
-      items: [],
-      dueCount: 0,
-      totalActiveCount: 0,
-      mutedCount: 0,
-      generatedAt: new Date().toISOString(),
-    }
+    const input = sanitizeReviewListInput(raw)
+    return listDailyHighlightReview(getDatabase(), input)
   })
 
   ipcMain.handle('r34:highlight-review-act', (_event, raw: unknown): HighlightReviewActResult => {
@@ -128,6 +124,6 @@ export function registerR34KnowledgeIpc(_ctx: MainIpcContext): void {
     if (!input) {
       return { ok: false, id: '', action: 'remembered', error: 'invalid-highlight-review-input' }
     }
-    return { ok: false, id: input.id, action: input.action, error: 'not-ready' }
+    return actOnHighlightReview(getDatabase(), input)
   })
 }

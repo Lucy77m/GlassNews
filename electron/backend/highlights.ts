@@ -29,7 +29,7 @@ function sanitizeCategory(value: unknown): HighlightCategory {
     : 'quote'
 }
 
-function rowToHighlight(row: DbRow): ArticleHighlight {
+export function rowToHighlight(row: DbRow): ArticleHighlight {
   return {
     id: String(row.id ?? ''),
     articleUrl: String(row.article_url ?? ''),

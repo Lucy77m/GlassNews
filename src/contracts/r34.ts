@@ -1,3 +1,4 @@
+import type { ArticleHighlight } from './r8'
 import type { TimeBasis } from './glassnews'
 import type { ProvenanceKind } from './provenance'
 import type { CoverageLensDimension } from './r20'
@@ -133,17 +134,7 @@ export interface ContextRecallResult {
 
 export type HighlightReviewAction = 'remembered' | 'snooze_1d' | 'mute' | 'unmute'
 
-export interface HighlightReviewItem {
-  id: string
-  articleUrl: string
-  articleTitle: string
-  sourceLabel?: string
-  quoteText: string
-  note: string
-  color: string
-  category?: string
-  blockIndex: number
-  createdAt: string
+export interface HighlightReviewItem extends ArticleHighlight {
   reviewCount: number
   lastReviewedAt?: string
   nextReviewAt?: string

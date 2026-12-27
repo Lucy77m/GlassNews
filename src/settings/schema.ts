@@ -187,6 +187,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     hideUnverifiedRumorsInWire?: boolean
     /** R29：AI 圈是否纳入泛 AI 讨论（默认 false，仅默认展示硬核核心 AI）。 */
     calmMode?: boolean
+    /** R34：是否在每日快报顶部显示今日高亮回顾轻入口（默认 true）。 */
+    showDailyReviewInBriefing?: boolean
     customSiteSelectors?: Record<string, string>
     aiCircleIncludeBroadMentions?: boolean
     /** R18：在来源比较中自动折叠转载稿（默认 true）。 */

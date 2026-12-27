@@ -16,6 +16,7 @@ import { ExternalCommentsPanel } from '@/components/comments/ExternalCommentsPan
 import type { TopicCluster } from '@/contracts/glassnews'
 import { OpticalPerspectiveLens } from './OpticalPerspectiveLens'
 import { TopicSpreadTimeline } from './TopicSpreadTimeline'
+import { ContextRecallStrip } from '@/components/recall/ContextRecallStrip'
 import { topicScroll } from './pulse-session'
 import type { PulseWorkspaceModel } from './pulse-workspace-model'
 
@@ -134,6 +135,11 @@ export function PulseTopicSummary({ model, leadCluster }: PulseTopicProps) {
           )}
         </div>
         <TopicSpreadTimeline topicId={leadCluster.id} revision={revision} />
+        <ContextRecallStrip
+          topicId={leadCluster.id}
+          headline={leadCluster.headline}
+          summary={distinctSummary ?? undefined}
+        />
         <OpticalPerspectiveLens
           cluster={leadCluster}
           defaultLens={defaultLens}

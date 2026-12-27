@@ -201,7 +201,7 @@ export interface SearchApiKeyStatus {
 export type CopilotMode = 'local_evidence' | 'byok_grounded'
 export type CopilotMessageRole = 'user' | 'assistant' | 'system'
 export type CopilotMessageStatus = 'running' | 'completed' | 'failed' | 'aborted'
-export type CopilotScopeKind = 'query' | 'selection' | 'topic' | 'article'
+export type CopilotScopeKind = 'query' | 'selection' | 'topic' | 'article' | 'library' | 'dossier'
 
 export interface CopilotSession {
   id: string
@@ -217,12 +217,15 @@ export interface CopilotSession {
 export interface CopilotCitation {
   /** `S1`..`Sn` citation anchor used in assistant content. */
   id: string
-  kind: 'source' | 'revision' | 'highlight' | 'rumor' | 'topic' | 'article'
+  kind: 'source' | 'revision' | 'highlight' | 'rumor' | 'topic' | 'article' | 'local_doc' | 'dossier'
   title: string
   url?: string
   sourceLabel?: string
   excerpt: string
   topicId?: string
+  highlightId?: string
+  dossierId?: string
+  localDocId?: string
   observedAt?: string
   publishedAt?: string
   timeBasis?: TimeBasis

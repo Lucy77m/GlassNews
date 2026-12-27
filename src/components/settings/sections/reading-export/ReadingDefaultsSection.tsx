@@ -64,6 +64,18 @@ export function ReadingDefaultsSection({ settings }: { settings: SettingsV1 }) {
               onChange={calmMode => patchReading({ calmMode })} />
           </SettingRow>
           <SettingRow
+            label={t('r34.review.settingLabel')}
+            description={t('r34.review.settingDesc')}
+            modified={r.showDailyReviewInBriefing === false}
+            onReset={() => patchReading({ showDailyReviewInBriefing: true })}
+          >
+            <EditorialToggle
+              ariaLabel={t('r34.review.settingLabel')}
+              checked={r.showDailyReviewInBriefing !== false}
+              onChange={(showDailyReviewInBriefing) => patchReading({ showDailyReviewInBriefing })}
+            />
+          </SettingRow>
+          <SettingRow
             label={t('settings.realTimeHotspotDefaultPerspective')}
             description={t('settings.theComparisonTabThatIs')}
             modified={r.defaultLens !== dr.defaultLens}

@@ -2,9 +2,18 @@ export type WatchlistSavedView = 'saved' | 'local' | 'history'
 
 const WATCHLIST_SAVED_VIEW_EVENT = 'gn-watchlist-saved-view'
 const OPEN_LOCAL_DOC_EVENT = 'gn-open-local-doc'
+const OPEN_HIGHLIGHT_EVENT = 'gn-open-highlight'
+const OPEN_DOSSIER_EVENT = 'gn-open-dossier'
+const OPEN_TOPIC_EVENT = 'gn-open-topic'
+
+export interface OpenHighlightPayload {
+  highlightId: string
+  articleUrl?: string
+}
 
 let pendingView: WatchlistSavedView | null = null
 let pendingLocalDocId: string | null = null
+let pendingDossierId: string | null = null
 
 /** 指令台 / 外部入口请求打开「关注与收藏」的指定子视图（收藏文章 / 本地文档 / 最近阅读）。 */
 export function requestWatchlistSavedView(view: WatchlistSavedView): void {
@@ -57,4 +66,67 @@ export function subscribeOpenLocalDoc(listener: (docId: string) => void): () => 
   }
   window.addEventListener(OPEN_LOCAL_DOC_EVENT, handler)
   return () => window.removeEventListener(OPEN_LOCAL_DOC_EVENT, handler)
+}
+
+/** 请求应用内跳往指定划词高亮（或高亮列表顶部）。 */
+export function requestOpenHighlight(highlightId = '', articleUrl?: string): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent<OpenHighlightPayload>(OPEN_HIGHLIGHT_EVENT, {
+      detail: { highlightId: highlightId.trim(), ...(articleUrl ? { articleUrl } : {}) },
+    }),
+  )
+}
+
+export function subscribeOpenHighlight(listener: (payload: OpenHighlightPayload) => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  const handler = (event: Event) => {
+    const detail = (event as CustomEvent<OpenHighlightPayload>).detail
+    if (detail) listener(detail)
+  }
+  window.addEventListener(OPEN_HIGHLIGHT_EVENT, handler)
+  return () => window.removeEventListener(OPEN_HIGHLIGHT_EVENT, handler)
+}
+
+/** 请求应用内跳往指定选题单。 */
+export function requestOpenDossier(dossierId: string): void {
+  const cleanId = String(dossierId ?? '').trim()
+  if (!cleanId) return
+  pendingDossierId = cleanId
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent<string>(OPEN_DOSSIER_EVENT, { detail: cleanId }))
+  }
+}
+
+export function consumePendingDossierId(): string | null {
+  const id = pendingDossierId
+  pendingDossierId = null
+  return id
+}
+
+export function subscribeOpenDossier(listener: (dossierId: string) => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  const handler = (event: Event) => {
+    const id = String((event as CustomEvent<string>).detail ?? '').trim()
+    if (id) listener(id)
+  }
+  window.addEventListener(OPEN_DOSSIER_EVENT, handler)
+  return () => window.removeEventListener(OPEN_DOSSIER_EVENT, handler)
+}
+
+/** 请求应用内跳往实时热点指定议题。 */
+export function requestOpenTopic(topicId: string): void {
+  const cleanId = String(topicId ?? '').trim()
+  if (!cleanId || typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<string>(OPEN_TOPIC_EVENT, { detail: cleanId }))
+}
+
+export function subscribeOpenTopic(listener: (topicId: string) => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  const handler = (event: Event) => {
+    const id = String((event as CustomEvent<string>).detail ?? '').trim()
+    if (id) listener(id)
+  }
+  window.addEventListener(OPEN_TOPIC_EVENT, handler)
+  return () => window.removeEventListener(OPEN_TOPIC_EVENT, handler)
 }

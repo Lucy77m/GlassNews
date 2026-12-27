@@ -240,6 +240,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
       ...(typeof __GN_MOBILE_WEB_PACKAGE_VERSION__ === 'undefined' ? {
         calmMode: reading.calmMode === true,
         customSiteSelectors: sanitizeSiteSelectors(reading.customSiteSelectors),
+        showDailyReviewInBriefing: reading.showDailyReviewInBriefing !== false,
       } : {}),
       aiCircleIncludeBroadMentions:
         typeof reading.aiCircleIncludeBroadMentions === 'boolean'

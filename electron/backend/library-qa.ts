@@ -7,6 +7,7 @@ import type {
 } from '../../src/contracts/r20'
 import type { CoverageLensResult } from '../../src/contracts/r20'
 import { computeCoverageLens } from '../../src/lib/coverage-lens'
+import { collectDossierScopeCitations, collectPersonalLibraryCitations } from './library-qa-scopes'
 
 export interface LibraryQaInput {
   query: string
@@ -164,6 +165,16 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
     caveats.push('已参考当前选中文本作为问答上下文。')
   }
 
+  const add = (base: Omit<CopilotCitation, 'id'>) => addCitation(collector, base)
+  const isIsolatedScope = input.scopeKind === 'library' || input.scopeKind === 'dossier'
+
+  // 2a) R34 专一范围：我的知识库（library）或指定选题单（dossier）
+  if (input.scopeKind === 'library') {
+    collectPersonalLibraryCitations(db, tokens, add, timeline, caveats)
+  } else if (input.scopeKind === 'dossier' && input.scopeEntityId) {
+    collectDossierScopeCitations(db, input.scopeEntityId, add, timeline, caveats)
+  }
+
   // 2) 议题 / 文章范围证据
   if (input.scopeKind === 'topic' && input.scopeEntityId) {
     const topic = safeRow(db, 'SELECT * FROM topics WHERE id = ?', [input.scopeEntityId])
@@ -298,14 +309,15 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
         excerpt: clip(`${str(hl.quote_text)}${str(hl.note) ? `（笔记：${str(hl.note)}）` : ''}`),
         ...(str(hl.article_url) ? { url: str(hl.article_url) } : {}),
         ...(str(hl.source_label) ? { sourceLabel: str(hl.source_label) } : {}),
+        highlightId: str(hl.id),
         observedAt: str(hl.created_at),
         timeBasis: 'unknown',
       })
     }
   }
 
-  // 3) 关键词全库检索：FTS5 优先，短词回退 LIKE
-  if (tokens.length > 0) {
+  // 3) 关键词全库检索：FTS5 优先，短词回退 LIKE（library / dossier 专一范围不混入全库热榜噪声）
+  if (!isIsolatedScope && tokens.length > 0) {
     const canUseFts = tokens.every((tok) => tok.length >= 3)
     let searchRows: Row[] = []
     if (canUseFts) {
@@ -340,9 +352,20 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
     }
     for (const doc of searchRows) {
       const kind = str(doc.kind)
+      const isLocalDoc = kind === 'local_doc' || str(doc.url).startsWith('local-doc://')
       const mapped: CopilotCitation['kind'] =
-        kind === 'topic' ? 'topic' : kind === 'highlight' ? 'highlight' : kind === 'article' ? 'article' : 'source'
-      const basis = mapped === 'source' || mapped === 'article' ? (str(doc.published_at) ? 'source-published' : 'unknown') : 'unknown'
+        isLocalDoc
+          ? 'local_doc'
+          : kind === 'topic'
+            ? 'topic'
+            : kind === 'highlight'
+              ? 'highlight'
+              : kind === 'article'
+                ? 'article'
+                : 'source'
+      const basis = mapped === 'source' || mapped === 'article' || mapped === 'local_doc'
+        ? (str(doc.published_at) ? 'source-published' : 'unknown')
+        : 'unknown'
       addCitation(collector, {
         kind: mapped,
         title: str(doc.title) || '本地记录',
@@ -350,6 +373,8 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
         ...(str(doc.url) ? { url: str(doc.url) } : {}),
         ...(str(doc.source_label) ? { sourceLabel: str(doc.source_label) } : {}),
         ...(mapped === 'topic' ? { topicId: str(doc.entity_id) } : {}),
+        ...(mapped === 'highlight' ? { highlightId: str(doc.entity_id) } : {}),
+        ...(mapped === 'local_doc' ? { localDocId: str(doc.entity_id) } : {}),
         observedAt: str(doc.updated_at),
         timeBasis: basis as CopilotCitation['timeBasis'],
         ...(basis === 'source-published' && str(doc.published_at) ? { publishedAt: str(doc.published_at) } : {}),
@@ -359,7 +384,7 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
   }
 
   // 4) 本地主题 + 划词摘录补充
-  if (tokens.length > 0 && collector.citations.length < MAX_CITATIONS) {
+  if (!isIsolatedScope && tokens.length > 0 && collector.citations.length < MAX_CITATIONS) {
     const topicRows = safeRows(
       db,
       `SELECT t.id, t.headline, t.neutral_summary, t.updated_at, trs.user_override_state, trs.auto_state
@@ -381,10 +406,10 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
     }
   }
 
-  if (tokens.length > 0 && collector.citations.length < MAX_CITATIONS) {
+  if (!isIsolatedScope && tokens.length > 0 && collector.citations.length < MAX_CITATIONS) {
     const highlightRows = safeRows(
       db,
-      `SELECT article_url, article_title, quote_text, note, source_label, created_at
+      `SELECT id, article_url, article_title, quote_text, note, source_label, created_at
        FROM article_highlights
        WHERE ${tokens.map(() => "(LOWER(quote_text) LIKE ? OR LOWER(COALESCE(note, '')) LIKE ? OR LOWER(article_title) LIKE ?)").join(' OR ')}
        ORDER BY created_at DESC LIMIT 4`,
@@ -397,6 +422,7 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
         excerpt: clip(`${str(hl.quote_text)}${str(hl.note) ? `（笔记：${str(hl.note)}）` : ''}`),
         ...(str(hl.article_url) ? { url: str(hl.article_url) } : {}),
         ...(str(hl.source_label) ? { sourceLabel: str(hl.source_label) } : {}),
+        highlightId: str(hl.id),
         observedAt: str(hl.created_at),
         timeBasis: 'unknown',
       })

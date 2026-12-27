@@ -142,6 +142,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     ...(typeof __GN_MOBILE_WEB_PACKAGE_VERSION__ === 'undefined' ? {
       calmMode: false,
       customSiteSelectors: {},
+      showDailyReviewInBriefing: true,
     } : {}),
     aiCircleIncludeBroadMentions: false,
     categoryExclusions: {},

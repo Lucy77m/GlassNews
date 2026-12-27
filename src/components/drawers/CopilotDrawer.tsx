@@ -1,16 +1,37 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import type { DossierSummary } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
 import { findShortcutActionForEvent } from '@/lib/keymap'
 import { useLayer } from '@/lib/layer-stack'
+import { getDossierBridge } from '@/platform/dossier-bridge'
 import { getR20Bridge } from '@/platform/r20-bridge'
 import { useDesktopSettings } from '@/settings/store'
 import { COPILOT_OPEN_EVENT, type CopilotOpenContext } from './copilot-open'
-import { CopilotComposer, CopilotHistory, CopilotMessages, type CopilotChip } from './CopilotDrawerPanels'
-import { copilotModelReadiness, copilotQuestionInput, useCopilotConversation, type CopilotQuestionMode } from './use-copilot-conversation'
+import {
+  CopilotComposer,
+  CopilotHistory,
+  CopilotMessages,
+  CopilotScopeBar,
+  type CopilotChip,
+  type CopilotScopePreset,
+} from './CopilotDrawerPanels'
+import {
+  copilotModelReadiness,
+  copilotQuestionInput,
+  useCopilotConversation,
+  type CopilotQuestionMode,
+} from './use-copilot-conversation'
 
 /** A paper drawer: local evidence is free; any model call requires a separate explicit action. */
 type CopilotDrawerProps = { onOpenModelSettings?: () => void }
+
+function resolveInitialPreset(next: CopilotOpenContext): CopilotScopePreset {
+  if (next.scopeKind === 'library') return 'library'
+  if (next.scopeKind === 'dossier') return 'dossier'
+  if (next.scopeKind === 'query') return 'all'
+  return 'context'
+}
 
 export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
   const { t } = useI18n()
@@ -18,19 +39,41 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
   const bridge = useMemo(() => getR20Bridge()?.copilot, [])
   const [context, setContext] = useState<CopilotOpenContext | null>(null)
   const [input, setInput] = useState('')
+  const [scopePreset, setScopePreset] = useState<CopilotScopePreset>('context')
+  const [dossiers, setDossiers] = useState<DossierSummary[]>([])
+  const [selectedDossierId, setSelectedDossierId] = useState('')
   const copilot = useCopilotConversation(bridge)
   const { loadSessions, resetView } = copilot
   const visible = context !== null
   const drawerRef = useRef<HTMLElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
 
+  function loadDossierOptions(preferredId?: string) {
+    const dossierBridge = getDossierBridge()
+    if (!dossierBridge) return
+    void dossierBridge
+      .list({ status: 'all', limit: 100 })
+      .then((rows) => {
+        setDossiers(rows)
+        setSelectedDossierId((prev) => {
+          if (preferredId && rows.some((r) => r.id === preferredId)) return preferredId
+          if (prev && rows.some((r) => r.id === prev)) return prev
+          return rows[0]?.id ?? ''
+        })
+      })
+      .catch(() => {})
+  }
+
   function show(next: CopilotOpenContext) {
     const active = document.activeElement
     if (active instanceof HTMLElement && !drawerRef.current?.contains(active)) returnFocus.current = active
     resetView()
     setContext(next)
+    setScopePreset(resolveInitialPreset(next))
+    setSelectedDossierId(next.scopeKind === 'dossier' ? next.scopeEntityId ?? '' : '')
     setInput(next.query ?? next.selectionText?.slice(0, 500) ?? '')
     void loadSessions()
+    loadDossierOptions(next.scopeKind === 'dossier' ? next.scopeEntityId : undefined)
   }
 
   function close(restoreFocus = true) {
@@ -67,12 +110,31 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
 
   if (!context) return null
   const model = copilotModelReadiness(desktopSettings)
-  const submit = (mode: CopilotQuestionMode, query = input.trim()) =>
-    void copilot.ask(mode, copilotQuestionInput(context, query, copilot.sessionId), () => setInput((draft) => draft === input ? '' : draft))
+
+  const resolveEffectiveContext = (): CopilotOpenContext => {
+    if (scopePreset === 'library') return { selectionText: context.selectionText, scopeKind: 'library' }
+    if (scopePreset === 'dossier') {
+      return {
+        selectionText: context.selectionText,
+        scopeKind: 'dossier',
+        scopeEntityId: selectedDossierId || undefined,
+      }
+    }
+    if (scopePreset === 'all') return { selectionText: context.selectionText, scopeKind: 'query' }
+    return context
+  }
+
+  const dossierBlocked = scopePreset === 'dossier' && !selectedDossierId
+  const submit = (mode: CopilotQuestionMode, query = input.trim()) => {
+    if (dossierBlocked) return
+    const effective = resolveEffectiveContext()
+    void copilot.ask(mode, copilotQuestionInput(effective, query, copilot.sessionId), () =>
+      setInput((draft) => (draft === input ? '' : draft)),
+    )
+  }
   const askQuick = (chip: CopilotChip) => {
     const question = t(chip.label)
     const subject = (input.trim() || context.query || '').slice(0, 160)
-    // Context (article/topic/selection) remains bound to the existing local evidence call.
     submit('local', subject ? t('r30Copilot.chipSubject', { subject, question }) : question)
   }
   const save = () => {
@@ -102,10 +164,27 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
       {bridge ? (
         <>
           <CopilotHistory copilot={copilot} t={t} />
-          <CopilotMessages copilot={copilot} t={t} onQuick={askQuick} />
+          <CopilotScopeBar
+            t={t}
+            scope={scopePreset}
+            onScopeChange={(next) => {
+              setScopePreset(next)
+              if (next === 'dossier' && dossiers.length === 0) loadDossierOptions()
+            }}
+            dossiers={dossiers}
+            selectedDossierId={selectedDossierId}
+            onSelectDossier={setSelectedDossierId}
+            disabled={Boolean(copilot.busy)}
+          />
+          <CopilotMessages
+            copilot={copilot}
+            t={t}
+            onQuick={askQuick}
+            onInAppJump={() => close(false)}
+          />
           <CopilotComposer
             context={context} t={t} input={input} setInput={setInput} model={model}
-            copilot={copilot} onAsk={submit} onSave={save}
+            copilot={copilot} dossierBlocked={dossierBlocked} onAsk={submit} onSave={save}
             onOpenSettings={onOpenModelSettings ? () => { close(false); onOpenModelSettings() } : undefined}
           />
         </>

@@ -6,10 +6,12 @@ import { useUnsavedDraft } from '@/lib/unsaved-drafts'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import type { Platform, SourceItem } from '@/contracts/glassnews'
 import type { ArticleHighlight } from '@/contracts/r8'
+import type { HighlightReviewItem } from '@/contracts/r34'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
 import type { HighlightsWallState } from './useHighlightsWallState'
 import { HighlightDetail } from './HighlightDetail'
+import { DailyHighlightReviewCard } from './DailyHighlightReviewCard'
 
 function highlightToSourceItem(hl: ArticleHighlight): SourceItem {
   return {
@@ -94,9 +96,30 @@ export function HighlightsMainPane({
     </PaneState>
   }
 
-  return <HighlightDetail active={active} state={state} settings={settings} noteDraft={noteDraft} extraActions={extraActions}
-    onToast={onToast} onLocate={() => {
-      state.setReadingHighlight(active)
-      setPendingScrollId(active.id)
-    }} />
+  const locateReviewItem = (item: HighlightReviewItem) => {
+    const matched = state.highlights.find((h) => h.id === item.id)
+    state.setReadingHighlight(matched ?? item)
+    setPendingScrollId(item.id)
+  }
+
+  return (
+    <HighlightDetail
+      active={active}
+      state={state}
+      settings={settings}
+      noteDraft={noteDraft}
+      extraActions={extraActions}
+      topSlot={
+        <DailyHighlightReviewCard
+          onLocateItem={locateReviewItem}
+          onMutated={() => void state.reload()}
+        />
+      }
+      onToast={onToast}
+      onLocate={() => {
+        state.setReadingHighlight(active)
+        setPendingScrollId(active.id)
+      }}
+    />
+  )
 }

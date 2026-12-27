@@ -1,7 +1,9 @@
+import type { CopilotScopeKind } from '@/contracts/r20'
+
 export interface CopilotOpenContext {
   query?: string
   selectionText?: string
-  scopeKind?: 'query' | 'selection' | 'topic' | 'article'
+  scopeKind?: CopilotScopeKind
   scopeEntityId?: string
   scopeUrl?: string
 }

@@ -9,7 +9,7 @@ import { ToastViewport } from '@/components/common/ToastViewport'
 import { showToast } from '@/lib/toast-store'
 import { openRealtimeTopic } from '../open-topic'
 import { TopicUnavailableDrawer } from '@/components/drawers/TopicUnavailableDrawer'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent } from 'react'
 const CustomTopicPopover=lazy(()=>import('@/components/modals/CustomTopicPopover').then(m=>({default:m.CustomTopicPopover})))
 const ChangeLogDrawer=lazy(()=>import('@/components/drawers/ChangeLogDrawer').then(m=>({default:m.ChangeLogDrawer})))
 const ContrastDrawer=lazy(()=>import('@/components/drawers/ContrastDrawer').then(m=>({default:m.ContrastDrawer})))
@@ -27,7 +27,13 @@ import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { PersistenceAlert } from './WorkspaceRecoveryView'
 import { useI18n } from '@/i18n/useI18n'
 import { useDeepLinkRouting } from '../hooks/useDeepLinkRouting'
-import { requestOpenLocalDoc, subscribeOpenLocalDoc } from '@/lib/watchlist-intent'
+import {
+  requestOpenLocalDoc,
+  subscribeOpenDossier,
+  subscribeOpenHighlight,
+  subscribeOpenLocalDoc,
+  subscribeOpenTopic,
+} from '@/lib/watchlist-intent'
 
 type WorkspaceModalsProps = Pick<DesktopWorkspace,
   | 'settings'
@@ -97,7 +103,7 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
     setQuickCaptureOpen: props.setQuickCaptureOpen,
     setCommandPaletteOpen: props.setCommandPaletteOpen,
   })
-  const { setWatchTab, navigateView } = props
+  const { setWatchTab, navigateView, setReadingTarget } = props
   useEffect(
     () =>
       subscribeOpenLocalDoc(() => {
@@ -106,6 +112,41 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
       }),
     [setWatchTab, navigateView],
   )
+  useEffect(
+    () =>
+      subscribeOpenDossier(() => {
+        setWatchTab('dossiers')
+        navigateView('watchlist')
+      }),
+    [setWatchTab, navigateView],
+  )
+  useEffect(
+    () =>
+      subscribeOpenHighlight(({ highlightId, articleUrl }) => {
+        if (!highlightId) {
+          setWatchTab('highlights')
+          navigateView('watchlist')
+          return
+        }
+        void getPlatformAdapter()
+          .highlights.list({ ...(articleUrl ? { articleUrl } : {}), limit: 500 })
+          .then((list) => {
+            const found = list.find((h) => h.id === highlightId)
+            setReadingTarget({ id: highlightId, ...(found ? { highlight: found } : {}) })
+            setWatchTab('highlights')
+            navigateView('watchlist')
+          })
+          .catch(() => {
+            setWatchTab('highlights')
+            navigateView('watchlist')
+          })
+      }),
+    [setReadingTarget, setWatchTab, navigateView],
+  )
+  const handleOpenTopic = useEffectEvent((topicId: string) => {
+    void openRealtimeTopic(props, topicId)
+  })
+  useEffect(() => subscribeOpenTopic(handleOpenTopic), [])
 
   return (
     <ErrorBoundary scope={t('common.floatingWindow')} layout="overlay">

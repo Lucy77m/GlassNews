@@ -1,14 +1,84 @@
 import { useId, useRef } from 'react'
 import { BookmarkPlus, Send, Square, Trash2 } from 'lucide-react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
+import type { DossierSummary } from '@/contracts/dossier'
 import type { CopilotCitation, CopilotMessage } from '@/contracts/r20'
 import type { I18nKey } from '@/i18n'
 import type { UseI18nResult } from '@/i18n/useI18n'
+import { cn } from '@/lib/utils'
 import type { CopilotOpenContext } from './copilot-open'
 import type { CopilotConversation, CopilotQuestionMode, copilotModelReadiness } from './use-copilot-conversation'
 
 type Translate = UseI18nResult['t']
 type PaperProps = { copilot: CopilotConversation; t: Translate }
+
+export type CopilotScopePreset = 'context' | 'library' | 'dossier' | 'all'
+
+const SCOPE_OPTIONS: readonly { id: CopilotScopePreset; label: I18nKey }[] = [
+  { id: 'context', label: 'r34.copilot.scopeContext' },
+  { id: 'library', label: 'r34.copilot.scopeLibrary' },
+  { id: 'dossier', label: 'r34.copilot.scopeDossier' },
+  { id: 'all', label: 'r34.copilot.scopeAll' },
+]
+
+export function CopilotScopeBar({
+  t,
+  scope,
+  onScopeChange,
+  dossiers,
+  selectedDossierId,
+  onSelectDossier,
+  disabled,
+}: {
+  t: Translate
+  scope: CopilotScopePreset
+  onScopeChange: (next: CopilotScopePreset) => void
+  dossiers: DossierSummary[]
+  selectedDossierId: string
+  onSelectDossier: (id: string) => void
+  disabled: boolean
+}) {
+  return (
+    <div className="gn-copilot-scope-bar shrink-0" role="group" aria-label={t('r34.copilot.scopeLabel')}>
+      {SCOPE_OPTIONS.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          data-copilot-scope={opt.id}
+          aria-pressed={scope === opt.id}
+          disabled={disabled}
+          onClick={() => onScopeChange(opt.id)}
+          className={cn(
+            'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2 py-1 font-medium transition-colors disabled:opacity-50',
+            scope === opt.id
+              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+          )}
+        >
+          {t(opt.label)}
+        </button>
+      ))}
+      {scope === 'dossier' && (
+        <select
+          aria-label={t('r34.copilot.selectDossier')}
+          data-copilot-dossier-select=""
+          value={selectedDossierId}
+          disabled={disabled || dossiers.length === 0}
+          onChange={(e) => onSelectDossier(e.target.value)}
+          className="gn-meta min-w-0 max-w-full flex-1 cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
+        >
+          {dossiers.length === 0 ? (
+            <option value="">{t('r34.copilot.noDossiers')}</option>
+          ) : (
+            dossiers.map((d) => (
+              <option key={d.id} value={d.id}>{d.title}</option>
+            ))
+          )}
+        </select>
+      )}
+    </div>
+  )
+}
 
 export type CopilotChip = { id: 'facts' | 'compare' | 'verify'; label: I18nKey }
 const QUICK_QUESTIONS: readonly CopilotChip[] = [
@@ -65,6 +135,17 @@ const STATUS_KEYS = {
   aborted: 'r30Copilot.statusAborted',
 } as const
 
+function isInAppCitation(citation: CopilotCitation): boolean {
+  return Boolean(
+    citation.kind === 'local_doc' ||
+      citation.localDocId ||
+      citation.url?.startsWith('local-doc://') ||
+      (citation.kind === 'highlight' && citation.highlightId) ||
+      (citation.kind === 'dossier' && citation.dossierId) ||
+      (citation.kind === 'topic' && citation.topicId),
+  )
+}
+
 function CopilotMessageItem({ message, t, openCitation }: {
   message: CopilotMessage
   t: Translate
@@ -81,15 +162,19 @@ function CopilotMessageItem({ message, t, openCitation }: {
         <div className="mt-2 border-t border-[var(--rule)] pt-2">
           <p className="gn-meta mb-1 text-[var(--ink-subtle)]">{t('r20.copilot.citations')}</p>
           <div className="flex min-w-0 flex-wrap gap-1">
-            {message.citations.map((citation) => (
-              <button
-                key={citation.id} type="button" disabled={!citation.url} title={citation.excerpt}
-                onClick={() => openCitation(citation)}
-                className="gn-meta max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default"
-              >
-                [{citation.id}] {citation.title}
-              </button>
-            ))}
+            {message.citations.map((citation) => {
+              const clickable = Boolean(citation.url) || isInAppCitation(citation)
+              return (
+                <button
+                  key={citation.id} type="button" disabled={!clickable} title={citation.excerpt}
+                  data-copilot-citation-kind={citation.kind}
+                  onClick={() => openCitation(citation)}
+                  className="gn-meta max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default"
+                >
+                  [{citation.id}] {citation.title}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}
@@ -97,8 +182,15 @@ function CopilotMessageItem({ message, t, openCitation }: {
   )
 }
 
-export function CopilotMessages({ t, copilot, onQuick }: PaperProps & { onQuick: (chip: CopilotChip) => void }) {
+export function CopilotMessages({ t, copilot, onQuick, onInAppJump }: PaperProps & {
+  onQuick: (chip: CopilotChip) => void
+  onInAppJump?: () => void
+}) {
   const scroll = useRef<HTMLDivElement | null>(null)
+  const handleCitation = (citation: CopilotCitation) => {
+    void copilot.openCitation(citation)
+    if (isInAppCitation(citation)) onInAppJump?.()
+  }
   return (
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       <div ref={scroll} data-copilot-conversation="" className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-3">
@@ -109,7 +201,7 @@ export function CopilotMessages({ t, copilot, onQuick }: PaperProps & { onQuick:
         {copilot.messageState === 'failed' && <CopilotFailure t={t} message="r30Copilot.messagesFailed" retry={copilot.retryMessages} />}
         {copilot.messages.length > 0 ? (
           <ul className="space-y-3">
-            {copilot.messages.map((message) => <CopilotMessageItem key={message.id} message={message} t={t} openCitation={(citation) => void copilot.openCitation(citation)} />)}
+            {copilot.messages.map((message) => <CopilotMessageItem key={message.id} message={message} t={t} openCitation={handleCitation} />)}
           </ul>
         ) : copilot.messageState === 'idle' && (
           <div>
@@ -132,21 +224,25 @@ export function CopilotMessages({ t, copilot, onQuick }: PaperProps & { onQuick:
   )
 }
 
-export function CopilotComposer({ t, copilot, context, input, setInput, model, onAsk, onSave, onOpenSettings }: PaperProps & {
+export function CopilotComposer({ t, copilot, context, input, setInput, model, dossierBlocked = false, onAsk, onSave, onOpenSettings }: PaperProps & {
   context: CopilotOpenContext
   input: string
   setInput: (value: string) => void
   model: ReturnType<typeof copilotModelReadiness>
+  dossierBlocked?: boolean
   onAsk: (mode: CopilotQuestionMode) => void
   onSave: () => void
   onOpenSettings?: () => void
 }) {
   const hintId = useId()
   const waiting = Boolean(copilot.busy) || copilot.messageState === 'loading'
-  const canAsk = Boolean(input.trim() || context.selectionText?.trim())
+  const canAsk = !dossierBlocked && Boolean(input.trim() || context.selectionText?.trim())
   const { modelReady, label } = copilotAvailability(model, copilot.failure?.message)
   return (
     <div className="shrink-0 border-t border-[var(--rule)] px-4 py-3">
+      {dossierBlocked && (
+        <p className="gn-meta mb-1.5 text-[var(--accent)]">{t('r34.copilot.dossierRequired')}</p>
+      )}
       {context.selectionText && (
         <p className="gn-meta mb-2 line-clamp-2 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-1 break-words text-[var(--ink-muted)]">{context.selectionText.slice(0, 180)}</p>
       )}

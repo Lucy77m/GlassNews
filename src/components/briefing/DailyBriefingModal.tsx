@@ -17,6 +17,8 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import type { AlertItem, DailyBriefing, DailyBriefingQuery, DailyBriefingSummary } from '@/contracts/r8'
 import type { WeeklyReview } from '@/contracts/r21'
 import { getR21Bridge } from '@/platform/r21-bridge'
+import { getR34Bridge } from '@/platform/r34-bridge'
+import { requestOpenHighlight } from '@/lib/watchlist-intent'
 import { BRIEFING_TAB_STORAGE } from '@/lib/pulse-view-intent'
 import { openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
@@ -73,7 +75,22 @@ export function DailyBriefingModal({
   const [weeklyLoading, setWeeklyLoading] = useState(false)
 
   const [weeklyFailed, setWeeklyFailed] = useState(false)
+  const [reviewDueCount, setReviewDueCount] = useState(0)
+  const [reviewDismissed, setReviewDismissed] = useState(false)
   const reviews = useRequestScope()
+
+  const showDailyReview = settings.reading.showDailyReviewInBriefing !== false
+  useEffect(() => {
+    if (!showDailyReview) return
+    let active = true
+    void getR34Bridge()
+      ?.listHighlightReview({ limit: 3 })
+      .then((res) => {
+        if (active) setReviewDueCount(res?.dueCount ?? 0)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [showDailyReview])
 
   const loadWeekly = useCallback(async (generate = false) => {
     const valid = reviews.begin()
@@ -156,6 +173,36 @@ export function DailyBriefingModal({
               t={t} onJumpTopic={onJumpTopic} onClose={onClose} />
           ) : (
           <>
+          {showDailyReview && !reviewDismissed && reviewDueCount > 0 && (
+            <div
+              data-testid="briefing-daily-review-strip"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2"
+            >
+              <span className="gn-caption font-medium text-[var(--ink)]">
+                {t('r34.review.briefingEntry', { count: reviewDueCount })}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <EditorialButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    requestOpenHighlight()
+                    onClose()
+                  }}
+                >
+                  {t('r34.review.briefingGo')}
+                </EditorialButton>
+                <button
+                  type="button"
+                  aria-label={t('r34.review.briefingDismiss')}
+                  onClick={() => setReviewDismissed(true)}
+                  className="gn-icon-btn size-6"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
           {/* Active alerts strip */}
           {renderBriefingAlerts({ alerts, t, onClearAlerts, selectedDate, onSelectDate: setRequestedDate, onDismissAlert, onJumpAlert, onClose })}
 
