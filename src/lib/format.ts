@@ -326,7 +326,8 @@ export async function openExternalUrl(url: string): Promise<void> {
 }
 
 export function displaySourceName(source: Pick<SourceItem, 'platform' | 'sourceLabel' | 'authorHandle' | 'url'>): string {
-  if (source.platform !== 'rss') return PLATFORM_META[source.platform].label
+  if (source.url?.startsWith('local-doc://')) return source.sourceLabel || tr('r23.kind.localDoc')
+  if (source.platform !== 'rss') return PLATFORM_META[source.platform]?.label ?? source.sourceLabel ?? source.platform
   if (source.sourceLabel) return source.sourceLabel
   try { return new URL(source.url).hostname || 'RSS' } catch { return 'RSS' }
 }

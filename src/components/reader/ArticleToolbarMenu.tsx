@@ -52,7 +52,9 @@ function ArticleTranslationMenu({
         <MenuItem disabled={translatingArticle || loading}
           onClick={() => void handleTranslateArticle('byok-llm')}>{t('common.switchToAiRefinedTranslation')}</MenuItem>
       )}
-      {!inWebMode && <MenuItem disabled={loading} onClick={handleForceRefresh}>{t('common.reCrawlTheText')}</MenuItem>}
+      {!inWebMode && !activeSource.url.startsWith('local-doc://') && (
+        <MenuItem disabled={loading} onClick={handleForceRefresh}>{t('common.reCrawlTheText')}</MenuItem>
+      )}
     </>
   )
 }

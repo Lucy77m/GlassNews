@@ -106,9 +106,10 @@ function ArticleReaderSession({
     handleImageResolved, handleOpenLightbox, handleJumpToc,
   } = useArticleReaderTools({ doc, fallbackSummary, bodyScrollRef })
   const [editingSite, setEditingSite] = useState('')
-  const site = URL.parse(activeSource.url)?.hostname ?? ''
+  const isHttpSource = /^https?:\/\//i.test(activeSource.url)
+  const site = isHttpSource ? (URL.parse(activeSource.url)?.hostname ?? '') : ''
   const rules = settings?.reading.customSiteSelectors ?? {}
-  const configureSite = validSite(site) && doc?.status !== 'login_wall' ? () => setEditingSite(site) : undefined
+  const configureSite = isHttpSource && validSite(site) && doc?.status !== 'login_wall' ? () => setEditingSite(site) : undefined
   const hasReaderOverlay = Boolean(editingSite) || webViewSuppressed || lightboxIndex !== null
   const effectiveWebViewSuppressed = hasReaderOverlay || tocOpen
   const {

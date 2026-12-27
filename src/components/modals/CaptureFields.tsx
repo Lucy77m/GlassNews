@@ -66,7 +66,7 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
         <input
           ref={fileInputRef}
           type="file"
-          accept=".md,.markdown,.html,.htm,.txt,text/markdown,text/html,text/plain"
+          accept=".md,.markdown,.html,.htm,.txt,.pdf,.eml,application/pdf,message/rfc822,text/markdown,text/html,text/plain"
           aria-label={t('r23.capture.importLocalDoc')}
           className="hidden"
           onChange={(event) => {

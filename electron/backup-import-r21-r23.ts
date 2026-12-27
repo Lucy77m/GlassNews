@@ -232,11 +232,18 @@ export function parseR23Block(raw: unknown): ParseResult<BackupR23Block | undefi
         id: row.id,
         doc_url: /^local-doc:\/\/[a-zA-Z0-9-]+$/.test(docUrl) ? docUrl : sanitizeBackupUrl(docUrl),
         file_name: typeof row.file_name === 'string' ? (redactNullableSecretText(row.file_name) ?? '') : '',
-        format: row.format === 'html' || row.format === 'txt' || row.format === 'md' ? row.format : 'md',
+        format:
+          row.format === 'html' || row.format === 'txt' || row.format === 'md' || row.format === 'pdf' || row.format === 'eml'
+            ? row.format
+            : 'md',
         title: redactNullableSecretText(row.title) ?? '',
         blocks_json: redactNullableSecretText(row.blocks_json) ?? '[]',
         plain_text: typeof row.plain_text === 'string' ? (redactNullableSecretText(row.plain_text) ?? '') : '',
         byte_size: Number(row.byte_size ?? 0) || 0,
+        author: typeof row.author === 'string' ? redactNullableSecretText(row.author) : null,
+        published_at: typeof row.published_at === 'string' ? row.published_at : null,
+        page_count: typeof row.page_count === 'number' && Number.isFinite(row.page_count) ? Math.max(0, Math.floor(row.page_count)) : null,
+        source_meta_json: typeof row.source_meta_json === 'string' ? (redactNullableSecretText(row.source_meta_json) ?? '{}') : '{}',
         created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
         updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
       })
@@ -363,10 +370,18 @@ export function restoreR23Block(db: DatabaseSync, backup: GlassNewsBackupV4): vo
   if (hasTable('local_imported_docs')) {
     db.exec('DELETE FROM local_imported_docs')
     if (backup.data.r23) {
+      const docCols = new Set(
+        (db.prepare('PRAGMA table_info(local_imported_docs)').all() as Array<{ name?: unknown }>).map((c) => String(c.name ?? '')),
+      )
+      const hasMetaCols = docCols.has('source_meta_json')
       const insertDoc = db.prepare(
-        `INSERT OR REPLACE INTO local_imported_docs
-           (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        hasMetaCols
+          ? `INSERT OR REPLACE INTO local_imported_docs
+               (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, author, published_at, page_count, source_meta_json, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          : `INSERT OR REPLACE INTO local_imported_docs
+               (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       const maxTotalBytes = 10 * 1024 * 1024
       let totalBytes = 0
@@ -377,9 +392,29 @@ export function restoreR23Block(db: DatabaseSync, backup: GlassNewsBackupV4): vo
         if (count >= 50 || totalBytes + size > maxTotalBytes) continue
         totalBytes += size
         count += 1
-        insertDoc.run(
-          d.id, d.doc_url, d.file_name, d.format, d.title, d.blocks_json, d.plain_text, d.byte_size, d.created_at, d.updated_at,
-        )
+        if (hasMetaCols) {
+          insertDoc.run(
+            d.id,
+            d.doc_url,
+            d.file_name,
+            d.format,
+            d.title,
+            d.blocks_json,
+            d.plain_text,
+            d.byte_size,
+            d.author ?? null,
+            d.published_at ?? null,
+            d.page_count ?? null,
+            d.source_meta_json ?? '{}',
+            d.created_at,
+            d.updated_at,
+          )
+        } else {
+          const legacyFormat = d.format === 'html' || d.format === 'txt' || d.format === 'md' ? d.format : 'md'
+          insertDoc.run(
+            d.id, d.doc_url, d.file_name, legacyFormat, d.title, d.blocks_json, d.plain_text, d.byte_size, d.created_at, d.updated_at,
+          )
+        }
       }
     }
   }

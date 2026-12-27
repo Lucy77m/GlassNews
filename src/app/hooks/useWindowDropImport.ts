@@ -22,16 +22,17 @@ type WindowDropOptions = {
   enabled: boolean
   blocked: boolean
   openCapture: (open: boolean) => void
+  onOpenDocument?: (document: LocalImportedDoc) => void
 }
 
-export function useWindowDropImport({ enabled, blocked, openCapture }: WindowDropOptions) {
+export function useWindowDropImport({ enabled, blocked, openCapture, onOpenDocument }: WindowDropOptions) {
   const { t } = useI18n()
   const [dragging, setDragging] = useState(false)
   const [localDocument, setLocalDocument] = useState<LocalImportedDoc | null>(null)
-  const latest = useRef({ blocked, openCapture, t, documentOpen: false })
+  const latest = useRef({ blocked, openCapture, onOpenDocument, t, documentOpen: false })
   useLayoutEffect(() => {
-    latest.current = { blocked, openCapture, t, documentOpen: Boolean(localDocument) }
-  }, [blocked, openCapture, t, localDocument])
+    latest.current = { blocked, openCapture, onOpenDocument, t, documentOpen: Boolean(localDocument) }
+  }, [blocked, openCapture, onOpenDocument, t, localDocument])
   const closeDocument = useCallback(() => setLocalDocument(null), [])
 
   useEffect(() => {
@@ -72,11 +73,14 @@ export function useWindowDropImport({ enabled, blocked, openCapture }: WindowDro
         if (result.ok) {
           if (latest.current.blocked) {
             showToast(latest.current.t('r23.capture.localDocImported', { title: result.document.title }), 'success')
+          } else if (latest.current.onOpenDocument) {
+            showToast(latest.current.t('r23.capture.localDocImported', { title: result.document.title }), 'success')
+            latest.current.onOpenDocument(result.document)
           } else {
             setLocalDocument(result.document)
           }
         } else {
-          showToast(latest.current.t(ISSUES[result.issue]), 'error')
+          showToast(result.error || latest.current.t(ISSUES[result.issue]), 'error')
         }
       } finally {
         importing = false

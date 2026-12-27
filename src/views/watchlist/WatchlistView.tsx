@@ -13,9 +13,16 @@ import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem, TopicChange, TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
 import type { ReadStateController } from '@/lib/use-read-state'
 import { HighlightsMainPane } from './HighlightsTab'
+import { LocalDocsPane } from './LocalDocsPane'
 import { ReadingHistoryPane } from './ReadingHistoryPane'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
-import { consumeWatchlistSavedView, subscribeWatchlistSavedView } from '@/lib/watchlist-intent'
+import {
+  consumePendingLocalDocId,
+  consumeWatchlistSavedView,
+  subscribeOpenLocalDoc,
+  subscribeWatchlistSavedView,
+  type WatchlistSavedView,
+} from '@/lib/watchlist-intent'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -92,10 +99,21 @@ export function WatchlistView({
   onLoadMoreClusters,
 }: WatchlistViewProps) {
   const { t } = useI18n()
-  const [savedSubView, setSavedSubView] = useState<'saved' | 'history'>(
+  const [savedSubView, setSavedSubView] = useState<WatchlistSavedView>(
     () => consumeWatchlistSavedView() ?? 'saved',
   )
+  const [selectedLocalDocId, setSelectedLocalDocId] = useState<string | null>(
+    () => consumePendingLocalDocId(),
+  )
   useEffect(() => subscribeWatchlistSavedView((view) => setSavedSubView(view)), [])
+  useEffect(
+    () =>
+      subscribeOpenLocalDoc((docId) => {
+        setSavedSubView('local')
+        setSelectedLocalDocId(docId)
+      }),
+    [],
+  )
   const {
     scrollRef, showTracks, setShowTracks, range, setRange, loadingMore, setLoadingMore,
     topicFilter, setTopicFilter, savedFilter, setSavedFilter, savedSearch, setSavedSearch,
@@ -198,6 +216,17 @@ export function WatchlistView({
             <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
           }>{t('watchlist.clickFollowOrSetAs')}</PaneState>
         )
+      ) : tab === 'saved' && savedSubView === 'local' ? (
+        <LocalDocsPane
+          selectedDocId={selectedLocalDocId}
+          onSelectDocId={setSelectedLocalDocId}
+          settings={settings}
+          savedUrlSet={savedUrlSet}
+          webViewSuppressed={webViewSuppressed}
+          onToggleSaveArticle={onToggleSaveArticle}
+          onOpenTranslationSettings={onOpenTranslationSettings}
+          onToast={onToast}
+        />
       ) : tab === 'saved' && savedSubView === 'history' ? (
         <ReadingHistoryPane
           settings={settings}

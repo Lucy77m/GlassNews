@@ -262,6 +262,12 @@ function downgradeShape(db: DatabaseSync, version: number): void {
     dropColumn(db, 'topics', 'ai_circle_tier')
     dropColumn(db, 'search_index_docs', 'fts_rowid')
   }
+  if (version < 25) {
+    db.exec('DROP INDEX IF EXISTS idx_article_highlights_review')
+    for (const column of ['review_count', 'last_reviewed_at', 'next_review_at', 'review_muted']) {
+      dropColumn(db, 'article_highlights', column)
+    }
+  }
   db.prepare("UPDATE schema_meta SET value=? WHERE key='version'").run(String(version))
 }
 
@@ -315,7 +321,7 @@ describe('R24 W2 · Backup v1-v4 roundtrip and privacy boundaries', () => {
     expect(imported.ok).toBe(true)
     const actual = backupTableHashes(buildFullWorkspaceBackup(target.db))
     for (const [table, hash] of Object.entries(expected)) expect(actual[table], table).toBe(hash)
-    expect(target.db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+    expect(target.db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
     target.db.close()
   })
 
@@ -365,7 +371,7 @@ describe('R24 W2 · Backup v1-v4 roundtrip and privacy boundaries', () => {
     expect(restoredSettings.briefing.smtp.hasPasswordConfigured).toBe(false)
     expect(restoredSettings.sync.hasPassphraseConfigured).toBe(false)
     expect(restoredSettings.sync.webdav.hasSecretConfigured).toBe(false)
-    expect(target.db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+    expect(target.db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
     target.db.close()
   })
 })
@@ -379,7 +385,7 @@ describe('R24 W2 · v13-v23 migration fidelity and failure recovery', () => {
       downgradeShape(db, version)
       const before = projectedHashes(db)
       migrateDatabase(db)
-      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
       expect(projectedHashes(db)).toEqual(before)
       migrateDatabase(db)
       expect(projectedHashes(db)).toEqual(before)
@@ -432,7 +438,7 @@ describe('R24 W2 · R21 local sync and R23 automatic backup on SQLite v23', () =
       expect(wire).not.toMatch(/stability_events|health_snapshots|reading_history|external_comment_cache|text_embeddings_cache|local-only/)
       expect(syncLocalFolderSync(b, { folderPath: folder, deviceId: 'b', now: new Date(NOW) }).ok).toBe(true)
       expect(b.prepare("SELECT note,category FROM article_highlights WHERE id='sync-highlight'").get()).toMatchObject({ category: 'insight' })
-      for (const db of [a, b]) expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+      for (const db of [a, b]) expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
     } finally {
       a.close()
       b.close()
@@ -468,7 +474,7 @@ describe('R24 W2 · R21 local sync and R23 automatic backup on SQLite v23', () =
     const restored = restoreFullWorkspaceBackupFromFile(first.filePath!, { dbInstance: target.db })
     expect(restored.ok).toBe(true)
     expect(target.db.prepare("SELECT id FROM feeds WHERE id='legacy-feed'").get()?.id).toBe('legacy-feed')
-    expect(target.db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+    expect(target.db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
     target.db.close()
   })
 })

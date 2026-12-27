@@ -42,7 +42,7 @@ function desktopProfile(ids:Array<keyof typeof titles>) {
   closeDatabase()
   fixture.profile=mkdtempSync(join(tmpdir(),'glassnews-w5-avd-file-desk-'))
   const db=getDatabase()
-  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+  expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
   db.prepare('INSERT INTO workspace_state(id,payload,updated_at) VALUES(1,?,?)').run(JSON.stringify({
     version:1, updatedAt:at, savedArticles:ids.map(makeRow), trackings:{}, snapshots:[], changes:[],
     capsules:[], customClusters:[], appendedSourcesByCluster:{}, clusterOverrides:{}, demoRefreshStepByCluster:{},

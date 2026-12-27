@@ -181,7 +181,7 @@ describe('R30 W2 · recorded SQLite provenance in both browserable views', () =>
       expect(preview.items.map(({ id }) => id)).toEqual(['only-b', 'shared'])
       expect(preview.items[0]?.curationSourceKeys).toEqual([FEED_B])
       expect(db.prepare('SELECT COUNT(*) AS count FROM feed_sources').get()?.count).toBe(4)
-      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
     } finally {
       databaseMock.get.mockReset()
       db.close()

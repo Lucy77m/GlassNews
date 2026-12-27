@@ -68,7 +68,7 @@ describe('R30 sync and P3 acceptance on normal data only', () => {
     const db = database()
     db.exec('DROP INDEX idx_external_comment_cache_target; DROP INDEX idx_search_index_docs_url; DROP INDEX idx_search_index_docs_entity;')
     const version = () => db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()?.value
-    expect(version()).toBe('24')
+    expect(version()).toBe('25')
     for (let i = 0; i < 2; i += 1) migrateDatabase(db)
     for (const [table, column, index] of [
       ['external_comment_cache', 'target_id', 'idx_external_comment_cache_target'],
@@ -80,7 +80,7 @@ describe('R30 sync and P3 acceptance on normal data only', () => {
       const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT * FROM ${table} WHERE ${column} = ?`).all('fixture')
       expect(plan.map((row) => row.detail).join(' ')).toContain(index)
     }
-    expect(version()).toBe('24')
+    expect(version()).toBe('25')
     expect(db.prepare('PRAGMA integrity_check').get()?.integrity_check).toBe('ok')
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   })

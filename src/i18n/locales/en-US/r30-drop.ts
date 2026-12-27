@@ -1,8 +1,8 @@
 export const r30Drop = {
   'r30.drop.title': "Drop into GlassNews",
-  'r30.drop.hint': "MD, Markdown, HTML, HTM or TXT up to 5 MB. Public links only fill Quick Capture.",
+  'r30.drop.hint': "PDF (up to 20 MB), EML, MD, HTML, or TXT (up to 5 MB). Public links only fill Quick Capture.",
   'r30.drop.singleDocument': "Drop one local document at a time.",
-  'r30.drop.unsupportedDocument': "Only .md, .markdown, .html, .htm and .txt documents are supported.",
+  'r30.drop.unsupportedDocument': "Only .pdf, .eml, .md, .markdown, .html, .htm and .txt documents are supported.",
   'r30.drop.emptyDocument': "This local document has no readable text.",
   'r30.drop.invalidLink': "Drop a single complete public HTTP or HTTPS link.",
   'r30.drop.closePanel': "Close the current panel before dropping an item.",

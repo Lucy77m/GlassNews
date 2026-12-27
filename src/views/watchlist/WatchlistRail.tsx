@@ -178,6 +178,7 @@ export function WatchlistRail({
                 ? <SegmentedControl compact ariaLabel={t('r23.history.title')} value={savedSubView} onChange={setSavedSubView}
                   options={[
                     { value: 'saved', label: t('r23.history.subTabSaved') },
+                    { value: 'local', label: t('r34.localDocs.subTab') },
                     { value: 'history', label: t('r23.history.subTabHistory') },
                   ]} />
                 : <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]">{railTitle}</span>}
@@ -202,6 +203,8 @@ export function WatchlistRail({
             <div className="space-y-2.5">
               {savedSubView === 'history' ? (
                 <p className="gn-ui px-2.5 py-3 text-[var(--ink-muted)]">{t('r23.history.railHint')}</p>
+              ) : savedSubView === 'local' ? (
+                <p className="gn-ui px-2.5 py-3 text-[var(--ink-muted)]">{t('r34.localDocs.railHint')}</p>
               ) : (
                 <>
               <ReadingStatsCard />

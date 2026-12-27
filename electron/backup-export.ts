@@ -310,9 +310,15 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
   // 本地导入文档受限导出（≤ 50 篇、合计 ≤ 10 MB）；reading_history 绝不进入备份。
   const localImportedDocs: BackupLocalImportedDocRow[] = []
   if (hasTable('local_imported_docs')) {
+    const docCols = new Set(
+      (db.prepare('PRAGMA table_info(local_imported_docs)').all() as Array<{ name?: unknown }>).map((c) => String(c.name ?? '')),
+    )
+    const extraSelect = docCols.has('source_meta_json')
+      ? ', author, published_at, page_count, source_meta_json'
+      : ''
     const rows = safeQueryAll(
       db,
-      `SELECT id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at
+      `SELECT id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size${extraSelect}, created_at, updated_at
        FROM local_imported_docs ORDER BY updated_at DESC LIMIT 50`,
     )
     const maxTotalBytes = 10 * 1024 * 1024
@@ -326,6 +332,13 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
       const size = Buffer.byteLength(blocksJson, 'utf8') + Buffer.byteLength(plainText, 'utf8')
       if (totalBytes + size > maxTotalBytes) continue
       totalBytes += size
+      const author = row.author == null ? null : redactNullableSecretText(String(row.author))
+      const publishedAt = row.published_at == null ? null : String(row.published_at)
+      const pageCount = row.page_count == null ? null : Number(row.page_count)
+      const sourceMetaJson =
+        docCols.has('source_meta_json')
+          ? (redactNullableSecretText(String(row.source_meta_json ?? '{}')) ?? '{}')
+          : '{}'
       localImportedDocs.push({
         id,
         doc_url: /^local-doc:\/\/[a-zA-Z0-9-]+$/.test(docUrl) ? docUrl : sanitizeBackupUrl(docUrl),
@@ -335,6 +348,10 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
         blocks_json: blocksJson,
         plain_text: plainText,
         byte_size: Number(row.byte_size ?? 0),
+        author,
+        published_at: publishedAt,
+        page_count: pageCount != null && Number.isFinite(pageCount) ? pageCount : null,
+        source_meta_json: sourceMetaJson,
         created_at: String(row.created_at ?? ''),
         updated_at: String(row.updated_at ?? ''),
       })
@@ -418,11 +435,17 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     read_at: String(row.read_at ?? ''),
   }))
 
+  const hlCols = new Set(
+    (db.prepare('PRAGMA table_info(article_highlights)').all() as Array<{ name?: unknown }>).map((c) => String(c.name ?? '')),
+  )
+  const hlReviewSelect = hlCols.has('review_count')
+    ? ', review_count, last_reviewed_at, next_review_at, review_muted'
+    : ''
   const articleHighlights = safeQueryAll(
     db,
     `SELECT id, article_url, normalized_url, article_title, platform, source_label,
             block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-            color, note, category, created_at, updated_at
+            color, note, category${hlReviewSelect}, created_at, updated_at
      FROM article_highlights ORDER BY created_at DESC`,
   ).map((row) => ({
     id: String(row.id ?? ''),
@@ -440,6 +463,10 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     color: String(row.color ?? 'amber'),
     note: redactNullableSecretText(String(row.note ?? '')) ?? '',
     category: String(row.category ?? 'quote'),
+    review_count: Math.max(0, Number(row.review_count ?? 0) || 0),
+    last_reviewed_at: row.last_reviewed_at == null ? null : String(row.last_reviewed_at),
+    next_review_at: row.next_review_at == null ? null : String(row.next_review_at),
+    review_muted: Number(row.review_muted ?? 0) ? 1 : 0,
     created_at: String(row.created_at ?? ''),
     updated_at: String(row.updated_at ?? ''),
   }))

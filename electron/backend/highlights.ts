@@ -46,6 +46,10 @@ function rowToHighlight(row: DbRow): ArticleHighlight {
     color: sanitizeColor(row.color),
     category: sanitizeCategory(row.category),
     note: String(row.note ?? ''),
+    ...(row.review_count != null ? { reviewCount: Math.max(0, Number(row.review_count) || 0) } : {}),
+    ...(row.last_reviewed_at != null ? { lastReviewedAt: String(row.last_reviewed_at) } : {}),
+    ...(row.next_review_at != null ? { nextReviewAt: String(row.next_review_at) } : {}),
+    ...(row.review_muted != null ? { reviewMuted: Number(row.review_muted) === 1 } : {}),
     createdAt: String(row.created_at ?? ''),
     updatedAt: String(row.updated_at ?? ''),
   }
@@ -102,7 +106,8 @@ export function listHighlights(
   const sql = `
     SELECT id, article_url, normalized_url, article_title, platform, source_label,
            block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-           color, category, note, created_at, updated_at
+           color, category, note, review_count, last_reviewed_at, next_review_at, review_muted,
+           created_at, updated_at
     FROM article_highlights
     ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY created_at DESC
@@ -198,7 +203,8 @@ export function updateHighlight(
     .prepare(
       `SELECT id, article_url, normalized_url, article_title, platform, source_label,
               block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-              color, category, note, created_at, updated_at
+              color, category, note, review_count, last_reviewed_at, next_review_at, review_muted,
+              created_at, updated_at
        FROM article_highlights WHERE id = ?`,
     )
     .get(id) as DbRow | undefined

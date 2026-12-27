@@ -33,8 +33,8 @@ import { curateTopicCluster, readEntityIndex } from './handlers/r23-curation'
 export { ToolFailure } from './handlers/shared'
 export type { DesktopToolAction, ToolEnvelope, ToolError, ToolErrorCode } from './handlers/shared'
 
-/** 桌面端 SQLite 当前支持的最高 schema 版本（v24）；更高版本明确报错而非静默空列表。 */
-export const SUPPORTED_SCHEMA_VERSION = 24
+/** 桌面端 SQLite 当前支持的最高 schema 版本（v25）；更高版本明确报错而非静默空列表。 */
+export const SUPPORTED_SCHEMA_VERSION = 25
 
 export interface CoreServiceOptions {
   dataDir?: string

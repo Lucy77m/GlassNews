@@ -157,10 +157,10 @@ export interface TopicCurationResult {
 }
 
 /* ------------------------------------------------------------------ */
-/* Local imported documents (.md / .html / .txt, <= 5 MB)              */
+/* Local imported documents (.md/.html/.txt/.eml <= 5MB, .pdf <= 20MB) */
 /* ------------------------------------------------------------------ */
 
-export type LocalDocFormat = 'md' | 'html' | 'txt'
+export type LocalDocFormat = 'md' | 'html' | 'txt' | 'pdf' | 'eml'
 
 export interface LocalImportedDocMeta {
   id: string
@@ -169,6 +169,10 @@ export interface LocalImportedDocMeta {
   format: LocalDocFormat
   title: string
   byteSize: number
+  author?: string
+  publishedAt?: string
+  pageCount?: number
+  sourceMeta?: Record<string, string | number | boolean>
   createdAt: string
   updatedAt: string
 }
@@ -181,6 +185,7 @@ export interface LocalImportedDoc extends LocalImportedDocMeta {
 export interface LocalDocImportInput {
   fileName: string
   content: string
+  encoding?: 'utf8' | 'base64'
 }
 
 export interface LocalDocImportResult {

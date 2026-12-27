@@ -57,7 +57,13 @@ const migrations: Record<string, Record<string, string>> = {
     last_modified: 'TEXT',
   },
   swarm_interviews: { tokens_used: 'INTEGER', usage_estimated: 'INTEGER', token_budget: 'INTEGER' },
-  article_highlights: { category: "TEXT NOT NULL DEFAULT 'quote'" },
+  article_highlights: {
+    category: "TEXT NOT NULL DEFAULT 'quote'",
+    review_count: 'INTEGER NOT NULL DEFAULT 0',
+    last_reviewed_at: 'TEXT',
+    next_review_at: 'TEXT',
+    review_muted: 'INTEGER NOT NULL DEFAULT 0',
+  },
   topic_curation_overrides: { payload_json: 'TEXT' },
   search_index_docs: { fts_rowid: 'INTEGER' },
 }

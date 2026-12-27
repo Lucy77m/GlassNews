@@ -11,6 +11,7 @@ import { healInterruptedR21Jobs, migrateR21Ecosystem } from './r21-schema'
 import { migrateR22Discussions } from './r22-schema'
 import { migrateR23PolishAndCuration } from './r23-schema'
 import { migrateR29SignalPrecision } from './r29-schema'
+import { migrateR34KnowledgeLoop } from './migrations/r34-schema'
 import { reclassifyV7 } from './reclassify-v7'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
@@ -353,6 +354,7 @@ export function migrateDatabase(databaseInstance: DatabaseSync): void {
     if (startingSchemaVersion < 22) { migrateR23PolishAndCuration(databaseInstance) }
     if (startingSchemaVersion < 23) { migrateR24Stability(databaseInstance) }
     if (startingSchemaVersion < 24) { migrateR29SignalPrecision(databaseInstance) }
+    if (startingSchemaVersion < 25) { migrateR34KnowledgeLoop(databaseInstance) }
     ensureStabilityEventKinds(databaseInstance)
     databaseInstance.exec(`
       UPDATE debate_runs SET status='failed', error_code='interrupted',error_message='上次运行意外中断' WHERE status='running';

@@ -33,8 +33,8 @@ export interface WatchlistRailProps {
   setSavedSearch: (value: string) => void
   savedFilter: SavedFilter
   setSavedFilter: (value: SavedFilter) => void
-  savedSubView?: 'saved' | 'history'
-  setSavedSubView?: (value: 'saved' | 'history') => void
+  savedSubView?: 'saved' | 'local' | 'history'
+  setSavedSubView?: (value: 'saved' | 'local' | 'history') => void
   /** Opens the reader's own story lines; only where the desktop records progress. */
   onOpenTracks?: () => void
   allSavedTags: string[]

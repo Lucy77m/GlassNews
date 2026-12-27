@@ -69,6 +69,11 @@ export interface BackupArticleHighlightRow {
   note: string
   /** R23：批注语义分类（旧备份缺省按 quote 处理）。 */
   category?: string
+  /** R34：间隔回顾计数与调度字段（旧备份缺省按未复习处理）。 */
+  review_count?: number
+  last_reviewed_at?: string | null
+  next_review_at?: string | null
+  review_muted?: number
   created_at: string
   updated_at: string
 }
@@ -433,6 +438,11 @@ export interface BackupLocalImportedDocRow {
   blocks_json: string
   plain_text: string
   byte_size: number
+  /** R34：PDF / .eml 扩展元信息（旧备份缺省）。 */
+  author?: string | null
+  published_at?: string | null
+  page_count?: number | null
+  source_meta_json?: string
   created_at: string
   updated_at: string
 }

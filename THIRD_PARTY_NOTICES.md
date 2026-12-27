@@ -28,6 +28,8 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `@capacitor/core` / `@capacitor/app` / `@capacitor/browser` / `@capacitor/status-bar` / `@capacitor/share` / `@capacitor/network` / `@capacitor/haptics` / `@capacitor/filesystem` / `@capacitor/splash-screen` | MIT | https://github.com/ionic-team/capacitor |
 | `@capacitor-community/sqlite` | MIT | https://github.com/capacitor-community/sqlite |
 | `@noble/hashes` | MIT | https://github.com/paulmillr/noble-hashes |
+| `unpdf` (desktop main process only; bundles serverless `pdfjs-dist` Apache-2.0) | MIT / Apache-2.0 | https://github.com/unjs/unpdf |
+| `postal-mime` (desktop main process only) | MIT-0 | https://github.com/postalsys/postal-mime |
 
 ## Core Build, Styling & Verification Tooling
 

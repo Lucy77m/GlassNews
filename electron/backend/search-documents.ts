@@ -304,21 +304,22 @@ export function indexLibrary({ db, push, nowIso }: {
 
   try {
     const docRows = db
-      .prepare('SELECT id, doc_url, file_name, format, title, plain_text, created_at, updated_at FROM local_imported_docs')
+      .prepare('SELECT id, doc_url, file_name, format, title, plain_text, author, published_at, created_at, updated_at FROM local_imported_docs')
       .all() as DbRow[]
     for (const row of docRows) {
       const id = String(row.id)
+      const author = row.author == null ? '' : String(row.author)
       push({
         docId: `local_doc:${id}`,
         kind: 'local_doc',
         entityId: id,
         title: String(row.title ?? row.file_name ?? ''),
         body: String(row.plain_text ?? ''),
-        tags: `${String(row.format ?? '')} ${String(row.file_name ?? '')} local_doc`.trim(),
+        tags: `${String(row.format ?? '')} ${String(row.file_name ?? '')} ${author} local_doc`.trim(),
         platform: 'local',
         sourceLabel: String(row.file_name ?? ''),
         url: String(row.doc_url ?? ''),
-        publishedAt: String(row.created_at ?? nowIso),
+        publishedAt: String(row.published_at ?? row.created_at ?? nowIso),
         updatedAt: String(row.updated_at ?? nowIso),
       })
     }

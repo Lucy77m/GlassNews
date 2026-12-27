@@ -62,6 +62,10 @@ export function parseArticleHighlights(raw: unknown): ParseResult<BackupArticleH
       color: typeof row.color === 'string' ? row.color : 'amber',
       note: typeof row.note === 'string' ? (redactNullableSecretText(row.note) ?? '') : '',
       category,
+      review_count: typeof row.review_count === 'number' && Number.isFinite(row.review_count) ? Math.max(0, Math.floor(row.review_count)) : 0,
+      last_reviewed_at: typeof row.last_reviewed_at === 'string' ? row.last_reviewed_at : null,
+      next_review_at: typeof row.next_review_at === 'string' ? row.next_review_at : null,
+      review_muted: row.review_muted === 1 || row.review_muted === true ? 1 : 0,
       created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
       updated_at: typeof row.updated_at === 'string' ? row.updated_at : new Date().toISOString(),
     })
@@ -371,34 +375,70 @@ export function parseR20Block(raw: unknown): ParseResult<BackupR20Block | undefi
 
 export function restoreR8Tables(db: DatabaseSync, backup: GlassNewsBackupV4): void {
   db.exec('DELETE FROM article_highlights')
+  const hlCols = new Set(
+    (db.prepare('PRAGMA table_info(article_highlights)').all() as Array<{ name?: unknown }>).map((c) => String(c.name ?? '')),
+  )
+  const hasReviewCols = hlCols.has('review_count')
   const insertHighlight = db.prepare(
-    `INSERT OR REPLACE INTO article_highlights (
-      id, article_url, normalized_url, article_title, platform, source_label,
-      block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
-      color, note, category, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    hasReviewCols
+      ? `INSERT OR REPLACE INTO article_highlights (
+          id, article_url, normalized_url, article_title, platform, source_label,
+          block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
+          color, note, category, review_count, last_reviewed_at, next_review_at, review_muted, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      : `INSERT OR REPLACE INTO article_highlights (
+          id, article_url, normalized_url, article_title, platform, source_label,
+          block_index, start_offset, end_offset, quote_text, prefix_text, suffix_text,
+          color, note, category, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
   for (const hl of backup.data.articleHighlights) {
     if (!hl.id.trim()) continue
-    insertHighlight.run(
-      hl.id,
-      hl.article_url,
-      hl.normalized_url,
-      hl.article_title,
-      hl.platform,
-      hl.source_label,
-      hl.block_index,
-      hl.start_offset,
-      hl.end_offset,
-      hl.quote_text,
-      hl.prefix_text,
-      hl.suffix_text,
-      hl.color,
-      hl.note,
-      hl.category ?? 'quote',
-      hl.created_at,
-      hl.updated_at,
-    )
+    if (hasReviewCols) {
+      insertHighlight.run(
+        hl.id,
+        hl.article_url,
+        hl.normalized_url,
+        hl.article_title,
+        hl.platform,
+        hl.source_label,
+        hl.block_index,
+        hl.start_offset,
+        hl.end_offset,
+        hl.quote_text,
+        hl.prefix_text,
+        hl.suffix_text,
+        hl.color,
+        hl.note,
+        hl.category ?? 'quote',
+        Math.max(0, Math.floor(Number(hl.review_count ?? 0) || 0)),
+        hl.last_reviewed_at ?? null,
+        hl.next_review_at ?? null,
+        hl.review_muted ? 1 : 0,
+        hl.created_at,
+        hl.updated_at,
+      )
+    } else {
+      insertHighlight.run(
+        hl.id,
+        hl.article_url,
+        hl.normalized_url,
+        hl.article_title,
+        hl.platform,
+        hl.source_label,
+        hl.block_index,
+        hl.start_offset,
+        hl.end_offset,
+        hl.quote_text,
+        hl.prefix_text,
+        hl.suffix_text,
+        hl.color,
+        hl.note,
+        hl.category ?? 'quote',
+        hl.created_at,
+        hl.updated_at,
+      )
+    }
   }
 
   db.exec('DELETE FROM reading_progress')

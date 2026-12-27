@@ -137,7 +137,7 @@ describe('R30 B08/B09 bounded topic recomputation', () => {
     const current = String(db.prepare("SELECT topic_id FROM topic_sources WHERE source_id='move'").get()?.topic_id)
     expect(searchId('topic:' + current)).toMatchObject({ title: 'Satellite telemetry calibration window' })
     expect(db.prepare("SELECT value FROM schema_meta WHERE key='search_index_rebuilt_at'").get()?.value).toBe(recent)
-    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+    expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
     expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   })
 

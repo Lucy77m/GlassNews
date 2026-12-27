@@ -20,6 +20,10 @@ export interface ArticleHighlight {
   /** 批注语义分类：事实 / 洞见 / 引述 / 待核；默认 `quote`。 */
   category?: HighlightCategory
   note: string
+  reviewCount?: number
+  lastReviewedAt?: string
+  nextReviewAt?: string
+  reviewMuted?: boolean
   createdAt: string
   updatedAt: string
 }

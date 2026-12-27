@@ -9,6 +9,7 @@ import { getPlatformAdapter } from '@/platform'
 import { useDesktopWorkspace } from './hooks/useDesktopWorkspace'
 import { useWindowDropImport } from './hooks/useWindowDropImport'
 import { DropImportOverlay } from '@/components/shell/DropImportOverlay'
+import { requestOpenLocalDoc } from '@/lib/watchlist-intent'
 import { submitStandaloneCapture } from '@/lib/capture-standalone'
 import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
 import { ActiveViewRouter } from './components/ActiveViewRouter'
@@ -76,6 +77,7 @@ function MainDesktopApp() {
     enabled: getPlatformAdapter().desktop?.platform === 'win32',
     blocked: hasBlockingModal || hasDrawer || settingsPresence.mounted || workspace.capturePresence.mounted,
     openCapture: setQuickCaptureOpen,
+    onOpenDocument: (doc) => requestOpenLocalDoc(doc.id),
   })
   const localDropOpen = Boolean(drop.localDocument)
   return (

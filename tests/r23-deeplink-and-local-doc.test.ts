@@ -329,7 +329,7 @@ describe('R23 W3 · local document importer (md / html / txt <= 5 MB)', () => {
 
       expect(listLocalDocs(db).map((doc) => doc.id)).toContain(meta.id)
       expect(detectLocalDocFormat('a.HTML')).toBe('html')
-      expect(detectLocalDocFormat('a.pdf')).toBeNull()
+      expect(detectLocalDocFormat('a.docx')).toBeNull()
       expect(cleanLocalDocFileName('C:\\tmp\\bad<>name?.txt')).toBeTruthy()
 
       expect(removeLocalDoc(meta.id, db)).toEqual({ ok: true })

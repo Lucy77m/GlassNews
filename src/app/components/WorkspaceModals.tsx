@@ -9,7 +9,7 @@ import { ToastViewport } from '@/components/common/ToastViewport'
 import { showToast } from '@/lib/toast-store'
 import { openRealtimeTopic } from '../open-topic'
 import { TopicUnavailableDrawer } from '@/components/drawers/TopicUnavailableDrawer'
-import {lazy,Suspense} from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 const CustomTopicPopover=lazy(()=>import('@/components/modals/CustomTopicPopover').then(m=>({default:m.CustomTopicPopover})))
 const ChangeLogDrawer=lazy(()=>import('@/components/drawers/ChangeLogDrawer').then(m=>({default:m.ChangeLogDrawer})))
 const ContrastDrawer=lazy(()=>import('@/components/drawers/ContrastDrawer').then(m=>({default:m.ContrastDrawer})))
@@ -27,6 +27,7 @@ import type { DesktopWorkspace } from '../hooks/useDesktopWorkspace'
 import { PersistenceAlert } from './WorkspaceRecoveryView'
 import { useI18n } from '@/i18n/useI18n'
 import { useDeepLinkRouting } from '../hooks/useDeepLinkRouting'
+import { requestOpenLocalDoc, subscribeOpenLocalDoc } from '@/lib/watchlist-intent'
 
 type WorkspaceModalsProps = Pick<DesktopWorkspace,
   | 'settings'
@@ -96,6 +97,15 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
     setQuickCaptureOpen: props.setQuickCaptureOpen,
     setCommandPaletteOpen: props.setCommandPaletteOpen,
   })
+  const { setWatchTab, navigateView } = props
+  useEffect(
+    () =>
+      subscribeOpenLocalDoc(() => {
+        setWatchTab('saved')
+        navigateView('watchlist')
+      }),
+    [setWatchTab, navigateView],
+  )
 
   return (
     <ErrorBoundary scope={t('common.floatingWindow')} layout="overlay">
@@ -268,6 +278,9 @@ function PaletteLayer(props: WorkspaceModalsProps) {
       onSelectDossier={() => {
         props.setWatchTab('dossiers')
         props.navigateView('watchlist')
+      }}
+      onSelectLocalDoc={(id) => {
+        requestOpenLocalDoc(id)
       }}
       onOpenHelp={() => props.setHelpOpen(true)}
       onClose={() => props.setCommandPaletteOpen(false)}

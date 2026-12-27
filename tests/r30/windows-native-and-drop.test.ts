@@ -62,11 +62,11 @@ describe('R30 W1 · native window file and link drop rules', () => {
   })
 
   it('does not interpret unsupported files, OS folders or multiple files as links', () => {
-    const pdf = new File(['ordinary PDF content'], 'letter.pdf')
+    const unsupported = new File(['binary content'], 'letter.exe')
     const values = { 'text/plain': 'https://example.org/meeting' }
-    expect(classifyWindowDrop(transfer(['Files', 'text/plain'], [pdf], values))).toEqual({ kind: 'problem', issue: 'unsupportedDocument' })
+    expect(classifyWindowDrop(transfer(['Files', 'text/plain'], [unsupported], values))).toEqual({ kind: 'problem', issue: 'unsupportedDocument' })
     expect(classifyWindowDrop(transfer(['Files', 'text/plain'], [], values))).toEqual({ kind: 'problem', issue: 'unsupportedDocument' })
-    expect(classifyWindowDrop(transfer(['Files'], [pdf, new File(['notes'], 'notes.md')]))).toEqual({ kind: 'problem', issue: 'singleDocument' })
+    expect(classifyWindowDrop(transfer(['Files'], [unsupported, new File(['notes'], 'notes.md')]))).toEqual({ kind: 'problem', issue: 'singleDocument' })
     expect(classifyWindowDrop(transfer(['Files'], [new File([], 'empty.txt')]))).toEqual({ kind: 'problem', issue: 'emptyDocument' })
   })
 

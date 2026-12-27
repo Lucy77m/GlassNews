@@ -236,6 +236,7 @@ export type ArticleContentSource =
   | 'readability'
   | 'json_ld'
   | 'rich_card'
+  | 'local_doc'
   | 'fallback'
 
 export interface ArticleRichMeta {

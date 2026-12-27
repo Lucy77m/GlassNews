@@ -44,8 +44,8 @@ describe('R29 W1 · SQLite v24 迁移与 AI 分级回填', () => {
   it('新库迁移到 v24，含 ai_circle_tier、fts_rowid 与部分唯一索引且重复迁移幂等', () => {
     const db = makeDb()
     try {
-      expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '24' })
-      expect(SUPPORTED_SCHEMA_VERSION).toBe(24)
+      expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '25' })
+      expect(SUPPORTED_SCHEMA_VERSION).toBe(25)
       expect(columnNames(db, 'sources')).toContain('ai_circle_tier')
       expect(columnNames(db, 'topics')).toContain('ai_circle_tier')
       expect(columnNames(db, 'search_index_docs')).toContain('fts_rowid')
@@ -101,7 +101,7 @@ describe('R29 W1 · SQLite v24 迁移与 AI 分级回填', () => {
       db.prepare("INSERT INTO search_index_fts(doc_id,title,body,tags) VALUES ('doc-1','旧文档','正文','')").run()
 
       migrateDatabase(db)
-      expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '24' })
+      expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({ value: '25' })
 
       const tierOf = (table: string, id: string) =>
         (db.prepare(`SELECT ai_circle_tier, is_ai_related FROM ${table} WHERE id = ?`).get(id) as { ai_circle_tier: string; is_ai_related: number })
@@ -136,8 +136,8 @@ describe('R29 W1 · SQLite v24 迁移与 AI 分级回填', () => {
       expect(snapshotBeforeUpgrade(db, file)).toBe(true)
       const snapshots = listSnapshots(file)
       expect(snapshots).toHaveLength(1)
-      expect(snapshots[0]).toMatch(/^pre-v24-/)
-      db.prepare("UPDATE schema_meta SET value = '24' WHERE key = 'version'").run()
+      expect(snapshots[0]).toMatch(/^pre-v25-/)
+      db.prepare("UPDATE schema_meta SET value = '25' WHERE key = 'version'").run()
       expect(snapshotBeforeUpgrade(db, file)).toBe(false)
     } finally {
       db.close()

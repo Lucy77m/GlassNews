@@ -21,6 +21,7 @@ import {
   parseRawPayload,
 } from './article-extractor'
 import { documentFromCacheRow, saveArticleCache } from './article-cache-store'
+import { getLocalDoc, LOCAL_DOC_URL_PREFIX } from './local-doc-importer'
 
 export { extractArticleBlocksFromHtml, type ExtractedArticlePayload } from './article-blocks'
 export {
@@ -38,6 +39,55 @@ export async function readAndCacheArticle(
   options: { fetchImpl?: FetchLike; retries?: number; timeoutMs?: number; shouldCancel?: () => boolean } = {},
 ): Promise<ArticleDocument> {
   const fetchedAt = new Date().toISOString()
+  const rawInputUrl = String(input.url ?? '').trim()
+  if (rawInputUrl.toLowerCase().startsWith(LOCAL_DOC_URL_PREFIX)) {
+    const localId = rawInputUrl.slice(LOCAL_DOC_URL_PREFIX.length).replace(/\/+$/, '')
+    const canonicalLocalUrl = `${LOCAL_DOC_URL_PREFIX}${localId}`
+    const localHash = hashUrl(canonicalLocalUrl)
+    if (options.shouldCancel?.()) {
+      return {
+        urlHash: localHash,
+        url: canonicalLocalUrl,
+        status: 'failed',
+        contentSource: 'fallback',
+        title: input.title?.trim() || canonicalLocalUrl,
+        blocks: [],
+        plainText: '',
+        error: '工作台已关闭或正在恢复，本次正文加载已取消，请重新打开。',
+        fetchedAt,
+      }
+    }
+    const localDoc = getLocalDoc(localId, getDatabase())
+    if (!localDoc) {
+      return {
+        urlHash: localHash,
+        url: canonicalLocalUrl,
+        status: 'failed',
+        contentSource: 'fallback',
+        title: input.title?.trim() || '本地文档不可用',
+        blocks: [],
+        plainText: '',
+        error: '未找到该本地文档，可能已被移除。',
+        fetchedAt,
+      }
+    }
+    const siteName = localDoc.pageCount
+      ? `${localDoc.fileName} · ${localDoc.pageCount} 页`
+      : localDoc.fileName
+    return {
+      urlHash: localHash,
+      url: localDoc.docUrl,
+      status: 'ok',
+      contentSource: 'local_doc',
+      title: localDoc.title,
+      ...(localDoc.author ? { byline: localDoc.author } : {}),
+      siteName,
+      publishedAt: localDoc.publishedAt ?? localDoc.createdAt,
+      blocks: input.cacheOnly ? [] : localDoc.blocks,
+      plainText: localDoc.plainText,
+      fetchedAt,
+    }
+  }
   let canonicalUrl: string
   let parsedUrl: URL
   try {

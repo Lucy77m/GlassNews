@@ -86,7 +86,7 @@ describe('R30 W3 reading action contracts', () => {
       expect(getReadingProgress(a.articleUrl, db)?.scrollRatio).toBe(1)
       expect(saveReadingProgress({ action: 'remove', articleUrl: b.articleUrl, expectedUpdatedAt: AT }, db)?.scrollRatio).toBe(0.6)
       expect(listReadingProgress(500, db).map(({ normalizedUrl }) => normalizedUrl)).toEqual([a.normalizedUrl])
-      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('24')
+      expect(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value).toBe('25')
     } finally {
       db.close()
     }

@@ -17,7 +17,7 @@ import {
 import { getDatabase, getDatabasePath } from '../../backend/database'
 import {
   getLocalDoc,
-  importLocalDoc,
+  importLocalDocAsync,
   listLocalDocs,
   removeLocalDoc,
 } from '../../backend/local-doc-importer'
@@ -118,9 +118,11 @@ export function parseR23SavedSearchInput(input: unknown): SavedSearchInput {
 
 export function parseLocalDocImportInput(input: unknown): LocalDocImportInput {
   const rec = asRecord(input)
+  const encoding = rec.encoding === 'base64' ? 'base64' : rec.encoding === 'utf8' ? 'utf8' : undefined
   return {
     fileName: bounded(rec.fileName, 260),
     content: typeof rec.content === 'string' ? rec.content : '',
+    ...(encoding ? { encoding } : {}),
   }
 }
 
@@ -186,8 +188,8 @@ export function registerR23ExperienceIpc(ctx: MainIpcContext): void {
     return runtime ? runtime.consumePending() : []
   })
 
-  ipcMain.handle('r23:local-docs-import', (_event, input: unknown) =>
-    importLocalDoc(parseLocalDocImportInput(input), getDatabase()),
+  ipcMain.handle('r23:local-docs-import', async (_event, input: unknown) =>
+    importLocalDocAsync(parseLocalDocImportInput(input), getDatabase()),
   )
 
   ipcMain.handle('r23:local-docs-list', () => listLocalDocs(getDatabase()))

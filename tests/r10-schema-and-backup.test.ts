@@ -85,7 +85,7 @@ describe('R10 Wave 0 · SQLite v12 推演持久层', () => {
     const { dir, db } = setupUserData('glassnews-r10-schema-')
     dirs.push(dir)
     expect(db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual({
-      value: '24',
+      value: '25',
     })
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -124,7 +124,7 @@ describe('R10 Wave 0 · SQLite v12 推演持久层', () => {
       has_swarm: 1,
     })
     const stats = getStorageStats()
-    expect(stats.schemaVersion).toBe(24)
+    expect(stats.schemaVersion).toBe(25)
     expect(stats.counts.swarmRuns).toBe(1)
     expect(stats.counts.swarmInterviews).toBe(0)
     db.close()

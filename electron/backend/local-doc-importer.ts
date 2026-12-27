@@ -10,8 +10,16 @@ import type {
 } from '../../src/contracts/r23'
 import type { DbRow } from './database'
 import { deleteSearchDoc, upsertSearchDoc } from './search-index'
+import {
+  decodeLocalDocBytes,
+  MAX_LOCAL_PDF_BYTES,
+  parseEmlDocument,
+  parsePdfDocument,
+  type ParsedLocalDoc,
+} from './local-doc-parsers'
 
 export const MAX_LOCAL_DOC_BYTES = 5 * 1024 * 1024
+export { MAX_LOCAL_PDF_BYTES }
 export const LOCAL_DOC_URL_PREFIX = 'local-doc://'
 
 const MAX_BLOCKS = 4000
@@ -198,6 +206,8 @@ export function detectLocalDocFormat(fileName: string): LocalDocFormat | null {
   if (/\.(md|markdown)$/.test(lower)) return 'md'
   if (/\.(html|htm)$/.test(lower)) return 'html'
   if (/\.txt$/.test(lower)) return 'txt'
+  if (/\.pdf$/.test(lower)) return 'pdf'
+  if (/\.eml$/.test(lower)) return 'eml'
   return null
 }
 
@@ -238,7 +248,7 @@ function resolveDocTitle(
   return (base || '本地文档').slice(0, 200)
 }
 
-function buildLocalDocId(fileName: string, content: string): string {
+function buildLocalDocId(fileName: string, content: string | Buffer): string {
   const digest = createHash('sha256')
     .update(`${fileName.toLowerCase()}\n`)
     .update(content)
@@ -247,7 +257,31 @@ function buildLocalDocId(fileName: string, content: string): string {
   return `local-${digest}`
 }
 
+function parseSourceMetaJson(raw: unknown): Record<string, string | number | boolean> | undefined {
+  if (typeof raw !== 'string' || !raw.trim() || raw.trim() === '{}') return undefined
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined
+    const out: Record<string, string | number | boolean> = {}
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        out[key] = value
+      }
+    }
+    return Object.keys(out).length > 0 ? out : undefined
+  } catch {
+    return undefined
+  }
+}
+
 function metaFromRow(row: DbRow): LocalImportedDocMeta {
+  const author = row.author == null ? undefined : String(row.author).trim() || undefined
+  const publishedAt = row.published_at == null ? undefined : String(row.published_at).trim() || undefined
+  const pageCount =
+    row.page_count != null && Number.isFinite(Number(row.page_count))
+      ? Math.max(0, Math.floor(Number(row.page_count)))
+      : undefined
+  const sourceMeta = parseSourceMetaJson(row.source_meta_json)
   return {
     id: String(row.id),
     docUrl: String(row.doc_url),
@@ -255,6 +289,10 @@ function metaFromRow(row: DbRow): LocalImportedDocMeta {
     format: String(row.format) as LocalDocFormat,
     title: String(row.title),
     byteSize: Number(row.byte_size) || 0,
+    ...(author ? { author } : {}),
+    ...(publishedAt ? { publishedAt } : {}),
+    ...(pageCount !== undefined ? { pageCount } : {}),
+    ...(sourceMeta ? { sourceMeta } : {}),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   }
@@ -290,41 +328,25 @@ function sanitizeStoredBlocks(raw: unknown): ArticleBlock[] {
   return blocks
 }
 
-export function importLocalDoc(
-  input: LocalDocImportInput,
+function persistParsedLocalDoc(
+  params: {
+    fileName: string
+    format: LocalDocFormat
+    hashInput: string | Buffer
+    byteSize: number
+    parsed: ParsedLocalDoc
+    nowIso: string
+  },
   db: DatabaseSync,
-  options: { now?: Date } = {},
 ): LocalDocImportResult {
-  const rawFileName = typeof input?.fileName === 'string' ? input.fileName : ''
-  const fileName = cleanLocalDocFileName(rawFileName)
-  if (!fileName) return { ok: false, error: '缺少本地文档文件名' }
-  const format = detectLocalDocFormat(fileName)
-  if (!format) return { ok: false, error: '仅支持导入 .md / .html / .txt 本地文档' }
-  if (typeof input?.content !== 'string') return { ok: false, error: '文档内容无效' }
-  const content = input.content
-  const byteSize = Buffer.byteLength(content, 'utf8')
-  if (byteSize === 0) return { ok: false, error: '文档内容为空' }
-  if (byteSize > MAX_LOCAL_DOC_BYTES) return { ok: false, error: '本地文档超过 5 MB 上限' }
-
-  let blocks: ArticleBlock[]
-  let titleHint: string | undefined
-  if (format === 'md') {
-    blocks = parseMarkdownBlocks(content)
-  } else if (format === 'html') {
-    const parsed = parseHtmlBlocks(content)
-    blocks = parsed.blocks
-    titleHint = parsed.titleHint
-  } else {
-    blocks = parsePlainTextBlocks(content)
-  }
-  if (blocks.length === 0) {
+  const { fileName, format, hashInput, byteSize, parsed, nowIso } = params
+  if (parsed.blocks.length === 0) {
     return { ok: false, error: '未能从文档中提取可用正文' }
   }
-  const title = resolveDocTitle(fileName, blocks, titleHint)
-  const plainText = blocksToPlainText(blocks)
-  const docId = buildLocalDocId(fileName, content)
+  const title = resolveDocTitle(fileName, parsed.blocks, parsed.titleHint)
+  const plainText = blocksToPlainText(parsed.blocks)
+  const docId = buildLocalDocId(fileName, hashInput)
   const docUrl = `${LOCAL_DOC_URL_PREFIX}${docId}`
-  const nowIso = (options.now ?? new Date()).toISOString()
 
   const existing = db
     .prepare('SELECT id, created_at, updated_at FROM local_imported_docs WHERE doc_url = ? LIMIT 1')
@@ -332,11 +354,12 @@ export function importLocalDoc(
   const finalId = existing?.id ? String(existing.id) : docId
   const createdAt = existing?.created_at ? String(existing.created_at) : nowIso
   const updatedAt = nowIso
+  const sourceMetaJson = JSON.stringify(parsed.sourceMeta ?? {})
 
   db.prepare(
     `INSERT INTO local_imported_docs
-      (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, author, published_at, page_count, source_meta_json, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(doc_url) DO UPDATE SET
        file_name = excluded.file_name,
        format = excluded.format,
@@ -344,6 +367,10 @@ export function importLocalDoc(
        blocks_json = excluded.blocks_json,
        plain_text = excluded.plain_text,
        byte_size = excluded.byte_size,
+       author = excluded.author,
+       published_at = excluded.published_at,
+       page_count = excluded.page_count,
+       source_meta_json = excluded.source_meta_json,
        updated_at = excluded.updated_at`,
   ).run(
     finalId,
@@ -351,9 +378,13 @@ export function importLocalDoc(
     fileName,
     format,
     title,
-    JSON.stringify(blocks),
+    JSON.stringify(parsed.blocks),
     plainText,
     byteSize,
+    parsed.author ?? null,
+    parsed.publishedAt ?? null,
+    parsed.pageCount ?? null,
+    sourceMetaJson,
     createdAt,
     updatedAt,
   )
@@ -366,11 +397,11 @@ export function importLocalDoc(
         entityId: finalId,
         title,
         body: plainText,
-        tags: `${format} ${fileName} local_doc`.trim(),
+        tags: `${format} ${fileName} ${parsed.author ?? ''} local_doc`.trim(),
         platform: 'local',
         sourceLabel: fileName,
         url: docUrl,
-        publishedAt: createdAt,
+        publishedAt: parsed.publishedAt ?? createdAt,
         updatedAt,
       },
       db,
@@ -388,16 +419,91 @@ export function importLocalDoc(
       format,
       title,
       byteSize,
+      ...(parsed.author ? { author: parsed.author } : {}),
+      ...(parsed.publishedAt ? { publishedAt: parsed.publishedAt } : {}),
+      ...(parsed.pageCount !== undefined ? { pageCount: parsed.pageCount } : {}),
+      ...(parsed.sourceMeta && Object.keys(parsed.sourceMeta).length > 0 ? { sourceMeta: parsed.sourceMeta } : {}),
       createdAt,
       updatedAt,
     },
   }
 }
 
+export function importLocalDoc(
+  input: LocalDocImportInput,
+  db: DatabaseSync,
+  options: { now?: Date } = {},
+): LocalDocImportResult {
+  const rawFileName = typeof input?.fileName === 'string' ? input.fileName : ''
+  const fileName = cleanLocalDocFileName(rawFileName)
+  if (!fileName) return { ok: false, error: '缺少本地文档文件名' }
+  const format = detectLocalDocFormat(fileName)
+  if (!format) return { ok: false, error: '仅支持导入 .md / .html / .txt / .pdf / .eml 本地文档' }
+  if (format === 'pdf' || format === 'eml') {
+    return { ok: false, error: 'PDF 与 .eml 须通过异步导入入口解析' }
+  }
+  if (typeof input?.content !== 'string') return { ok: false, error: '文档内容无效' }
+  const content = input.content
+  const byteSize = Buffer.byteLength(content, 'utf8')
+  if (byteSize === 0) return { ok: false, error: '文档内容为空' }
+  if (byteSize > MAX_LOCAL_DOC_BYTES) return { ok: false, error: '本地文档超过 5 MB 上限' }
+
+  let parsed: ParsedLocalDoc
+  if (format === 'md') {
+    parsed = { blocks: parseMarkdownBlocks(content) }
+  } else if (format === 'html') {
+    const htmlParsed = parseHtmlBlocks(content)
+    parsed = { blocks: htmlParsed.blocks, titleHint: htmlParsed.titleHint }
+  } else {
+    parsed = { blocks: parsePlainTextBlocks(content) }
+  }
+  const nowIso = (options.now ?? new Date()).toISOString()
+  return persistParsedLocalDoc(
+    { fileName, format, hashInput: content, byteSize, parsed, nowIso },
+    db,
+  )
+}
+
+export async function importLocalDocAsync(
+  input: LocalDocImportInput,
+  db: DatabaseSync,
+  options: { now?: Date } = {},
+): Promise<LocalDocImportResult> {
+  const rawFileName = typeof input?.fileName === 'string' ? input.fileName : ''
+  const fileName = cleanLocalDocFileName(rawFileName)
+  if (!fileName) return { ok: false, error: '缺少本地文档文件名' }
+  const format = detectLocalDocFormat(fileName)
+  if (!format) return { ok: false, error: '仅支持导入 .md / .html / .txt / .pdf / .eml 本地文档' }
+  if (typeof input?.content !== 'string') return { ok: false, error: '文档内容无效' }
+
+  const encoding = input.encoding === 'base64' ? 'base64' : 'utf8'
+  const decoded = decodeLocalDocBytes(input.content, encoding)
+  if (!decoded.ok) return { ok: false, error: decoded.error }
+  const buffer = decoded.buffer
+  const byteSize = buffer.byteLength
+
+  if (format === 'md' || format === 'html' || format === 'txt') {
+    const text = encoding === 'base64' ? buffer.toString('utf8') : input.content
+    return importLocalDoc({ fileName, content: text }, db, options)
+  }
+
+  const outcome =
+    format === 'pdf'
+      ? await parsePdfDocument(buffer)
+      : await parseEmlDocument(buffer, parseHtmlBlocks, parsePlainTextBlocks)
+  if (!outcome.ok) return { ok: false, error: outcome.error }
+
+  const nowIso = (options.now ?? new Date()).toISOString()
+  return persistParsedLocalDoc(
+    { fileName, format, hashInput: buffer, byteSize, parsed: outcome.parsed, nowIso },
+    db,
+  )
+}
+
 export function listLocalDocs(db: DatabaseSync): LocalImportedDocMeta[] {
   const rows = db
     .prepare(
-      `SELECT id, doc_url, file_name, format, title, byte_size, created_at, updated_at
+      `SELECT id, doc_url, file_name, format, title, byte_size, author, published_at, page_count, source_meta_json, created_at, updated_at
        FROM local_imported_docs ORDER BY updated_at DESC LIMIT 200`,
     )
     .all() as DbRow[]
@@ -409,7 +515,7 @@ export function getLocalDoc(id: string, db: DatabaseSync): LocalImportedDoc | nu
   if (!LOCAL_DOC_ID_PATTERN.test(cleanId)) return null
   const row = db
     .prepare(
-      `SELECT id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at
+      `SELECT id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, author, published_at, page_count, source_meta_json, created_at, updated_at
        FROM local_imported_docs WHERE id = ? LIMIT 1`,
     )
     .get(cleanId) as DbRow | undefined

@@ -9,9 +9,9 @@ import { getPlatformAdapter } from '@/platform'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { getR23Bridge } from '@/platform/r23-bridge'
 import { useI18n } from '@/i18n/useI18n'
+import { arrayBufferToBase64, isBinaryLocalDocument, maxLocalDocBytesForName } from '@/app/hooks/window-drop-input'
+import { requestOpenLocalDoc } from '@/lib/watchlist-intent'
 import { type CapturePanelProps } from './capture-types'
-
-const MAX_LOCAL_DOC_BYTES = 5 * 1024 * 1024
 
 export function useCapturePanel({
   isStandalone = false,
@@ -228,7 +228,8 @@ export function useCapturePanel({
   const importLocalFile = async (file: File) => {
     setLocalDocNotice('')
     if (!file) return
-    if (file.size > MAX_LOCAL_DOC_BYTES) {
+    const limitBytes = maxLocalDocBytesForName(file.name)
+    if (file.size > limitBytes) {
       setLocalDocNotice(t('r23.capture.localDocTooLarge'))
       return
     }
@@ -238,10 +239,19 @@ export function useCapturePanel({
       return
     }
     try {
-      const content = await file.text()
-      const result = await bridge.localDocs.import({ fileName: file.name, content })
+      const result = isBinaryLocalDocument(file.name)
+        ? await bridge.localDocs.import({
+            fileName: file.name,
+            content: arrayBufferToBase64(await file.arrayBuffer()),
+            encoding: 'base64',
+          })
+        : await bridge.localDocs.import({ fileName: file.name, content: await file.text() })
       if (result.ok && result.doc) {
         setLocalDocNotice(t('r23.capture.localDocImported', { title: result.doc.title }))
+        if (!isStandalone) {
+          onClose()
+          requestOpenLocalDoc(result.doc.id)
+        }
       } else {
         setLocalDocNotice(result.error || t('r23.capture.localDocFailed'))
       }
