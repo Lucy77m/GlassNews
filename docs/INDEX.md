@@ -35,6 +35,7 @@
 - R31 桌面前端整理 → [交接](design/r31/spec-handoff.md) · [简报](design/r31/brief.md) · [实施计划](design/r31/implementation-plan.md) · [验收](design/r31/acceptance.md)
 - R32 `v0.1.2` 桌面发版收口 → [验收](design/r32/acceptance.md)
 - R33 正文抽取提质 × 旧机性能瘦身 × 冷静阅读 × 分发收口（仅桌面） → [交接](design/r33/spec-handoff.md) · [简报](design/r33/brief.md) · [实施计划](design/r33/implementation-plan.md) · [验收](design/r33/acceptance.md)
+- R34 多视角报道对照 × PDF/.eml 多格式精读 × 知识回流闭环（仅桌面） → [交接](design/r34/spec-handoff.md) · [简报](design/r34/brief.md) · [实施计划](design/r34/implementation-plan.md) · [验收](design/r34/acceptance.md)
 
 ## Mobile Stage A1–A5
 
@@ -51,6 +52,7 @@
 - R25–R27 → [R25 窗口壳与通知](adr/r25-windows-shell-and-notifications.md) · [R25 稳定版范围](adr/r25-windows-stability-scope.md) · [R25 跨语精度](adr/r25-xlingual-precision.md) · [R26 核心合拢与瘦身](adr/r26-core-unification-and-slimming.md) · [R26 信源体检与聚类调优](adr/r26-source-health-and-clustering-tuning.md) · [R27 解析后 SSRF 与会话策略](adr/r27-dns-guard-and-session-policy.md)
 - R29–R31 → [R29 SQLite v24 与信噪比判定精度](adr/r29-sqlite-v24-and-signal-precision.md) · [R30 Windows 原生入口与个人规则](adr/r30-windows-native-curation-and-hardening.md) · [R31 桌面视觉基础与移动端隔离](adr/r31-desktop-visual-foundation.md)
 - R33 → [正文抽取提质与桌面性能及分发收口](adr/r33-reading-extraction-and-desktop-performance.md)
+- R34 → [多视角报道对照、PDF/.eml 多格式精读与知识回流闭环](adr/r34-framing-multiformat-and-knowledge-loop.md)
 
 ## 归档、红线与工具
 
