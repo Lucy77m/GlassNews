@@ -8,6 +8,7 @@ import type { R20Bridge } from '../src/contracts/r20'
 import type { R21Bridge } from '../src/contracts/r21'
 import type { R22Bridge } from '../src/contracts/r22'
 import type { DeepLinkEventPayload, R23Bridge } from '../src/contracts/r23'
+import type { R34Bridge } from '../src/contracts/r34'
 import type { LanTransferBridge } from '../src/contracts/lan-transfer'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -239,6 +240,13 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     exportGnxfer: (input) => ipcRenderer.invoke('lan-transfer:export-gnxfer', input),
     importGnxfer: (input) => ipcRenderer.invoke('lan-transfer:import-gnxfer', input),
   } satisfies LanTransferBridge,
+  r34: {
+    getFramingLens: (input) => ipcRenderer.invoke('r34:framing-lens', input),
+    generateFramingBrief: (input) => ipcRenderer.invoke('r34:framing-brief', input),
+    queryContextRecall: (input) => ipcRenderer.invoke('r34:context-recall', input),
+    listHighlightReview: (input) => ipcRenderer.invoke('r34:highlight-review-list', input),
+    actHighlightReview: (input) => ipcRenderer.invoke('r34:highlight-review-act', input),
+  } satisfies R34Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

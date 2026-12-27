@@ -1,0 +1,76 @@
+@layer gn-components {
+  .gn-framing-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @media (min-width: 768px) {
+    .gn-framing-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .gn-framing-camp {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+
+  .gn-framing-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 2px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-xs);
+    background: var(--surface-subtle);
+    color: var(--ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .gn-framing-chip-accent {
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .gn-framing-brief {
+    padding: 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--surface-subtle);
+  }
+
+  .gn-recall-strip {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--surface-subtle);
+  }
+
+  .gn-review-card {
+    margin-bottom: 14px;
+    padding: 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+
+  .gn-copilot-scope-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface-subtle);
+  }
+}

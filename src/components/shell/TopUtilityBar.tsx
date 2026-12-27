@@ -122,7 +122,7 @@ function resolveUtilityPresentation({
   // Only actions that belong to the open page; the rest stay in the menu and the command palette.
   const refreshable = !settingsOpen && view === 'realtime'
   const comparable = !settingsOpen && (view === 'realtime' || view === 'ai_desk') &&
-    Boolean(cluster && cluster.cnStances.length > 0 && cluster.enStances.length > 0)
+    Boolean(cluster && ((cluster.cnStances.length > 0 && cluster.enStances.length > 0) || cluster.sources.length >= 2))
 
   const syncHint = lastSyncedAt ? t('shell.lastSynced', { time: formatRelativeTime(lastSyncedAt) }) : t('shell.refreshHint')
   return { categoryLabel, comparable, refreshable, hasWinControls, isMac, leftRail, showRailToggle, syncHint,

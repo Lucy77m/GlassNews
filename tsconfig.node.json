@@ -31,6 +31,7 @@
     "src/lib/citation-export.ts",
     "src/lib/dossier-self-check.ts",
     "src/lib/coverage-lens.ts",
+    "src/lib/framing-lens-pure.ts",
     "src/lib/spotlight-match.ts",
     "src/lib/selector-infer.ts",
     "src/i18n/index.ts",

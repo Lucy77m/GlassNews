@@ -17,11 +17,13 @@ import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 import { ProvenanceBadge, ReprintSummaryBanner, useTopicProvenance } from './ProvenanceSourceRow'
+import { FramingLensPanel } from './FramingLensPanel'
 
-export type LensMode = 'dual' | 'cn' | 'en' | 'facts'
+export type LensMode = 'dual' | 'framing' | 'cn' | 'en' | 'facts'
 
 const BILINGUAL_LENS_OPTIONS = [
   { value: 'dual' as const, get label() { return tr('reader.bilingual') } },
+  { value: 'framing' as const, get label() { return tr('r34.framing.tab') } },
   { value: 'cn' as const, get label() { return tr('settings.chinesePerspective2') } },
   { value: 'en' as const, get label() { return tr('settings.englishPointOfView') } },
   { value: 'facts' as const, get label() { return tr('settings.sourceText') } },
@@ -29,6 +31,7 @@ const BILINGUAL_LENS_OPTIONS = [
 
 const DOMESTIC_LENS_OPTIONS = [
   { value: 'dual' as const, get label() { return tr('pulse.multipleSources') } },
+  { value: 'framing' as const, get label() { return tr('r34.framing.tab') } },
   { value: 'cn' as const, get label() { return tr('pulse.platformDistribution') } },
   { value: 'facts' as const, get label() { return tr('settings.sourceText') } },
 ]
@@ -61,6 +64,7 @@ export function OpticalPerspectiveLens({
   onToggleSaveSource,
   onDebate,
   onOpenTranslationSettings,
+  onOpenModelSettings,
   onToast,
 }: {
   cluster: TopicCluster
@@ -72,6 +76,7 @@ export function OpticalPerspectiveLens({
   onToggleSaveSource?: (source: SourceItem) => void
   onDebate: () => void
   onOpenTranslationSettings?: () => void
+  onOpenModelSettings?: () => void
   onToast?: ToastFn
 }) {
   const { t } = useI18n()
@@ -268,6 +273,19 @@ export function OpticalPerspectiveLens({
 
       <div className="mt-3">
         {renderCoverageMetrics()}
+
+        {mode === 'framing' && (
+          <FramingLensPanel
+            cluster={cluster}
+            settings={settings}
+            credentials={credentials}
+            collapseReprints={collapseReprints}
+            onReadSource={onReadSource}
+            onOpenModelSettings={onOpenModelSettings}
+            onOpenTranslationSettings={onOpenTranslationSettings}
+            onToast={onToast}
+          />
+        )}
 
         {mode === 'cn' && (
           <StanceList

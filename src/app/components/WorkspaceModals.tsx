@@ -85,7 +85,7 @@ type WorkspaceModalsProps = Pick<DesktopWorkspace,
   | 'activeClusterHasBilingual'
   | 'swarmDigest'
   | 'swarmRunner'
->
+> & Partial<Pick<DesktopWorkspace, 'credentials' | 'openSettingsTarget'>>
 
 export function WorkspaceModals(props: WorkspaceModalsProps) {
   const { t } = useI18n()
@@ -147,6 +147,7 @@ function DrawerLayer(props: WorkspaceModalsProps) {
       <ContrastDrawer
         cluster={cluster}
         settings={props.settings}
+        credentials={props.credentials}
         exiting={drawerPresence.exiting}
         onClose={() => props.setDrawer(null)}
         onDebate={props.openAiDeskDebate}
@@ -157,6 +158,10 @@ function DrawerLayer(props: WorkspaceModalsProps) {
           props.navigateView('ai_desk')
         }}
         onOpenTranslationSettings={props.openTranslationSettings}
+        onOpenModelSettings={() => {
+          props.setDrawer(null)
+          props.openSettingsTarget?.('model-providers')
+        }}
         onToast={showToast}
       />
     )

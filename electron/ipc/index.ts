@@ -17,6 +17,7 @@ import { registerR22DiscussionsIpc } from './r22-discussions-ipc'
 import { registerR23ExperienceIpc } from './r23-experience-ipc'
 import { registerStability } from './r24-stability-ipc'
 import { registerLanTransferIpc } from './lan-transfer-ipc'
+import { registerR34KnowledgeIpc } from './r34-knowledge-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
@@ -41,5 +42,6 @@ function registerDomains(ctx: MainIpcContext): void {
   registerR23ExperienceIpc(ctx)
   registerStability(ctx)
   registerLanTransferIpc(ctx)
+  registerR34KnowledgeIpc(ctx)
   registerMcpIpc(ctx)
 }

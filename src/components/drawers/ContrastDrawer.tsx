@@ -1,6 +1,6 @@
 import type { ToastFn } from '@/lib/toast-store'
 import { formatShare } from '@/lib/cluster-metrics'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ExternalLink, Layers3, MessageSquareText, X } from 'lucide-react'
 import { BilingualText } from '@/components/common/BilingualText'
@@ -13,34 +13,46 @@ import { computeRegionMetrics, getContrastSummary, getDomainTheme } from '@/lib/
 import { openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
+import type { PlatformCredentialSummary } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { FramingLensPanel } from '@/views/pulse/FramingLensPanel'
 import { useI18n } from '@/i18n/useI18n'
 
 type ContrastDrawerProps = {
   cluster: TopicCluster
   settings: SettingsV1
+  credentials?: Record<string, PlatformCredentialSummary>
   exiting?: boolean
   onClose: () => void
   onDebate: (clusterId: string) => void
   onSwarm: (clusterId: string) => void
   onOpenTranslationSettings?: () => void
+  onOpenModelSettings?: () => void
   onToast?: ToastFn
 }
 
 export function ContrastDrawer({
   cluster,
   settings,
+  credentials,
   exiting = false,
   onClose,
   onDebate,
   onSwarm,
   onOpenTranslationSettings,
+  onOpenModelSettings,
   onToast,
 }: ContrastDrawerProps) {
   const { t } = useI18n()
   const drawerRef = useRef<HTMLElement>(null)
   const scrollRef = useRef<HTMLDivElement | null>(null)
   useDialogFocus(drawerRef, onClose, !exiting)
+
+  const hasBilingual = cluster.cnStances.length > 0 && cluster.enStances.length > 0
+  const [tab, setTab] = useState<'framing' | 'bilingual'>(() => (hasBilingual ? 'bilingual' : 'framing'))
+  useEffect(() => {
+    setTab(hasBilingual ? 'bilingual' : 'framing')
+  }, [cluster.id, hasBilingual])
 
   const theme = getDomainTheme(cluster)
   const metrics = computeRegionMetrics(cluster)
@@ -88,7 +100,38 @@ export function ContrastDrawer({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--paper)] px-7 py-2.5">
-          <span className="gn-meta text-[var(--ink-subtle)]">{t('modals.foreignLanguageReadingAndControl')}</span>
+          <div className="flex items-center gap-1.5" role="tablist" aria-label={t('r34.framing.tab')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'framing'}
+              onClick={() => setTab('framing')}
+              className={cn(
+                'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2.5 py-1 font-medium transition-colors',
+                tab === 'framing'
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+              )}
+            >
+              {t('r34.framing.drawerTabFraming')}
+            </button>
+            {hasBilingual && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'bilingual'}
+                onClick={() => setTab('bilingual')}
+                className={cn(
+                  'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2.5 py-1 font-medium transition-colors',
+                  tab === 'bilingual'
+                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+                )}
+              >
+                {t('r34.framing.drawerTabBilingual')}
+              </button>
+            )}
+          </div>
           <TranslationToolbar
             cluster={cluster}
             settings={settings}
@@ -100,73 +143,87 @@ export function ContrastDrawer({
 
         <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-7 py-6">
-          <section className="gn-panel p-4">
-            <div className="flex flex-wrap items-center gap-6">
-              <div className="shrink-0">
-                <span className="gn-meta block font-medium text-[var(--ink-subtle)]">{t('common.temperatureDifferenceBetweenInsideAnd')}</span>
-                <div className="mt-1 flex items-baseline gap-1 tabular-nums">
-                  <strong className="gn-headline font-bold tracking-[-0.03em] text-[var(--accent)]">
-                    {cluster.temperatureGapScore}
-                  </strong>
-                  <span className="gn-ui text-[var(--ink-subtle)]">/ 100</span>
-                </div>
-              </div>
-
-              <div className="min-w-0 flex-1 border-l border-[var(--rule)] pl-5">
-                <div className="gn-caption font-semibold text-[var(--amber)]">
-                  {cluster.temperatureGapLabel}
-                </div>
-                <p className="gn-body mt-1.5 text-[var(--ink-muted)]">{synthesis}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 border-t border-[var(--rule)] pt-3.5">
-              <div className="gn-caption flex items-center justify-between text-[var(--ink-muted)] tabular-nums">
-                <span>{t('common.chineseVolume')}{' '}<strong className="text-[var(--ink)]">{formatShare(metrics.cnSharePct)}</strong> ·{' '}
-                  {metrics.cnSentimentLabel}
-                </span>
-                <span>{t('common.englishVolume')}{' '}<strong className="text-[var(--ink)]">{formatShare(metrics.enSharePct)}</strong> ·{' '}
-                  {metrics.enSentimentLabel}
-                </span>
-              </div>
-              <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--track-well)]">
-                <span
-                  className="block h-full bg-[var(--accent)]"
-                  style={{ width: metrics.cnSharePct === null ? '0%' : `calc(${metrics.cnSharePct}% - 1px)` }}
-                />
-                {(metrics.cnSharePct !== null || metrics.enSharePct !== null) && (
-                  <span className="block h-full w-[2px] shrink-0 bg-[var(--paper)]" />
-                )}
-                <span
-                  className="block h-full bg-[var(--ink-subtle)]"
-                  style={{ width: metrics.enSharePct === null ? '0%' : `calc(${metrics.enSharePct}% - 1px)` }}
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-[var(--rule)]">
-            <PlatformColumn
-              clusterId={cluster.id}
-              clusterHeadline={cluster.headline}
-              title={t('modals.chinesePlatform')}
-              region="cn"
-              stances={cluster.cnStances}
+          {tab === 'framing' ? (
+            <FramingLensPanel
+              cluster={cluster}
               settings={settings}
+              credentials={credentials}
+              compact
+              onOpenModelSettings={onOpenModelSettings}
               onOpenTranslationSettings={onOpenTranslationSettings}
               onToast={onToast}
             />
-            <PlatformColumn
-              clusterId={cluster.id}
-              clusterHeadline={cluster.headline}
-              title={t('modals.englishPlatform')}
-              region="en"
-              stances={cluster.enStances}
-              settings={settings}
-              onOpenTranslationSettings={onOpenTranslationSettings}
-              onToast={onToast}
-            />
-          </section>
+          ) : (
+            <>
+              <section className="gn-panel p-4">
+                <div className="flex flex-wrap items-center gap-6">
+                  <div className="shrink-0">
+                    <span className="gn-meta block font-medium text-[var(--ink-subtle)]">{t('common.temperatureDifferenceBetweenInsideAnd')}</span>
+                    <div className="mt-1 flex items-baseline gap-1 tabular-nums">
+                      <strong className="gn-headline font-bold tracking-[-0.03em] text-[var(--accent)]">
+                        {cluster.temperatureGapScore}
+                      </strong>
+                      <span className="gn-ui text-[var(--ink-subtle)]">/ 100</span>
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 flex-1 border-l border-[var(--rule)] pl-5">
+                    <div className="gn-caption font-semibold text-[var(--amber)]">
+                      {cluster.temperatureGapLabel}
+                    </div>
+                    <p className="gn-body mt-1.5 text-[var(--ink-muted)]">{synthesis}</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 border-t border-[var(--rule)] pt-3.5">
+                  <div className="gn-caption flex items-center justify-between text-[var(--ink-muted)] tabular-nums">
+                    <span>{t('common.chineseVolume')}{' '}<strong className="text-[var(--ink)]">{formatShare(metrics.cnSharePct)}</strong> ·{' '}
+                      {metrics.cnSentimentLabel}
+                    </span>
+                    <span>{t('common.englishVolume')}{' '}<strong className="text-[var(--ink)]">{formatShare(metrics.enSharePct)}</strong> ·{' '}
+                      {metrics.enSentimentLabel}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--track-well)]">
+                    <span
+                      className="block h-full bg-[var(--accent)]"
+                      style={{ width: metrics.cnSharePct === null ? '0%' : `calc(${metrics.cnSharePct}% - 1px)` }}
+                    />
+                    {(metrics.cnSharePct !== null || metrics.enSharePct !== null) && (
+                      <span className="block h-full w-[2px] shrink-0 bg-[var(--paper)]" />
+                    )}
+                    <span
+                      className="block h-full bg-[var(--ink-subtle)]"
+                      style={{ width: metrics.enSharePct === null ? '0%' : `calc(${metrics.enSharePct}% - 1px)` }}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              <section className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-[var(--rule)]">
+                <PlatformColumn
+                  clusterId={cluster.id}
+                  clusterHeadline={cluster.headline}
+                  title={t('modals.chinesePlatform')}
+                  region="cn"
+                  stances={cluster.cnStances}
+                  settings={settings}
+                  onOpenTranslationSettings={onOpenTranslationSettings}
+                  onToast={onToast}
+                />
+                <PlatformColumn
+                  clusterId={cluster.id}
+                  clusterHeadline={cluster.headline}
+                  title={t('modals.englishPlatform')}
+                  region="en"
+                  stances={cluster.enStances}
+                  settings={settings}
+                  onOpenTranslationSettings={onOpenTranslationSettings}
+                  onToast={onToast}
+                />
+              </section>
+            </>
+          )}
         </div>
         <ScrollToTopButton scrollRef={scrollRef} resetKey={cluster.id} />
         </div>
