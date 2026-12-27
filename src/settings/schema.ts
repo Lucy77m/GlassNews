@@ -14,6 +14,7 @@ import type { AgentApiSettings } from '@/contracts/agent'
 import type { AutomationSettings } from '@/contracts/automation'
 import type { SourcePackId } from '@/contracts/source-packs'
 import type { SiyuanVaultSettings } from '@/contracts/dossier'
+import type { InterestRule } from '@/contracts/r35'
 import type { BroadsheetTtsSettings, KeymapSettings, SearchProviderSettings } from '@/contracts/r20'
 import type {
   BriefingScheduleSlot,
@@ -197,6 +198,9 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     hiddenTopicIds?: string[]
     /** R35：在实时热点中单独恢复、不再受静音规则影响的话题 ID（最近 200 条），默认空。 */
     restoredTopicIds?: string[]
+    /** R35：用户明确点选的「想多看 / 少看」，最多 200 条，默认空；只调整实时热点的顺序。 */
+    interests?: InterestRule[]
+    interestsPaused?: boolean
     /** R30：按热点分类记录被移出的专题 ID（最近300条），默认空。 */
     categoryExclusions?: Record<string, string[]>
     /** R20：Spotlight 关心词列表（纯视觉轻标，不改变高亮偏移）。 */

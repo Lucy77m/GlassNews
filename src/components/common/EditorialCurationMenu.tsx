@@ -6,9 +6,10 @@ import {
 import type { EditorialCurationTarget, EditorialSourceChoice } from '@/lib/editorial-curation-subject'
 import { showToast } from '@/lib/toast-store'
 import { useDesktopSettings } from '@/settings/store'
+import { EditorialInterestMenu } from './EditorialInterestMenu'
 import { EditorialMenuItem } from './EditorialMenuItem'
 
-export type CurationMenuPage = 'keywords' | 'demote-sources' | 'mute-sources'
+export type CurationMenuPage = 'interests' | 'keywords' | 'demote-sources' | 'mute-sources'
 
 type RunRule = (rule: EditorialRule) => void
 type Props = {
@@ -28,10 +29,12 @@ export function EditorialCurationMenu({ target, page, open, back, onApply }: Pro
   const run: RunRule = (rule) => onApply(() => {
     if (!applyEditorialCurationRule(rule)) showToast({ message: t('r30.curation.notApplied'), tone: 'warning', presentation: 'paper' })
   })
+  if (page === 'interests') return <EditorialInterestMenu target={target} back={back} onApply={onApply} />
   if (page === 'keywords') return <KeywordMenu keywords={target.keywords} back={back} run={run} />
   if (page) return <SourceChoiceMenu sources={target.sources} back={back} run={run}
     kind={page === 'demote-sources' ? 'demote' : 'mute'} />
   return <div role="group" aria-label={t('r30.curation.group')}>
+    {target.interests && <EditorialMenuItem id="curation-interests" onSelect={() => open('interests')}>{t('r35.interest.menu')}</EditorialMenuItem>}
     {target.exclude && <RuleItem id="curation-remove-category" label={t('r30.curation.exclude')}
       rule={{ kind: 'exclude', ...target.exclude }} run={run} />}
     <SourceAction sources={target.sources} run={run} kind="demote" open={open} />

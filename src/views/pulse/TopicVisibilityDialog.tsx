@@ -18,7 +18,7 @@ import type { PulseSortMode } from './LiveWireRail'
 const PAGE_SIZE = 20
 type Translate = ReturnType<typeof useI18n>['t']
 /** 规则所在的设置位置。 */
-export type RuleSettingsTarget = 'personal-curation' | 'source-keywords' | 'automation-rules'
+export type RuleSettingsTarget = 'interests' | 'personal-curation' | 'source-keywords' | 'automation-rules'
 
 const GROUPS: readonly { kind: BlockReason['kind']; title: I18nKey; target?: RuleSettingsTarget }[] = [
   { kind: 'hidden', title: 'r35.blocked.hidden', target: 'personal-curation' },
@@ -71,6 +71,12 @@ function boostText(reason: BoostReason, t: Translate): string {
     case 'restored': return t('r35.why.restored')
     case 'keywords': return t('r35.why.keywords', { words: quoted(reason.words) })
     case 'rules': return t('r35.why.rules', { words: quoted(reason.rules.map(({ name }) => name)) })
+    case 'interest': {
+      const more = quoted(reason.more.map(({ label, value }) => label ?? value))
+      const less = quoted(reason.less.map(({ label, value }) => label ?? value))
+      if (reason.tier === 'offset') return t('r35.why.interestOffset', { more, less })
+      return reason.tier === 'more' ? t('r35.why.interestMore', { words: more }) : t('r35.why.interestLess', { words: less })
+    }
     case 'demoted': return t('r35.why.demoted', { names: names(reason.sources) })
     case 'partial': return t('r35.why.partial', { hidden: reason.hidden, total: reason.total, names: names(reason.sources) })
   }
@@ -144,18 +150,22 @@ function BlockedGroup({ kind, title, rows, settings, onOpenRules }: {
 const SORT_LABELS: Record<PulseSortMode, I18nKey> = { heat: 'r35.why.sortHeat', latest: 'r35.why.sortLatest', gap: 'r35.why.sortGap' }
 
 /** 当前可见话题受哪些规则影响，以及本来的排序依据。 */
-export function TopicWhyDialog({ topicId, visibility, settings, pinned, sortMode, onClose }: {
+export function TopicWhyDialog({ topicId, visibility, settings, pinned, sortMode, onClose, onOpenRules }: {
   topicId: string
   visibility: TopicVisibility
   settings: DesktopSettingsV1
   pinned: boolean
   sortMode: PulseSortMode
   onClose: () => void
+  onOpenRules?: (target: RuleSettingsTarget) => void
 }) {
   const { t } = useI18n()
   const cluster = visibility.scoped.find(({ id }) => id === topicId)
   if (!cluster) return null
-  const reasons = explainVisible(cluster, visibility.rules, { pinned, demotedSources: settings.sources.demotedSources })
+  const reasons = explainVisible(cluster, visibility.rules, {
+    pinned, demotedSources: settings.sources.demotedSources,
+    interests: settings.reading.interestsPaused ? undefined : settings.reading.interests,
+  })
   const platforms = new Set(cluster.sources.map(({ platform }) => platform)).size
   return (
     <PaperDialog title={t('r35.why.title')} onClose={onClose} testId="topic-why-dialog">
@@ -169,6 +179,8 @@ export function TopicWhyDialog({ topicId, visibility, settings, pinned, sortMode
                 <span className="min-w-0 [overflow-wrap:anywhere]">{boostText(reason, t)}</span>
                 {reason.kind === 'restored' && <EditorialButton variant="ghost" className="shrink-0"
                   onClick={() => { updateSettings((prev) => dropRestoredTopic(prev, topicId)); onClose() }}>{t('r35.why.undoRestore')}</EditorialButton>}
+                {reason.kind === 'interest' && onOpenRules && <EditorialButton variant="ghost" className="shrink-0"
+                  onClick={() => { onClose(); onOpenRules('interests') }}>{t('r35.interest.manage')}</EditorialButton>}
               </li>
             ))}
           </ul>

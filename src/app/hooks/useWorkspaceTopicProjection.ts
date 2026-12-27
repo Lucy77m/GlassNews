@@ -11,6 +11,7 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import { isWireUnverifiedRumor } from '@/views/pulse/pulse-wire-visibility'
 import { useTranslationCacheRevision } from '@/lib/translation-store'
 import { filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
+import { rankByInterests } from '@/lib/interests'
 import { getEffectiveClusters, type useWorkspace } from '@/lib/workspace-store'
 import type { useNavigationState } from './useNavigationState'
 import type { useI18n } from '@/i18n/useI18n'
@@ -87,11 +88,12 @@ export function useWorkspaceTopicProjection(input: ProjectionInput) {
   [customTopicMatches, domainFilter, keywordFiltered.visible, includeBroadAi])
   const filteredClusters = useMemo(() => {
     const eligible = filterCurationCategory(categoryMatches, domainFilter, categoryExclusions)
-    return curatePulse ? rankPersonalCuratedClusters(
-      eligible, settings.sources.demotedSources, settings.sources.mutedSources, (id) => workspace.trackings[id]?.pinned === true,
-    ) : eligible
-  }, [categoryMatches, domainFilter, categoryExclusions,
-    curatePulse, settings.sources.demotedSources, settings.sources.mutedSources, workspace.trackings])
+    if (!curatePulse) return eligible
+    const isPinned = (id: string) => workspace.trackings[id]?.pinned === true
+    const demoted = rankPersonalCuratedClusters(eligible, settings.sources.demotedSources, settings.sources.mutedSources, isPinned)
+    return rankByInterests(demoted, reading.interests, reading.interestsPaused, isPinned)
+  }, [categoryMatches, domainFilter, categoryExclusions, curatePulse, settings.sources.demotedSources,
+    settings.sources.mutedSources, reading.interests, reading.interestsPaused, workspace.trackings])
 
   /** 实时热点里「为什么看到 / 为什么没看到」需要的原始数据；原因在打开时才计算。 */
   const topicVisibility = useMemo<TopicVisibility>(() => ({

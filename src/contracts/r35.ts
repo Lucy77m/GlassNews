@@ -39,6 +39,30 @@ export interface RuleBacktestResult {
   oldestKept?: string
 }
 
+export type InterestStance = 'more' | 'less'
+
+/** 用户明确点选的「想多看 / 少看」。不从阅读行为推断。 */
+export interface InterestRule {
+  kind: 'source' | 'entity' | 'keyword'
+  /** 来源为稳定键（`adapter:` / `feed:`），其余为名称或词。 */
+  value: string
+  stance: InterestStance
+  createdAt: string
+  /** 来源的显示名。 */
+  label?: string
+  /** 从哪条新闻添加。 */
+  origin?: string
+}
+
+export interface InterestImpact {
+  days: BacktestDays
+  total: number
+  /** 与传入的偏好逐条对应的命中话题数。 */
+  counts: number[]
+}
+
 export interface R35Bridge {
   backtestRule: (input: RuleBacktestInput) => Promise<RuleBacktestResult | null>
+  /** 与试跑共用同一个只读通道。 */
+  countInterests: (interests: readonly InterestRule[]) => Promise<InterestImpact | null>
 }

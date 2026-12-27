@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { ListRowActions } from '@/components/common/ListRowActions'
-import { buildEditorialCurationTarget } from '@/lib/editorial-curation-subject'
+import { buildEditorialCurationTarget, withInterestChoices } from '@/lib/editorial-curation-subject'
 import { editorialTriggerProps, type EditorialSubject } from '@/lib/editorial-context-menu'
 import { useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { TopicCluster } from '@/contracts/glassnews'
@@ -39,7 +39,7 @@ export const LiveWireRow = memo(function LiveWireRow({
     return {
       title: cluster.headline,
       url: lead?.url,
-      curation: buildEditorialCurationTarget(editorial?.curation, cluster.headline, cluster.sources, cluster.id),
+      curation: withInterestChoices(buildEditorialCurationTarget(editorial?.curation, cluster.headline, cluster.sources, cluster.id), cluster),
       openTab: lead && onOpenInNewTab ? () => onOpenInNewTab(cluster.id) : undefined,
       read: onToggleRead ? { value: read, set: () => onToggleRead(cluster) } : undefined,
       follow: { value: watching, set: () => onToggleWatch(cluster.id) },

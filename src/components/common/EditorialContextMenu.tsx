@@ -16,7 +16,7 @@ import { useEditorialMenuInteraction } from './useEditorialMenuInteraction'
 
 type EditorialPage = 'main' | 'dossier' | CurationMenuPage
 const PAGE_ACTION: Record<Exclude<EditorialPage, 'main'>, string> = {
-  dossier: 'dossier', keywords: 'curation-keywords', 'mute-sources': 'curation-mute', 'demote-sources': 'curation-demote',
+  dossier: 'dossier', interests: 'curation-interests', keywords: 'curation-keywords', 'mute-sources': 'curation-mute', 'demote-sources': 'curation-demote',
 }
 
 export function EditorialContextMenu() {

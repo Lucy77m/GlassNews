@@ -156,7 +156,7 @@ export const LiveWireRail = memo(function LiveWireRail({
       {topicVisibility && explain === 'blocked' && <BlockedTopicsDialog visibility={topicVisibility} settings={settings}
         onClose={() => setExplain(null)} onOpenRules={onOpenRuleSettings} />}
       {topicVisibility && explain && explain !== 'blocked' && <TopicWhyDialog topicId={explain.topicId} visibility={topicVisibility} settings={settings}
-        pinned={trackings[explain.topicId]?.pinned === true} sortMode={sortMode} onClose={() => setExplain(null)} />}
+        pinned={trackings[explain.topicId]?.pinned === true} sortMode={sortMode} onClose={() => setExplain(null)} onOpenRules={onOpenRuleSettings} />}
     </RailColumn>
   )
 })

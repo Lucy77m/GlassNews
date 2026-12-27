@@ -228,6 +228,14 @@ const ENTRIES: SettingsSearchEntry[] = [
     aliases: '屏蔽词 关心词 置顶 关键词 过滤 降权 muted boost フィルター 차단어',
   },
   {
+    id: 'sources-interests',
+    section: 'sources',
+    anchor: 'sources-interests',
+    requires: 'desktop',
+    titleKey: 'r35.interest.title',
+    aliases: '偏好管理 想多看 想少看 暂停偏好 interests preferences more less 好み 관심 선호',
+  },
+  {
     id: 'sources-personal-curation',
     section: 'sources',
     anchor: 'sources-personal-curation',

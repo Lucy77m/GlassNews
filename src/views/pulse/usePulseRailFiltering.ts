@@ -7,6 +7,7 @@ import { updateSettings } from '@/settings/store'
 import { filterUnreadWithPinnedActive } from '@/lib/read-state-keys'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
 import { rankPersonalCuratedClusters } from '@/core/personal-curation-pure'
+import { rankByInterests } from '@/lib/interests'
 import { filterPulseWireTopics } from './pulse-wire-visibility'
 import type { PulseWorkspaceModel } from './pulse-workspace-model'
 
@@ -31,10 +32,12 @@ export function usePulseRailFiltering(model: PulseWorkspaceModel, windowsFlow: b
         ? b.temperatureGapScore - a.temperatureGapScore
         : b.heatIndex - a.heatIndex
     })
-    return windowsFlow ? rankPersonalCuratedClusters(
-      sorted, settings.sources.demotedSources, settings.sources.mutedSources, (id) => trackings[id]?.pinned === true,
-    ) : sorted
-  }, [clusters, sortMode, trackings, canSortByGap, settings.sources.demotedSources, settings.sources.mutedSources, windowsFlow])
+    if (!windowsFlow) return sorted
+    const isPinned = (id: string) => trackings[id]?.pinned === true
+    const demoted = rankPersonalCuratedClusters(sorted, settings.sources.demotedSources, settings.sources.mutedSources, isPinned)
+    return rankByInterests(demoted, settings.reading.interests, settings.reading.interestsPaused, isPinned)
+  }, [clusters, sortMode, trackings, canSortByGap, settings.sources.demotedSources, settings.sources.mutedSources,
+    settings.reading.interests, settings.reading.interestsPaused, windowsFlow])
 
   const category = isCustomCategoryKey(domainFilter) ? null : domainFilter
   const regionClusters = useMemo(() => !showRegions || regionFilter === 'all' ? baseCategoryClusters :

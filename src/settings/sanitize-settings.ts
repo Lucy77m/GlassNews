@@ -5,6 +5,7 @@ import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { normalizeCategoryFilter, normalizeViewId } from '@/lib/workspace-filters'
 import { resolvePaperThemeId } from '@/styles/palette'
 import { sanitizeAutomationSettings } from '@/contracts/automation-settings'
+import { sanitizeInterests } from '@/lib/interests'
 import { isLanguagePreference } from '@/i18n/types'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
 import { DEFAULT_CAPTURE_SHORTCUT, type DesktopSettingsV1 as SettingsV1 } from './schema'
@@ -244,6 +245,8 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         restoredTopicIds: Array.isArray(reading.restoredTopicIds)
           ? Array.from(new Set(reading.restoredTopicIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(-200)
           : [],
+        interests: sanitizeInterests(reading.interests),
+        interestsPaused: reading.interestsPaused === true,
       } : {}),
       aiCircleIncludeBroadMentions:
         typeof reading.aiCircleIncludeBroadMentions === 'boolean'

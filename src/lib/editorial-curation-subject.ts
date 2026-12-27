@@ -1,11 +1,14 @@
 import { extractCurationKeywords, getCurationSourceKeys } from '@/core/personal-curation-pure'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
+import { interestChoices } from './interests'
 
 export type EditorialSourceChoice = { key: string; label?: string }
 export type EditorialCurationTarget = {
   exclude?: { category: string; topicId: string }
   sources: EditorialSourceChoice[]
   keywords: string[]
+  /** 只有实时热点提供「想多看 / 少看」。 */
+  interests?: { entities: string[]; keywords: string[]; origin: string }
 }
 
 export type EditorialCurationContext = {
@@ -35,6 +38,13 @@ export function buildEditorialCurationTarget(
   const keywords = extractCurationKeywords(title)
   const sourceChoices = [...choices.values()].filter(({ key }) => !context.channelSource || context.channelSource === key)
   return exclude || keywords.length || sourceChoices.length ? { exclude, sources: sourceChoices, keywords } : undefined
+}
+
+/** 偏好只影响实时热点的顺序，所以入口也只放在那里。 */
+export function withInterestChoices(target: EditorialCurationTarget | undefined, topic: TopicCluster): EditorialCurationTarget | undefined {
+  const { entities, keywords } = interestChoices(topic)
+  if (!entities.length && !keywords.length && !target?.sources.length) return target
+  return { ...(target ?? { sources: [], keywords: [] }), interests: { entities, keywords, origin: topic.headline } }
 }
 
 export function exactEditorialSourceMatches(source: SourceItem, clusters: readonly TopicCluster[]): SourceItem[] {

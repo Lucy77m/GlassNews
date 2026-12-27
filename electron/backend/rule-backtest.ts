@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { emptyRuleConditions, type AutomationRule, type AutomationRuleConditions } from '../../src/contracts/automation'
 import { matchRuleConditions } from '../../src/contracts/automation-match'
 import type { TopicCluster } from '../../src/contracts/glassnews'
-import type { BacktestConditionKind, RuleBacktestInput, RuleBacktestResult, RuleBacktestSample } from '../../src/contracts/r35'
+import type { BacktestConditionKind, InterestImpact, InterestRule, RuleBacktestInput, RuleBacktestResult, RuleBacktestSample } from '../../src/contracts/r35'
+import { prepareInterestMatch } from '../../src/lib/interests'
 import { listBackendClusters } from './topic-store'
 
 const DAY_MS = 86_400_000
@@ -80,4 +81,16 @@ export function backtestRule(
     estimated: singles.map(([kind]) => kind).filter((kind) => ESTIMATED.has(kind)),
     ...(typeof oldest === 'string' && oldest ? { oldestKept: oldest } : {}),
   }
+}
+
+/** 每条偏好最近 7 天各命中多少话题。同样只读。 */
+export function countInterestImpact(db: DatabaseSync, interests: readonly InterestRule[], nowMs = Date.now()): InterestImpact {
+  const clusters = listBackendClusters(undefined, db, new Date(nowMs - 7 * DAY_MS).toISOString())
+  const match = prepareInterestMatch(interests)
+  const counts = new Map(interests.map((rule) => [rule, 0]))
+  for (const cluster of clusters) {
+    const { more, less } = match(cluster)
+    for (const rule of [...more, ...less]) counts.set(rule, counts.get(rule)! + 1)
+  }
+  return { days: 7, total: clusters.length, counts: interests.map((rule) => counts.get(rule)!) }
 }

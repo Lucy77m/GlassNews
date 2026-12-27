@@ -250,6 +250,7 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
   } satisfies R34Bridge,
   r35: {
     backtestRule: (input) => ipcRenderer.invoke('r35:rule-backtest', input),
+    countInterests: (interests) => ipcRenderer.invoke('r35:rule-backtest', { interests }),
   } satisfies R35Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,

@@ -252,6 +252,11 @@ function collectMatches(input: EntityExtractionInput): EntityMatch[] {
   return matches
 }
 
+/** 词典里同一实体的全部写法；词典外的实体只有它自己。 */
+export function entityAliases(name: string): readonly string[] {
+  return ENTITY_DICTIONARY.find(({ canonical }) => canonical === name)?.aliases ?? [name]
+}
+
 /** 从标题提取 ≤24 字符的真实核心实体候选列表（版本号/本体词典/专名/AI 标签）。 */
 export function extractEntityCandidates(input: EntityExtractionInput | string, limit = 6): string[] {
   const normalized = normalizeInput(input)

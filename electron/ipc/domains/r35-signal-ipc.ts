@@ -1,8 +1,9 @@
 import { ipcMain } from 'electron'
 import { sanitizeAutomationSettings } from '../../../src/contracts/automation-settings'
-import { BACKTEST_DAYS, type RuleBacktestInput, type RuleBacktestResult } from '../../../src/contracts/r35'
+import { BACKTEST_DAYS, type InterestImpact, type RuleBacktestInput, type RuleBacktestResult } from '../../../src/contracts/r35'
+import { sanitizeInterests } from '../../../src/lib/interests'
 import { getDatabase } from '../../backend/database'
-import { backtestRule } from '../../backend/rule-backtest'
+import { backtestRule, countInterestImpact } from '../../backend/rule-backtest'
 import { asRecord } from '../../desktop-settings'
 import { readStoredSettings } from '../../settings-service'
 import type { MainIpcContext } from '../types'
@@ -20,7 +21,9 @@ export function parseBacktestInput(raw: unknown): RuleBacktestInput | null {
 
 /** R35 仅此一个只读通道，由 registerTrustedIpc 统一校验调用方。 */
 export function registerR35SignalIpc(_ctx: MainIpcContext): void {
-  ipcMain.handle('r35:rule-backtest', (_event, raw: unknown): RuleBacktestResult | null => {
+  ipcMain.handle('r35:rule-backtest', (_event, raw: unknown): RuleBacktestResult | InterestImpact | null => {
+    const { interests } = asRecord(raw)
+    if (Array.isArray(interests)) return countInterestImpact(getDatabase(), sanitizeInterests(interests))
     const input = parseBacktestInput(raw)
     return input && backtestRule(getDatabase(), input, sanitizeAutomationSettings(asRecord(readStoredSettings()).automation).rules)
   })

@@ -144,6 +144,8 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
       customSiteSelectors: {},
       showDailyReviewInBriefing: true,
       restoredTopicIds: [],
+      interests: [],
+      interestsPaused: false,
     } : {}),
     aiCircleIncludeBroadMentions: false,
     categoryExclusions: {},

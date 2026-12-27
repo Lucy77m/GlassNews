@@ -28,6 +28,7 @@ import { useSourcesAccordion } from './sources/useSourcesAccordion'
 import type { SettingsFocusAnchor } from '../useSettingsFocusAnchor'
 import { useI18n } from '@/i18n/useI18n'
 import { getPlatformAdapter } from '@/platform'
+import { InterestRulesPanel } from './sources/InterestRulesPanel'
 import { PersonalCurationRulesPanel } from './sources/PersonalCurationRulesPanel'
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
@@ -241,6 +242,7 @@ export function SourcesSection({
             onReset={() => resetPresets('globalRssPresets', DEFAULT_GLOBAL_RSS_PRESETS)} />
           <CustomRssAndToolsPanel settings={settings} onSyncFeeds={onSyncFeeds} syncingFeeds={syncingFeeds}
             syncStatuses={syncStatuses} onToast={onToast} onRefresh={onRefresh} probing={probing} onProbe={onProbeFeed} />
+          {getPlatformAdapter().desktop && <InterestRulesPanel settings={settings} focusAnchor={focusAnchor} />}
           {getPlatformAdapter().desktop && <PersonalCurationRulesPanel settings={settings} statuses={adapterStatuses} focusAnchor={focusAnchor} />}
         </div>
       </SourcesAccordionGroup>

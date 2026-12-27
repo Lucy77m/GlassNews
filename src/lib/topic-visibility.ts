@@ -1,11 +1,13 @@
 import type { AutomationRule } from '@/contracts/automation'
 import type { TopicCluster } from '@/contracts/glassnews'
+import type { InterestRule } from '@/contracts/r35'
 import {
   areCurationSourcesDemoted, filterPersonalCuratedClusters, getCurationSourceKeys, isCurationSourceItemMuted,
   prepareCurationKeywordMatch,
 } from '@/core/personal-curation-pure'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { matchRuleConditionsClient } from './automation-channels'
+import { interestTier, prepareInterestMatch } from './interests'
 import { applyKeywordFilterToClustersClient } from './workspace-filters'
 
 export const MAX_RESTORED_TOPICS = 200
@@ -36,6 +38,7 @@ export type BoostReason =
   | { kind: 'restored' }
   | { kind: 'keywords'; words: string[] }
   | { kind: 'rules'; rules: NamedRule[] }
+  | { kind: 'interest'; tier: 'more' | 'less' | 'offset'; more: InterestRule[]; less: InterestRule[] }
   | { kind: 'demoted'; sources: NamedSource[] }
   | { kind: 'partial'; sources: NamedSource[]; hidden: number; total: number }
 
@@ -141,7 +144,7 @@ export function explainBlocked(cluster: TopicCluster, rules: VisibilityRules, sc
 
 /** 列出影响这个可见话题位置或内容的规则。`original` 是过滤前的话题。 */
 export function explainVisible(
-  original: TopicCluster, rules: VisibilityRules, context: { pinned?: boolean; demotedSources?: readonly string[] } = {},
+  original: TopicCluster, rules: VisibilityRules, context: { pinned?: boolean; demotedSources?: readonly string[]; interests?: readonly InterestRule[] } = {},
 ): BoostReason[] {
   const reasons: BoostReason[] = []
   if (context.pinned) reasons.push({ kind: 'pinned' })
@@ -153,6 +156,11 @@ export function explainVisible(
   if (words.length) reasons.push({ kind: 'keywords', words })
   const automation = rulesHit(seen, rules.automation, 'pinBoost')
   if (automation.length) reasons.push({ kind: 'rules', rules: automation })
+  if (!context.pinned && context.interests?.length) {
+    const hits = prepareInterestMatch(context.interests)(seen)
+    const tier = interestTier(hits)
+    if (tier !== 'normal') reasons.push({ kind: 'interest', tier, ...hits })
+  }
   const demoted = new Set(context.demotedSources)
   if (!context.pinned && areCurationSourcesDemoted(seen.sources, demoted, new Set(active.mutedSources))) {
     reasons.push({ kind: 'demoted', sources: namedSources(seen, demoted) })
