@@ -3,12 +3,14 @@ import { useMemo } from 'react'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { buildCustomTopicIndex, matchCustomTopic } from '@/lib/custom-topic-matcher'
 import { matchRuleConditionsClient } from '@/lib/automation-channels'
+import { projectTopicVisibility, visibilityRules, type TopicVisibility } from '@/lib/topic-visibility'
 import type { DesktopSettingsV1, CustomTopicRule } from '@/settings/schema'
-import { filterCurationCategory, filterPersonalCuratedClusters, isCurationTopicExcluded, rankPersonalCuratedClusters, restrictCurationSourceToDirect } from '@/core/personal-curation-pure'
+import { filterCurationCategory, isCurationTopicExcluded, rankPersonalCuratedClusters, restrictCurationSourceToDirect } from '@/core/personal-curation-pure'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import type { TopicCluster } from '@/contracts/glassnews'
+import { isWireUnverifiedRumor } from '@/views/pulse/pulse-wire-visibility'
 import { useTranslationCacheRevision } from '@/lib/translation-store'
-import { applyKeywordFilterToClustersClient, filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
+import { filterClustersByCategory, resolveClusterCategory, type ActiveCategoryKey, isCustomCategoryKey } from '@/lib/workspace-filters'
 import { getEffectiveClusters, type useWorkspace } from '@/lib/workspace-store'
 import type { useNavigationState } from './useNavigationState'
 import type { useI18n } from '@/i18n/useI18n'
@@ -57,26 +59,13 @@ export function useWorkspaceTopicProjection(input: ProjectionInput) {
     })
   }, [curatePulse, effectiveClusters, settings.sources.networkMode, t])
   const categoryExclusions = curatePulse ? settings.reading.categoryExclusions : undefined
-  const curated = useMemo(() => filterPersonalCuratedClusters(
-    networkScopedClusters,
-    curatePulse ? settings.sources.mutedSources : undefined,
-    curatePulse ? settings.reading.hiddenTopicIds : undefined,
-    t('common.waitingForMoreSignalsIn'),
-  ), [curatePulse, networkScopedClusters, settings.sources.mutedSources, settings.reading.hiddenTopicIds, t])
-
-  const keywordFiltered = useMemo(() => {
-    const filtered = applyKeywordFilterToClustersClient(
-      curated.visible, settings.sources.mutedKeywords, settings.sources.boostKeywords,
-    )
-    const rules = settings.automation?.rules.filter((rule) => rule.enabled && (rule.actions.mute || rule.actions.pinBoost)) ?? []
-    let muted = 0
-    const visible = filtered.visible.flatMap((cluster) => {
-      const matched = rules.filter((rule) => matchRuleConditionsClient(rule.conditions, cluster))
-      if (matched.some((rule) => rule.actions.mute)) { muted++; return [] }
-      return [{ ...cluster, ruleBoosted: matched.some((rule) => rule.actions.pinBoost) }]
-    })
-    return { visible, mutedCount: curated.mutedCount + filtered.mutedCount + muted }
-  }, [curated, settings.sources.boostKeywords, settings.sources.mutedKeywords, settings.automation?.rules])
+  const { sources, reading, automation } = settings
+  const rules = useMemo(() => visibilityRules({ sources, reading, automation }, curatePulse), [sources, reading, automation, curatePulse])
+  const projection = useMemo(
+    () => projectTopicVisibility(networkScopedClusters, rules, t('common.waitingForMoreSignalsIn')),
+    [networkScopedClusters, rules, t],
+  )
+  const keywordFiltered = useMemo(() => ({ visible: projection.visible, mutedCount: projection.blocked.length }), [projection])
 
   const shouldIndexTopics = customTopics.length > 0 || hasTopicEditor
   const translationCacheRevision = useTranslationCacheRevision(shouldIndexTopics)
@@ -93,15 +82,28 @@ export function useWorkspaceTopicProjection(input: ProjectionInput) {
   })), [customTopics, customTopicIndex, keywordFiltered.visible, settings.automation?.rules])
 
   const includeBroadAi = settings.reading.aiCircleIncludeBroadMentions === true
+  const categoryMatches = useMemo(() => isCustomCategoryKey(domainFilter) ? customTopicMatches.get(domainFilter) ?? []
+    : filterClustersByCategory(keywordFiltered.visible, domainFilter, { includeBroad: includeBroadAi }),
+  [customTopicMatches, domainFilter, keywordFiltered.visible, includeBroadAi])
   const filteredClusters = useMemo(() => {
-    const matching = isCustomCategoryKey(domainFilter) ? customTopicMatches.get(domainFilter) ?? []
-      : filterClustersByCategory(keywordFiltered.visible, domainFilter, { includeBroad: includeBroadAi })
-    const eligible = filterCurationCategory(matching, domainFilter, categoryExclusions)
+    const eligible = filterCurationCategory(categoryMatches, domainFilter, categoryExclusions)
     return curatePulse ? rankPersonalCuratedClusters(
       eligible, settings.sources.demotedSources, settings.sources.mutedSources, (id) => workspace.trackings[id]?.pinned === true,
     ) : eligible
-  }, [customTopicMatches, domainFilter, keywordFiltered.visible, includeBroadAi, categoryExclusions,
+  }, [categoryMatches, domainFilter, categoryExclusions,
     curatePulse, settings.sources.demotedSources, settings.sources.mutedSources, workspace.trackings])
+
+  /** 实时热点里「为什么看到 / 为什么没看到」需要的原始数据；原因在打开时才计算。 */
+  const topicVisibility = useMemo<TopicVisibility>(() => ({
+    rules,
+    scoped: networkScopedClusters,
+    blocked: projection.blocked,
+    excluded: filteredClusters.length === categoryMatches.length ? []
+      : categoryMatches.filter(({ id }) => isCurationTopicExcluded(id, domainFilter, categoryExclusions)),
+    unverified: reading.hideUnverifiedRumorsInWire === true
+      ? filteredClusters.filter((cluster) => !reading.restoredTopicIds?.includes(cluster.id) && isWireUnverifiedRumor(cluster)) : [],
+    category: domainFilter,
+  }), [rules, networkScopedClusters, projection.blocked, filteredClusters, categoryMatches, domainFilter, categoryExclusions, reading])
 
   const activeCluster = useMemo<TopicCluster | null>(
     () =>
@@ -132,5 +134,5 @@ export function useWorkspaceTopicProjection(input: ProjectionInput) {
     return counts
   }, [customTopicMatches, keywordFiltered.visible, includeBroadAi, categoryExclusions])
 
-  return { effectiveClusters, categoryExclusions, keywordFiltered, customTopicIndex, customTopicMatches, includeBroadAi, filteredClusters, activeCluster, categoryCounts }
+  return { topicVisibility, effectiveClusters, categoryExclusions, keywordFiltered, customTopicIndex, customTopicMatches, includeBroadAi, filteredClusters, activeCluster, categoryCounts }
 }

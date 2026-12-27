@@ -7,6 +7,7 @@
 - SQLite **v25**、Backup **v4**、MCP **51/9/7**、桌面版本 `0.1.2` 均不变。
 - 保留全部既有 IPC 名，仅新增 1 个受控只读通道 `r35:rule-backtest`，经 `registerTrustedIpc` 注册并在独立模块挂载；`electron/main.ts ≤ 315`。
 - `SettingsV1` 仅加带默认值的可选字段：`reading.interests`（≤200 条，默认空）、`reading.interestsPaused`（默认 `false`）。
+- `reading.restoredTopicIds`（≤200 条，默认空，W2 追加）：用户在屏蔽清单里单独恢复的话题。只越过来源、关键词、自动化静音与「隐藏未证实」，不越过用户明确隐藏和分类移除。
 - 旧 `sources.downweightedSources` 只读保留，供用户逐个确认；新操作一律写 `sources.demotedSources`。
 
 ## 依赖与许可

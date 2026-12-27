@@ -8,6 +8,8 @@ import { type PlatformCredentialSummary } from '@/platform'
 import type { ReadStateController } from '@/lib/use-read-state'
 import type { CustomTopicRule, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { type PulseSortMode } from './LiveWireRail'
+import type { TopicVisibility } from '@/lib/topic-visibility'
+import type { RuleSettingsTarget } from './TopicVisibilityDialog'
 import { type LensMode } from './OpticalPerspectiveLens'
 
 export type PulseViewProps = {
@@ -33,7 +35,9 @@ export type PulseViewProps = {
   syncing?: boolean
   syncProgress?: BackendSyncProgress | null
   adapterStatuses?: SourceAdapterStatus[]
-  mutedCount?: number
+  /** 列表过滤前后的数据，供「为什么看到 / 为什么没看到」使用。 */
+  topicVisibility?: TopicVisibility
+  onOpenRuleSettings?: (target: RuleSettingsTarget) => void
   onResetDomain: () => void
   selectedClusterId: string
   onSelectCluster: (id: string) => void

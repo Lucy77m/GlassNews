@@ -241,6 +241,9 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         calmMode: reading.calmMode === true,
         customSiteSelectors: sanitizeSiteSelectors(reading.customSiteSelectors),
         showDailyReviewInBriefing: reading.showDailyReviewInBriefing !== false,
+        restoredTopicIds: Array.isArray(reading.restoredTopicIds)
+          ? Array.from(new Set(reading.restoredTopicIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).map((id) => id.trim()))).slice(-200)
+          : [],
       } : {}),
       aiCircleIncludeBroadMentions:
         typeof reading.aiCircleIncludeBroadMentions === 'boolean'

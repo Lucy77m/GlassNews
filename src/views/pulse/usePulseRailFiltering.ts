@@ -100,8 +100,10 @@ export function usePulseRailFiltering(model: PulseWorkspaceModel, windowsFlow: b
     }))
   }, [])
   const wireTopics = useMemo(() => windowsFlow
-    ? filterPulseWireTopics(statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire === true)
-    : statusFilteredClusters, [statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire, windowsFlow])
+    ? filterPulseWireTopics(statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire === true,
+      settings.reading.restoredTopicIds)
+    : statusFilteredClusters, [statusFilteredClusters, settings.reading.hiddenTopicIds, settings.reading.hideUnverifiedRumorsInWire,
+    settings.reading.restoredTopicIds, windowsFlow])
   const unreadClusterCount = useMemo(
     () => wireTopics.reduce((count, cluster) => count + (isClusterRead(cluster) ? 0 : 1), 0),
     [wireTopics, isClusterRead],

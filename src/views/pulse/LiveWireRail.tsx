@@ -15,6 +15,8 @@ import { LiveWireEmptyNotice, LiveWireMarkAllRead, LiveWireUnreadChip } from './
 import { LiveWireFilterPanel } from './LiveWireFilterPanel'
 import { LiveWireHeader } from './LiveWireHeader'
 import { LiveWireRow } from './LiveWireRow'
+import { BlockedTopicsDialog, TopicWhyDialog, type RuleSettingsTarget } from './TopicVisibilityDialog'
+import type { TopicVisibility } from '@/lib/topic-visibility'
 import { hasBilingualTopic, hasSurgingEvidence } from '@/core/state-honesty-pure'
 
 export type PulseSortMode = 'heat' | 'latest' | 'gap'
@@ -26,7 +28,7 @@ const getKey = (item: TopicCluster) => item.id
 export const LiveWireRail = memo(function LiveWireRail({
   settings, regionFilter, onRegionChange, showRegions, clusters, selectedClusterId, keyboardCursorId,
   sortMode, onSortChange, trackings, unreadCountByTopic, onToggleWatch, syncing,
-  mutedCount = 0, onOpenSourcesSettings, onSelectCluster, onOpenClusterInNewTab, collapsed = false, translationVisible = true,
+  topicVisibility, onOpenRuleSettings, onOpenSourcesSettings, onSelectCluster, onOpenClusterInNewTab, collapsed = false, translationVisible = true,
   unreadOnly = false, onToggleUnreadOnly, unreadClusterCount = 0, onMarkAllRead,
   isClusterRead, onToggleClusterRead, hasMoreClusters = false, onLoadMoreClusters,
   lifecycleFilter = 'all', onLifecycleFilterChange, canSortByGap,
@@ -46,7 +48,8 @@ export const LiveWireRail = memo(function LiveWireRail({
   unreadCountByTopic: Record<string, number>
   onToggleWatch: (clusterId: string) => void
   syncing?: boolean
-  mutedCount?: number
+  topicVisibility?: TopicVisibility
+  onOpenRuleSettings?: (target: RuleSettingsTarget) => void
   onOpenSourcesSettings: () => void
   onSelectCluster: (id: string) => void
   onOpenClusterInNewTab?: (id: string) => void
@@ -67,11 +70,14 @@ export const LiveWireRail = memo(function LiveWireRail({
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [explain, setExplain] = useState<'blocked' | { topicId: string } | null>(null)
+  const explainTopic = useCallback((topicId: string) => setExplain({ topicId }), [])
+  const mutedCount = topicVisibility ? topicVisibility.blocked.length + topicVisibility.excluded.length + topicVisibility.unverified.length : 0
   useVisibleTitleTranslation(clusters, range, settings, getTitle, !collapsed && translationVisible)
   const { mutedKeywords, boostKeywords } = settings.sources
   const rowHeight = Math.ceil(RAIL_ROW_HEIGHT * Math.max(1, settings.appearance.fontScale))
   const hideUnverified = settings.reading.hideUnverifiedRumorsInWire === true
-  const visibleClusters = filterPulseWireTopics(clusters, settings.reading.hiddenTopicIds, hideUnverified)
+  const visibleClusters = filterPulseWireTopics(clusters, settings.reading.hiddenTopicIds, hideUnverified, settings.reading.restoredTopicIds)
   const gapAvailable = canSortByGap ?? visibleClusters.some((cluster) => hasBilingualTopic(cluster))
   const surgingAvailable = visibleClusters.some((cluster) => hasSurgingEvidence(cluster))
   const toggleHideUnverified = () => {
@@ -118,9 +124,10 @@ export const LiveWireRail = memo(function LiveWireRail({
       onSelectCluster={onSelectCluster}
       onOpenInNewTab={onOpenClusterInNewTab}
       onHideTopic={hideTopic}
+      onExplainTopic={topicVisibility && explainTopic}
       read={isClusterRead ? isClusterRead(cluster) : false}
       onToggleRead={onToggleClusterRead} />
-  ), [settings, selectedClusterId, keyboardCursorId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideTopic, isClusterRead, onToggleClusterRead])
+  ), [settings, selectedClusterId, keyboardCursorId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideTopic, topicVisibility, explainTopic, isClusterRead, onToggleClusterRead])
 
   return (
     <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter}
@@ -133,6 +140,7 @@ export const LiveWireRail = memo(function LiveWireRail({
           region: showRegions ? { value: regionFilter, onChange: onRegionChange } : undefined,
           status: onLifecycleFilterChange ? { value: lifecycleFilter, onChange: onLifecycleFilterChange, surgingAvailable } : undefined,
           hideUnverified, onToggleHideUnverified: toggleHideUnverified, mutedKeywords, boostKeywords, mutedCount, onOpenSourcesSettings,
+          onOpenBlocked: () => setExplain('blocked'),
         }} />
         {onMarkAllRead && <LiveWireMarkAllRead visibleClusters={visibleClusters} isClusterRead={isClusterRead} onMarkAllRead={onMarkAllRead} />}
       </LiveWireHeader>}
@@ -145,6 +153,10 @@ export const LiveWireRail = memo(function LiveWireRail({
           renderRow={renderLiveWireRow}
         />
       </div>
+      {topicVisibility && explain === 'blocked' && <BlockedTopicsDialog visibility={topicVisibility} settings={settings}
+        onClose={() => setExplain(null)} onOpenRules={onOpenRuleSettings} />}
+      {topicVisibility && explain && explain !== 'blocked' && <TopicWhyDialog topicId={explain.topicId} visibility={topicVisibility} settings={settings}
+        pinned={trackings[explain.topicId]?.pinned === true} sortMode={sortMode} onClose={() => setExplain(null)} />}
     </RailColumn>
   )
 })

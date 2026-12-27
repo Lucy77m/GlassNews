@@ -143,6 +143,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
       calmMode: false,
       customSiteSelectors: {},
       showDailyReviewInBriefing: true,
+      restoredTopicIds: [],
     } : {}),
     aiCircleIncludeBroadMentions: false,
     categoryExclusions: {},

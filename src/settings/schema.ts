@@ -195,6 +195,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     collapseSyndicatedReprints?: boolean
     /** R18：用户一键“不再显示类似”隐藏的事件 ID 列表（本地可恢复）。 */
     hiddenTopicIds?: string[]
+    /** R35：在实时热点中单独恢复、不再受静音规则影响的话题 ID（最近 200 条），默认空。 */
+    restoredTopicIds?: string[]
     /** R30：按热点分类记录被移出的专题 ID（最近300条），默认空。 */
     categoryExclusions?: Record<string, string[]>
     /** R20：Spotlight 关心词列表（纯视觉轻标，不改变高亮偏移）。 */

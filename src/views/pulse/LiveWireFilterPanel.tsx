@@ -17,6 +17,7 @@ export type LiveWireFilters = {
   boostKeywords: string[]
   mutedCount: number
   onOpenSourcesSettings: () => void
+  onOpenBlocked: () => void
 }
 
 /** One button holds every filter that is not needed at a glance, and says how many of them are on. */
@@ -41,9 +42,12 @@ export function LiveWireFilterPanel({ filters }: { filters: LiveWireFilters }) {
     if (hideUnverified) onToggleHideUnverified()
     trigger.current?.focus()
   }
+  /** 有话题被挡掉时先列出是哪些；否则直接去看规则。 */
   const openRules = () => {
     setOpen(false)
-    filters.onOpenSourcesSettings()
+    trigger.current?.focus()
+    if (filters.mutedCount) filters.onOpenBlocked()
+    else filters.onOpenSourcesSettings()
   }
 
   return (

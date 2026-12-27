@@ -10,6 +10,9 @@ export interface SettingsFocusRequest extends SettingsFocusAnchor {
 export const SETTINGS_SHORTCUT_TARGETS = {
   'github-pat': { section: 'sources', anchor: 'sources-github-pat' },
   'model-providers': { section: 'byok', anchor: 'byok-providers' },
+  'personal-curation': { section: 'sources', anchor: 'sources-personal-curation' },
+  'source-keywords': { section: 'sources', anchor: 'sources-keywords' },
+  'automation-rules': { section: 'automation', anchor: 'automation-rules' },
 } as const satisfies Record<string, Omit<SettingsFocusRequest, 'nonce'>>
 
 export type SettingsShortcutTarget = keyof typeof SETTINGS_SHORTCUT_TARGETS

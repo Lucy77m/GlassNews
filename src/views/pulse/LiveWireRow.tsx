@@ -14,7 +14,7 @@ import { isWireUnverifiedRumor } from './pulse-wire-visibility'
 
 export const LiveWireRow = memo(function LiveWireRow({
   cluster, index, settings, active, keyboardCursor, tracking, unread, onToggleWatch, onSelectCluster,
-  onOpenInNewTab, onHideTopic, read = false, onToggleRead,
+  onOpenInNewTab, onHideTopic, onExplainTopic, read = false, onToggleRead,
 }: {
   cluster: TopicCluster
   index: number
@@ -27,6 +27,7 @@ export const LiveWireRow = memo(function LiveWireRow({
   onSelectCluster: (id: string) => void
   onOpenInNewTab?: (id: string) => void
   onHideTopic?: (id: string) => void
+  onExplainTopic?: (id: string) => void
   read?: boolean
   onToggleRead?: (cluster: TopicCluster) => void
 }) {
@@ -49,9 +50,12 @@ export const LiveWireRow = memo(function LiveWireRow({
       dossier: {
         itemKind: 'topic', entityId: cluster.id, title: cluster.headline, url: lead?.url, excerpt: cluster.neutralSummary,
       },
-      extraGroups: onHideTopic ? [{
-        id: 'list', items: [{ id: 'hide-topic', label: 'r18.rumor.hideTopic', run: () => onHideTopic(cluster.id) }],
-      }] : undefined,
+      extraGroups: [{
+        id: 'list', items: [
+          ...(onExplainTopic ? [{ id: 'why-here', label: 'r35.why.title' as const, run: () => onExplainTopic(cluster.id) }] : []),
+          ...(onHideTopic ? [{ id: 'hide-topic', label: 'r18.rumor.hideTopic' as const, run: () => onHideTopic(cluster.id) }] : []),
+        ],
+      }],
     }
   }
   const mixed = cluster.cnStances.length > 0 && cluster.enStances.length > 0

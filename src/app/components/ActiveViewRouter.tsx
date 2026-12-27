@@ -68,6 +68,7 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'visibleChanges'
   | 'effectiveClusters'
   | 'keywordFiltered'
+  | 'topicVisibility'
   | 'customTopicMatches'
   | 'filteredClusters'
   | 'activeCluster'
@@ -191,7 +192,8 @@ function RealtimeRoute(props: ActiveViewRouterProps) {
       adapterStatuses={props.adapterStatuses}
       hasMoreClusters={props.hasMoreClusters}
       onLoadMoreClusters={props.loadMoreBackendClusters}
-      mutedCount={props.keywordFiltered.mutedCount}
+      topicVisibility={props.topicVisibility}
+      onOpenRuleSettings={props.openSettingsTarget}
       onResetDomain={() => props.handleDomainSelect('all')}
       selectedClusterId={props.activeCluster?.id ?? ''}
       onSelectCluster={props.setSelectedClusterId}

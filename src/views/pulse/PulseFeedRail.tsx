@@ -6,7 +6,7 @@ export function PulseFeedRail({ model, rail, topicId }: PulseWorkspaceParts & { 
   const {
     rightRailCollapsed, webViewSuppressed, settings, regionFilter, setRegionFilter,
     setPinnedReadId, showRegions, lifecycleFilter, setLifecycleFilter, sortMode, setSortMode,
-    trackings, unreadCountByTopic, syncing, mutedCount, onOpenSourcesSettings, unreadOnly,
+    trackings, unreadCountByTopic, syncing, topicVisibility, onOpenRuleSettings, onOpenSourcesSettings, unreadOnly,
     readState, hasMoreClusters, onLoadMoreClusters,
   } = model
   const {
@@ -33,7 +33,8 @@ export function PulseFeedRail({ model, rail, topicId }: PulseWorkspaceParts & { 
       unreadCountByTopic={unreadCountByTopic}
       onToggleWatch={toggleRailWatch}
       syncing={syncing}
-      mutedCount={mutedCount}
+      topicVisibility={topicVisibility}
+      onOpenRuleSettings={onOpenRuleSettings}
       onOpenSourcesSettings={onOpenSourcesSettings}
       onSelectCluster={handleExplicitSelectCluster}
       onOpenClusterInNewTab={openClusterInNewTab}

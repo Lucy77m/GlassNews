@@ -1,0 +1,65 @@
+@layer gn-components {
+  .gn-paper-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 16px;
+    border: 0;
+    background: var(--scrim);
+  }
+
+  .gn-paper-dialog-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 640px;
+    max-height: 86vh;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .gn-backtest-days {
+    margin: 0;
+
+    & ol {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 48px;
+      margin: 4px 0 2px;
+      padding: 0;
+      border-bottom: 1px solid var(--rule);
+      list-style: none;
+    }
+
+    & li {
+      display: flex;
+      flex: 1 1 0;
+      align-items: flex-end;
+      height: 100%;
+    }
+
+    & li > span[aria-hidden] {
+      width: 100%;
+      max-width: 40px;
+      margin-inline: auto;
+      border-radius: 2px 2px 0 0;
+      background: var(--accent);
+    }
+
+    & li > span[data-empty] {
+      background: var(--rule-strong);
+    }
+  }
+}

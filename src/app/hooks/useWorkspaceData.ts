@@ -23,7 +23,7 @@ export function useWorkspaceData({ isCaptureWindow, desktop, store, overlays, na
     directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses, backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters, ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter, refreshChannel, syncConfiguredFeeds, syncFolderFeeds,
   } = useBackendSync({ settings, isCaptureWindow, view })
 
-  const { effectiveClusters, categoryExclusions, keywordFiltered, customTopicIndex, customTopicMatches,
+  const { topicVisibility, effectiveClusters, categoryExclusions, keywordFiltered, customTopicIndex, customTopicMatches,
     includeBroadAi, filteredClusters, activeCluster, categoryCounts } = useWorkspaceTopicProjection({
     backendClusters, workspace, hasTopicEditor: Boolean(topicEditor), isCaptureWindow, view,
     settings, t, customTopics, domainFilter, selectedClusterId,
@@ -116,7 +116,7 @@ export function useWorkspaceData({ isCaptureWindow, desktop, store, overlays, na
     directoryFeeds, syncingChannelKey, backendClusters, clustersRevision, backendSyncStatuses, adapterStatuses,
     backendSyncing, syncProgress, syncingAdapterId, lastSyncedAt, hasMoreClusters, loadMoreBackendClusters,
     ensureBackendCluster, refreshBackendState, syncAllSources, handleSwitchNetworkMode, syncSingleAdapter,
-    refreshChannel, syncConfiguredFeeds, syncFolderFeeds, effectiveClusters, categoryExclusions, keywordFiltered,
+    refreshChannel, syncConfiguredFeeds, syncFolderFeeds, topicVisibility, effectiveClusters, categoryExclusions, keywordFiltered,
     customTopicIndex, customTopicMatches, includeBroadAi, filteredClusters, activeCluster, categoryCounts,
     resolveEffectiveCluster, captureShortcutLabel, hasConfiguredAiProvider, debateModelReady, debateModelBlockedReason,
     translationEngineReady, handleExportRecoveryReport, handleBackupAndReset, activeClusterHasBilingual,
