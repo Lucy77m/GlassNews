@@ -15,6 +15,7 @@ import {
   MAX_LOCAL_PDF_BYTES,
   parseEmlDocument,
   parsePdfDocument,
+  type ParseDocOutcome,
   type ParsedLocalDoc,
 } from './local-doc-parsers'
 
@@ -276,12 +277,16 @@ function parseSourceMetaJson(raw: unknown): Record<string, string | number | boo
 
 function metaFromRow(row: DbRow): LocalImportedDocMeta {
   const author = row.author == null ? undefined : String(row.author).trim() || undefined
-  const publishedAt = row.published_at == null ? undefined : String(row.published_at).trim() || undefined
+  const recordedAt = row.published_at == null ? undefined : String(row.published_at).trim() || undefined
+  // R34 曾把 PDF 元信息日期存进 published_at；读取时一律按文件日期处理。
+  const isPdf = String(row.format) === 'pdf'
+  const publishedAt = isPdf ? undefined : recordedAt
   const pageCount =
     row.page_count != null && Number.isFinite(Number(row.page_count))
       ? Math.max(0, Math.floor(Number(row.page_count)))
       : undefined
-  const sourceMeta = parseSourceMetaJson(row.source_meta_json)
+  const storedMeta = parseSourceMetaJson(row.source_meta_json)
+  const sourceMeta = isPdf && recordedAt && !storedMeta?.fileDate ? { ...storedMeta, fileDate: recordedAt } : storedMeta
   return {
     id: String(row.id),
     docUrl: String(row.doc_url),
@@ -467,7 +472,7 @@ export function importLocalDoc(
 export async function importLocalDocAsync(
   input: LocalDocImportInput,
   db: DatabaseSync,
-  options: { now?: Date } = {},
+  options: { now?: Date; parsePdf?: (buffer: Buffer) => Promise<ParseDocOutcome> } = {},
 ): Promise<LocalDocImportResult> {
   const rawFileName = typeof input?.fileName === 'string' ? input.fileName : ''
   const fileName = cleanLocalDocFileName(rawFileName)
@@ -489,7 +494,7 @@ export async function importLocalDocAsync(
 
   const outcome =
     format === 'pdf'
-      ? await parsePdfDocument(buffer)
+      ? await (options.parsePdf ?? parsePdfDocument)(buffer)
       : await parseEmlDocument(buffer, parseHtmlBlocks, parsePlainTextBlocks)
   if (!outcome.ok) return { ok: false, error: outcome.error }
 

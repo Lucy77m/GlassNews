@@ -6,7 +6,8 @@ import { SegmentedControl } from '@/components/settings/controls/SegmentedContro
 import { cn } from '@/lib/utils'
 import type { ReadingStats } from '@/contracts/r21'
 import { getR21Bridge } from '@/platform/r21-bridge'
-import { useSettings, updateSettings } from '@/settings/store'
+import { applyEditorialCurationRule } from '@/lib/editorial-curation'
+import { useSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 
 const CHART_WIDTH = 280
@@ -48,20 +49,12 @@ export function ReadingStatsCard() {
     void load(days)
   }, [days, load])
 
-  const downweight = (sourceLabel: string) => {
-    updateSettings((prev) => {
-      const current = prev.sources.downweightedSources ?? []
-      if (current.includes(sourceLabel)) return prev
-      return {
-        ...prev,
-        sources: { ...prev.sources, downweightedSources: [...current, sourceLabel].slice(0, 200) },
-      }
-    })
-    setNotice(t('r21.stats.downweighted', { source: sourceLabel }))
+  const downweight = (sourceLabel: string, sourceKey: string) => {
+    if (applyEditorialCurationRule({ kind: 'demote', sourceKey })) setNotice(t('r21.stats.downweighted', { source: sourceLabel }))
   }
 
   const maxDaily = stats ? Math.max(1, ...stats.daily.map((d) => d.count)) : 1
-  const downweighted = new Set(settings.sources.downweightedSources ?? [])
+  const demoted = new Set(settings.sources.demotedSources ?? [])
   const hasRead = Boolean(stats && stats.totalRead > 0)
 
   const renderSummary = () => {
@@ -112,13 +105,14 @@ export function ReadingStatsCard() {
           <p className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.noisyEmpty')}</p>
         ) : (
           <ul className="divide-y divide-[var(--rule)]">
-            {shown.noisySources.map((source) => (
-              <li key={source.sourceLabel} className="flex items-center justify-between gap-2 py-1">
+            {shown.noisySources.map((source) => {
+              const key = shown.labelKeys && Object.hasOwn(shown.labelKeys, source.sourceLabel) ? shown.labelKeys[source.sourceLabel] : undefined
+              return <li key={source.sourceLabel} className="flex items-center justify-between gap-2 py-1">
                 <span className="gn-meta min-w-0 truncate text-[var(--ink)]" title={source.sourceLabel}>{source.sourceLabel} · {source.total}</span>
-                <EditorialButton className="shrink-0" disabled={downweighted.has(source.sourceLabel)}
-                  onClick={() => downweight(source.sourceLabel)}>{t('r21.stats.downweight')}</EditorialButton>
+                <EditorialButton className="shrink-0" disabled={!key || demoted.has(key)} title={key ? undefined : t('r35.demote.noKey')}
+                  onClick={() => { if (key) downweight(source.sourceLabel, key) }}>{t('r21.stats.downweight')}</EditorialButton>
               </li>
-            ))}
+            })}
           </ul>
         )}
         {notice && <p className="gn-meta mt-1 text-[var(--ink-muted)]" role="status">{notice}</p>}

@@ -32,6 +32,7 @@ import { r30Reading } from './r30-reading'
 import { r31 } from './r31'
 import { r33 } from './r33'
 import { r34 } from './r34'
+import { r35 } from './r35'
 import type { Messages } from '../zh-CN'
 
 export const koKR: Messages = {
@@ -69,4 +70,5 @@ export const koKR: Messages = {
   ...r31,
   ...r33,
   ...r34,
+  ...r35,
 }

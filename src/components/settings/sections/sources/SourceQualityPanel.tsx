@@ -6,7 +6,10 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceQualityReport } from '@/contracts/provenance'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { restoreDemotedSource } from '@/settings/source-demotion'
 import { updateSettings } from '@/settings/store'
+import { applyEditorialCurationRule } from '@/lib/editorial-curation'
+import { LegacyDownweightNotice } from './LegacyDownweightNotice'
 import { useI18n } from '@/i18n/useI18n'
 
 export function SourceQualityPanel({
@@ -44,15 +47,16 @@ export function SourceQualityPanel({
 
   if (!bridge) return null
 
-  const downweighted = new Set(settings.sources.downweightedSources ?? [])
+  const labelKeys = report?.labelKeys ?? {}
+  const demoted = new Set(settings.sources.demotedSources ?? [])
   const hiddenTopics = settings.reading.hiddenTopicIds ?? []
 
-  const toggleDownweight = (key: string) => {
-    updateSettings((prev) => {
-      const current = prev.sources.downweightedSources ?? []
-      const next = current.includes(key) ? current.filter((x) => x !== key) : [...current, key]
-      return { ...prev, sources: { ...prev.sources, downweightedSources: next } }
-    })
+  const toggleDemoted = (key: string) => {
+    if (!demoted.has(key)) {
+      applyEditorialCurationRule({ kind: 'demote', sourceKey: key })
+      return
+    }
+    updateSettings((prev) => restoreDemotedSource(prev, key))
     onToast?.(t('r18.quality.downweightUpdated'), 'success')
   }
 
@@ -79,6 +83,8 @@ export function SourceQualityPanel({
         </EditorialButton>
       </div>
 
+      {report && <LegacyDownweightNotice settings={settings} labelKeys={labelKeys} />}
+
       {report && report.sources.length > 0 ? (
         <div className="overflow-x-auto rounded-[var(--r-sm)] border border-[var(--rule)]">
           <table className="w-full text-left gn-meta">
@@ -94,8 +100,9 @@ export function SourceQualityPanel({
             </thead>
             <tbody className="divide-y divide-[var(--rule)]">
               {report.sources.slice(0, 15).map((row) => {
-                const key = row.sourceLabel || row.platform
-                const isDown = downweighted.has(key) || downweighted.has(row.platform)
+                const label = row.sourceLabel || row.platform
+                const key = Object.hasOwn(labelKeys, label) ? labelKeys[label] : undefined
+                const isDown = key !== undefined && demoted.has(key)
                 return (
                   <tr key={`${row.platform}:${row.sourceLabel}`} className="bg-[var(--sheet)]">
                     <td className="px-2.5 py-1.5 font-medium text-[var(--ink)]">
@@ -121,8 +128,10 @@ export function SourceQualityPanel({
                     <td className="px-2.5 py-1.5">
                       <button
                         type="button"
-                        onClick={() => toggleDownweight(key)}
-                        className="cursor-pointer rounded border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                        disabled={!key}
+                        title={key ? undefined : t('r35.demote.noKey')}
+                        onClick={() => { if (key) toggleDemoted(key) }}
+                        className="cursor-pointer disabled:cursor-default disabled:opacity-50 rounded border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
                       >
                         {isDown ? t('r18.quality.restoreWeight') : t('r18.quality.downweight')}
                       </button>

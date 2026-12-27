@@ -273,6 +273,8 @@ export interface ReadingStats {
   byDomain: Array<{ domain: string; count: number }>
   noisySources: Array<{ sourceLabel: string; total: number; clicked: number; clickRate: number }>
   topSources: Array<{ sourceLabel: string; count: number }>
+  /** R35：来源名 → 降权稳定键，只含能唯一对应的来源。 */
+  labelKeys?: Record<string, string>
 }
 
 export type BroadsheetExportKind = 'daily' | 'weekly' | 'article'

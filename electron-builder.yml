@@ -23,6 +23,8 @@ files:
 extraResources:
   - from: THIRD_PARTY_NOTICES.md
     to: licenses/THIRD_PARTY_NOTICES.md
+  - from: resources/pdf-cmaps
+    to: pdf-cmaps
   - from: node_modules/@ui-sdk/core/LICENSE
     to: licenses/ui-sdk-core.txt
   - from: node_modules/@ui-sdk/react/LICENSE

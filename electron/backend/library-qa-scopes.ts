@@ -84,7 +84,7 @@ export function collectPersonalLibraryCitations(
   const docRows = tokens.length > 0
     ? safeRows(
         db,
-        `SELECT id, doc_url, title, format, author, published_at, plain_text, updated_at
+        `SELECT id, doc_url, title, format, author, CASE WHEN format = 'pdf' THEN NULL ELSE published_at END AS published_at, plain_text, updated_at
          FROM local_imported_docs
          WHERE ${tokens.map(() => "(LOWER(title) LIKE ? OR LOWER(plain_text) LIKE ? OR LOWER(COALESCE(author, '')) LIKE ?)").join(' OR ')}
          ORDER BY updated_at DESC LIMIT 6`,
@@ -92,7 +92,7 @@ export function collectPersonalLibraryCitations(
       )
     : safeRows(
         db,
-        `SELECT id, doc_url, title, format, author, published_at, plain_text, updated_at
+        `SELECT id, doc_url, title, format, author, CASE WHEN format = 'pdf' THEN NULL ELSE published_at END AS published_at, plain_text, updated_at
          FROM local_imported_docs ORDER BY updated_at DESC LIMIT 4`,
       )
   for (const doc of docRows) {

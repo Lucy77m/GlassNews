@@ -29,6 +29,7 @@ The tables below list direct packages. Bundled font files have separate OFL term
 | `@capacitor-community/sqlite` | MIT | https://github.com/capacitor-community/sqlite |
 | `@noble/hashes` | MIT | https://github.com/paulmillr/noble-hashes |
 | `unpdf` (desktop main process only; bundles serverless `pdfjs-dist` Apache-2.0) | MIT / Apache-2.0 | https://github.com/unjs/unpdf |
+| Adobe predefined CMaps (`resources/pdf-cmaps`, unmodified from `pdfjs-dist@6.5.438`, desktop only) | Adobe BSD-style, text shipped as `pdf-cmaps/LICENSE` | https://github.com/mozilla/pdf.js |
 | `postal-mime` (desktop main process only) | MIT-0 | https://github.com/postalsys/postal-mime |
 
 ## Core Build, Styling & Verification Tooling

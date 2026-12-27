@@ -9,6 +9,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'electron/main.ts'),
+          'pdf-worker': resolve(__dirname, 'electron/pdf-worker.ts'),
         },
       },
     },

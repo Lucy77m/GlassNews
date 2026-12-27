@@ -21,6 +21,7 @@ import {
   listLocalDocs,
   removeLocalDoc,
 } from '../../backend/local-doc-importer'
+import { parsePdfIsolated } from './pdf-import'
 import {
   clearReadingHistory,
   listReadingHistory,
@@ -188,8 +189,10 @@ export function registerR23ExperienceIpc(ctx: MainIpcContext): void {
     return runtime ? runtime.consumePending() : []
   })
 
-  ipcMain.handle('r23:local-docs-import', async (_event, input: unknown) =>
-    importLocalDocAsync(parseLocalDocImportInput(input), getDatabase()),
+  ipcMain.handle('r23:local-docs-import', async (event, input: unknown) =>
+    importLocalDocAsync(parseLocalDocImportInput(input), getDatabase(), {
+      parsePdf: (buffer) => parsePdfIsolated(buffer, event.sender),
+    }),
   )
 
   ipcMain.handle('r23:local-docs-list', () => listLocalDocs(getDatabase()))

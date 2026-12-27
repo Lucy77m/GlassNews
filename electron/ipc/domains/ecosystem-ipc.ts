@@ -44,6 +44,7 @@ import {
   resolveBatchOfflineUrls,
 } from '../../backend/batch-triage'
 import { computeLocalReadingStats } from '../../backend/reading-stats'
+import { loadSourceLabelKeys } from '../../backend/source-label-keys'
 import { rebuildFtsIndex, runDbDiagnostics, vacuumDatabase } from '../../backend/db-diagnostics'
 import { cacheArticlesOfflineBatch } from '../../backend/offline-media'
 import {
@@ -448,9 +449,10 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
   })
 
   // ------------------------- Stats / batch triage -------------------------
-  ipcMain.handle('r21:stats-reading', (_event, days: unknown) =>
-    computeLocalReadingStats(getDatabase(), { days: Number(days) === 30 ? 30 : 7, now: new Date() }),
-  )
+  ipcMain.handle('r21:stats-reading', (_event, days: unknown) => {
+    const db = getDatabase()
+    return { ...computeLocalReadingStats(db, { days: Number(days) === 30 ? 30 : 7, now: new Date() }), labelKeys: loadSourceLabelKeys(db) }
+  })
 
   ipcMain.handle('r21:stats-batch-mark-read', (_event, request: unknown) =>
     batchMarkRead(getDatabase(), asRecord(request) as unknown as BatchMarkReadRequest, new Date()),

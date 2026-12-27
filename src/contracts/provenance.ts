@@ -234,6 +234,8 @@ export interface SourceQualityReport {
   windowDays: number
   sources: SourceQualityMetric[]
   suggestedPrimaryDomains: SuggestedPrimaryDomain[]
+  /** R35：来源名 → 降权稳定键，只含能唯一对应的来源。 */
+  labelKeys?: Record<string, string>
 }
 
 export interface ProvenanceBridge {

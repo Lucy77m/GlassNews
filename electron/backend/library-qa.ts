@@ -365,7 +365,7 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
                 : 'source'
       // 检索索引用导入时间给无日期的本地文档排序；引用只认文档自身的日期，不能把导入时间说成发布时间。
       const publishedAt = mapped === 'local_doc'
-        ? str(safeRow(db, 'SELECT published_at FROM local_imported_docs WHERE id = ?', [str(doc.entity_id)])?.published_at)
+        ? str(safeRow(db, "SELECT published_at FROM local_imported_docs WHERE id = ? AND format <> 'pdf'", [str(doc.entity_id)])?.published_at)
         : str(doc.published_at)
       const basis = (mapped === 'source' || mapped === 'article' || mapped === 'local_doc') && publishedAt
         ? 'source-published'

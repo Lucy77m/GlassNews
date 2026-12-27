@@ -304,7 +304,7 @@ export function indexLibrary({ db, push, nowIso }: {
 
   try {
     const docRows = db
-      .prepare('SELECT id, doc_url, file_name, format, title, plain_text, author, published_at, created_at, updated_at FROM local_imported_docs')
+      .prepare("SELECT id, doc_url, file_name, format, title, plain_text, author, CASE WHEN format = 'pdf' THEN NULL ELSE published_at END AS published_at, created_at, updated_at FROM local_imported_docs")
       .all() as DbRow[]
     for (const row of docRows) {
       const id = String(row.id)

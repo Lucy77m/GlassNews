@@ -18,6 +18,14 @@ export function hasReducedMotionPreference(): boolean {
   }
 }
 
+/**
+ * 「回到原位」向下滚动途中列表若被置顶，浏览器会把动画最后一帧的位移再加回来，停在离顶几像素处。
+ * `step` 是这段动画里出现过的最大单帧位移；突然大幅回退、又停在一两帧位移之内，就是这种残留。
+ */
+export function isScrollResetResidue(previous: number, current: number, step: number): boolean {
+  return step > 0 && previous - current > step && current > 0 && current <= step * 2
+}
+
 export function nextScrollTopVisible(currentlyVisible: boolean, scrollTop: number): boolean {
   if (currentlyVisible) return scrollTop > SCROLL_TOP_HIDE_THRESHOLD
   return scrollTop >= SCROLL_TOP_SHOW_THRESHOLD

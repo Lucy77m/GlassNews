@@ -4,6 +4,7 @@ import { getDatabase } from '../../backend/database'
 import { discoverFeedsForUrl } from '../../backend/feed-discovery'
 import { buildTopicProvenancePacket } from '../../backend/provenance'
 import { listRumorTopics, setTopicRumorOverride } from '../../backend/rumor-engine'
+import { loadSourceLabelKeys } from '../../backend/source-label-keys'
 import { buildSourceQualityReport } from '../../backend/source-quality'
 import { asRecord } from '../../desktop-settings'
 import { readStoredSettings } from '../../settings-service'
@@ -78,6 +79,7 @@ export function registerR18ProvenanceIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('backend:get-source-quality', (_event, days: unknown) => {
     const parsedDays = typeof days === 'number' && Number.isFinite(days) ? days : 30
-    return buildSourceQualityReport(database(), readStoredSettings(), { days: parsedDays })
+    const db = database()
+    return { ...buildSourceQualityReport(db, readStoredSettings(), { days: parsedDays }), labelKeys: loadSourceLabelKeys(db) }
   })
 }

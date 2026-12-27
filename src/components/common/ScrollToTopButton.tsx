@@ -10,6 +10,7 @@ import {
   computeProgressDashOffset,
   computeScrollProgress,
   hasReducedMotionPreference,
+  isScrollResetResidue,
   nextScrollTopVisible,
   resolveScrollBehavior,
 } from '@/lib/scroll-top'
@@ -41,6 +42,7 @@ export function ScrollToTopButton({
   const undoActiveRef = useRef(false)
   const undoArmedRef = useRef(false)
   const undoTimerRef = useRef<number | null>(null)
+  const settleRef = useRef<AbortController | null>(null)
 
   const clearUndo = useCallback(() => {
     if (undoTimerRef.current !== null) {
@@ -57,6 +59,7 @@ export function ScrollToTopButton({
     undoTimerRef.current = null
     undoActiveRef.current = false
     undoArmedRef.current = false
+    settleRef.current?.abort()
   }, [resetKey])
 
   if (undoKeyState !== resetKey) {
@@ -107,6 +110,24 @@ export function ScrollToTopButton({
   const scrollToPosition = (top: number, behavior: ScrollBehavior) => {
     const el = scrollRef.current
     if (!el) return
+    settleRef.current?.abort()
+    if (behavior === 'smooth' && top > el.scrollTop) {
+      const controller = new AbortController()
+      settleRef.current = controller
+      const { signal } = controller
+      const release = () => controller.abort()
+      for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.addEventListener(type, release, { signal, passive: true })
+      let previous = el.scrollTop
+      let step = 0
+      el.addEventListener('scroll', () => {
+        const current = el.scrollTop
+        const reset = isScrollResetResidue(previous, current, step)
+        if (reset || current >= top - 1) release()
+        if (reset) el.scrollTop = 0
+        step = Math.max(step, current - previous)
+        previous = current
+      }, { signal, passive: true })
+    }
     try {
       el.scrollTo({ top, behavior })
     } catch {

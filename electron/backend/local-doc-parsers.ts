@@ -1,6 +1,7 @@
 import PostalMime from 'postal-mime'
 import { extractText, getDocumentProxy, getMeta } from 'unpdf'
 import type { ArticleBlock } from '../../src/contracts/backend'
+import { pdfCMapOptions } from './pdf-cmaps'
 
 export const MAX_LOCAL_PDF_BYTES = 20 * 1024 * 1024
 export const MAX_LOCAL_EML_BYTES = 5 * 1024 * 1024
@@ -109,7 +110,7 @@ function splitPageIntoParagraphs(rawPageText: string): string[] {
   return out
 }
 
-export async function parsePdfDocument(buffer: Buffer): Promise<ParseDocOutcome> {
+export async function parsePdfDocument(buffer: Buffer, options: { cMapDir?: string } = {}): Promise<ParseDocOutcome> {
   if (buffer.byteLength === 0) return { ok: false, error: 'PDF 文档内容为空' }
   if (buffer.byteLength > MAX_LOCAL_PDF_BYTES) {
     return { ok: false, error: 'PDF 文档超过 20 MB 上限' }
@@ -121,7 +122,8 @@ export async function parsePdfDocument(buffer: Buffer): Promise<ParseDocOutcome>
 
   let pdf: Awaited<ReturnType<typeof getDocumentProxy>> | null = null
   try {
-    pdf = await getDocumentProxy(new Uint8Array(buffer))
+    // 未嵌入 ToUnicode 的中日韩 PDF 依赖预定义 CMap，缺少时会被误判为扫描件。
+    pdf = await getDocumentProxy(new Uint8Array(buffer), options.cMapDir ? pdfCMapOptions(options.cMapDir) : {})
     const [metaRes, textRes] = await Promise.all([
       getMeta(pdf, { parseDates: true }).catch(() => null),
       extractText(pdf, { mergePages: false }),
@@ -152,19 +154,20 @@ export async function parsePdfDocument(buffer: Buffer): Promise<ParseDocOutcome>
     const info = metaRes?.info
     const titleHint = cleanMetaString(info?.Title, 200)
     const author = cleanMetaString(info?.Author, 160)
-    const publishedAt =
-      normalizeIsoDate(info?.CreationDate) ?? normalizeIsoDate(info?.ModDate)
+    // PDF 的日期是文件生成时间，不是内容发布时间。
+    const fileDate = normalizeIsoDate(info?.CreationDate) ?? normalizeIsoDate(info?.ModDate)
     const producer = cleanMetaString(info?.Producer, 120)
     const subject = cleanMetaString(info?.Subject, 160)
     const sourceMeta: Record<string, string | number | boolean> = {
       pages: totalPages,
+      ...(fileDate ? { fileDate } : {}),
       ...(producer ? { producer } : {}),
       ...(subject ? { subject } : {}),
     }
 
     return {
       ok: true,
-      parsed: { blocks, titleHint, author, publishedAt, pageCount: totalPages, sourceMeta },
+      parsed: { blocks, titleHint, author, pageCount: totalPages, sourceMeta },
     }
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error)
