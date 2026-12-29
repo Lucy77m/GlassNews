@@ -16,7 +16,7 @@ import { dirname, join, posix, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 const root = args.includes('--root') ? resolve(args[args.indexOf('--root') + 1]) : process.cwd()
-const BUDGETS = { nativeDialogs: 0, fixedBlackWhite: 0, iconSizes: 0, fixedFontSizes: 0,
+const BUDGETS = { directButtonIcons: 0, nativeDialogs: 0, fixedBlackWhite: 0, iconSizes: 0, fixedFontSizes: 0,
   layerOrder: 0, radiusTokens: 0, tailwindFixedSizes: 0, fixedCssFontSizes: 0, iconSizeClasses: 0,
   unusedClasses: 0, singleItemGlassCapsule: 0, desktopBreakpoints: 0, longNativeButtons: 40 }
 const DESKTOP_DIR = 'src/styles/desktop/'
@@ -147,12 +147,28 @@ const unused = [...desktopClasses].filter(name => !references.has(name) &&
     name.startsWith(prefix) && references.has(prefix) && /^(amber|pine|vermilion)$/.test(name.slice(prefix.length))))
 const longButtons = []
 const singleGroups = []
-function inspectJsx(node, file) {
+const directButtonIcons = []
+function containsIcon(node, icons) {
+  switch (node?.type) {
+    case 'JSXElement': return icons.has(node.openingElement.name.name)
+    case 'JSXFragment': return node.children.some(child => containsIcon(child, icons))
+    case 'JSXExpressionContainer': return containsIcon(node.expression, icons)
+    case 'ConditionalExpression': return containsIcon(node.consequent, icons) || containsIcon(node.alternate, icons)
+    case 'LogicalExpression': return containsIcon(node.right, icons)
+    default: return false
+  }
+}
+function inspectJsx(node, file, icons) {
   if (!node || typeof node !== 'object') return
   if (node.type === 'JSXElement') {
     const { name, attributes } = node.openingElement
     const value = attributes.find(a => a.name?.name === 'className')?.value
     if (name.name === 'button' && value && value.end - value.start - 2 > 80) longButtons.push(file + ':' + node.loc.start.line)
+    if (name.name === 'EditorialButton') {
+      const variant = attributes.find(a => a.name?.name === 'variant')?.value
+      if (!['plain', 'link', 'icon'].includes(variant?.value ?? variant?.expression?.value)
+        && node.children.some(child => containsIcon(child, icons))) directButtonIcons.push(file + ':' + node.loc.start.line)
+    }
     if (name.name === 'GlassButtonGroup') {
       const countItems = children => children.reduce((sum, child) => {
         if (child.type === 'JSXFragment') return sum + countItems(child.children)
@@ -163,13 +179,17 @@ function inspectJsx(node, file) {
       if (!forwarded && countItems(node.children) === 1) singleGroups.push(file + ':' + node.loc.start.line)
     }
   }
-  for (const [key, child] of Object.entries(node)) if (key !== 'loc' && typeof child === 'object') inspectJsx(child, file)
+  for (const [key, child] of Object.entries(node)) if (key !== 'loc' && typeof child === 'object') inspectJsx(child, file, icons)
 }
 for (const file of desktopCode.filter(f => f.endsWith('.tsx'))) {
-  inspectJsx(parse(read(file), { sourceType: 'module', plugins: ['typescript', 'jsx'] }).program, file)
+  const program = parse(read(file), { sourceType: 'module', plugins: ['typescript', 'jsx'] }).program
+  const icons = new Set(program.body.filter(node => node.type === 'ImportDeclaration' && node.source.value === 'lucide-react')
+    .flatMap(node => node.specifiers.map(spec => spec.local.name)))
+  inspectJsx(program, file, icons)
 }
-const details = { invalidLayers, unused, longButtons, singleGroups, desktopBreakpoints: queries.length }
+const details = { directButtonIcons, invalidLayers, unused, longButtons, singleGroups, desktopBreakpoints: queries.length }
 const debts = {
+  directButtonIcons: directButtonIcons.length,
   layerOrder: invalidLayers.length,
   radiusTokens: count(/var\(--radius-[\w-]+\)/g),
   tailwindFixedSizes: count(/\btext-(xs|sm|base|lg|xl|2xl)\b/g),

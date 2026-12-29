@@ -190,7 +190,7 @@ function RealtimeRoute(props: ActiveViewRouterProps) {
       syncing={props.backendSyncing}
       syncProgress={props.syncProgress}
       adapterStatuses={props.adapterStatuses}
-      hasMoreClusters={props.hasMoreClusters}
+      hasMoreClusters={props.hasMoreClusters && props.effectiveClusters.length > 0}
       onLoadMoreClusters={props.loadMoreBackendClusters}
       topicVisibility={props.topicVisibility}
       onOpenRuleSettings={props.openSettingsTarget}

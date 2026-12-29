@@ -47,14 +47,12 @@ export function LoginWallCard({
         <p className="gn-meta text-[var(--ink-muted)]">{t('r22.comments.loginWallHint')}</p>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {onOpenWebMode && (
-            <EditorialButton type="button" onClick={onOpenWebMode} variant="ghost">
-              <ExternalLink size={14} aria-hidden />
+            <EditorialButton type="button" onClick={onOpenWebMode} variant="ghost" icon={<ExternalLink size={14} aria-hidden />}>
               <span>{t('r22.comments.openOriginalPage')}</span>
             </EditorialButton>
           )}
           {canOpenBrowser && (
-            <EditorialButton type="button" onClick={() => void openExternalUrl(browserUrl)} variant="ghost">
-              <Globe size={14} aria-hidden />
+            <EditorialButton type="button" onClick={() => void openExternalUrl(browserUrl)} variant="ghost" icon={<Globe size={14} aria-hidden />}>
               <span>{t('r22.comments.openInBrowser')}</span>
             </EditorialButton>
           )}

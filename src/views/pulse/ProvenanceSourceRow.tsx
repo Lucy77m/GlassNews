@@ -30,7 +30,7 @@ export function ProvenanceBadge({ kind }: { kind?: ProvenanceKind }) {
   if (!kind || kind === 'unknown') return null
   const label =
     kind === 'earliest_observed'
-      ? t('r18.provenance.earliestSeen')
+      ? t('pulse.earlyReport')
       : kind === 'primary_clue'
         ? t('r18.provenance.officialDomain')
         : kind === 'secondary_attribution'
@@ -39,7 +39,7 @@ export function ProvenanceBadge({ kind }: { kind?: ProvenanceKind }) {
 
   return (
     <Badge className="border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]">
-      {label}
+      {kind === 'earliest_observed' ? <span title={t('pulse.earlyReportHint')}>{label}</span> : label}
     </Badge>
   )
 }

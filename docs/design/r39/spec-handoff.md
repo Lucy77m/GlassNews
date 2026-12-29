@@ -7,9 +7,9 @@
 | 页面 | 目标图 | 状态 |
 | --- | --- | --- |
 | 热点列表、专题页、侧栏、顶栏 | [target-topic.png](images/target-topic.png) | 用户已认可 |
-| 头版 | [target-front.png](images/target-front.png) | 补画，待用户看图 |
-| 报摊 | [target-newsstand.png](images/target-newsstand.png) | 补画，待用户看图 |
-| GitHub | [target-github.png](images/target-github.png) | 补画，待用户看图 |
+| 头版 | [target-front.png](images/target-front.png) | 补画，用户已认可 |
+| 报摊 | [target-newsstand.png](images/target-newsstand.png) | 补画，用户已认可 |
+| GitHub | [target-github.png](images/target-github.png) | 补画，用户已认可 |
 | 热力、关注与收藏、研判台、设置、暖炭黑墨 | 无 | 动手前先出“现状与改后”对比图 |
 
 图是 1440×900 静态稿，用来定层级、间距和取舍，不逐像素照抄。以下几处以文字为准。

@@ -183,7 +183,13 @@ export function WatchlistRail({
               {onOpenTracks && <EditorialButton variant="ghost" className="ml-auto shrink-0" onClick={onOpenTracks}>{t('pulse.r16.tracks')}</EditorialButton>}
             </div>
           }
-          footer={tab === 'topics' && hasMoreClusters && onLoadMoreClusters ? (
+          footer={tab === 'topics' && hasMoreClusters && onLoadMoreClusters &&
+            (filteredTracked.length > 0 || Object.entries(trackings).some(([id, tracking]) => {
+              if (!tracking.pinned && tracking.status === 'untracked') return false
+              if (topicFilter === 'pinned') return tracking.pinned
+              if (topicFilter === 'unread') return (unreadCountByTopic[id] ?? 0) > 0
+              return topicFilter === 'all' || tracking.status === 'resolved' || tracking.status === 'closed'
+            })) ? (
             <EditorialButton className="w-full justify-center" disabled={loadingMore} onClick={() => {
               if (loadingMore) return
               setLoadingMore(true)

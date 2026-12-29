@@ -4,7 +4,7 @@ import { AI_TAG_LABELS } from '@/lib/ai-circle'
 import { BilingualText } from '@/components/common/BilingualText'
 import { Eye, Newspaper } from 'lucide-react'
 import { MenuItem, MoreActions } from '@/components/common/MoreActions'
-import { resolveDistinctSummary } from '@/lib/editorial-display'
+import { topicSummary } from './topic-summary'
 import { TemperatureSpectrumBar } from '@/components/charts/TemperatureSpectrumBar'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
@@ -99,7 +99,7 @@ export function PulseTopicSummary({ model, leadCluster }: PulseTopicProps) {
   const leadUnread = unreadCountByTopic[leadCluster.id] ?? 0
   const hasBilingual = leadCluster.cnStances.length > 0 && leadCluster.enStances.length > 0
   const leadPlatforms = Array.from(new Map(leadCluster.sources.map((source) => [displaySourceName(source), source])).values())
-  const distinctSummary = resolveDistinctSummary(leadCluster.headline, leadCluster.neutralSummary)
+  const distinctSummary = topicSummary(leadCluster.headline, leadCluster.neutralSummary)
   const ranks = leadCluster.sources.flatMap(({ sourceRank }) => sourceRank && sourceRank > 0 ? [sourceRank] : [])
   const bestRank = ranks.length ? Math.min(...ranks) : null
   return (

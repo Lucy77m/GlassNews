@@ -1,7 +1,7 @@
 import { Badge } from '@/components/common/Badge'
 import { memo, useMemo, useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
-import { LayoutGrid, RefreshCw, Star, StarOff } from 'lucide-react'
+import { LayoutGrid, RefreshCw, Star } from 'lucide-react'
 import type { BackendChannelPreview } from '@/contracts/backend'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { FeedGroupNode } from '@/contracts/r22'
@@ -294,7 +294,7 @@ const NewsstandCard = memo(function NewsstandCard({
           title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
           onClick={() => onTogglePin(entry)}
           variant="icon" className={cn(' size-6 shrink-0', pinned && 'text-[var(--accent)]')}>
-          {pinned ? <Star size={14} aria-hidden /> : <StarOff size={14} aria-hidden />}
+          <Star size={14} aria-hidden fill={pinned ? 'currentColor' : 'none'} />
         </EditorialButton>
         <EditorialButton type="button" aria-label={t('channels.refresh', { label: entry.label })} title={entry.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshThisSource')}
           disabled={syncing} onClick={() => onRefresh(entry)} variant="icon" className="size-6 shrink-0">

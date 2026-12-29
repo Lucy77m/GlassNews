@@ -1,6 +1,6 @@
 import type { ChannelMode } from '@/views/channels/channel-types'
 import type { ChannelEntry, ChannelEntryStatus } from '@/lib/channel-directory'
-import { ArrowLeft, RefreshCw, Star, StarOff } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Star } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PaneState } from '@/components/common/PaneState'
 import { useI18n } from '@/i18n/useI18n'
@@ -34,7 +34,7 @@ export function ChannelHeader({ activeChannel, count, pinned, syncing, onModeCha
             title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
             onClick={() => onTogglePin(activeChannel)}
             variant="icon" className={cn(' size-6', pinned && 'text-[var(--accent)]')}>
-            {pinned ? <Star size={14} aria-hidden /> : <StarOff size={14} aria-hidden />}
+            <Star size={14} aria-hidden fill={pinned ? 'currentColor' : 'none'} />
           </EditorialButton>
           <EditorialButton type="button" aria-label={t('channels.refresh', { label: activeChannel.label })}
             title={activeChannel.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshTheSource')}

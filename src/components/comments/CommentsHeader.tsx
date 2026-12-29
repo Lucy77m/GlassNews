@@ -24,8 +24,7 @@ export function CommentsPanelHeader({
           <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('r22.comments.disclaimer')}</p>
         </div>
         {!expanded && (
-          <EditorialButton type="button" onClick={onLoad} disabled={loading} variant="secondary">
-            {loading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <MessageSquare size={14} aria-hidden />}
+          <EditorialButton type="button" onClick={onLoad} disabled={loading} variant="secondary" icon={loading ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <MessageSquare size={14} aria-hidden />}>
             <span>{loading ? t('r22.comments.loading') : t('r22.comments.load')}</span>
           </EditorialButton>
         )}
@@ -72,13 +71,11 @@ export function CommentsToolbar({
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          variant="ghost"
-        >
-          {loading && !searchingHn ? (
+          variant="ghost" icon={loading && !searchingHn ? (
             <Loader2 size={14} className="animate-spin" aria-hidden />
           ) : (
             <RefreshCw size={14} aria-hidden />
-          )}
+          )}>
           <span>{t('r22.comments.refresh')}</span>
         </EditorialButton>
         <EditorialButton
@@ -86,13 +83,11 @@ export function CommentsToolbar({
           onClick={onSearchHn}
           disabled={loading}
           title={t('r22.comments.searchHn')}
-          variant="ghost"
-        >
-          {searchingHn ? (
+          variant="ghost" icon={searchingHn ? (
             <Loader2 size={14} className="animate-spin" aria-hidden />
           ) : (
             <Search size={14} aria-hidden />
-          )}
+          )}>
           <span>{searchingHn ? t('r22.comments.searchingHn') : t('r22.comments.searchHn')}</span>
         </EditorialButton>
       </div>

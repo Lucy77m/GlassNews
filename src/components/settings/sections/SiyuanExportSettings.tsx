@@ -127,21 +127,18 @@ export function SiyuanExportSettings({
             <TextField className="min-w-[200px] flex-1" type="password"
               label={t('dossier.siyuanToken') + (siyuan.hasTokenConfigured ? ' ✓' : '')}
               value={tokenInput} onChange={setTokenInput} placeholder={t('dossier.siyuanTokenPlaceholder')} />
-            <EditorialButton size="sm" onClick={() => void handleSaveToken()} disabled={!tokenInput.trim()}>
-              <Check size={14} />
+            <EditorialButton size="sm" onClick={() => void handleSaveToken()} disabled={!tokenInput.trim()} icon={<Check size={14} />}>
               <span>{t('dossier.siyuanSaveToken')}</span>
             </EditorialButton>
             {siyuan.hasTokenConfigured && (
-              <EditorialButton size="sm" variant="ghost" onClick={() => void handleDeleteToken()}>
-                <Trash2 size={14} />
+              <EditorialButton size="sm" variant="ghost" onClick={() => void handleDeleteToken()} icon={<Trash2 size={14} />}>
                 <span>{t('dossier.siyuanDeleteToken')}</span>
               </EditorialButton>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <EditorialButton size="sm" onClick={() => void handleTest()} disabled={testing}>
-              <Plug size={14} />
+            <EditorialButton size="sm" onClick={() => void handleTest()} disabled={testing} icon={<Plug size={14} />}>
               <span>{t('dossier.siyuanTest')}</span>
             </EditorialButton>
             {notebooks.length > 0 && (

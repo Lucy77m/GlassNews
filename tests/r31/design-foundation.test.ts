@@ -46,6 +46,20 @@ const contrast = (a: Rgb, b: Rgb) => {
 }
 
 describe('R31 W2 design variable gate', () => {
+  it('rejects direct icons in wrapped button labels, including conditional icons', () => {
+    const report = runGate(fixture({
+      'src/buttons.tsx': `import { Star as Mark } from 'lucide-react'
+        const buttons = <>
+          <EditorialButton><Mark />Save</EditorialButton>
+          <EditorialButton variant="ghost">{busy ? <Mark /> : null}Wait</EditorialButton>
+          <EditorialButton icon={<Mark />}>Save</EditorialButton>
+          <EditorialButton variant="plain"><Mark />Save</EditorialButton>
+        </>`,
+    }))
+    expect(report.debts.directButtonIcons).toBe(2)
+    expect(report.exit).toBe(1)
+  })
+
   it('passes on the repository', () => {
     const report = runGate()
     expect(report.undefinedVariables).toEqual([])

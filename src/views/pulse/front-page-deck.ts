@@ -1,4 +1,5 @@
-import { decodeDisplayEntities, resolveDistinctSummary } from '@/lib/editorial-display'
+import { topicSummary } from './topic-summary'
+import { decodeDisplayEntities } from '@/lib/editorial-display'
 
 const IGNORED = /[\p{P}\p{Z}\p{S}\s]/u
 const LEADING_MARKS = /^[\p{P}\p{Z}\p{S}\s]+/u
@@ -34,5 +35,5 @@ export function frontPageDeck(headline: string, summary?: string | null): string
   const parts = decodeDisplayEntities(summary ?? '').split(' · ')
   while (parts.length && parts[0].length <= NOTE_LENGTH && SOURCE_NOTE.test(parts[0].trim())) parts.shift()
   const rest = afterHeadline(parts.join(' · ').trim(), decodeDisplayEntities(headline)).trim()
-  return isSentence(rest) ? resolveDistinctSummary(headline, rest) : null
+  return isSentence(rest) ? topicSummary(headline, rest) : null
 }

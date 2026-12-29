@@ -1,6 +1,6 @@
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRight, GripVertical, LayoutGrid, Star, StarOff } from 'lucide-react'
+import { ChevronRight, GripVertical, LayoutGrid, Star } from 'lucide-react'
 import { enabledNewsstandEntries, resolveChannelAccordion, type ChannelDirectoryModel, type ChannelEntry } from '@/lib/channel-directory'
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
@@ -27,6 +27,11 @@ export function ChannelDirectory({
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<Set<string>>(() => new Set())
+  const [categoryChoice, setCategoryChoice] = useState<string>()
+  const activeKey = mode === 'reader' ? active?.key : undefined
+  useEffect(() => {
+    setCategoryChoice(key => key === activeKey ? key : undefined)
+  }, [activeKey])
   const activeRowRef = useRef<HTMLButtonElement | null>(null)
   const keyword = query.trim().toLowerCase()
   const searching = keyword.length > 0
@@ -54,8 +59,9 @@ export function ChannelDirectory({
     entry.id.includes(keyword) || entry.badgeText.toLowerCase().includes(keyword)
 
   function channelRow(entry: ChannelEntry, options: { pinnedArea?: boolean } = {}) {
-    const selected = mode === 'reader' && entry.key === active?.key
     const pinned = model.pinned.some((item) => item.key === entry.key)
+    const preferPinned = pinned && categoryChoice !== entry.key
+    const selected = entry.key === activeKey && Boolean(options.pinnedArea) === preferPinned
     return (
       <div
         key={entry.key}
@@ -80,7 +86,11 @@ export function ChannelDirectory({
           type="button"
           aria-current={selected ? 'true' : undefined}
           title={entry.hasError ? entry.status?.lastError ?? t('common.synchronizationException') : entry.label}
-          onClick={() => { if (!drag.consumeClick()) onSelect(entry) }}
+          onClick={() => {
+            if (drag.consumeClick()) return
+            setCategoryChoice(options.pinnedArea ? undefined : entry.key)
+            onSelect(entry)
+          }}
           variant="plain" className={cn(
  'flex h-7 w-full items-center gap-2 rounded-[var(--r-sm)] px-2 text-left',
  options.pinnedArea && 'pr-6',
@@ -104,7 +114,7 @@ export function ChannelDirectory({
             aria-label={t('common.unpin2', { label: entry.label })} title={t('common.unpin2', { label: entry.label })}
             onClick={() => onTogglePin(entry)}
             className="gn-category-pin gn-icon-btn absolute top-0.5 right-0 size-6 text-[var(--accent)]">
-            <Star size={14} aria-hidden />
+            <Star size={14} aria-hidden fill="currentColor" />
           </button>
         )}
       </div>
@@ -211,7 +221,7 @@ export function ChannelDirectory({
 
       {model.pinned.length > 0 && (
         <p className="gn-meta mt-2 flex items-center gap-1 px-2.5 text-[var(--ink-subtle)]">
-          <StarOff size={14} aria-hidden />{t('common.hoverTheTopRowTo')}</p>
+          <Star size={14} aria-hidden />{t('common.hoverTheTopRowTo')}</p>
       )}
     </section>
   )

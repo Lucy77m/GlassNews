@@ -73,7 +73,7 @@ export function TopicSpreadTimeline({ topicId, className, revision }: TopicSprea
  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
  : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
  )}
-                title={hop.title}
+                title={index === 0 ? hop.title + ' · ' + t('pulse.starterHint') : hop.title}
               >
                 <span className="font-semibold text-[var(--ink)]">
                   {index === 0 ? t('pulse.starter') : `+${hop.offsetMinutes}m`}

@@ -1,6 +1,6 @@
 # R39 新闻优先 · 简报
 
-状态：规划已定，未实施。起点 `main@f18904b`（R38 已本地收口）。仅桌面前端，零发布。
+状态：实施中，进度见验收表。起点 `main@f18904b`（R38 已本地收口）。仅桌面前端，零发布。
 
 ## 一句话
 
@@ -26,7 +26,7 @@ R38 压缩了工具栏高度，也通过了自己的验收，但验收样本只�
 
 - 第一版示意图减得太多，已否定。用户原话：“我之前搞的挺多好看的我不想都剪掉。”
 - 第二版已认可：“这版好很多。那就按这版做R39规划吧。”
-- 已认可的图是[热点专题](images/target-topic.png)。[头版](images/target-front.png)、[报摊](images/target-newsstand.png)、[GitHub](images/target-github.png)是按同一规则补画的，**用户尚未逐张确认**。
+- 已认可的图是[热点专题](images/target-topic.png)。[头版](images/target-front.png)、[报摊](images/target-newsstand.png)、[GitHub](images/target-github.png)是按同一规则补画的，**用户已确认三张补画图**。
 
 ## 成功的样子
 

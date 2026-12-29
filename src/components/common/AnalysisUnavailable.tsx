@@ -61,7 +61,7 @@ export function AnalysisUnavailable({
     <>
       {error && (
         <StateLine kind="error" title={t('r31.aiDesk.runFailed')} action={<>
-          {onAction && <EditorialButton size="sm" onClick={onAction} disabled={actionDisabled || modelBlocked}>{t('common.retry')}</EditorialButton>}
+          {onAction && <EditorialButton size="sm" onClick={onAction} disabled={actionDisabled && !modelBlocked} blockedReason={modelBlocked ? t('r31.aiDesk.modelNotReady') : undefined}>{t('common.retry')}</EditorialButton>}
           {!modelBlocked && openSettings}
         </>}>{error}</StateLine>
       )}
@@ -79,8 +79,7 @@ export function AnalysisUnavailable({
     <ListState kind="empty" title={onReloadDebateRuns ? t('common.theCollectedMaterialsCanBe') : kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}
       action={onAction && (
         <>
-        {modelBlocked && <span className="gn-meta text-[var(--ink-muted)]">{t('r31.aiDesk.modelNotReady')}</span>}
-        <EditorialButton variant="primary" onClick={onAction} disabled={actionDisabled || modelBlocked}>
+        <EditorialButton variant="primary" onClick={onAction} disabled={actionDisabled && !modelBlocked} blockedReason={modelBlocked ? t('r31.aiDesk.modelNotReady') : undefined}>
           {actionLabel ?? t('common.startStudyingAndJudging')}
         </EditorialButton>
         </>

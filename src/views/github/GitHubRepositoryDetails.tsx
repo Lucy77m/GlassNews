@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Copy, ExternalLink, RefreshCw, Star, StarOff } from 'lucide-react'
+import { Copy, ExternalLink, RefreshCw, Star } from 'lucide-react'
 import { AreaSparkline } from '@/components/charts/AreaSparkline'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { GitHubRepo, GitHubResult, GitHubTrack } from '@/contracts/github'
@@ -92,7 +92,7 @@ export function GitHubRepositoryDetails({
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
         <EditorialButton disabled={busy} aria-pressed={Boolean(track)} onClick={onToggleTrack}
-          icon={track ? <StarOff size={14} /> : <Star size={14} />}>
+          icon={<Star size={14} fill={track ? 'currentColor' : 'none'} />}>
           {track ? t('github.cancelTracking') : t('github.localTracking')}
         </EditorialButton>
         <EditorialButton icon={<Copy size={14} />} onClick={() => void onCopyClone()}>{t('github.copyGitClone')}</EditorialButton>
