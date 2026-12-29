@@ -57,3 +57,11 @@ export function LocalDocStatusView({
     </div>
   )
 }
+
+export function LocalDocsEmpty({ onImport }: { onImport: () => void }) {
+  const { t } = useI18n()
+  return <PaneState kind="empty" art="documents" title={t('r34.localDocs.emptyTitle')}
+    action={<EditorialButton variant="primary" onClick={onImport}>{t('r23.capture.importLocalDoc')}</EditorialButton>}>
+    {t('r34.localDocs.emptyHint')}
+  </PaneState>
+}

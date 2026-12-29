@@ -24,4 +24,12 @@ export const r40 = {
   'r40.noDay': 'No records for this day',
   'r40.trend': 'Daily trends',
   'r40.back': 'Back to trends',
+  'r40.syntax': 'Search syntax',
+  'r40.enter': 'Enter to open',
+  'r40.news': 'Topics',
+  'r40.articles': 'Articles',
+  'r40.notes': 'Saved & excerpts',
+  'r40.other': 'Analysis & more',
+  'r40.dossiers': 'No dossiers yet',
+  'r40.dossierHint': 'Create a dossier to collect articles and excerpts on one topic.',
 } as const

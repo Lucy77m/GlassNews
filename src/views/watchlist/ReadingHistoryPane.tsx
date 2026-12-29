@@ -37,6 +37,7 @@ function entryToSourceItem(entry: ReadingHistoryEntry): SourceItem {
 }
 
 export interface ReadingHistoryPaneProps {
+  onGoRealtime?: () => void
   settings?: SettingsV1
   savedUrlSet?: Set<string>
   webViewSuppressed?: boolean
@@ -50,6 +51,7 @@ export interface ReadingHistoryPaneProps {
  * 删单条、暂停记录开关与两步确认清空；数据绝不进入备份。
  */
 export function ReadingHistoryPane({
+  onGoRealtime,
   settings,
   savedUrlSet,
   webViewSuppressed,
@@ -225,7 +227,7 @@ export function ReadingHistoryPane({
         <div className="mx-auto max-w-[760px] space-y-5">
           {renderHistoryControls()}
 
-          <ReadingHistoryEntries items={items} loading={loading} unavailable={unavailable} loadError={loadError}
+          <ReadingHistoryEntries onGoRealtime={onGoRealtime} items={items} loading={loading} unavailable={unavailable} loadError={loadError}
             filtered={Boolean(debouncedQuery.trim())} onClearFilter={() => setQuery('')} onRetry={() => setReloadToken((value) => value + 1)} onOpen={setReadingEntry} onRemove={handleRemove} />
         </div>
       </div>

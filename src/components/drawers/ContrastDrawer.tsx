@@ -71,7 +71,7 @@ export function ContrastDrawer({
       <aside
         ref={drawerRef}
         className={cn(
-          'relative flex h-full w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--paper)]/98 shadow-[var(--shadow-popover)] backdrop-blur-xl',
+          'gn-modal-frame relative flex h-full w-[min(680px,calc(100vw-24px))] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--paper)]/98 shadow-[var(--shadow-popover)] backdrop-blur-xl',
           exiting ? 'animate-drawer-out' : 'animate-drawer-in',
         )}
       >

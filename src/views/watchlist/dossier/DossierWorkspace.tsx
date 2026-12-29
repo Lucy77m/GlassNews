@@ -91,7 +91,7 @@ export function DossierWorkspace({ settings, rightRailCollapsed = false, onToast
             {rightRailCollapsed && <DossierCollapsedRailIntro form={form} failure={listFailure} buttonRef={focus.mainCreateRef} onNew={beginCreate} />}
             {detailsFailure && <DossierFailureNotice failure={detailsFailure} retryRef={focus.detailsRetryRef} />}
             {(showDetailsLoading || showListLoading) && <DossierProgress>{t('common.loading')}</DossierProgress>}
-            {empty && <DossierNoSelection collapsed={rightRailCollapsed} buttonRef={focus.mainCreateRef} onNew={beginCreate} />}
+            {empty && <DossierNoSelection pristine={!query.trim() && filter === 'all' && !list.value?.length && !form} collapsed={rightRailCollapsed} buttonRef={focus.mainCreateRef} onNew={beginCreate} />}
             {packet && <DossierPacketPane key={packet.dossier.id} packet={packet} headingRef={focus.headingRef}
               busy={showDetailsLoading} subTab={subTab} onTab={setSubTab} record={record} materials={materials}
               settings={settings} onToast={onToast} />}

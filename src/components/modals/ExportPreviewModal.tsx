@@ -204,6 +204,7 @@ export function ExportPreviewModal({
           blur={10}
           optics={deskOptics(paperTheme, true)}
           className={cn(
+            'gn-modal-frame',
             'flex max-h-[calc(100vh-84px)] w-[min(860px,94vw)] flex-col rounded-[var(--r-xl)] text-[var(--ink)]',
             exiting ? 'animate-modal-out' : 'animate-modal-in',
           )}

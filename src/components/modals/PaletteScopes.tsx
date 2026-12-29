@@ -49,7 +49,7 @@ export function PaletteScopes({
       aria-label={t('modals.searchScopeAndTimeFilter')}
       className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-4 py-2"
     >
-      <div className="flex w-full flex-wrap items-center gap-1" role="group" aria-label={t('modals.searchScope')}>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1" role="group" aria-label={t('modals.searchScope')}>
         {SCOPE_OPTIONS.map((opt) => {
           return (
             <FilterChip
@@ -66,29 +66,21 @@ export function PaletteScopes({
           )
         })}
       </div>
+      <select className="gn-select gn-caption" aria-label={t('modals.timeRange')} value={timeRange}
+        onChange={event => {
+          setHighlightedId(null)
+          setTimeRange(event.target.value as SearchTimeRange)
+          inputRef.current?.focus()
+        }}>
+        {TIME_RANGE_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+      </select>
       {scope === 'library' && (
         <LibraryFilters value={library} onChange={(next) => {
           setHighlightedId(null)
           setLibrary(next)
         }} />
       )}
-      <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('modals.timeRange')}>
-        {TIME_RANGE_OPTIONS.map((opt) => {
-          return (
-            <FilterChip
-              key={opt.value}
-              pressed={timeRange === opt.value}
-              onClick={() => {
-                setHighlightedId(null)
-                setTimeRange(opt.value)
-                inputRef.current?.focus()
-              }}
-            >
-              {opt.label}
-            </FilterChip>
-          )
-        })}
-      </div>
+
     </div>
   )
 }

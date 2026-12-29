@@ -31,8 +31,8 @@ async function audit(page: Page) {
   return metrics
 }
 
-async function contrast(element: Locator, dot: boolean) {
-  return element.evaluate((el, isDot) => {
+async function contrast(element: Locator) {
+  return element.evaluate((el) => {
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')!
     function luminance(css: string) {
@@ -45,9 +45,9 @@ async function contrast(element: Locator, dot: boolean) {
     }
     const style = getComputedStyle(el)
     const bg = luminance(style.backgroundColor)
-    const fg = luminance(isDot ? getComputedStyle(el.firstElementChild!).backgroundColor : style.color)
+    const fg = luminance(style.color)
     return Math.max(bg, fg) / Math.min(bg, fg)
-  }, dot)
+  })
 }
 
 async function settings(page: Page) {
@@ -109,10 +109,10 @@ for (const paperTheme of ['studio-white', 'charcoal-ink']) {
         await expect(page.locator('[data-reader-tab-deck] [role=tablist]')).toHaveCount(0)
         if (width === 1180) await article.locator('button:has(.lucide-bookmark)').click()
         await r30FixtureRow(fixture, R30_ARTICLES[1]).click()
-        const badges = page.locator('[data-platform-badge]')
+        const badges = page.locator('[data-report-source-id] .gn-source-mark')
         await expect(badges.first()).toBeVisible()
         if (paperTheme === 'charcoal-ink') {
-          const ratios = await Promise.all((await badges.all()).map(badge => contrast(badge, true)))
+          const ratios = await Promise.all((await badges.all()).map(badge => contrast(badge)))
           console.log('R38 platform contrast', width, ratios)
           for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5)
         }
@@ -136,7 +136,7 @@ for (const paperTheme of ['studio-white', 'charcoal-ink']) {
           await page.getByRole('button', { name: '新建选题单', exact: true }).first().click()
           const blocked = page.locator('form [data-editorial-variant=primary]:disabled').first()
           await expect(blocked).toBeVisible()
-          const ratio = await contrast(blocked, false)
+          const ratio = await contrast(blocked)
           console.log('R38 disabled contrast', paperTheme, width, ratio)
           expect(ratio).toBeGreaterThanOrEqual(3)
           await page.keyboard.press('Escape')

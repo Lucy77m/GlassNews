@@ -14,8 +14,9 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
   const { t } = useI18n()
   const {
     savedSearches, toggleSavedPinned, removeSavedSearch, namingSaved, savedNameRef, savedName,
-    setSavedName, saveCurrentSearch, setNamingSaved, cancelNaming,
+    setSavedName, saveCurrentSearch, cancelNaming,
   } = state
+  if (!namingSaved && !savedSearches.length) return null
   return (
     <div
       aria-label={t('r23.palette.savedSearches')}
@@ -62,7 +63,7 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
             </EditorialButton>
           </Badge>
         ))}
-        {namingSaved ? (
+        {namingSaved && (
           <span className="inline-flex items-center gap-1">
             <input
               ref={savedNameRef}
@@ -97,21 +98,8 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
               {t('r23.palette.saveSearchCancel')}
             </EditorialButton>
           </span>
-        ) : (
-          <EditorialButton
-            type="button"
-            disabled={!query.trim()}
-            onClick={() => {
-              setSavedName('')
-              setNamingSaved(true)
-            }}
-            variant="plain" className="gn-meta rounded-[var(--r-sm)] border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)]"
-          >
-            {t('r23.palette.saveSearch')}
-          </EditorialButton>
         )}
       </div>
-      <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.palette.operatorHint')}</p>
     </div>
   )
 }

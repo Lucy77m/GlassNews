@@ -196,6 +196,7 @@ function CapturePanel(props: CapturePanelProps) {
         blur={10}
         optics={deskOptics(paperTheme)}
         className={cn(
+          'gn-modal-frame',
           exiting ? 'animate-modal-out' : 'animate-modal-in',
           compactCapture
             ? 'flex max-h-[calc(100dvh-36px)] w-full flex-col rounded-[var(--r-xl)] p-4 text-[var(--ink)]'

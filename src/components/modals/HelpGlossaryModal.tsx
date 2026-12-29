@@ -152,6 +152,7 @@ export function HelpGlossaryModal({
           blur={10}
           optics={deskOptics(paperTheme)}
           className={cn(
+            'gn-modal-frame',
             'flex max-h-[calc(100vh-84px)] w-[min(720px,92vw)] flex-col rounded-[var(--r-xl)] text-[var(--ink)]',
             exiting ? 'animate-modal-out' : 'animate-modal-in',
           )}

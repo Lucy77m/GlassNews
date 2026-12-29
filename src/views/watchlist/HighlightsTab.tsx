@@ -90,7 +90,7 @@ export function HighlightsMainPane({
       return <PaneState kind="empty" title={t('watchlist.thereAreCurrentlyNoMatching')}
         action={<EditorialButton variant="primary" size="md" onClick={state.clearFilters}>{t('pulse.clearFilters')}</EditorialButton>} />
     }
-    return <PaneState kind="empty" title={t('watchlist.noHighlightedExcerptsYet')}
+    return <PaneState kind="empty" art="highlights" title={t('watchlist.noHighlightedExcerptsYet')}
       action={<EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.goToRealTimeHot')}</EditorialButton>}>
       {t('watchlist.whenReadingAnyTextUse')}
     </PaneState>

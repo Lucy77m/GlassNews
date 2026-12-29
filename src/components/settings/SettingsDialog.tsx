@@ -24,7 +24,7 @@ export function SettingsDialog({ label, title, dirty, error, action, onClose, ch
     <dialog ref={dialogRef} open aria-modal="true" aria-label={label}
       className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-0 bg-[var(--scrim)] p-4">
       <button type="button" tabIndex={-1} aria-label={t('common.close')} onClick={requestClose} className="absolute inset-0 cursor-default" />
-      <div className="relative flex max-h-[86vh] w-full max-w-[640px] flex-col rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--surface)] shadow-[var(--shadow-popover)]">
+      <div className="gn-modal-frame relative flex max-h-[86vh] w-full max-w-[640px] flex-col rounded-[var(--r-lg)] border border-[var(--rule)] bg-[var(--surface)] shadow-[var(--shadow-popover)]">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--rule)] px-6 py-4">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{title}</h2>
           <EditorialButton variant="ghost" iconOnly aria-label={t('common.close')} icon={<X size={16} />} onClick={requestClose} />

@@ -24,4 +24,12 @@ export const r40 = {
   'r40.noDay': '이날 기록 없음',
   'r40.trend': '일별 추이',
   'r40.back': '추이로 돌아가기',
+  'r40.syntax': '검색 구문',
+  'r40.enter': 'Enter로 열기',
+  'r40.news': '주요 뉴스',
+  'r40.articles': '기사',
+  'r40.notes': '저장 및 발췌',
+  'r40.other': '분석 및 기타',
+  'r40.dossiers': '아직 기획 목록이 없습니다',
+  'r40.dossierHint': '기획 목록을 만들어 같은 주제의 기사와 발췌를 모아 보세요.',
 } as const

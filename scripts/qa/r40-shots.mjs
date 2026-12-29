@@ -24,6 +24,10 @@ await withR39Window({ size, paperTheme: paper }, async fixture => {
   const { page } = fixture
   page.setDefaultTimeout(6500)
   const views = page.locator('[data-pulse-views] [role=radiogroup]')
+  async function library(name) {
+    await openR30View(fixture, 'watchlist')
+    await page.getByRole('tab', { name }).first().click()
+  }
   const actions = {
     front: () => page.locator('[data-front-page-lead]').waitFor(),
     async topic() {
@@ -47,10 +51,18 @@ await withR39Window({ size, paperTheme: paper }, async fixture => {
       await page.keyboard.press('Control+,')
       await page.locator('[data-r29-settings-tab-label="appearance"]').click()
     },
+    async help() {
+      await page.keyboard.press('?')
+      await page.locator('dialog .gn-modal-frame').waitFor()
+    },
     async search() {
       await page.keyboard.press('Control+k')
-      await page.keyboard.insertText('机器人')
+      await page.locator('input[role=combobox]').fill('机器人')
+      await page.locator('#command-results [role=option]').first().waitFor()
     },
+    async history() { await library(/^最近阅读/) },
+    async highlights() { await library(/^高亮摘录/) },
+    async dossier() { await library(/^选题单/) },
     async empty() {
       await openR30View(fixture, 'watchlist')
       await page.getByRole('tab', { name: /^本地文档/ }).first().click()

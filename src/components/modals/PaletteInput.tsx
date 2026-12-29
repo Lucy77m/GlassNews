@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { CommandItem } from '@/components/modals/palette-types'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { CornerDownLeft, Search } from 'lucide-react'
+import { CornerDownLeft, Search, X } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { usePaletteSearch } from './usePaletteSearch'
 
@@ -16,7 +17,7 @@ export function PaletteInput({
   setQuery,
   searchingLocal,
   searchFailed,
-  retry,
+  retry, onSave, canSave,
 }: {
   inLibrary: boolean
   filteredItems: CommandItem[]
@@ -29,6 +30,8 @@ export function PaletteInput({
   searchingLocal: boolean
   searchFailed: boolean
   retry: () => void
+  onSave: () => void
+  canSave: boolean
 }) {
   const { t } = useI18n()
   return (
@@ -68,6 +71,14 @@ export function PaletteInput({
           }}
         >{t('modals.localRetrievalFailedTryAgain')}</EditorialButton>
       )}
+      {query && <EditorialButton variant="icon" aria-label={t('watchlist.clearSearch')} onClick={() => {
+        setQuery('')
+        setHighlightedId(null)
+        inputRef.current?.focus()
+      }}><X size={14} /></EditorialButton>}
+      {query.trim() && <EditorialButton size="sm" disabled={!canSave} onClick={onSave}>
+        {t('r23.palette.saveSearch')}
+      </EditorialButton>}
       <kbd className="gn-kbd shrink-0">Esc</kbd>
     </div>
   )
@@ -76,9 +87,11 @@ export function PaletteInput({
 export function PaletteFooter({ searchResult, searchingLocal, searchFailed, count }: Pick<ReturnType<typeof usePaletteSearch>,
   'searchResult' | 'searchingLocal' | 'searchFailed'> & { count: number }) {
   const { t } = useI18n()
+  const [syntax, setSyntax] = useState(false)
   return (
-    <div className="gn-meta flex items-center justify-between border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-4 py-2 text-[var(--ink-subtle)]">
+    <footer className="gn-meta flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 px-4 py-2 text-[var(--ink-subtle)]">
       <div className="flex items-center gap-3">
+        <EditorialButton variant="link" aria-expanded={syntax} onClick={() => setSyntax(!syntax)}>{t('r40.syntax')}</EditorialButton>
         <span className="inline-flex items-center gap-1">
           <kbd className="gn-kbd">↑↓</kbd>
           <span>{t('modals.choose')}</span>
@@ -96,6 +109,7 @@ export function PaletteFooter({ searchResult, searchingLocal, searchFailed, coun
           ? t('r36.search.count', { shown: count, total: searchResult.totalMatched })
           : t('modals.results', { length: count })}
       </span>
-    </div>
+      {syntax && <p className="w-full break-words">{t('r23.palette.operatorHint')}</p>}
+    </footer>
   )
 }

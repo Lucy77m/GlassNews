@@ -1,3 +1,4 @@
+import { paletteSections } from './paletteSections'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type { SearchHit, SearchScope, SearchTimeRange } from '@/contracts/r8'
@@ -69,7 +70,6 @@ const GROUP_LABELS: Record<CommandGroupId, string> = {
   get actions() { return tr('modals.commonOperations') },
 }
 
-const GROUP_ORDER: CommandGroupId[] = ['search', 'topics', 'views', 'themes', 'actions']
 
 export function CommandPaletteModal({
   clusters,
@@ -169,7 +169,7 @@ export function CommandPaletteModal({
     setHighlightedId,
     setPreview,
   })
-  const filteredItems = useMemo(() => {
+  const matches = useMemo(() => {
     const trimmed = query.trim().toLowerCase()
     // Built-ins and live clusters cannot satisfy scope/time filters.
     if (filteredSearch) return dedupeJumpResults(allItems.filter((item) => item.group === 'search'), scope)
@@ -182,6 +182,15 @@ export function CommandPaletteModal({
     }), scope)
   }, [allItems, query, filteredSearch, scope])
 
+  const groupedSections = useMemo(() => paletteSections(matches).map(section => {
+    const id = section.groupId
+    const label = id === 'github' ? 'GitHub'
+      : id === 'news' || id === 'articles' || id === 'notes' || id === 'other'
+        ? t(`r40.${id}`) : GROUP_LABELS[id]
+    return { ...section, label }
+  }), [matches, t])
+  const filteredItems = groupedSections.flatMap(section => section.entries.map(entry => entry.item))
+
   // Local hits arrive after built-in commands. Preserve a deliberate choice
   // instead of allowing the insertion to silently retarget the Enter key.
   const highlightedIdx = Math.max(0, filteredItems.findIndex((item) =>
@@ -193,16 +202,6 @@ export function CommandPaletteModal({
       target.scrollIntoView({ block: 'nearest' })
     }
   }, [highlightedIdx, query, scope, timeRange, searchResult, preview])
-
-  const groupedSections = useMemo(() => {
-    let cursor = 0
-    return GROUP_ORDER.map((groupId) => {
-      const items = filteredItems.filter((item) => item.group === groupId)
-      const indexed = items.map((item) => ({ item, index: cursor++ }))
-      const label = inLibrary && groupId === 'search' ? t('r34.copilot.scopeLibrary') : GROUP_LABELS[groupId]
-      return { groupId, label, entries: indexed }
-    }).filter((section) => section.entries.length > 0)
-  }, [filteredItems, inLibrary, t])
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
@@ -228,7 +227,9 @@ export function CommandPaletteModal({
 
   const results = !preview && (
     <>
-        <PaletteInput {...{ inLibrary, filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, searchingLocal, searchFailed, retry }} />
+        <PaletteInput canSave={!!savableQuery.trim() && !saved.namingSaved}
+          onSave={() => { saved.setSavedName(''); saved.setNamingSaved(true) }}
+          {...{ inLibrary, filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, searchingLocal, searchFailed, retry }} />
 
         <PaletteScopes {...{ library, setLibrary, scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange }} />
 
@@ -264,7 +265,7 @@ export function CommandPaletteModal({
       <div
         ref={cardRef}
         className={cn(
-          'relative flex max-h-[min(72vh,calc(100vh-92px))] w-[min(620px,92vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-popover)]',
+          'gn-modal-frame relative flex max-h-[min(72vh,calc(100vh-92px))] w-[min(680px,92vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-popover)]',
         )}
       >
         {preview ? (

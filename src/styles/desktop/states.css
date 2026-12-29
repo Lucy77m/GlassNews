@@ -61,4 +61,20 @@
   .gn-state-line > .gn-content-state > div:last-child:not(:nth-child(2)) {
     margin-inline-start: auto;
   }
+
+  .gn-empty-art > div {
+    width: min(480px, 100%);
+    margin: auto;
+    text-align: center;
+  }
+
+  .gn-empty-art .gn-content-state {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+
+  .gn-empty-art .gn-content-state > div:last-child { justify-content: center; }
 }

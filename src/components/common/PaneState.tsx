@@ -1,7 +1,13 @@
+import { EmptyArt, type Art } from './EmptyArt'
 import { ContentState, type ContentStateProps } from './ContentState'
 
 /** A state that stands in for the whole pane. */
-export function PaneState(props: ContentStateProps) {
+export function PaneState({ art, ...props }: ContentStateProps & { art?: Art }) {
+  if (art && props.kind === 'empty') return (
+    <div className="gn-state-fill gn-empty-art gn-pill-actions">
+      <div><EmptyArt art={art} /><ContentState {...props} /></div>
+    </div>
+  )
   return <div className="gn-state-fill"><ContentState {...props} /></div>
 }
 

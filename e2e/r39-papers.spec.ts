@@ -56,8 +56,11 @@ for (const paper of PAPERS) test(`R39 ${paper} keeps text, dots and chosen state
     await page.locator('article ol li').first().waitFor()
     await check('newsstand')
     const categories = page.locator('[role=tab].gn-chip')
-    const chosen = await categories.evaluateAll(nodes => nodes.map(el => [el.getAttribute('aria-selected'), getComputedStyle(el).backgroundColor, getComputedStyle(el).fontWeight].join()))
-    expect(new Set(chosen).size).toBe(2)
+    await expect(categories.first()).toBeVisible()
+    await expect(page.locator('[role=tab].gn-chip[aria-selected=true]')).toHaveCount(1)
+    const colors = await page.locator('[role=tab].gn-chip[data-cat]').evaluateAll(nodes =>
+      nodes.map(el => getComputedStyle(el).backgroundColor))
+    expect(new Set(colors).size).toBe(7)
 
     await openR30View(fixture, 'github')
     await page.locator('[data-github-repo]').first().waitFor()

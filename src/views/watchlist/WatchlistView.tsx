@@ -205,7 +205,7 @@ export function WatchlistView({
         ) : activeTopic ? (
           renderActiveTopic()
         ) : (
-          <PaneState kind="empty" title={t('watchlist.notFollowingAnyHotTopics')} action={
+          <PaneState kind="empty" art={topicFilter === 'all' ? 'watch' : undefined} title={t('watchlist.notFollowingAnyHotTopics')} action={
             <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
           }>{t('watchlist.clickFollowOrSetAs')}</PaneState>
         )
@@ -223,7 +223,7 @@ export function WatchlistView({
           onToast={onToast}
         />
       ) : tab === 'history' ? (
-        <ReadingHistoryPane
+        <ReadingHistoryPane onGoRealtime={onGoRealtime}
           settings={settings}
           savedUrlSet={savedUrlSet}
           webViewSuppressed={webViewSuppressed}

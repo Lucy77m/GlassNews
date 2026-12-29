@@ -156,7 +156,7 @@ function LocalDocsRailResults({
           ? <EditorialButton size="sm" onClick={onClearFilters} data-local-docs-clear-filters="">{t('r37.localDocs.clearFilters')}</EditorialButton>
           : undefined}
       >
-        {t(filtered ? 'r37.localDocs.railEmptyHint' : 'r34.localDocs.emptyHint')}
+        {filtered && t('r37.localDocs.railEmptyHint')}
       </ListState>
     )
   }

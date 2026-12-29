@@ -237,4 +237,27 @@
   @media (prefers-reduced-motion: reduce) {
     html:not([data-motion='full']) [data-editorial-variant]:active { scale: none !important; }
   }
+
+  .gn-modal-frame {
+    border-radius: var(--r-lg);
+    color: var(--ink);
+  }
+
+  .gn-modal-frame :is(.border-b, .border-t):has(h2, [data-editorial-variant='primary']) {
+    border-color: var(--rule);
+    gap: 12px;
+    align-items: center;
+  }
+
+  .gn-modal-frame[data-glass-host] > div:not(:first-child) {
+    background-color: color-mix(in srgb, var(--surface) 78%, transparent);
+  }
+
+  .gn-modal-frame h2 { line-height: 1.35; }
+  .gn-modal-frame .gn-chip { padding-inline: 6px; }
+  .gn-modal-frame mark {
+    background: transparent;
+    color: var(--accent);
+    font-weight: 700;
+  }
 }

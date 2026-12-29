@@ -1,3 +1,5 @@
+import { hitSection } from './paletteSections'
+import { PLATFORM_META } from '@/lib/format'
 import { FileSearch } from 'lucide-react'
 import type { Platform } from '@/contracts/glassnews'
 import { asLibraryKind } from '@/contracts/library-match'
@@ -61,6 +63,9 @@ export function paletteSearch(options: PaletteCommandItemOptions, t: ReturnType<
         return {
           id: `search-${hit.docId}`,
           group: 'search',
+          section: hitSection[hit.kind],
+          platform: hit.platform && Object.hasOwn(PLATFORM_META, hit.platform) ? hit.platform as Platform : undefined,
+          sourceLabel: hit.sourceLabel,
           jump: hit.kind === 'topic' || hit.kind === 'source'
             ? { kind: hit.kind, topicId: hit.kind === 'topic' ? hit.entityId : hit.topicId, url: hit.url }
             : undefined,

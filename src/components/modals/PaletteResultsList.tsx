@@ -1,3 +1,6 @@
+import { SourceMark } from '@/components/common/SourceMark'
+import { titleParts } from './paletteSections'
+import type { ResultSection } from './palette-types'
 import { Check } from 'lucide-react'
 import { LibraryMatchLabel, MatchText } from '@/components/common/LibraryMatchText'
 import { cn } from '@/lib/utils'
@@ -5,7 +8,7 @@ import { useI18n } from '@/i18n/useI18n'
 import type { CommandGroupId, CommandItem } from './usePaletteCommandItems'
 
 export type PaletteGroupedSection = {
-  groupId: CommandGroupId
+  groupId: CommandGroupId | ResultSection
   label: string
   entries: Array<{ item: CommandItem; index: number }>
 }
@@ -32,6 +35,7 @@ function resolveEmptyMessage(props: EmptyStateProps, t: ReturnType<typeof useI18
 }
 
 function OptionLeadingIcon({ item, highlighted }: { item: CommandItem; highlighted: boolean }) {
+  if (item.platform) return <SourceMark platform={item.platform} label={item.sourceLabel} />
   const Icon = item.icon
   if (item.themeSwatch) {
     return (
@@ -61,12 +65,14 @@ function OptionLeadingIcon({ item, highlighted }: { item: CommandItem; highlight
 }
 
 function PaletteOptionRow({
+  query,
   item,
   index,
   highlighted,
   itemRefs,
   setHighlightedId,
 }: {
+  query: string
   item: CommandItem
   index: number
   highlighted: boolean
@@ -98,7 +104,8 @@ function PaletteOptionRow({
         {item.library ? <LibraryResult title={item.label} entry={item.library} /> : (
           <div className="min-w-0">
             <div className="gn-ui flex items-center gap-2 truncate font-medium">
-              <span className="truncate">{item.label}</span>
+              <span className="truncate">{titleParts(item.label, query).map((part, i) =>
+                i % 2 ? <mark key={i}>{part}</mark> : part)}</span>
               {item.active && (
                 <Check
                   size={14}
@@ -116,6 +123,7 @@ function PaletteOptionRow({
         )}
       </div>
 
+      {highlighted && <span aria-hidden className="gn-meta ml-auto shrink-0 text-[var(--accent)]">{t('r40.enter')}</span>}
       {item.shortcut && (
         <kbd className="gn-kbd shrink-0 tabular-nums">{item.shortcut}</kbd>
       )}
@@ -164,6 +172,7 @@ export function PaletteResultsList({
       aria-label={t('modals.searchAndCommandResultLists')}
       className="min-h-0 flex-1 overflow-y-auto px-2 py-2 pb-4"
     >
+      {!query.trim() && <p className="gn-meta mb-3 px-2.5 text-[var(--ink-muted)]">{t('r23.palette.operatorHint')}</p>}
       {groupedSections.length === 0 ? (
         <div role="status" className="gn-caption px-4 py-10 text-center text-[var(--ink-subtle)]">
           {emptyText}
@@ -177,7 +186,7 @@ export function PaletteResultsList({
               </div>
               <div className="space-y-0.5">
                 {section.entries.map(({ item, index }) => (
-                  <PaletteOptionRow
+                  <PaletteOptionRow query={query}
                     key={item.id}
                     item={item}
                     index={index}

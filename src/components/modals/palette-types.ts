@@ -10,7 +10,12 @@ import type { PaperChoice } from '@/settings/desk-paper'
 
 export type CommandGroupId = 'search' | 'topics' | 'views' | 'themes' | 'actions'
 
+export type ResultSection = 'news' | 'articles' | 'notes' | 'github' | 'other'
+
 export type CommandItem = {
+  section?: ResultSection
+  platform?: Platform
+  sourceLabel?: string
   id: string
   group: CommandGroupId
   label: string

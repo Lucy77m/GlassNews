@@ -56,6 +56,10 @@
 | e2e/r39-topic.spec.ts | 核对新首发文案和报道标题可见性，原像素值记录为参考 | 竖排时间线和新增字标 |
 | tests/r29/pulse-history-state.test.ts | 紧凑日期栏改用 compact 参数 | 天数已提升至工具栏 |
 | e2e/r39-workspaces.spec.ts | 核对三档切换、柱形和日期选择 | 7/30 天改为单栏大图 |
+| e2e/r36-library.spec.ts | 按时间下拉框选择并核对 7d | 四个时间按钮已合并 |
+| e2e/r38-chrome-budget.spec.ts | 实测报道字标字色与底色 | 字标替代圆点 |
+| e2e/r39-papers.spec.ts | 核对七种分类底色及单选 | 原两色假设不适用 |
+| e2e/r39-workspaces.spec.ts | 收藏行检查字标 | 原圆点已替换 |
 
 ## 已知并接受
 

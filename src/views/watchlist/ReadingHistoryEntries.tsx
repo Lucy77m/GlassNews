@@ -1,11 +1,12 @@
 import { Trash2 } from 'lucide-react'
-import { ListState } from '@/components/common/PaneState'
+import { ListState, PaneState } from '@/components/common/PaneState'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { ReadingHistoryEntry } from '@/contracts/r23'
 import { useI18n } from '@/i18n/useI18n'
 import { formatRelativeTimeZh } from '@/lib/format'
 
 interface ReadingHistoryEntriesProps {
+  onGoRealtime?: () => void
   items: ReadingHistoryEntry[]
   loading: boolean
   unavailable: boolean
@@ -19,6 +20,7 @@ interface ReadingHistoryEntriesProps {
 }
 
 export function ReadingHistoryEntries({
+  onGoRealtime,
   items, loading, unavailable, loadError, filtered, onClearFilter, onRetry, onOpen, onRemove,
 }: ReadingHistoryEntriesProps) {
   const { t } = useI18n()
@@ -34,7 +36,10 @@ export function ReadingHistoryEntries({
       <ListState kind="empty" title={t('r31.watchlist.historyNoMatch')}
         action={<EditorialButton onClick={onClearFilter}>{t('pulse.clearFilters')}</EditorialButton>} />
     ) : items.length === 0 ? (
-      <ListState kind="empty" title={t('r23.history.empty')}>{t('r23.history.emptyDesc')}</ListState>
+      <PaneState kind="empty" art="history" title={t('r23.history.empty')}
+        action={onGoRealtime && <EditorialButton variant="primary" onClick={onGoRealtime}>{t('watchlist.goToRealTimeHot')}</EditorialButton>}>
+        {t('r23.history.emptyDesc')}
+      </PaneState>
     ) : (
       <ul className="divide-y divide-[var(--rule)]">
         {items.map((entry) => {

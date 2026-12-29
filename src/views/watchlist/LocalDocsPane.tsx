@@ -10,7 +10,7 @@ import { registerLocalDocDropZone } from '@/lib/local-doc-drop-zone'
 import type { ToastFn } from '@/lib/toast-store'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { LocalDocsBatchPanel } from './LocalDocsBatchPanel'
-import { LocalDocStatusView } from './LocalDocsViews'
+import { LocalDocStatusView, LocalDocsEmpty } from './LocalDocsViews'
 import type { LocalDocsDataModel, ResolvedLocalDoc } from './useLocalDocsData'
 
 function localDocToSourceItem(doc: LocalImportedDocMeta): SourceItem {
@@ -144,6 +144,8 @@ function LocalDocsLibrary({
     batchEntries, batchRunning, batchTruncated, startBatch, cancelBatch, dismissBatch,
   } = model
 
+  const pristine = model.listStatus === 'ready' && !model.total && !model.query.trim() && model.format === 'all'
+    && !batchEntries.length && !importing
   const allCount = (['md', 'html', 'txt', 'pdf', 'eml'] as const)
     .reduce((sum, key) => sum + (formatCounts[key] ?? 0), 0)
 
@@ -174,7 +176,7 @@ function LocalDocsLibrary({
                 if (files.length > 0) void startBatch(files)
               }}
             />
-            <EditorialButton
+            {!pristine && <EditorialButton
               variant="primary"
               size="sm"
               disabled={importing}
@@ -182,9 +184,10 @@ function LocalDocsLibrary({
               onClick={() => fileInputRef.current?.click()}
             >
               {t('r23.capture.importLocalDoc')}
-            </EditorialButton>
+            </EditorialButton>}
           </div>
         </header>
+        {pristine && <LocalDocsEmpty onImport={() => fileInputRef.current?.click()} />}
 
         <LocalDocsDropZone onFiles={startBatch} />
 

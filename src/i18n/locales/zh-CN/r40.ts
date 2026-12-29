@@ -24,4 +24,12 @@ export const r40 = {
   'r40.noDay': '当天没有记录',
   'r40.trend': '每日趋势',
   'r40.back': '返回趋势',
+  'r40.syntax': '搜索语法',
+  'r40.enter': '回车打开',
+  'r40.news': '热点',
+  'r40.articles': '文章',
+  'r40.notes': '收藏与摘录',
+  'r40.other': '研判与其他',
+  'r40.dossiers': '还没有选题单',
+  'r40.dossierHint': '新建选题单，把同一主题的报道和摘录放在一起。',
 } as const

@@ -24,4 +24,12 @@ export const r40 = {
   'r40.noDay': 'この日の記録はありません',
   'r40.trend': '日別の動き',
   'r40.back': '推移に戻る',
+  'r40.syntax': '検索構文',
+  'r40.enter': 'Enter で開く',
+  'r40.news': 'トピック',
+  'r40.articles': '記事',
+  'r40.notes': '保存と抜粋',
+  'r40.other': '分析とその他',
+  'r40.dossiers': '企画リストはまだありません',
+  'r40.dossierHint': '企画リストを作成し、同じテーマの記事や抜粋をまとめます。',
 } as const

@@ -60,7 +60,7 @@ test('R39 saved and tracked lists share the hotspot title without growing their 
       for (const row of fit) expect(row).toEqual({ height: 76, clipped: false })
     }
     const saved = page.locator('[data-workspace-rail] [data-virtual-row]')
-    await expect(saved.first().locator('[data-source-dot]')).toBeVisible()
+    await expect(saved.first().locator('.gn-source-mark')).toBeVisible()
     // The article just read turns quiet once another one is current.
     await saved.nth(1).locator('button.gn-feed-row').click()
     await expect(saved.first().locator('.gn-feed-row')).toHaveClass(/gn-feed-row-read/)
