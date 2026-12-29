@@ -1,6 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R38）
+# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R39 规划）
 
-**R38 看得清 · W0–W6 已完成并本地收口（零发布），下一阶段待用户指令。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+**R39 新闻优先 · 规划已定，未实施。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。先读[简报](../docs/design/r39/brief.md)与[设计交接](../docs/design/r39/spec-handoff.md)，按[实施计划](../docs/design/r39/implementation-plan.md)从 W0 开始，结果填入[验收表](../docs/design/r39/acceptance.md)。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
+
+**上一阶段 R38 看得清 · W0–W6 已完成并本地收口（零发布）。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 > 2026-12-29。R32 已发布 `v0.1.2` 桌面版（Android 沿用 `v0.1.1`），R33–R36 已本地收口。上一阶段 **Stage R37** 为纯桌面端「收得进：外部网页到本机资料库采集闭环」，起点 `main@ff70999`，**移动端绝对冻结**、**严格零发布**。[当前状态](CURRENT.md)，[R37 验收](../docs/design/r37/acceptance.md)，[R36 验收](../docs/design/r36/acceptance.md)，[R35 验收](../docs/design/r35/acceptance.md)，[R34 验收](../docs/design/r34/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
 > 版本：桌面 `0.1.2` / Android `0.1.1`；桌面 SQLite **v25**（迁移前留 pre-v25 快照）；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
@@ -27,7 +29,14 @@
 - Android 精确 7 项权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止；清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP（default/script/connect 仅 self，object/frame none，禁内联/eval）；LAN 直传核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入普通备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。详见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
 
-## Stage R38 现行门槛（从 `9ff062e` 接续）
+## Stage R39 门槛（规划已定，未实施，从 `f18904b` 接续）
+
+- **范围**：仅桌面界面，冻结范围与 R38 相同。移动端也会打包的共享组件、工具函数和 `src/styles/global/` 不改，清单见[设计交接](../docs/design/r39/spec-handoff.md)。
+- **取舍**：功能与视觉特色默认保留。删除、隐藏或挪动只限设计交接列明的项目。
+- **结果**：1440×900 多来源专题首条报道标题上沿 ≤440px；首屏完整话题 1180 宽 ≥7、1440 宽 ≥9；1180–2560 宽横向溢出为 0。完整门槛见[验收表](../docs/design/r39/acceptance.md)。
+- **旧测试**：R38 口径不变，只调整选择器与路径，不削弱断言，逐条登记。
+
+## Stage R38 已收口门槛（从 `9ff062e` 接续，继续有效）
 
 - **范围**：仅桌面界面。后端、IPC、依赖、移动端、共享核心、玻璃库、主题与语料 0 diff，零发布。
 - **阅读预算**：主栏工具 ≤2 行，中栏 ≤3 行。热点首段上沿 1180×760 ≤300px、1440×900 ≤260px，收藏首项 ≤240px，横向溢出为 0。

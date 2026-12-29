@@ -1,6 +1,8 @@
-# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R38 · 移动 A1–A5 沿用 v0.1.1 冻结）
+# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R39 规划 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R38 看得清 · W0–W6 已完成并本地收口（零发布），下一阶段待用户指令。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](docs/design/r38/implementation-plan.md)与[验收记录](docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+**R39 新闻优先 · 规划已定，未实施。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。先读[简报](docs/design/r39/brief.md)与[设计交接](docs/design/r39/spec-handoff.md)，按[实施计划](docs/design/r39/implementation-plan.md)从 W0 开始，结果填入[验收表](docs/design/r39/acceptance.md)。取舍见 [ADR](docs/adr/r39-news-first-desktop.md)。 默认保留已有功能与视觉特色，想删、藏或挪清单外的内容先问用户；看图节点 G1–G4 须等用户确认。R38 的冻结范围、预算与玻璃上限继续有效。
+
+**上一阶段 R38 看得清 · W0–W6 已完成并本地收口（零发布）。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](docs/design/r38/implementation-plan.md)与[验收记录](docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 ## 1. 冷启动最小读入
 
