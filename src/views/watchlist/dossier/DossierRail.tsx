@@ -27,7 +27,7 @@ export function DossierCreateForm({ title, busy, failure, inputRef, onChange, on
     <form aria-label={t('dossier.newDossier')} aria-busy={busy} onSubmit={(event) => {
       event.preventDefault()
       if (!composing.current && !busy && title.trim()) onSubmit()
-    }} className="min-w-0 space-y-2 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] p-2.5">
+    }} className="min-w-0 space-y-2 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] p-2.5">
       <input
         ref={inputRef}
         type="text"
@@ -79,7 +79,7 @@ export function DossierRail({
         <span className="gn-ui min-w-0 font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
           {t('dossier.title')}{phase === 'ready' ? ' (' + rows.length + ')' : ''}
         </span>
-        <EditorialButton ref={createButtonRef} icon={<Plus className="h-3.5 w-3.5" />} onClick={onBeginCreate}>
+        <EditorialButton ref={createButtonRef} icon={<Plus size={14} />} onClick={onBeginCreate}>
           {t('dossier.newDossier')}
         </EditorialButton>
       </div>
@@ -112,7 +112,7 @@ export function DossierRail({
                 className="gn-feed-row"
               >
                 <div className="gn-lead font-semibold leading-[1.35] text-[var(--ink)] [overflow-wrap:anywhere]" title={row.title}>{row.title}</div>
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-[var(--ink-muted)]">
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gn-meta text-[var(--ink-muted)]">
                   <span>{dossierStatusLabel(t, row.status)}</span><span>{row.itemCount}</span>
                 </div>
               </button>

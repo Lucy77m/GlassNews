@@ -11,7 +11,7 @@ type NewButtonProps = {
 }
 function DossierNewButton({ buttonRef, onNew }: NewButtonProps) {
   const { t } = useI18n()
-  return <EditorialButton ref={buttonRef} variant="primary" icon={<Plus className="h-3.5 w-3.5" />} onClick={onNew}>
+  return <EditorialButton ref={buttonRef} variant="primary" icon={<Plus size={14} />} onClick={onNew}>
     {t('dossier.newDossier')}
   </EditorialButton>
 }

@@ -175,8 +175,7 @@
     border-bottom: 1px solid var(--rule);
   }
 
-  .gn-github-input,
-  .gn-github-button {
+  .gn-github-input {
     border: 1px solid var(--rule);
     border-radius: var(--r-sm);
     padding: 5px 8px;
@@ -189,44 +188,17 @@
     background: var(--sheet);
   }
 
-  .gn-github-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    background: var(--surface-tint);
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .gn-github-button:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-
-  .gn-github-filter {
-    border-radius: var(--r-sm);
-    color: var(--ink-muted);
-    cursor: pointer;
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
   .gn-github-repo {
     display: block;
     cursor: pointer;
     color: var(--ink);
   }
 
-  .gn-github-button:hover:not(:disabled),
-  .gn-github-filter:hover,
   .gn-github-repo:hover {
     background: var(--surface-tint);
     color: var(--ink);
   }
 
-  .gn-github-button[aria-pressed="true"],
-  .gn-github-filter[aria-pressed="true"],
   .gn-github-repo[aria-pressed="true"] {
     background: var(--accent-soft);
     color: var(--accent);

@@ -98,13 +98,13 @@ export function SiyuanExportSettings({
   }
 
   return (
-    <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3.5">
+    <div className="mt-4 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3.5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="text-sm font-medium text-[var(--ink)]">{t('dossier.siyuanTitle')}</div>
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{t('dossier.siyuanDesc')}</p>
+          <div className="gn-ui font-medium text-[var(--ink)]">{t('dossier.siyuanTitle')}</div>
+          <p className="mt-0.5 gn-meta text-[var(--ink-muted)]">{t('dossier.siyuanDesc')}</p>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--ink)]">
+        <label className="inline-flex cursor-pointer items-center gap-2 gn-meta text-[var(--ink)]">
           <input
             type="checkbox"
             checked={Boolean(siyuan.enabled)}
@@ -128,12 +128,12 @@ export function SiyuanExportSettings({
               label={t('dossier.siyuanToken') + (siyuan.hasTokenConfigured ? ' ✓' : '')}
               value={tokenInput} onChange={setTokenInput} placeholder={t('dossier.siyuanTokenPlaceholder')} />
             <EditorialButton size="sm" onClick={() => void handleSaveToken()} disabled={!tokenInput.trim()}>
-              <Check className="h-3.5 w-3.5" />
+              <Check size={14} />
               <span>{t('dossier.siyuanSaveToken')}</span>
             </EditorialButton>
             {siyuan.hasTokenConfigured && (
               <EditorialButton size="sm" variant="ghost" onClick={() => void handleDeleteToken()}>
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 size={14} />
                 <span>{t('dossier.siyuanDeleteToken')}</span>
               </EditorialButton>
             )}
@@ -141,7 +141,7 @@ export function SiyuanExportSettings({
 
           <div className="flex flex-wrap items-center gap-2">
             <EditorialButton size="sm" onClick={() => void handleTest()} disabled={testing}>
-              <Plug className="h-3.5 w-3.5" />
+              <Plug size={14} />
               <span>{t('dossier.siyuanTest')}</span>
             </EditorialButton>
             {notebooks.length > 0 && (
@@ -151,7 +151,7 @@ export function SiyuanExportSettings({
                 })}
                 options={notebooks.map(({ id, name }) => ({ value: id, label: name }))} />
             )}
-            {statusMsg && <span className="text-xs text-[var(--ink-muted)]">{statusMsg}</span>}
+            {statusMsg && <span className="gn-meta text-[var(--ink-muted)]">{statusMsg}</span>}
           </div>
         </div>
       )}

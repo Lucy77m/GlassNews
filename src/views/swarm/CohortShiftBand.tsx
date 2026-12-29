@@ -2,7 +2,7 @@ import { MessageSquare } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import { cn } from '@/lib/utils'
-import { COHORT_PALETTE } from '@/styles/palette'
+import { cohortColors } from '@/lib/cohort-colors'
 import { useI18n } from '@/i18n/useI18n'
 
 type CohortShiftBandProps = {
@@ -41,7 +41,7 @@ export function CohortShiftBand({
             title={`${cohort.name} ${cohort.sharePercent.toFixed(1)}%`}
             style={{
               width: `${cohort.sharePercent}%`,
-              backgroundColor: COHORT_PALETTE[idx % COHORT_PALETTE.length],
+              backgroundColor: cohortColors[idx % cohortColors.length],
             }}
             className="h-full border-r border-[var(--sheet)] transition-[width] duration-300 last:border-r-0"
           />
@@ -52,7 +52,7 @@ export function CohortShiftBand({
         {snapshot.cohorts.map((cohort, idx) => {
           const base = baselineMap.get(cohort.id)
           const deltaShare = base ? Math.round((cohort.sharePercent - base.sharePercent) * 10) / 10 : 0
-          const color = COHORT_PALETTE[idx % COHORT_PALETTE.length]
+          const color = cohortColors[idx % cohortColors.length]
 
           return (
             <div

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@layer properties, theme, base, components, gn-components, utilities;
 @import './global/themes.css';
 @import './global/shell.css';
 @import './global/typography.css';

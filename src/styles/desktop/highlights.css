@@ -1,0 +1,8 @@
+@layer gn-components {
+  .gn-watchlist-search-input,
+  .gn-offline-badge,
+  .gn-saved-tag-chip,
+  .gn-saved-tag-input {
+    font-size: var(--text-meta);
+  }
+}

@@ -136,7 +136,7 @@ function CapturePanel(props: CapturePanelProps) {
           <GlassNewsMark size={14} />
           <span>{t('modals.importMaterial')}</span>
         </div>
-        <h2 className={cn('font-editorial mt-2 font-semibold text-[var(--ink)]', compactCapture ? 'text-lg' : 'gn-section-title')}>
+        <h2 className={cn('font-editorial mt-2 font-semibold text-[var(--ink)]', compactCapture ? 'gn-section-title' : 'gn-section-title')}>
           {compactCapture ? t('modals.pasteLinkOrExcerptAnd') : t('modals.pasteTheArticleLinkOr')}
         </h2>
       </div>

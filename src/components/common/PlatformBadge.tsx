@@ -11,6 +11,10 @@ type PlatformBadgeProps = {
 
 export function PlatformBadge({ platform, label, size = 'sm', className }: PlatformBadgeProps) {
   const meta = PLATFORM_META[platform]
+  // The night vermilion alone measures 4.45:1 on the badge surface.
+  const night = meta.dotVar === 'var(--vermilion)'
+    ? 'color-mix(in srgb, var(--vermilion) 92%, var(--ink))'
+    : meta.dotVar
   return (
     <span
       className={cn(
@@ -23,7 +27,7 @@ export function PlatformBadge({ platform, label, size = 'sm', className }: Platf
       <span
         aria-hidden
         className="size-1.5 shrink-0 rounded-full"
-        style={{ backgroundColor: meta.dotColor }}
+        style={{ backgroundColor: 'light-dark(' + meta.dotColor + ', ' + night + ')' }}
       />
       <span>{label || meta.label}</span>
     </span>

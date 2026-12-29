@@ -69,7 +69,7 @@ export function SegmentedControl<T extends string | number>({
             onPointerLeave={() => onPreviewEnd?.()}
             onPointerCancel={() => onPreviewEnd?.()}
             className={cn(
-              'gn-segment relative z-10 cursor-pointer rounded-[var(--r-sm)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
+              'gn-segment-btn relative z-10 cursor-pointer rounded-[var(--r-sm)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
               compact ? 'gn-meta px-2.5 py-1' : 'gn-caption px-3 py-1.5',
               selected
                 ? 'font-semibold text-[var(--ink)]'

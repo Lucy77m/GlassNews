@@ -41,7 +41,7 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
           <h2 ref={headingRef} tabIndex={-1} className="font-editorial gn-section-title font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
             {packet.dossier.title}
           </h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]" aria-label={t('dossier.evidenceSummary')}>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 gn-meta text-[var(--ink-muted)]" aria-label={t('dossier.evidenceSummary')}>
             <span>{t('dossier.sourceCount')} {packet.sources.length}</span>
             <span>{t('dossier.highlightCount')} {packet.highlights.length}</span>
             <span>{t('dossier.noteCount')} {packet.notes.length}</span>
@@ -61,13 +61,13 @@ export function DossierHeaderBar({ packet, headingRef, busy, onStatus, onDelete,
           ) : (
             <EditorialButton ref={triggerRef} size="sm" variant="ghost" iconOnly disabled={busy}
               aria-label={t('dossier.delete')} title={t('dossier.delete')}
-              icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setConfirming(true)} />
+              icon={<Trash2 size={14} />} onClick={() => setConfirming(true)} />
           )}
         </div>
       </div>
       {packet.hasUnverifiedOrDebunked && (
-        <div className="mt-3 flex min-w-0 items-start gap-2 rounded-[var(--radius-md)] border border-[var(--amber)]/40 bg-[var(--amber)]/10 px-3 py-2 text-xs text-[var(--ink)]">
-          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-[var(--amber)]" />
+        <div className="mt-3 flex min-w-0 items-start gap-2 rounded-[var(--r-md)] border border-[var(--amber)]/40 bg-[var(--amber)]/10 px-3 py-2 gn-meta text-[var(--ink)]">
+          <AlertTriangle aria-hidden size={16} className="mt-0.5  shrink-0 text-[var(--amber)]" />
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <div className="font-medium">{t('dossier.rumorWarningTitle')}</div>
             <div className="mt-0.5 text-[var(--ink-muted)]">{packet.disclaimer}</div>

@@ -56,4 +56,9 @@
       outline-offset: -2px;
     }
   }
+
+  .gn-badge,
+  .gn-github-input {
+    font-size: var(--text-meta);
+  }
 }

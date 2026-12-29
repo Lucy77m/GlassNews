@@ -56,13 +56,13 @@ export function DossierCitationsPanel({ packet, onToast, onMaterials }: DossierC
           ))}
         </div>
         {exported && <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <EditorialButton disabled={actions.busy} icon={<Copy className="h-3.5 w-3.5" />} onClick={handleCopy}>{t('dossier.copyCitation')}</EditorialButton>
-          <EditorialButton variant="primary" disabled={actions.busy} icon={<Download className="h-3.5 w-3.5" />} onClick={handleSave}>{t('dossier.saveCitation')}</EditorialButton>
+          <EditorialButton disabled={actions.busy} icon={<Copy size={14} />} onClick={handleCopy}>{t('dossier.copyCitation')}</EditorialButton>
+          <EditorialButton variant="primary" disabled={actions.busy} icon={<Download size={14} />} onClick={handleSave}>{t('dossier.saveCitation')}</EditorialButton>
         </div>}
       </div>
       {actions.busy && <DossierProgress>{t('common.loading')}</DossierProgress>}
       {actions.failure && <DossierFailureNotice failure={actions.failure} />}
-      {exported ? <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
+      {exported ? <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-4 font-mono gn-meta leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
         {exported.content}
       </pre> : <DossierEmpty testId="dossier-empty-citations" action={<EditorialButton onClick={onMaterials}>{t('dossier.materialsTab')}</EditorialButton>}>
         {t('dossier.emptyCitations')}

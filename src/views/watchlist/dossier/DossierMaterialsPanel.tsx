@@ -26,7 +26,7 @@ export function DossierMaterialsPanel({
     <div className="min-w-0 space-y-4">
       <div className="min-w-0 space-y-1.5">
         <label className="block min-w-0">
-          <span className="mb-1 block text-xs font-medium text-[var(--ink-muted)]">{t('dossier.angleNoteLabel')}</span>
+          <span className="mb-1 block gn-meta font-medium text-[var(--ink-muted)]">{t('dossier.angleNoteLabel')}</span>
           <textarea rows={2} value={angle} maxLength={2000} readOnly={angleBusy}
             onChange={(event) => onAngle(event.target.value)}
             onBlur={(event) => {
@@ -35,7 +35,7 @@ export function DossierMaterialsPanel({
             placeholder={t('dossier.angleNotePlaceholder')}
             className="gn-field-control gn-field-area" />
         </label>
-        <EditorialButton data-dossier-save-angle="" icon={<Save className="h-3.5 w-3.5" />}
+        <EditorialButton data-dossier-save-angle="" icon={<Save size={14} />}
           disabled={angleBusy || angle.trim() === packet.dossier.angleNote} onClick={onSaveAngle}>
           {t('dossier.saveAngle')}
         </EditorialButton>
@@ -51,7 +51,7 @@ export function DossierMaterialsPanel({
           }}
           aria-label={t('dossier.addNotePlaceholder')} placeholder={t('dossier.addNotePlaceholder')}
           className="gn-field-control min-w-0 flex-[1_1_12rem]" />
-        <EditorialButton icon={<Plus className="h-3.5 w-3.5" />}
+        <EditorialButton icon={<Plus size={14} />}
           disabled={busy || !note.trim()} onClick={onAddNote}>{t('dossier.addNote')}</EditorialButton>
       </div>
       {packet.items.length === 0 ? <DossierEmpty testId="dossier-empty-materials">{t('dossier.noItems')}</DossierEmpty> : (
@@ -65,17 +65,17 @@ export function DossierMaterialsPanel({
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <EditorialButton size="sm" variant="ghost" iconOnly disabled={busy || index === 0}
-                    aria-label={t('dossier.moveUp')} title={t('dossier.moveUp')} icon={<ArrowUp className="h-3.5 w-3.5" />}
+                    aria-label={t('dossier.moveUp')} title={t('dossier.moveUp')} icon={<ArrowUp size={14} />}
                     onClick={() => onMove(index, -1)} />
                   <EditorialButton size="sm" variant="ghost" iconOnly disabled={busy || index === packet.items.length - 1}
-                    aria-label={t('dossier.moveDown')} title={t('dossier.moveDown')} icon={<ArrowDown className="h-3.5 w-3.5" />}
+                    aria-label={t('dossier.moveDown')} title={t('dossier.moveDown')} icon={<ArrowDown size={14} />}
                     onClick={() => onMove(index, 1)} />
                   <EditorialButton size="sm" variant="ghost" iconOnly disabled={busy}
-                    aria-label={t('dossier.removeItem')} title={t('dossier.removeItem')} icon={<Trash2 className="h-3.5 w-3.5" />}
+                    aria-label={t('dossier.removeItem')} title={t('dossier.removeItem')} icon={<Trash2 size={14} />}
                     onClick={() => onRemove(item.id)} />
                 </div>
               </div>
-              {item.excerpt && <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">{item.excerpt}</p>}
+              {item.excerpt && <p className="mt-1.5 line-clamp-2 gn-meta text-[var(--ink-muted)] [overflow-wrap:anywhere]">{item.excerpt}</p>}
             </div>
           ))}
         </div>

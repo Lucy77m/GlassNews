@@ -91,11 +91,11 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
         </div>
         {brief && (
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {brief.safeHtml && <EditorialButton variant="primary" disabled={actions.busy || platformBusy} icon={<FileCode className="h-3.5 w-3.5" />} onClick={copyWechatHtml}>{t('dossier.copyWechatHtml')}</EditorialButton>}
-            <EditorialButton disabled={actions.busy || platformBusy} icon={<Copy className="h-3.5 w-3.5" />} onClick={copyMarkdown}>{t('dossier.copyMarkdown')}</EditorialButton>
-            <EditorialButton disabled={actions.busy || platformBusy} icon={<Download className="h-3.5 w-3.5" />} onClick={saveFile}>{t('dossier.saveFile')}</EditorialButton>
-            <EditorialButton disabled={actions.busy || platformBusy} icon={<FolderOutput className="h-3.5 w-3.5" />} onClick={exportVault}>{t('dossier.exportVault')}</EditorialButton>
-            {settings?.vault.siyuan?.enabled && <EditorialButton disabled={actions.busy || platformBusy} icon={<Send className="h-3.5 w-3.5" />} onClick={exportSiyuan}>{t('dossier.exportSiyuan')}</EditorialButton>}
+            {brief.safeHtml && <EditorialButton variant="primary" disabled={actions.busy || platformBusy} icon={<FileCode size={14} />} onClick={copyWechatHtml}>{t('dossier.copyWechatHtml')}</EditorialButton>}
+            <EditorialButton disabled={actions.busy || platformBusy} icon={<Copy size={14} />} onClick={copyMarkdown}>{t('dossier.copyMarkdown')}</EditorialButton>
+            <EditorialButton disabled={actions.busy || platformBusy} icon={<Download size={14} />} onClick={saveFile}>{t('dossier.saveFile')}</EditorialButton>
+            <EditorialButton disabled={actions.busy || platformBusy} icon={<FolderOutput size={14} />} onClick={exportVault}>{t('dossier.exportVault')}</EditorialButton>
+            {settings?.vault.siyuan?.enabled && <EditorialButton disabled={actions.busy || platformBusy} icon={<Send size={14} />} onClick={exportSiyuan}>{t('dossier.exportSiyuan')}</EditorialButton>}
           </div>
         )}
       </div>
@@ -104,8 +104,8 @@ export function DossierCreatorPanel({ packet, platform, onChangePlatform, platfo
       {!brief ? <DossierEmpty testId="dossier-empty-creator" action={<EditorialButton onClick={onMaterials}>{t('dossier.materialsTab')}</EditorialButton>}>
         {t('dossier.emptyCreator')}
       </DossierEmpty> : <>
-        {platform === 'wechat' && <p className="text-xs text-[var(--ink-muted)] [overflow-wrap:anywhere]">{t('dossier.wechatPreviewNote')}</p>}
-        <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-4 font-mono text-xs leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
+        {platform === 'wechat' && <p className="gn-meta text-[var(--ink-muted)] [overflow-wrap:anywhere]">{t('dossier.wechatPreviewNote')}</p>}
+        <pre className="gn-dossier-code-preview max-h-[56vh] max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-4 font-mono gn-meta leading-relaxed text-[var(--ink)] [overflow-wrap:anywhere]">
           {brief.content}
         </pre>
       </>}

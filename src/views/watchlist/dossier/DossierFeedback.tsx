@@ -10,7 +10,7 @@ export function DossierFailureNotice({ failure, retryRef }: {
 }) {
   const { t } = useI18n()
   return (
-    <div role="alert" className="flex min-w-0 flex-wrap items-center gap-2 rounded-[var(--radius-md)] border border-[var(--vermilion)]/35 p-2.5 text-xs text-[var(--vermilion)]">
+    <div role="alert" className="flex min-w-0 flex-wrap items-center gap-2 rounded-[var(--r-md)] border border-[var(--vermilion)]/35 p-2.5 gn-meta text-[var(--vermilion)]">
       <span className="min-w-0 flex-auto [overflow-wrap:anywhere]">{failure.message}</span>
       <EditorialButton ref={retryRef} size="sm" onClick={failure.retry}>{t('common.retry')}</EditorialButton>
     </div>
@@ -18,7 +18,7 @@ export function DossierFailureNotice({ failure, retryRef }: {
 }
 
 export function DossierProgress({ children }: { children: ReactNode }) {
-  return <p role="status" className="min-w-0 py-2 text-xs text-[var(--ink-muted)]">{children}</p>
+  return <p role="status" className="min-w-0 py-2 gn-meta text-[var(--ink-muted)]">{children}</p>
 }
 
 export function DossierEmpty({ testId, children, action }: { testId: string; children: ReactNode; action?: ReactNode }) {

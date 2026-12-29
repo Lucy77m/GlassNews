@@ -64,11 +64,11 @@ export function DossierCardsPanel({ packet, paperTheme, onToast, onMaterials }: 
   return (
     <div className="min-w-0 space-y-3" aria-busy={rendering || save.busy}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        {cards.length > 0 && <div className="text-xs text-[var(--ink-muted)]">{cards.length} {t('dossier.cardCountLabel')}</div>}
+        {cards.length > 0 && <div className="gn-meta text-[var(--ink-muted)]">{cards.length} {t('dossier.cardCountLabel')}</div>}
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <EditorialButton disabled={rendering || save.busy} icon={<ImageIcon className="h-3.5 w-3.5" />} onClick={handleRender}>{t('dossier.renderCards')}</EditorialButton>
+          <EditorialButton disabled={rendering || save.busy} icon={<ImageIcon size={14} />} onClick={handleRender}>{t('dossier.renderCards')}</EditorialButton>
           <EditorialButton variant="primary" disabled={!cards.length || rendering || save.busy}
-            icon={<Download className="h-3.5 w-3.5" />} onClick={handleSaveAll}>{t('dossier.saveAllCards')}</EditorialButton>
+            icon={<Download size={14} />} onClick={handleSaveAll}>{t('dossier.saveAllCards')}</EditorialButton>
         </div>
       </div>
       {(rendering || save.busy) && <DossierProgress>{t('common.loading')}</DossierProgress>}
@@ -76,15 +76,15 @@ export function DossierCardsPanel({ packet, paperTheme, onToast, onMaterials }: 
       {save.failure && <DossierFailureNotice failure={save.failure} />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => (
-          <div key={card.index} className="min-w-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)]">
+          <div key={card.index} className="min-w-0 overflow-hidden rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)]">
             <img src={card.dataUrl} alt={card.title} className="aspect-[3/4] w-full object-cover" />
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 text-xs text-[var(--ink-muted)]">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 gn-meta text-[var(--ink-muted)]">
               <span className="min-w-0 flex-auto [overflow-wrap:anywhere]">{card.filename}</span>
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span>{card.index}/{card.total}</span>
                 <EditorialButton size="sm" variant="ghost" disabled={save.busy || rendering} onClick={() => handleDownloadSingle(card)}
                   title={t('dossier.downloadSingleCard')} aria-label={t('dossier.downloadSingleCard') + ' ' + card.filename}
-                  icon={<Download className="h-3.5 w-3.5" />}>{t('dossier.downloadSingleCard')}</EditorialButton>
+                  icon={<Download size={14} />}>{t('dossier.downloadSingleCard')}</EditorialButton>
               </div>
             </div>
           </div>

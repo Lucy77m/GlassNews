@@ -43,15 +43,15 @@ function DraftEditor({
   return (
     <div className="min-w-0 space-y-2" aria-busy={saving}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <label htmlFor={id} className="min-w-0 text-xs font-medium text-[var(--ink-muted)] [overflow-wrap:anywhere]">
+        <label htmlFor={id} className="min-w-0 gn-meta font-medium text-[var(--ink-muted)] [overflow-wrap:anywhere]">
           {t('dossier.draftEditorLabel')}{canSave && ' · ' + t('r31.watchlist.unsaved')}
         </label>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <EditorialButton icon={<FileText className="h-3.5 w-3.5" />} disabled={!hasMaterial || saving || readOnly}
+          <EditorialButton icon={<FileText size={14} />} disabled={!hasMaterial || saving || readOnly}
             onClick={onFill}>{t('dossier.fillFromBrief')}</EditorialButton>
-          <EditorialButton icon={<Save className="h-3.5 w-3.5" />} disabled={!canSave}
+          <EditorialButton icon={<Save size={14} />} disabled={!canSave}
             onClick={onSave}>{t('dossier.saveDraft')}</EditorialButton>
-          <EditorialButton variant="primary" icon={<ShieldCheck className="h-3.5 w-3.5" />} disabled={!canCheck}
+          <EditorialButton variant="primary" icon={<ShieldCheck size={14} />} disabled={!canCheck}
             onClick={onCheck}>{t('dossier.runSelfCheck')}</EditorialButton>
         </div>
       </div>
@@ -73,17 +73,17 @@ function DraftEditor({
 function CheckReport({ report }: { report: SelfCheckReport }) {
   const { t } = useI18n()
   return (
-    <div role="status" className="min-w-0 rounded-[var(--radius-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3">
-      <div className="flex items-start gap-2 text-xs font-medium text-[var(--ink)]">
-        {report.passed ? <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-[var(--pine)]" />
-          : <AlertTriangle aria-hidden className="h-4 w-4 shrink-0 text-[var(--amber)]" />}
+    <div role="status" className="min-w-0 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] p-3">
+      <div className="flex items-start gap-2 gn-meta font-medium text-[var(--ink)]">
+        {report.passed ? <CheckCircle2 aria-hidden size={16} className="shrink-0 text-[var(--pine)]" />
+          : <AlertTriangle aria-hidden size={16} className="shrink-0 text-[var(--amber)]" />}
         <span className="min-w-0 [overflow-wrap:anywhere]">{t(report.passed ? 'dossier.selfCheckPassed' : 'dossier.selfCheckFailed')}{' (' + report.errorCount + 'E / ' + report.warnCount + 'W)'}</span>
       </div>
       {report.issues.length > 0 && (
-        <ul className="mt-2 space-y-1.5 text-xs text-[var(--ink-muted)]">
+        <ul className="mt-2 space-y-1.5 gn-meta text-[var(--ink-muted)]">
           {report.issues.map((issue) => (
-            <li key={issue.id} className="min-w-0 rounded-[var(--radius-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-1.5 [overflow-wrap:anywhere]">
-              <span className="mr-1.5 font-mono text-xs uppercase text-[var(--ink-muted)]">[{issue.severity}]{issue.lineNumber ? ' L' + issue.lineNumber : ''}</span>
+            <li key={issue.id} className="min-w-0 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-1.5 [overflow-wrap:anywhere]">
+              <span className="mr-1.5 font-mono gn-meta uppercase text-[var(--ink-muted)]">[{issue.severity}]{issue.lineNumber ? ' L' + issue.lineNumber : ''}</span>
               <span>{issue.message}</span>
             </li>
           ))}

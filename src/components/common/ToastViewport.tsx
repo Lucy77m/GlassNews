@@ -18,7 +18,7 @@ export function ToastViewport() {
   // A single glass host keeps the whole window within its optical budget.
   const glassId = toasts.find((toast) => toast.presentation !== 'paper')?.id
   return (
-    <div className="pointer-events-none fixed right-7 bottom-12 z-[60] flex max-w-[min(520px,calc(100vw-56px))] flex-col items-end gap-2">
+    <div className="pointer-events-none fixed right-7 bottom-[calc(4.25rem_+_var(--gn-audio-dock-offset,0px))] z-[60] flex max-w-[min(520px,calc(100vw-56px))] flex-col items-end gap-2">
       {toasts.map((toast) => <ToastItem key={toast.id} toast={toast} glass={toast.id === glassId} />)}
     </div>
   )

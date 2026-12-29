@@ -8,6 +8,7 @@ export type PlatformStyleMeta = {
   label: string
   badgeClass: string
   dotColor: string
+  dotVar: string
 }
 
 const NEUTRAL_PLATFORM_BADGE =
@@ -18,193 +19,231 @@ export const PLATFORM_META: Record<SourceItem['platform'], PlatformStyleMeta> = 
     label: '财联社',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.amber,
+    dotVar: 'var(--amber)',
   },
   bilibili: {
     label: 'B站',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   zhihu: {
     label: '知乎',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   weibo: {
     label: '微博',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   baidu: {
     label: '百度',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   toutiao: {
     label: '头条',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   thepaper: {
     label: '澎湃',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.ink,
+    dotVar: 'var(--ink-muted)',
   },
   douyin: {
     label: '抖音',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.ink,
+    dotVar: 'var(--ink-muted)',
   },
   wallstreetcn: {
     label: '华尔街见闻',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.amber,
+    dotVar: 'var(--amber)',
   },
   kr36: {
     label: '36氪',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   ithome: {
     label: 'IT之家',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   sspai: {
     label: '少数派',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   juejin: {
     label: '掘金',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   qbitai: {
     label: '量子位',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   aibase: {
     label: 'AIbase',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   jin10: {
     label: '金十数据',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.amber,
+    dotVar: 'var(--amber)',
   },
   gelonghui: {
     label: '格隆汇',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.amber,
+    dotVar: 'var(--amber)',
   },
   eastmoney: {
     label: '东方财富',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   qqnews: {
     label: '腾讯新闻',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   netease: {
     label: '网易新闻',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   ifeng: {
     label: '凤凰网',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   chinanews: {
     label: '中新网',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.ink,
+    dotVar: 'var(--ink-muted)',
   },
   v2ex: {
     label: 'V2EX',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.ink,
+    dotVar: 'var(--ink-muted)',
   },
   geekpark: {
     label: '极客公园',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   tieba: {
     label: '贴吧',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
-  dongqiudi: { label: '懂球帝', badgeClass: NEUTRAL_PLATFORM_BADGE, dotColor: PALETTE.vermilion },
-  googletrends: { label: 'Google Trends US', badgeClass: NEUTRAL_PLATFORM_BADGE, dotColor: PALETTE.vermilion },
+  dongqiudi: { label: '懂球帝', badgeClass: NEUTRAL_PLATFORM_BADGE, dotColor: PALETTE.vermilion, dotVar: 'var(--vermilion)' },
+  googletrends: { label: 'Google Trends US', badgeClass: NEUTRAL_PLATFORM_BADGE, dotColor: PALETTE.vermilion, dotVar: 'var(--vermilion)' },
   hupu: {
     label: '虎扑',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   smzdm: {
     label: '值得买',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   hn: {
     label: 'Hacker News',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.amber,
+    dotVar: 'var(--amber)',
   },
   reddit: {
     label: 'Reddit',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   github: {
     label: 'GitHub',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.ink,
+    dotVar: 'var(--ink-muted)',
   },
   producthunt: {
     label: 'Product Hunt',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.vermilion,
+    dotVar: 'var(--vermilion)',
   },
   anthropic: {
     label: 'Anthropic',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.amber,
+    dotVar: 'var(--amber)',
   },
   x: {
     label: 'X',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.ink,
+    dotVar: 'var(--ink-muted)',
   },
   rss: {
     label: 'RSS',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.pine,
+    dotVar: 'var(--accent)',
   },
   manual: {
     label: '手动导入',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.inkMuted,
+    dotVar: 'var(--ink-muted)',
   },
   hf_papers: {
     label: 'HF Daily Papers',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
   polymarket: {
     label: 'Polymarket',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.pine,
+    dotVar: 'var(--accent)',
   },
   zhihu_daily: {
     label: '知乎日报',
     badgeClass: NEUTRAL_PLATFORM_BADGE,
     dotColor: PALETTE.accent,
+    dotVar: 'var(--accent)',
   },
 }
 
