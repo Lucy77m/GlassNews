@@ -11,6 +11,7 @@ type Region = 'all' | 'cn' | 'en'
 export type LiveWireFilters = {
   region?: { value: Region; onChange: (value: Region) => void }
   status?: { value: PulseLifecycleFilter; onChange: (value: PulseLifecycleFilter) => void; surgingAvailable: boolean }
+  gapAvailable?: boolean
   hideUnverified: boolean
   onToggleHideUnverified: () => void
   mutedKeywords: string[]
@@ -61,6 +62,7 @@ export function LiveWireFilterPanel({ filters }: { filters: LiveWireFilters }) {
       </EditorialButton>
       {open && (
         <dialog open id={panelId} aria-label={t('r31.pulse.filter')} data-pulse-filter-panel="" className="gn-filter-panel">
+          {filters.gapAvailable === false && <p className="gn-meta text-[var(--ink-muted)]">{t('pulse.gapSortLockedHint')}</p>}
           {status && <LiveWireStatusFilter {...status} />}
           {region && (
             <FilterGroup label={t('pulse.regionFilter')} title={t('r31.pulse.region')}>

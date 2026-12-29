@@ -1,0 +1,41 @@
+import { expect, test } from '@playwright/test'
+import { applyR39Settings, withR39Window } from './helpers/r39-dense-fixture'
+import { openR30View } from './helpers/r30-windows-fixture'
+
+test('R39 deck actions, sorting and measured wire navigation', async () => {
+  test.setTimeout(90_000)
+  await withR39Window({ listing: 'all-new' }, async fixture => {
+    const { page } = fixture
+    const list = page.locator('[data-measured-list]')
+    await expect(list).toHaveAttribute('data-item-count', '200')
+    await expect(list).not.toContainText('新上榜')
+    const action = page.locator('.gn-front-grid li').nth(1).locator('.gn-front-actions')
+    await expect(action).toHaveCSS('opacity', '0')
+    await action.getByRole('button').first().focus()
+    await expect(action).toHaveCSS('opacity', '1')
+    await page.mouse.move(2, 2)
+    const gap = page.locator('[data-pulse-list-header]').getByText('按温差', { exact: true })
+    await expect(gap).toHaveCount(0)
+    await page.getByRole('button', { name: /^筛选/ }).click()
+    await expect(page.locator('[data-pulse-filter-panel]')).toContainText('暂无中英双语')
+    await page.keyboard.press('Escape')
+    const row = (i: number) => list.locator(`[data-row-index="${i}"] [data-pulse-key-row]`)
+    await row(0).focus()
+    for (let i = 1; i < 200; i++) await page.keyboard.press('j')
+    await expect(row(199)).toBeFocused()
+    await expect(row(199)).toBeInViewport({ ratio: 0.99 })
+    await expect.poll(() => list.locator('[data-virtual-row]').count()).toBeLessThanOrEqual(40)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+    await openR30View(fixture, 'watchlist')
+    await openR30View(fixture, 'realtime')
+    await expect(row(199)).toBeInViewport({ ratio: 0.99 })
+    await row(199).focus()
+    for (let i = 199; i > 0; i--) await page.keyboard.press('k')
+    await expect(row(0)).toBeFocused()
+    await expect(row(0)).toBeInViewport({ ratio: 0.99 })
+    await applyR39Settings(fixture, { sources: { networkMode: 'global' } })
+    await gap.click()
+    await expect(page.locator('[data-pulse-list-header] [aria-checked="true"]')).toContainText('按温差')
+  })
+})

@@ -44,7 +44,7 @@ export function PulseScopedFrontPage({ model, rail }: PulseWorkspaceParts) {
           revision={revision}
           refreshToken={frontPageTick}
           scrollRef={overviewScrollRef}
-          summaryOf={(topicId) => (allClusters ?? clusters).find(({ id }) => id === topicId)?.neutralSummary}
+          topicOf={(topicId) => (allClusters ?? clusters).find(({ id }) => id === topicId)}
           onContentShown={restoreOverviewScroll}
           onOpenTopic={(topicId) => void handleOpenTopicFromFrontPage(topicId)}
           onOpenDifference={handleOpenDifference}

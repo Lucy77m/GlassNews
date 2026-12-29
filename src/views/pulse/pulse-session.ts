@@ -1,3 +1,4 @@
+import type { ListMeasurements } from '@/components/common/VirtualList'
 import type { FrontPageLifecycleFilter, FrontPageRegionFilter, ReportDifference } from '@/contracts/front-page'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { ReadingResumeIntent } from '@/lib/continue-reading'
@@ -24,7 +25,7 @@ export type PulseSession = {
 
 /** Kept in memory only: leaving the page and coming back restores it, a restart does not. */
 let saved: PulseSession | null = null
-export const railScroll = { current: 0 }
+export const railScroll: { current: number; cache?: ListMeasurements } = { current: 0 }
 export const overviewScroll = { current: 0 }
 export const topicScroll = { current: 0 }
 export const readerScroll: { current: ReadingResumeIntent | null } = { current: null }
@@ -32,6 +33,7 @@ export const readerTab: { current: string | null } = { current: null }
 
 function clearPositions() {
   railScroll.current = 0
+  railScroll.cache = undefined
   overviewScroll.current = 0
   topicScroll.current = 0
   readerScroll.current = null

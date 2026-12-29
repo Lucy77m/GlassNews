@@ -66,7 +66,7 @@ export const LiveWireRail = memo(function LiveWireRail({
   onLifecycleFilterChange?: (filter: PulseLifecycleFilter) => void
   canSortByGap?: boolean
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
@@ -74,12 +74,13 @@ export const LiveWireRail = memo(function LiveWireRail({
   const [explain, setExplain] = useState<VisibilityRequest | null>(null)
   const explainTopic = useCallback((topicId: string) => setExplain({ topicId }), [])
   const mutedCount = blockedCount(topicVisibility)
-  useVisibleTitleTranslation(clusters, range, settings, getTitle, !collapsed && translationVisible)
   const { mutedKeywords, boostKeywords } = settings.sources
   const rowHeight = Math.ceil(RAIL_ROW_HEIGHT * Math.max(1, settings.appearance.fontScale))
   const hideUnverified = settings.reading.hideUnverifiedRumorsInWire === true
   const visibleClusters = filterPulseWireTopics(clusters, settings.reading.hiddenTopicIds, hideUnverified, settings.reading.restoredTopicIds)
-  const gapAvailable = canSortByGap ?? visibleClusters.some((cluster) => hasBilingualTopic(cluster))
+  useVisibleTitleTranslation(visibleClusters, range, settings, getTitle, !collapsed && translationVisible)
+  const showNew = visibleClusters.some(cluster => !cluster.lifecycleBadges?.includes('new'))
+  const gapAvailable = canSortByGap !== false && visibleClusters.some((cluster) => hasBilingualTopic(cluster))
   const surgingAvailable = visibleClusters.some((cluster) => hasSurgingEvidence(cluster))
   const toggleHideUnverified = () => {
     updateSettings((prev) => ({
@@ -119,7 +120,7 @@ export const LiveWireRail = memo(function LiveWireRail({
     </EditorialButton>
   ) : undefined
   const renderLiveWireRow = useCallback((cluster: TopicCluster, index: number) => (
-    <LiveWireRow cluster={cluster} index={index} settings={settings}
+    <LiveWireRow showNew={showNew} cluster={cluster} index={index} settings={settings}
       active={cluster.id === selectedClusterId} keyboardCursor={cluster.id === keyboardCursorId} tracking={trackings[cluster.id]}
       unread={unreadCountByTopic[cluster.id] ?? 0} onToggleWatch={onToggleWatch}
       onSelectCluster={onSelectCluster}
@@ -128,7 +129,7 @@ export const LiveWireRail = memo(function LiveWireRail({
       onExplainTopic={topicVisibility && explainTopic}
       read={isClusterRead ? isClusterRead(cluster) : false}
       onToggleRead={onToggleClusterRead} />
-  ), [settings, selectedClusterId, keyboardCursorId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideTopic, topicVisibility, explainTopic, isClusterRead, onToggleClusterRead])
+  ), [showNew, settings, selectedClusterId, keyboardCursorId, trackings, unreadCountByTopic, onToggleWatch, onSelectCluster, onOpenClusterInNewTab, hideTopic, topicVisibility, explainTopic, isClusterRead, onToggleClusterRead])
 
   return (
     <RailColumn scrollRef={scrollRef} ariaLabel={t('pulse.realTimeHotspotList')} footer={loadMoreFooter}
@@ -140,7 +141,7 @@ export const LiveWireRail = memo(function LiveWireRail({
         <LiveWireFilterPanel filters={{
           region: showRegions ? { value: regionFilter, onChange: onRegionChange } : undefined,
           status: onLifecycleFilterChange ? { value: lifecycleFilter, onChange: onLifecycleFilterChange, surgingAvailable } : undefined,
-          hideUnverified, onToggleHideUnverified: toggleHideUnverified, mutedKeywords, boostKeywords, mutedCount, onOpenSourcesSettings,
+          gapAvailable, hideUnverified, onToggleHideUnverified: toggleHideUnverified, mutedKeywords, boostKeywords, mutedCount, onOpenSourcesSettings,
           onOpenBlocked: () => setExplain('blocked'),
         }} />
         {onMarkAllRead && <LiveWireMarkAllRead visibleClusters={visibleClusters} isClusterRead={isClusterRead} onMarkAllRead={onMarkAllRead} />}
@@ -148,7 +149,7 @@ export const LiveWireRail = memo(function LiveWireRail({
     >
       {clusters.length === 0 && <LiveWireEmptyNotice syncing={syncing} unreadOnly={unreadOnly} />}
       <div data-pulse-key-rail="" tabIndex={-1}>
-        <VirtualList items={visibleClusters} getKey={getKey} scrollRef={scrollRef}
+        <VirtualList measurementSession={railScroll} measureIdentity={getTitle} measurementKey={locale + settings.appearance.fontScale} items={visibleClusters} getKey={getKey} scrollRef={scrollRef}
           estimateItemHeight={rowHeight} enabled={!collapsed} onVisibleRangeChange={setRange}
           selectedIndex={visibleClusters.findIndex((item) => item.id === (keyboardCursorId ?? selectedClusterId))}
           renderRow={renderLiveWireRow}

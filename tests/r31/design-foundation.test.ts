@@ -141,9 +141,12 @@ describe('R31 W2 desktop foundation', () => {
 
   it('offers only the agreed interface sizes and corner radii', () => {
     const css = desktopCss('tokens')
-    const sizes = [...css.matchAll(/--text-[\w-]+: max\(12px, calc\((\d+)px \* var\(--font-scale\)\)\)/g)].map((match) => Number(match[1]))
-    expect(sizes).toHaveLength(5)
-    expect(sizes.every((size) => [12, 14, 16, 20, 28].includes(size))).toBe(true)
+    const sizes = [...css.matchAll(/(--text-[\w-]+): max\(12px, calc\((\d+)px \* var\(--font-scale\)\)\)/g)]
+    expect(sizes).toHaveLength(6)
+    expect(Object.fromEntries(sizes.map(([, name, size]) => [name, Number(size)]))).toEqual({
+      '--text-caption': 12, '--text-ui': 14, '--text-wire-title': 15,
+      '--text-lead': 16, '--text-view-title': 28, '--text-headline': 28,
+    })
     expect(css).not.toContain('--text-body:')
     const radii = [...css.matchAll(/--r-\w+: (\d+)px/g)].map((match) => Number(match[1]))
     expect([...new Set(radii)]).toEqual([6, 10, 14])

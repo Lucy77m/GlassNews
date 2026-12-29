@@ -35,11 +35,9 @@ export function LiveWireHeader({ calmMode, clusters, selectedClusterId, gapAvail
         </div>
         <GlassTabs size="xs" aria-label={t('pulse.sortBy')} value={sortMode === 'gap' && !gapAvailable ? 'heat' : sortMode}
           onValueChange={(next) => { if (next === 'gap' && !gapAvailable) return; onSortChange(next) }}
-          options={SORT_OPTIONS.map(([value, label]) => ({
+          options={SORT_OPTIONS.filter(([value]) => value !== 'gap' || gapAvailable).map(([value, label]) => ({
             value,
-            label: value === 'gap' && !gapAvailable
-              ? <span className="opacity-45" title={t('pulse.gapSortLockedHint')}>{t(label)}</span>
-              : t(label),
+            label: t(label),
           }))} />
       </div>
       <div className="flex min-h-7 items-center gap-1">{children}</div>

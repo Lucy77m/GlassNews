@@ -1,8 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Key, type ReactNode, type RefObject } from 'react'
 
 import { EMPTY_VISIBLE_RANGE, FALLBACK_ROWS, getVisibleRange, type VisibleRange } from './virtual-list-model'
+import { MeasuredVirtualList } from './MeasuredVirtualList'
 
-type Props<T> = {
+export type ListMeasurements = {
+  width: number
+  key?: string
+  rows: Map<Key, { identity: unknown; height: number }>
+}
+
+export type VirtualListProps<T> = {
+  measurementKey?: string
+  measureIdentity?: (item: T) => unknown
+  measurementSession?: { cache?: ListMeasurements; current: number }
   items: readonly T[]
   estimateItemHeight: number
   overscan?: number
@@ -14,10 +24,14 @@ type Props<T> = {
   onVisibleRangeChange?: (range: VisibleRange) => void
 }
 
-export function VirtualList<T>({
+export function VirtualList<T>(props: VirtualListProps<T>) {
+  return props.measurementKey === undefined ? <FixedVirtualList {...props} /> : <MeasuredVirtualList {...props} />
+}
+
+function FixedVirtualList<T>({
   items, estimateItemHeight, overscan = 6, scrollRef, selectedIndex = -1, enabled = true,
   getKey, renderRow, onVisibleRangeChange,
-}: Props<T>) {
+}: VirtualListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null)
   const [range, setRange] = useState(() => getVisibleRange(items.length, 0, 0, estimateItemHeight))
   const [measured, setMeasured] = useState(false)
