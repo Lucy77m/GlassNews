@@ -1,6 +1,8 @@
-# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R39）
+# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R40）
 
-**R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](../docs/design/r39/brief.md) · [设计交接](../docs/design/r39/spec-handoff.md) · [实施计划](../docs/design/r39/implementation-plan.md) · [验收表](../docs/design/r39/acceptance.md)。下一阶段尚未立项，先问用户。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
+**R40 有颜色，有手感 · 规划完成，未开工。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](../docs/design/r40/brief.md) · [设计交接](../docs/design/r40/spec-handoff.md) · [实施计划](../docs/design/r40/implementation-plan.md) · [验收表](../docs/design/r40/acceptance.md) · [ADR](../docs/adr/r40-desktop-papers-and-texture.md)。 **用户要求测试与验收从简**：每波只跑类型检查、设计变量检查和相关单测，再截图自看；全量与双构建只在收口跑一次。本轮口径以 R40 验收表为准，优先于下文“每波必跑”和 R38、R39 的像素门槛。
+
+**上一阶段 R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](../docs/design/r39/brief.md) · [设计交接](../docs/design/r39/spec-handoff.md) · [实施计划](../docs/design/r39/implementation-plan.md) · [验收表](../docs/design/r39/acceptance.md)。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
 
 **上一阶段 R38 看得清 · W0–W6 已完成并本地收口（零发布）。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
@@ -18,7 +20,7 @@
 - **100% Local-First 单栈**：Electron 主进程 TypeScript + `node:sqlite`（WAL）+ `net.fetch`，零 Python/uv、缓存/历史/密钥（`safeStorage`）落本机、兼容系统代理。更新通道绑定 `https://github.com/Lucy77m/GlassNews`（最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 可关，开发态 `dev` 不请求 GitHub API）。
 - **方案 B `4+1`**：`220/56px` 左侧导航为信息主区（实时热点·默认首页 / 平台与频道 / GitHub 开源 / 关注与收藏）＋细线分隔可选增强区（AI 研判台：多方研判 / 趋势推演 / 预测复盘）；底栏展示网络模式与信源健康。
 - **双网络与源包**：默认「纯国内直连」27 源，显式「全球全源」共 56 源；`cn-direct` / `global` 双轨，11 套**默认全关**源包（`ai-research`/`macro-markets`/`dev-security`/`east-asia-jp-kr`/`rumors-signals`/`cn-tech-indie`/`cn-business-macro`/`cn-culture-community`/`global-tech-engineering`/`global-security-infra`/`global-world-design-gaming`），内置 99 条静态只读报刊目录；新增/调整源须两轮实网探针 100% 通过后锁 `tests/fixtures/sources-probe.json`。
-- **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑）、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 5`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
+- **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑），R40 起桌面另有 4 亮 1 暗五套新配色、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 5`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
 - **MIT 开源保洁**：只收 MIT/Apache-2.0/ISC/BSD（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 与登录墙爬虫；字体 OFL（Android MPL-2.0 仅原样 PSL 数据），见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)；原貌网页隔离 `persist:reader-web`。
 - **持久层**：SQLite **v25**（R34 升级：v13–v24 幂等迁移 + 迁移前 pre-v25 快照，兼容列 pre-v23/24/25）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留既有 IPC 名零删改，含 R34 的 5 个受控 `r34:*` 桌面通道与 R35 的 `r35:rule-backtest`；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）。
 - **设置兼容**：`SettingsV1` 仅带默认值可选扩展（含 R29 `reading.aiCircleIncludeBroadMentions`、R33 `reading.customSiteSelectors`/`desktop.lowLoadMode`/`reading.calmMode`、R34 `reading.showDailyReviewInBriefing` 默认 `true`、R37 `desktop.clipperBridge` 默认 `{ enabled: false, port: 47621 }`），旧 `settings.json` 与备份 v4 可读。
@@ -28,6 +30,14 @@
 - 免费热点/聚合/搜索/阅读免登录免 Key；AI 按需；失败显真实状态、无缓存可重试；不移植桌面 R23–R25 新体验。`src/mobile/` 与 `src/core/` 禁 Node/Electron 依赖；保 Capacitor 9、8 桥插件、三驱动 schema v4；禁玻璃宿主、危险 HTML、可执行 localStorage、生产假数据；四语键与占位符等价；首屏 JS ≤ 819,200 B；`MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450` 行。
 - Android 精确 7 项权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止；清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP（default/script/connect 仅 self，object/frame none，禁内联/eval）；LAN 直传核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入普通备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。详见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
+
+## Stage R40 门槛（从 `f5e27d4` 接续，未开工）
+
+- **范围**：仅桌面界面，零发布。移动端、`src/core/`、玻璃库、`palette.ts`、`themes.css`、依赖、SQLite v25、Backup v4、MCP 51/9/7、IPC 名不变。
+- **允许的例外**：`src/settings/` 加三个可选字段；主进程只改窗口底色与明暗判断两处。
+- **取舍**：现有功能全部保留，删除、隐藏或挪动只限[设计交接](../docs/design/r40/spec-handoff.md)写明的内容。
+- **首屏**：头版要闻仍最多五条且不重复。分类速览另算，先剔除已出现的专题。
+- **验收**：三次看图为主，机器只守[验收表](../docs/design/r40/acceptance.md)的七条底线。因设计改变的旧测试可以直接改，登记一行。
 
 ## Stage R39 已收口门槛（从 `f18904b` 接续，继续有效）
 
@@ -71,7 +81,7 @@
 1. **禁 AI 凌驾免费热点**：不得要求填 Key 或装 Ollama 才能拉热点/分类/聚题/阅读；不得把侧栏或主操作做成 AI 为主。
 2. **禁假开关/假数据/伪刷新**：UI 不得展示后端未实现的平台开关；首启或失败不得静默以 Mock 假新闻冒充热点，不保留「模拟拉取更新」。
 3. **禁协议污染与沙箱串用**：禁拷 `MiroFish`/`BettaFish`/`TrendRadar`/`Folo`/`RSSHub` 及 `MediaCrawler`/绕登录墙爬虫；`WebContentsView` 必须 `sandbox`/`contextIsolation`/`webSecurity` 为 true、`nodeIntegration` 为 false 且绑 `persist:reader-web`，Cookie 禁后台使用。
-4. **禁暗黑赛博风与纯黑**：默认亮色大报；唯一夜间纸面 `charcoal-ink` 克制出版级（默认关、不发光、不霓虹、无纯 `#000000`），不增额外暗黑主题。
+4. **禁暗黑赛博风与纯黑**：默认亮色大报；夜间纸面只有 `charcoal-ink` 和 R40 的茄紫黄油，克制出版级（默认关、不发光、不霓虹、无纯 `#000000`），再加须用户同意。
 5. **禁滥用 WebGL 与不安全注入**：滚动卡/列表不堆玻璃；外图必经本地代理；正文只渲染受控 `ArticleBlock[]`，禁未清洗 HTML 注入与 `dangerouslySetInnerHTML` 渲染评论/译文。
 6. **禁无出处 AI 与隐私外传**：事实论断绑定真实 `SourceItem` ID 与原文链接；合成内容标「模拟推演 · 非真实发言」；禁强制登录、云端托管、遥测或未触发外传密钥/本地数据；备份 v4 不含密钥、口令、Cookie、离线正文或图片。
 7. **禁放宽门禁**：`[data-glass-host] ≤ 5`、双尺寸静止/移鼠 0 绘制、行数上限、MCP 51/9/7、`plans/` 顶层 2 份、四语等价不得删减或放宽；不改未跟踪 `docs/assets/social-preview.miora`。

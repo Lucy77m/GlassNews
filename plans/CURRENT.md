@@ -1,6 +1,24 @@
-# GlassNews 当前开发状态 · Stage R39 · 新闻优先（仅桌面，已收口）
+# GlassNews 当前开发状态 · Stage R40 · 有颜色，有手感（仅桌面，未开工）
 
-**R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](../docs/design/r39/brief.md) · [设计交接](../docs/design/r39/spec-handoff.md) · [实施计划](../docs/design/r39/implementation-plan.md) · [验收表](../docs/design/r39/acceptance.md)。下一阶段尚未立项，先问用户。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
+**R40 有颜色，有手感 · 规划完成，未开工。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](../docs/design/r40/brief.md) · [设计交接](../docs/design/r40/spec-handoff.md) · [实施计划](../docs/design/r40/implementation-plan.md) · [验收表](../docs/design/r40/acceptance.md) · [ADR](../docs/adr/r40-desktop-papers-and-texture.md)。
+
+| 波次 | 交付 | 状态 |
+| --- | --- | --- |
+| W0 | 截图小脚本 | 未开始 |
+| W1 | 五套配色能选、能用、能记住 | 未开始 |
+| W2 | 字标、分类色、按钮、动效 | 未开始，做完给用户看 G1 |
+| W3 | 头版、专题 | 未开始 |
+| W4 | 报摊、热力与趋势 | 未开始，做完给用户看 G2 |
+| W5 | 搜索、弹窗外壳、空页面 | 未开始 |
+| W6 | 四语、旧配色回看、收口 | 未开始，做完给用户看 G3 |
+
+**下一步** 新窗口按[实施计划](../docs/design/r40/implementation-plan.md)从 W0 开始，直接动手，不重建基线。
+
+**等用户定** 纯中文专题的“多源脉络”和“信源原文”内容相同，要不要合成一个。W3 动手前问，没回复就都留着，不耽误其他工作。
+
+**验收从简** 用户明确要求测试和验收别再那么严。每波只跑类型检查、设计变量检查、相关单测和一次截图自看，全量只在 W6 跑一次。
+
+**上一阶段 R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](../docs/design/r39/brief.md) · [设计交接](../docs/design/r39/spec-handoff.md) · [实施计划](../docs/design/r39/implementation-plan.md) · [验收表](../docs/design/r39/acceptance.md)。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
 
 | 波次 | 交付 | 状态 |
 | --- | --- | --- |

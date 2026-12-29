@@ -1,6 +1,8 @@
-# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R39 · 移动 A1–A5 沿用 v0.1.1 冻结）
+# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R40 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](docs/design/r39/brief.md) · [设计交接](docs/design/r39/spec-handoff.md) · [实施计划](docs/design/r39/implementation-plan.md) · [验收表](docs/design/r39/acceptance.md)。下一阶段尚未立项，先问用户。取舍见 [ADR](docs/adr/r39-news-first-desktop.md)。 默认保留已有功能与视觉特色，想删、藏或挪清单外的内容先问用户；R38 的冻结范围、预算与玻璃上限继续有效。
+**R40 有颜色，有手感 · 规划完成，未开工。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](docs/design/r40/brief.md) · [设计交接](docs/design/r40/spec-handoff.md) · [实施计划](docs/design/r40/implementation-plan.md) · [验收表](docs/design/r40/acceptance.md) · [ADR](docs/adr/r40-desktop-papers-and-texture.md)。 **用户要求测试与验收从简**：每波只跑类型检查、设计变量检查和相关单测，再截图自看；全量与双构建只在收口跑一次。本轮口径以 R40 验收表为准，优先于下文“每波必跑”和 R38、R39 的像素门槛。
+
+**上一阶段 R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](docs/design/r39/brief.md) · [设计交接](docs/design/r39/spec-handoff.md) · [实施计划](docs/design/r39/implementation-plan.md) · [验收表](docs/design/r39/acceptance.md)。取舍见 [ADR](docs/adr/r39-news-first-desktop.md)。 默认保留已有功能与视觉特色，想删、藏或挪清单外的内容先问用户；R38 的冻结范围、预算与玻璃上限继续有效。
 
 **上一阶段 R38 看得清 · W0–W6 已完成并本地收口（零发布）。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](docs/design/r38/implementation-plan.md)与[验收记录](docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
@@ -15,7 +17,7 @@
 1. **Zero-AI First**：零注册/登录/Key 开箱免费拉取全网实时热点、同题聚合、8 档分类（含 AI 圈与独立体育）、三层站内阅读、免 Key 直译、`Ctrl+K` 搜索与关键词过滤永远第一；禁绑付费/BYOK；AI 研判、推演、模拟访谈、精译/摘要仅按需可选。
 2. **双网络与真数据诚实**：先稳「纯国内直连」默认 27 源，再显式切「全球全源」默认 56 源；单源隔离容错并暴露健康；禁空壳开关、Mock 假新闻、伪刷新；无缓存诚实空态与重试并透传失败原因。
 3. **MIT 与合规采集**：只收 MIT/Apache-2.0/ISC/BSD 底座（readability、linkedom 等），禁 GPL/AGPL 源码（`MiroFish`/`BettaFish`/`TrendRadar`/`Folo`/`RSSHub`）与 `MediaCrawler` 或绕微博/X 登录墙爬虫；`persist:reader-web` 必须 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true`，分区 Cookie 禁后台使用。
-4. **编辑大报与暖炭黑墨**：4 亮色纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`，`followSystemDark` 默认关）；`220/56px` 侧栏、`44px` 融合顶栏、`4+1` 双栏 `65/35`；严禁黑底霓虹、发光边框、纯 `#000000`。
+4. **编辑大报与暖炭黑墨**：4 亮色纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`，`followSystemDark` 默认关），R40 起桌面另有 4 亮 1 暗五套新配色，存可选字段、旧字段留回退值；`220/56px` 侧栏、`44px` 融合顶栏、`4+1` 双栏 `65/35`；严禁黑底霓虹、发光边框、纯 `#000000`。
 5. **WebGL2 与 CORS**：`liquid-glass` 仅悬浮导航/主动作/解锁/精选浮窗；同视口 `[data-glass-host] ≤ 5`，真实属性 `data-glass-host`/`data-glass-ready`/`data-glass-fallback`；外图经 `backend:proxy-image`；1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0，不放宽。
 6. **Tailwind v4 与工程护栏**：`globals.css` 顶层禁未分层 `*`/`button` 重置；新样式全入 `@layer gn-components`；禁单文件堆全站视图或压缩 CSS；React Doctor 干净受跟踪源码 0 errors/security/a11y、桌面≤10/总≤17，原仓单列、不改配置或加抑制，一律 `--no-telemetry --no-supply-chain --no-score --no-cache`，官方分 `NOT_RUN`。
 7. **Local-First 隐私**：Electron 主进程单栈（TS + `node:sqlite` WAL + `net.fetch`），零 Python/uv、零注册/云/遥测；事实论断回溯真实 `SourceItem` ID 与原链，模拟标「模拟推演 · 非真实发言」；密钥/Token 仅存 `safeStorage`，禁入 settings/SQLite/日志/备份/MCP。
@@ -46,7 +48,7 @@ R31 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/
 | `node scripts/check-redline-coverage.mjs` · `check-markdown-links.mjs` · `check-core-line-limits.mjs` | 红线守恒 / 全仓链接 / 核心行数 |
 | `pwsh.exe -NoProfile -File sweep-workbench.ps1` | 工作台与冻结边界巡检 |
 | `node scripts/check-design-tokens.mjs` | 设计变量与 `gn-` 样式类定义、桌面样式隔离（R31 W2 起每波必跑） |
-| `pnpm build:mobile` | 移动构建（每波必跑，守 7 权限/首包预算） |
+| `pnpm build:mobile` | 移动构建（每波必跑，R40 只在收口跑，守 7 权限/首包预算） |
 | `pnpm probe:sources --json` | 信源实网只读探针 |
 | `npx --yes react-doctor@0.9.23 . --yes --no-telemetry --no-supply-chain --no-score --no-cache` | 本地诊断（官方分 `NOT_RUN`） |
 | `pnpm test:e2e` / `pnpm verify:r7` / `verify:r9` / `verify:r10` / `node scripts/verify-r21-visual-matrix.mjs` | 桌面实窗/视觉矩阵（**严格串行**） |

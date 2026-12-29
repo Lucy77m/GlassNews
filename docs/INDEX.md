@@ -41,6 +41,7 @@
 - R37 收得进：外部网页到本机资料库采集闭环（仅桌面） → [交接](design/r37/spec-handoff.md) · [简报](design/r37/brief.md) · [实施计划](design/r37/implementation-plan.md) · [验收](design/r37/acceptance.md)
 - R38 看得清：桌面阅读工具与导航精简（仅桌面） → [交接](design/r38/spec-handoff.md) · [简报](design/r38/brief.md) · [实施计划](design/r38/implementation-plan.md) · [验收](design/r38/acceptance.md)
 - R39 新闻优先：留特色、去重复、排主次（仅桌面，已本地收口） → [交接](design/r39/spec-handoff.md) · [简报](design/r39/brief.md) · [实施计划](design/r39/implementation-plan.md) · [验收](design/r39/acceptance.md)
+- R40 有颜色，有手感：新配色、来源字标、四个主要页面与手感（仅桌面，规划完成未开工） → [交接](design/r40/spec-handoff.md) · [简报](design/r40/brief.md) · [实施计划](design/r40/implementation-plan.md) · [验收](design/r40/acceptance.md)
 
 ## Mobile Stage A1–A5
 
@@ -63,6 +64,7 @@
 - R37 → [浏览器伴侣扩展与受控批量采集](adr/r37-browser-clipper-and-batch-capture.md)
 - R38 → [桌面编辑界面](adr/r38-desktop-editorial-purification.md)
 - R39 → [新闻优先的桌面界面](adr/r39-news-first-desktop.md)
+- R40 → [桌面新配色与质感](adr/r40-desktop-papers-and-texture.md)
 
 ## 归档、红线与工具
 
