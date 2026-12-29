@@ -214,6 +214,10 @@ if (typeof window !== 'undefined') {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
         applySettingsToDocument(state.settings)
         syncNativeWindowTheme(state.settings)
+        if (state.settings.appearance.followSystemDark) {
+          state = { ...state }
+          emit()
+        }
       })
     } catch {
       // 环境不支持 matchMedia 监听时忽略

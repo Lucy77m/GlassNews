@@ -233,9 +233,17 @@
   .animate-modal-in { animation-duration: var(--gn-dur-2); }
   .animate-drawer-out, .animate-modal-out { animation-duration: var(--gn-dur-1); }
 
-  html[data-motion='off'] [data-editorial-variant]:active { scale: none !important; }
+  html[data-motion='off'] button[data-editorial-variant],
+  html[data-motion='off'] button[data-editorial-variant]:active {
+    transition-duration: 0s !important;
+    scale: none !important;
+  }
   @media (prefers-reduced-motion: reduce) {
-    html:not([data-motion='full']) [data-editorial-variant]:active { scale: none !important; }
+    html:not([data-motion='full']) button[data-editorial-variant],
+    html:not([data-motion='full']) button[data-editorial-variant]:active {
+      transition-duration: 0s !important;
+      scale: none !important;
+    }
   }
 
   .gn-modal-frame {

@@ -560,7 +560,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.ntfyPriority15': 'ntfy priority (1–5)',
   'settings.numberOfFrostedGlassControls': 'Number of frosted glass controls',
   'settings.numberOfPlatforms': 'Number of platforms ≥ {minPlatformCount}',
-  'settings.offByDefaultAfterTurning': 'Off by default. After turning it on, the "warm charcoal black ink" night paper is used when the system is dark, and returns to the selected bright paper when the system is bright; there is always no pure black or neon.',
+  'settings.offByDefaultAfterTurning': 'Off by default. When enabled, the app remembers your last light and dark papers and switches with your system. Warm Charcoal is the default dark paper.',
   'settings.offlineSnapshotImageCaching': 'Offline snapshot image caching',
   'settings.offlineSnapshotsOfCollectedArticles': 'Offline snapshots of collected articles and special issues will automatically cache the text and accompanying images (single image ≤ 2 MB, single article ≤ 12 images); when the upper limit is exceeded, the oldest images will be eliminated based on time, and JSON backup will not be mixed.',
   'settings.oldQuickArrest': '"Old quick arrest"',

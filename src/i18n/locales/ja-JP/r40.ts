@@ -15,7 +15,7 @@ export const r40 = {
   'r40.digest': '分野別の注目記事',
   'r40.spread': '報道の広がり',
   'r40.first': '初回観測',
-  'r40.minutes': '+{n} 分',
+  'r40.minutes': '+{n}分',
   'r40.expand': '全{n}件を表示',
   'r40.collapse': '折りたたむ',
   'r40.peak': '{time}がピーク、新規ランクインは{n}件',

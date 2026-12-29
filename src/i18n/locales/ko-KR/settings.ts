@@ -560,7 +560,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.ntfyPriority15': 'ntfy 우선순위(1–5)',
   'settings.numberOfFrostedGlassControls': '젖빛 유리 컨트롤 수',
   'settings.numberOfPlatforms': '플랫폼 수 ≥ {minPlatformCount}',
-  'settings.offByDefaultAfterTurning': '기본적으로 꺼져 있습니다. 전원을 켠 후 시스템이 어두울 때 "따뜻한 차콜 검정 잉크" 야간 용지를 사용하고 시스템이 밝을 때 선택한 밝은 용지로 돌아갑니다. 항상 순수한 검정색이나 네온은 없습니다.',
+  'settings.offByDefaultAfterTurning': '기본값은 꺼짐입니다. 켜면 시스템 설정에 따라 밝은 모드와 어두운 모드에서 마지막으로 선택한 용지로 전환합니다. 어두운 모드의 기본 용지는 따뜻한 차콜입니다.',
   'settings.offlineSnapshotImageCaching': '오프라인 스냅샷 이미지 캐싱',
   'settings.offlineSnapshotsOfCollectedArticles': '수집된 기사 및 특별호의 오프라인 스냅샷은 텍스트와 관련 이미지(단일 이미지 ≤ 2MB, 단일 기사 ≤ 12개 이미지)를 자동으로 캐시합니다. 상한을 초과하면 시간을 기준으로 가장 오래된 이미지가 제거되고 JSON 백업은 혼합되지 않습니다.',
   'settings.oldQuickArrest': '"늙은 빠른 체포"',

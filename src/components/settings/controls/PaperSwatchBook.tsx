@@ -1,6 +1,5 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { paperChoices } from '@/styles/desk-papers'
-import { useState } from 'react'
 import { onRovingKeyDown } from '@/lib/roving-keys'
 import { Check, Moon } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -49,110 +48,110 @@ export function PaperSwatchBook({
 
         return (
           <Fragment key={theme.id}>
-          {index % 5 === 0 && <div className="gn-caption col-span-full font-semibold">{t(index ? 'r40.color' : 'r40.classic')}</div>}
-          <button
-            type="button"
-            role="radio"
-            aria-checked={active}
-            tabIndex={active ? 0 : -1}
-            title={theme.description}
-            onClick={() => {
-              endPreview()
-              onChange(theme.id)
-            }}
-            onPointerDown={() => {
-              if (!active) beginPreview(theme.id)
-            }}
-            onPointerUp={endPreview}
-            onPointerLeave={endPreview}
-            onPointerCancel={endPreview}
-            className={cn(
-              'group cursor-pointer rounded-[var(--r-md)] border p-2 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985]',
-              active
-                ? 'border-[var(--accent)] bg-[var(--surface)] shadow-[var(--segment-shadow)] ring-1 ring-[var(--accent-border)]'
-                : previewing
-                  ? 'border-[var(--accent-border)] bg-[var(--surface)]'
-                  : 'border-[var(--rule)] bg-[var(--surface)]/75 hover:border-[var(--rule-strong)] hover:bg-[var(--surface)]',
-            )}
-          >
-            <div
-              aria-hidden
-              className="flex h-[58px] items-stretch gap-1.5 rounded-[var(--r-sm)] border p-1.5"
-              style={{
-                background: 'canvasPaint' in theme ? theme.canvasPaint : p.canvas,
-                borderColor: p.rule,
+            {index % 5 === 0 && <div className="gn-caption col-span-full font-semibold">{t(index ? 'r40.color' : 'r40.classic')}</div>}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={active}
+              tabIndex={active ? 0 : -1}
+              title={theme.description}
+              onClick={() => {
+                endPreview()
+                onChange(theme.id)
               }}
+              onPointerDown={() => {
+                if (!active) beginPreview(theme.id)
+              }}
+              onPointerUp={endPreview}
+              onPointerLeave={endPreview}
+              onPointerCancel={endPreview}
+              className={cn(
+                'group cursor-pointer rounded-[var(--r-md)] border p-2 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985]',
+                active
+                  ? 'border-[var(--accent)] bg-[var(--surface)] shadow-[var(--segment-shadow)] ring-1 ring-[var(--accent-border)]'
+                  : previewing
+                    ? 'border-[var(--accent-border)] bg-[var(--surface)]'
+                    : 'border-[var(--rule)] bg-[var(--surface)]/75 hover:border-[var(--rule-strong)] hover:bg-[var(--surface)]',
+              )}
             >
-              <div style={{ background: 'sidebarPaint' in theme ? theme.sidebarPaint : undefined }} className="flex w-3 shrink-0 flex-col justify-between py-0.5">
-                <span
-                  className="block h-1.5 w-full rounded-[2px]"
-                  style={{ backgroundColor: p.surface, border: `1px solid ${p.rule}` }}
-                />
-                <span
-                  className="block h-1 w-2 rounded-[2px]"
-                  style={{ backgroundColor: p.inkSubtle, opacity: 0.7 }}
-                />
-              </div>
-
               <div
-                className="flex flex-1 flex-col justify-between rounded-[6px] border p-1.5"
+                aria-hidden
+                className="flex h-[58px] items-stretch gap-1.5 rounded-[var(--r-sm)] border p-1.5"
                 style={{
-                  backgroundColor: p.sheet,
+                  background: 'canvasPaint' in theme ? theme.canvasPaint : p.canvas,
                   borderColor: p.rule,
                 }}
               >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1">
+                <div style={{ background: 'sidebarPaint' in theme ? theme.sidebarPaint : undefined }} className="flex w-3 shrink-0 flex-col justify-between py-0.5">
+                  <span
+                    className="block h-1.5 w-full rounded-[2px]"
+                    style={{ backgroundColor: p.surface, border: `1px solid ${p.rule}` }}
+                  />
+                  <span
+                    className="block h-1 w-2 rounded-[2px]"
+                    style={{ backgroundColor: p.inkSubtle, opacity: 0.7 }}
+                  />
+                </div>
+
+                <div
+                  className="flex flex-1 flex-col justify-between rounded-[6px] border p-1.5"
+                  style={{
+                    backgroundColor: p.sheet,
+                    borderColor: p.rule,
+                  }}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className="block h-[5px] w-3/4 rounded-[1.5px]"
+                        style={{ backgroundColor: p.ink }}
+                      />
+                      <span
+                        className="block size-[5px] shrink-0 rounded-full"
+                        style={{ backgroundColor: p.accent }}
+                      />
+                    </div>
                     <span
-                      className="block h-[5px] w-3/4 rounded-[1.5px]"
-                      style={{ backgroundColor: p.ink }}
+                      className="block h-[2px] w-full rounded-[1px]"
+                      style={{ backgroundColor: p.ruleStrong }}
                     />
                     <span
-                      className="block size-[5px] shrink-0 rounded-full"
-                      style={{ backgroundColor: p.accent }}
+                      className="block h-[3px] w-3/5 rounded-[1px]"
+                      style={{ backgroundColor: p.inkSubtle, opacity: 0.75 }}
                     />
                   </div>
-                  <span
-                    className="block h-[2px] w-full rounded-[1px]"
-                    style={{ backgroundColor: p.ruleStrong }}
-                  />
-                  <span
-                    className="block h-[3px] w-3/5 rounded-[1px]"
-                    style={{ backgroundColor: p.inkSubtle, opacity: 0.75 }}
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-1.5">
-                  <span
-                    className="block h-[4px] w-6 rounded-[2px]"
-                    style={{ backgroundColor: p.accent }}
-                  />
-                  <span
-                    className="block h-[4px] w-3 rounded-[2px]"
-                    style={{ backgroundColor: p.accentSoft }}
-                  />
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span
+                      className="block h-[4px] w-6 rounded-[2px]"
+                      style={{ backgroundColor: p.accent }}
+                    />
+                    <span
+                      className="block h-[4px] w-3 rounded-[2px]"
+                      style={{ backgroundColor: p.accentSoft }}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="mt-2 px-0.5">
-              <div className="gn-caption flex items-center justify-between gap-1 font-semibold text-[var(--ink)]">
-                <span className="truncate">{theme.label}</span>
-                {active && (
-                  <span
-                    aria-hidden
-                    className="grid size-4 shrink-0 place-items-center rounded-[var(--r-sm)] text-[var(--surface)]"
-                    style={{ backgroundColor: p.accent, color: p.surface }}
-                  >
-                    <Check size={14} strokeWidth={2.75} />
-                  </span>
-                )}
+              <div className="mt-2 px-0.5">
+                <div className="gn-caption flex items-center justify-between gap-1 font-semibold text-[var(--ink)]">
+                  <span className="truncate">{theme.label}</span>
+                  {active && (
+                    <span
+                      aria-hidden
+                      className="grid size-4 shrink-0 place-items-center rounded-[var(--r-sm)] text-[var(--surface)]"
+                      style={{ backgroundColor: p.accent, color: p.surface }}
+                    >
+                      <Check size={14} strokeWidth={2.75} />
+                    </span>
+                  )}
+                </div>
+                <div className="gn-meta mt-0.5 flex items-center gap-1 truncate text-[var(--ink-subtle)]">
+                  {theme.isDark && <Moon size={14} aria-hidden />}
+                  <span className="truncate">{previewing ? t('settings.previewing') : theme.inkLabel}</span>
+                </div>
               </div>
-              <div className="gn-meta mt-0.5 flex items-center gap-1 truncate text-[var(--ink-subtle)]">
-                {theme.isDark && <Moon size={14} aria-hidden />}
-                <span className="truncate">{previewing ? t('settings.previewing') : theme.inkLabel}</span>
-              </div>
-            </div>
-          </button>
+            </button>
           </Fragment>
         )
       })}

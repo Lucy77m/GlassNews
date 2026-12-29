@@ -150,15 +150,15 @@ export function OpticalPerspectiveLens({
                 <span className="block min-w-0">
                   <span className="gn-meta mb-1 flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
                     <strong>{displaySourceName(source)}</strong>
-                  <ProvenanceBadge kind={provEntry?.provenanceKind} />
-                  {formatRelativeTimeZh(source.publishedAt)}
+                    <ProvenanceBadge kind={provEntry?.provenanceKind} />
+                    {formatRelativeTimeZh(source.publishedAt)}
                   </span>
                   <span className="gn-ui block font-semibold leading-[1.45]">
-                  <BilingualText inline text={source.title} settings={settings} unitId={'title:' + source.id} fieldKind="title" />
-                </span>
-                {excerpt && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">
-                  <BilingualText inline text={excerpt} settings={settings} unitId={'excerpt:' + source.id} fieldKind="excerpt" />
-                </span>}
+                    <BilingualText inline text={source.title} settings={settings} unitId={'title:' + source.id} fieldKind="title" />
+                  </span>
+                  {excerpt && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">
+                    <BilingualText inline text={excerpt} settings={settings} unitId={'excerpt:' + source.id} fieldKind="excerpt" />
+                  </span>}
                 </span>
               </button>
               <div className="absolute top-2 right-1 flex">

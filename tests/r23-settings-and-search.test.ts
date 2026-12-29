@@ -360,7 +360,8 @@ describe('R23 W2 · wiring guards', () => {
     const help = read('src/components/modals/HelpGlossaryModal.tsx')
 
     expect(palette).toContain('r23.palette.savedSearches')
-    expect(palette).toContain('r23.palette.operatorHint')
+    expect(read('src/components/modals/PaletteInput.tsx')).toContain('r23.palette.operatorHint')
+    expect(read('src/components/modals/PaletteResultsList.tsx')).toContain('r23.palette.operatorHint')
     expect(quickSetup).toContain('confirmSwitchToGlobal')
     expect(quickSetup).toContain('onboardingDismissed')
     expect(quickSetup).not.toContain('data-glass-host')

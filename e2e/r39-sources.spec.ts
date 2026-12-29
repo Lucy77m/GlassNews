@@ -31,6 +31,9 @@ test('R39 newsstand aligns every rank and keeps refresh accessible', async () =>
       await expect(refresh).toBeFocused()
       await expect(refresh).toHaveCSS('opacity', '1')
       await expect(cards.locator('p [data-source-capability]').first()).toBeVisible()
+      // The hovered card rises by 1px. Compare rows after it settles.
+      await page.waitForFunction(() => [...document.querySelectorAll('.gn-newsstand-card')]
+        .every(card => !card.getAnimations().some(animation => animation.playState === 'running')))
       const rows = await cards.evaluateAll(nodes => nodes.map(card => ({
         y: card.getBoundingClientRect().top,
         lines: [...card.querySelectorAll('li,footer')].map(el => el.getBoundingClientRect().top),

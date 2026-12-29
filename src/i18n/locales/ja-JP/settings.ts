@@ -560,7 +560,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.ntfyPriority15': 'ntfy の優先度（1～5）',
   'settings.numberOfFrostedGlassControls': 'すりガラス部品の数',
   'settings.numberOfPlatforms': 'プラットフォーム数 ≥ {minPlatformCount}',
-  'settings.offByDefaultAfterTurning': '既定では無効です。有効にすると、システムがダークのときは夜間用の紙面「ウォームチャコール」を使い、ライトに戻ると選択中の明るい紙面に戻ります。真っ黒やネオンカラーは使いません。',
+  'settings.offByDefaultAfterTurning': '既定ではオフです。オンにすると、システムの設定に合わせて、ライトとダークでそれぞれ最後に選んだ紙面に切り替わります。ダークの初期設定は「ウォームチャコール」です。',
   'settings.offlineSnapshotImageCaching': 'オフライン画像のキャッシュ',
   'settings.offlineSnapshotsOfCollectedArticles': '保存した記事とダイジェストのオフライン保存では、本文と画像を自動でキャッシュします（1 枚 2 MB 以下、1 記事 12 枚まで）。上限を超えると古い画像から削除します。JSON バックアップには含まれません。',
   'settings.oldQuickArrest': '以前のクイック保存「',

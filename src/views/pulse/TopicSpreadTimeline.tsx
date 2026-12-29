@@ -20,7 +20,8 @@ type TopicSpreadTimelineProps = {
 /** 头版专题内嵌的跨平台扩散路径时间线 + 可展开单源排名微折线（纯 CSS/SVG）。 */
 export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revision }: TopicSpreadTimelineProps) {
   const { t } = useI18n()
-  const [showAll, setShowAll] = useState(false)
+  const [expandedTopic, setExpandedTopic] = useState<string>()
+  const showAll = expandedTopic === cluster.id
   const topicId = cluster.id
   const requestKey = `${topicId}:${revision ?? 0}`
   const [timelineState, setTimelineState] = useState<{ key: string; timeline: TopicTimelineResult | null }>({
@@ -59,15 +60,15 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
       className="gn-topic-spread gn-meta" data-multiple={multiple} data-observed={Boolean(timeline?.hops.length)}>
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('r40.spread')}</h2>
-      {!calmMode && (
-        <div className="gn-spread-heat">
-          <span className="tabular-nums"><strong className="gn-lead text-[var(--ink)]">{cluster.heatIndex}</strong>/100</span>
-          {cluster.sparkline24h.length > 0 && (
-            <RankSparklinePopover className="gn-topic-trend" points={cluster.sparkline24h.map(heat => ({ heat }))} />
-          )}
-          <span className="sr-only">{t('pulse.heatLabel')}</span>
-        </div>
-      )}
+        {!calmMode && (
+          <div className="gn-spread-heat">
+            <span className="tabular-nums"><strong className="gn-lead text-[var(--ink)]">{cluster.heatIndex}</strong>/100</span>
+            {cluster.sparkline24h.length > 0 && (
+              <RankSparklinePopover className="gn-topic-trend" points={cluster.sparkline24h.map(heat => ({ heat }))} />
+            )}
+            <span className="sr-only">{t('pulse.heatLabel')}</span>
+          </div>
+        )}
       </div>
       <ol data-expanded={showAll} aria-label={nodes.length + ' ' + t('pulse.platformNodes')}>
         {nodes.map((node, index) => {
@@ -93,7 +94,7 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
         })}
       </ol>
       {nodes.length > 3 && <EditorialButton variant="link" className="gn-spread-expand"
-        aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+        aria-expanded={showAll} onClick={() => setExpandedTopic(showAll ? undefined : topicId)}>
         {showAll ? t('r40.collapse') : t('r40.expand', { n: nodes.length })}
       </EditorialButton>}
       {active && (

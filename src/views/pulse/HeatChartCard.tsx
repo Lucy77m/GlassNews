@@ -21,9 +21,8 @@ export function HeatChartCard({ bars, peak, heading, label, note, selected, onSe
         {bars.map(bar => {
           const height = bar.missing ? 2 : Math.round(130 * bar.value / max)
           const content = <>
-            <span className="gn-bar" style={{ height }} aria-hidden>
-              {peak === bar.id && <strong>{bar.value}</strong>}
-            </span>
+            {peak === bar.id && <strong aria-hidden>{bar.value}</strong>}
+            <span className="gn-bar" style={{ height }} aria-hidden />
             <span className="gn-tick" aria-hidden>{bar.tick}</span>
           </>
           const focus = {

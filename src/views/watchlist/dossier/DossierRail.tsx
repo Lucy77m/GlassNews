@@ -80,7 +80,13 @@ export function DossierRail({
         <span className="gn-ui min-w-0 font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
           {t('dossier.title')}{phase === 'ready' ? ' (' + rows.length + ')' : ''}
         </span>
-        <EditorialButton variant={phase === 'ready' && !rows.length && !query && filter === 'all' ? 'link' : 'secondary'} ref={createButtonRef} icon={<Plus size={14} />} onClick={onBeginCreate}>
+        <EditorialButton
+          variant={phase === 'ready' && !rows.length && !query && filter === 'all' ? 'link' : 'secondary'}
+          className="gn-meta inline-flex h-7 items-center gap-1.5"
+          ref={createButtonRef}
+          icon={<Plus size={14} />}
+          onClick={onBeginCreate}
+        >
           {t('dossier.newDossier')}
         </EditorialButton>
       </div>

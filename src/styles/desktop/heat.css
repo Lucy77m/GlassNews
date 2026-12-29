@@ -29,19 +29,12 @@
   .gn-chart li > button { cursor: pointer; }
 
   .gn-bar {
-    position: relative;
     width: min(100%, 44px);
     background: linear-gradient(color-mix(in srgb, var(--accent) 78%, var(--sheet)), var(--accent));
     border-radius: var(--r-sm) var(--r-sm) 0 0;
   }
 
-  .gn-bar strong {
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    color: var(--gn-accent-2);
-  }
+  .gn-chart [data-peak] strong { color: var(--gn-accent-2); }
 
   .gn-chart [data-peak] .gn-bar { background: var(--gn-accent-2); }
   .gn-chart [data-missing] .gn-bar { background: var(--ink-subtle); }

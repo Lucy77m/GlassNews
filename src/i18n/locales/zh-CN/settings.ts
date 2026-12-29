@@ -559,7 +559,7 @@ export const settings = {
   'settings.ntfyPriority15': 'ntfy 优先级（1–5）',
   'settings.numberOfFrostedGlassControls': '毛玻璃控件数',
   'settings.numberOfPlatforms': '平台数 ≥ {minPlatformCount}',
-  'settings.offByDefaultAfterTurning': '默认关闭。开启后系统暗色时使用「暖炭黑墨」夜间纸面，系统亮色时回到所选亮色纸面；始终无纯黑、无霓虹。',
+  'settings.offByDefaultAfterTurning': '默认关闭。开启后，系统切换亮色或暗色时会使用上次选过的对应纸面。暗色默认使用「暖炭黑墨」。',
   'settings.offlineSnapshotImageCaching': '离线快照配图缓存',
   'settings.offlineSnapshotsOfCollectedArticles': '收藏文章与专刊离线快照会自动缓存正文与配图（单图 ≤ 2 MB，单篇 ≤ 12 张）；超出上限时按时间淘汰最早图片，不混入 JSON 备份。',
   'settings.oldQuickArrest': '旧快捕「',
