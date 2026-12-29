@@ -55,7 +55,7 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
 
   return (
     <div className="space-y-6">
-      <section data-settings-anchor="appearance-language" aria-label={t('appearance.language')} className="rounded-[var(--r-md)] border border-[var(--rule)] px-3">
+      <section data-settings-anchor="appearance-language" aria-label={t('appearance.language')} className="border-b border-[var(--rule)]">
         <SettingRow
           label={t('appearance.language')}
           description={t('appearance.languageDesc')}
@@ -103,7 +103,7 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
           onPreviewStart={(paperTheme) => startPreview({ paperTheme, ...(a.followSystemDark ? { followSystemDark: false } : {}) })}
           onPreviewEnd={stopPreview}
         />
-        <div className="mt-3 rounded-[var(--r-md)] border border-[var(--rule)] px-3">
+        <div className="mt-3 border-b border-[var(--rule)]">
           <SettingRow
             label={t('settings.automaticallySwitchBetweenDarkAnd')}
             description={t('settings.offByDefaultAfterTurning')}

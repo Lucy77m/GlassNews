@@ -2,7 +2,6 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import { SelectField, TextField } from '@/components/common/Field'
 import { FilterChip } from '@/components/common/FilterChip'
 import { ListState } from '@/components/common/PaneState'
-import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { RailColumn } from '@/components/common/RailColumn'
 import { VirtualList } from '@/components/common/VirtualList'
 import { RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
@@ -53,8 +52,6 @@ export function WatchlistRail({
   setSavedSearch,
   savedFilter,
   setSavedFilter,
-  savedSubView = 'saved',
-  setSavedSubView,
   localDocsRail,
   onOpenTracks,
   allSavedTags,
@@ -116,10 +113,10 @@ export function WatchlistRail({
     setSelectedTag('all')
   }
   const renderSavedFilters = () => (
-    <>
-      <TextField type="search" labelHidden label={t('watchlist.searchForFavoriteArticles')}
+    <div className="flex min-w-0 items-center gap-1">
+      <TextField className="min-w-0 flex-1" type="search" labelHidden label={t('watchlist.searchForFavoriteArticles')}
         placeholder={t('watchlist.searchForCollectionTitlesTags')} value={savedSearch} onChange={setSavedSearch} />
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex max-w-[65%] min-w-0 items-center gap-1 overflow-x-auto">
         <div role="group" aria-label={t('watchlist.filterCollectionArticles')} className="contents">
           {([
             ['all', t('common.all')],
@@ -130,12 +127,12 @@ export function WatchlistRail({
           ))}
         </div>
         {allSavedTags.length > 0 && (
-          <SelectField size="sm" labelHidden label={t('watchlist.filterByFavoriteTags')} className="min-w-0 flex-[1_1_5rem]"
+          <SelectField size="sm" labelHidden label={t('watchlist.filterByFavoriteTags')} className="min-w-20 flex-[1_1_5rem]"
             value={selectedTag} onChange={setSelectedTag}
             options={[{ value: 'all', label: t('watchlist.allTags') }, ...allSavedTags.map((tag) => ({ value: tag, label: '#' + tag }))]} />
         )}
       </div>
-    </>
+    </div>
   )
 
   const renderSavedList = () => (
@@ -182,14 +179,7 @@ export function WatchlistRail({
           ariaLabel={t('watchlist.followAndFavoriteList')}
           header={
             <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-              {tab === 'saved' && setSavedSubView
-                ? <SegmentedControl compact ariaLabel={t('r23.history.title')} value={savedSubView} onChange={setSavedSubView}
-                  options={[
-                    { value: 'saved', label: t('r23.history.subTabSaved') },
-                    { value: 'local', label: t('r34.localDocs.subTab') },
-                    { value: 'history', label: t('r23.history.subTabHistory') },
-                  ]} />
-                : <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]">{railTitle}</span>}
+              <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]">{railTitle}</span>
               {onOpenTracks && <EditorialButton variant="ghost" className="ml-auto shrink-0" onClick={onOpenTracks}>{t('pulse.r16.tracks')}</EditorialButton>}
             </div>
           }
@@ -209,9 +199,9 @@ export function WatchlistRail({
             renderTopicFilter()
           ) : (
             <div className="space-y-2.5">
-              {savedSubView === 'history' ? (
+              {tab === 'history' ? (
                 <p className="gn-ui px-2.5 py-3 text-[var(--ink-muted)]">{t('r23.history.railHint')}</p>
-              ) : savedSubView === 'local' ? (
+              ) : tab === 'local' ? (
                 <LocalDocsRailSlot model={localDocsRail} />
               ) : (
                 <>

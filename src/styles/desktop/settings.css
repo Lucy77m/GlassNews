@@ -6,4 +6,17 @@
     border-radius: var(--r-sm);
     background: white;
   }
+
+  .gn-settings-top {
+    bottom: calc(3.5rem + var(--gn-audio-dock-offset, 0px)) !important;
+  }
+
+  [data-settings-scroll] :is(section, div).border:has(> .gn-settings-row) {
+    border-inline: 0 !important;
+    border-top: 0 !important;
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0 !important;
+    box-shadow: none;
+    background: transparent;
+  }
 }

@@ -38,6 +38,7 @@ type SettingsOverlayProps = {
   shortcutStatus: { activeAccelerator: string; error?: string }
   cluster: TopicCluster | null
   probe: LiquidGlassProbe | null
+  settingsNav?: HTMLDivElement | null
   rightRailCollapsed?: boolean
   exiting?: boolean
   onRefreshProbe: () => void
@@ -66,7 +67,7 @@ export function SettingsOverlay({
   shortcutStatus,
   cluster,
   probe,
-  rightRailCollapsed = false,
+  settingsNav, rightRailCollapsed = false,
   exiting = false,
   onRefreshProbe,
   onOpenContrast,
@@ -130,7 +131,7 @@ export function SettingsOverlay({
 
   const renderSettingsContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={settingsScrollRef} data-settings-scroll="" className="@container/settings min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-8 py-6 pb-10 max-[1180px]:px-4">
+    <div ref={settingsScrollRef} data-settings-scroll="" className="@container/settings min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[var(--gn-pane-x)] py-6 pb-[var(--gn-pane-b)]">
       <ErrorBoundary key={section}>
       <div data-settings-anchor={`section-${section}`} className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
         {section === 'appearance' && (
@@ -194,7 +195,7 @@ export function SettingsOverlay({
       </div>
       </ErrorBoundary>
     </div>
-    <ScrollToTopButton scrollRef={settingsScrollRef} resetKey={section} />
+    <ScrollToTopButton className="gn-settings-top" scrollRef={settingsScrollRef} resetKey={section} />
     </div>
   )
 
@@ -216,7 +217,7 @@ export function SettingsOverlay({
             aria-label={t('settings.settingItemConfigurationArea')}
             className="gn-sheet flex h-full flex-col overflow-hidden"
           >
-            <SettingsOverlayNavigation
+            <SettingsOverlayNavigation settingsNav={settingsNav}
               section={section}
               settings={settings}
               rightRailCollapsed={rightRailCollapsed}

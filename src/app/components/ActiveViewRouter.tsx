@@ -30,7 +30,7 @@ type ActiveViewRouterProps = Pick<DesktopWorkspace,
   | 'githubLanguage'
   | 'githubTopic'
   | 'setAiDeskTab'
-  | 'watchTab' | 'readingTarget' | 'clustersRevision' | 'ensureBackendCluster'
+  | 'setWatchTab' | 'watchTab' | 'readingTarget' | 'clustersRevision' | 'ensureBackendCluster'
   | 'channelTarget'
   | 'channelMode'
   | 'setChannelMode'
@@ -283,7 +283,7 @@ function WatchlistRoute(props: ActiveViewRouterProps) {
     <WatchlistView
       revision={props.clustersRevision}
       key={props.readingTarget?.requestId ?? props.readingTarget?.id} initialTarget={props.readingTarget}
-      tab={props.watchTab}
+      tab={props.watchTab} onTabChange={props.setWatchTab}
       clusters={props.effectiveClusters}
       settings={props.settings}
       trackings={props.effectiveTrackings}

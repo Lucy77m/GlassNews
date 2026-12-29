@@ -120,13 +120,13 @@ async function openLocalDocs(page: Page) {
   const nav = page.getByRole('navigation', { name: '核心视图' })
   await expect(nav).toBeVisible({ timeout: 30_000 })
   await nav.getByRole('button', { name: /关注与收藏/ }).first().click()
-  const savedTab = page.getByRole('tab', { name: /收藏文章/ }).first()
-  await expect(savedTab).toBeVisible({ timeout: 15_000 })
-  await savedTab.click()
-  const radio = page.getByRole('radio', { name: '本地文档', exact: true })
-  await expect(radio).toBeVisible({ timeout: 15_000 })
-  await radio.click()
+  const local = page.getByRole('tab', { name: /^本地文档/ })
+  await expect(local).toBeVisible({ timeout: 15_000 })
+  await local.click()
   const pane = page.locator('[data-r34-local-docs-pane]')
+  await expect(page.locator('[data-local-docs-rail-count]')).toBeVisible({ timeout: 15_000 })
+  const openImport = page.locator('[data-workspace-main] [role="toolbar"]').getByRole('button', { name: '导入本地文档', exact: true })
+  if (await page.locator('[data-local-doc-rail-id]').count()) await openImport.click()
   await expect(pane).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('[data-local-docs-rail]')).toBeVisible({ timeout: 15_000 })
   return pane
@@ -199,7 +199,7 @@ test('R37 W4 controlled batch import, local docs rail search/filter/paging and d
     await expect(reader).toBeVisible({ timeout: 15_000 })
     await expect(reader).toContainText('R37-BATCH-MD')
     await expect(reader.getByTestId('add-to-dossier-btn').first()).toBeVisible()
-    await reader.getByRole('button', { name: '本地文档', exact: true }).first().click()
+    await reader.getByRole('button', { name: '导入本地文档', exact: true }).first().click()
     await expect(pane).toBeVisible({ timeout: 15_000 })
     await expect(batchPanel).toBeVisible()
 
@@ -274,7 +274,7 @@ test('R37 W4 controlled batch import, local docs rail search/filter/paging and d
     await expect(railItems).toHaveCount(50, { timeout: 15_000 })
 
     // 7) 文档条目「加入选题单」（实体即 local-doc:// 文档链接）
-    const listRow = pane.locator('[data-local-doc-list] li').filter({ hasText: '批量导入标题' }).first()
+    const listRow = page.locator('[data-local-doc-list] li').filter({ hasText: '批量导入标题' }).first()
     await expect(listRow).toBeVisible({ timeout: 15_000 })
     await listRow.locator('[data-testid="add-to-dossier-btn"]').click()
     const dossierPopover = page.locator('dialog[open][aria-label="加入选题单"]')
@@ -331,7 +331,7 @@ test('R37 W4 controlled batch import, local docs rail search/filter/paging and d
     const readerAfterPaging = page.getByRole('article', { name: '本地正文阅读器' })
     await expect(readerAfterPaging).toBeVisible({ timeout: 15_000 })
     await expect(readerAfterPaging).toContainText('R37-OLDEST-0001')
-    await readerAfterPaging.getByRole('button', { name: '本地文档', exact: true }).first().click()
+    await readerAfterPaging.getByRole('button', { name: '导入本地文档', exact: true }).first().click()
     await expect(pane).toBeVisible({ timeout: 15_000 })
 
     // 11) 明暗双纸面 × 1440×900 / 1180×760：0 横向溢出、玻璃宿主 ≤ 8

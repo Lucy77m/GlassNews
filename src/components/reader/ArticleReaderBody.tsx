@@ -83,7 +83,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
       ref={bodyScrollRef}
       style={readerTypography.style}
       onMouseUp={handleBodyMouseUp}
-      className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-12 lg:px-7"
+      className="min-h-0 flex-1 overflow-y-auto px-[var(--gn-pane-x)] pt-3 pb-[var(--gn-pane-b)]"
     >
       <div className="mx-auto w-full max-w-[var(--measure-body)]">
         {canResume && (

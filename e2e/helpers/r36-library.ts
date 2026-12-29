@@ -48,7 +48,7 @@ export async function askLibrary(page: Page, query: string) {
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('gn:open-copilot', { detail: {} })))
   const scope = page.locator('[data-copilot-scope="library"]')
   await scope.click()
-  await expect(scope).toHaveAttribute('aria-pressed', 'true')
+  await expect(scope).toHaveAttribute('aria-checked', 'true')
   await page.locator('textarea').last().fill(query)
   await page.locator('[data-copilot-ask-local]').click()
   return page.locator('[data-library-evidence]')

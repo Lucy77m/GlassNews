@@ -423,6 +423,7 @@ export const common = {
   'common.openOriginalTextInBrowser': '在浏览器打开原文',
   'common.openSTemperatureDifferenceComparison': '打开 {headline} 的中外温差对照',
   'common.optionalEnhancements': '可选增强',
+  'common.aiDeskHint': '按需开启，不影响阅读',
   'common.original': '原文',
   'common.originalPicture': '原图',
   'common.originalWebHostingContainer': '原貌网页宿主容器',

@@ -25,7 +25,6 @@ import {
   subscribeOpenLocalDoc,
   subscribeOpenDossier,
   subscribeWatchlistSavedView,
-  type WatchlistSavedView,
 } from '@/lib/watchlist-intent'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -33,10 +32,11 @@ import { useI18n } from '@/i18n/useI18n'
 import { useLocalDocsData } from './useLocalDocsData'
 import { useWatchlistController } from './useWatchlistController'
 
-export type WatchTab = 'topics' | 'saved' | 'highlights' | 'dossiers'
+export type WatchTab = 'topics' | 'local' | 'history' | 'saved' | 'highlights' | 'dossiers'
 type WatchlistViewProps = {
   initialTarget?:{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}
   tab: WatchTab
+  onTabChange: (tab: WatchTab) => void
   clusters: TopicCluster[]
   settings?: SettingsV1
   trackings: Record<string, TopicTracking>
@@ -75,7 +75,7 @@ type WatchlistViewProps = {
 
 export function WatchlistView({
   initialTarget,
-  tab,
+  tab, onTabChange,
   clusters,
   settings,
   trackings,
@@ -104,21 +104,20 @@ export function WatchlistView({
   onLoadMoreClusters,
 }: WatchlistViewProps) {
   const { t } = useI18n()
-  const [savedSubView, setSavedSubView] = useState(
-    (): WatchlistSavedView => peekWatchlistSavedView() ?? 'saved',
-  )
   const [localDocTarget, setLocalDocTarget] = useState<LocalDocPassageTarget | null>(
     () => peekPendingLocalDocTarget(),
   )
   const manualLocalDocSeq = useRef(0)
   useEffect(() => {
+    const pending = peekWatchlistSavedView()
+    if (pending) onTabChange(pending)
     consumeWatchlistSavedView()
     consumePendingLocalDocTarget()
     return subscribeWatchlistSavedView((view) => {
       consumeWatchlistSavedView()
-      setSavedSubView(view)
+      onTabChange(view)
     })
-  }, [])
+  }, [onTabChange])
   const {
     scrollRef, showTracks, setShowTracks, range, setRange, loadingMore, setLoadingMore,
     topicFilter, setTopicFilter, savedFilter, setSavedFilter, savedSearch, setSavedSearch,
@@ -128,7 +127,7 @@ export function WatchlistView({
     activeTopicChanges,
   } = useWatchlistController({
     initialTarget, tab, clusters, settings, trackings, changes, unreadCountByTopic, savedArticles,
-    savedArticlesVisible: savedSubView === 'saved',
+
     readState, rightRailCollapsed, webViewSuppressed, onToggleSaveArticle, onMarkArticleRead,
   })
   useEffect(
@@ -137,10 +136,10 @@ export function WatchlistView({
         consumeWatchlistSavedView()
         consumePendingLocalDocTarget()
         setShowTracks(false)
-        setSavedSubView('local')
+        onTabChange('local')
         setLocalDocTarget(target)
       }),
-    [setShowTracks],
+    [setShowTracks, onTabChange],
   )
   useEffect(() => subscribeOpenDossier(() => setShowTracks(false)), [setShowTracks])
   const selectLocalDoc = useCallback((id: string | null) => {
@@ -151,10 +150,16 @@ export function WatchlistView({
     targetRequestId: localDocTarget?.requestId ?? 0,
     selectDoc: selectLocalDoc,
     onToast,
-    enabled: tab === 'saved' && savedSubView === 'local',
+    enabled: tab === 'local',
   })
+  const [importingView, setImportingView] = useState(false)
+  const firstDoc = localDocs.docs[0]?.id
+  useEffect(() => {
+    if (tab === 'local' && !localDocTarget && !importingView && !localDocs.batchEntries.length && firstDoc) selectLocalDoc(firstDoc)
+  }, [tab, localDocTarget, importingView, localDocs.batchEntries.length, firstDoc, selectLocalDoc])
   const railTitle =
-    tab === 'topics' ? t('common.focusOnIssues') : tab === 'saved' ? t('common.collectArticles') : t('common.highlightExcerpt')
+    tab === 'topics' ? t('common.focusOnIssues') : tab === 'saved' ? t('common.collectArticles') :
+      tab === 'local' ? t('r34.localDocs.subTab') : tab === 'history' ? t('r23.history.subTabHistory') : t('common.highlightExcerpt')
 
   if (showTracks && settings) {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
@@ -244,12 +249,12 @@ export function WatchlistView({
             <EditorialButton variant="primary" size="md" onClick={onGoRealtime}>{t('watchlist.browseRealTimeHotSpots')}</EditorialButton>
           }>{t('watchlist.clickFollowOrSetAs')}</PaneState>
         )
-      ) : tab === 'saved' && savedSubView === 'local' ? (
+      ) : tab === 'local' ? (
         <LocalDocsPane
           model={localDocs}
           selectedDocId={localDocTarget?.docId ?? null}
           selectedTarget={localDocTarget}
-          onSelectDocId={selectLocalDoc}
+          onSelectDocId={(id) => { setImportingView(!id); selectLocalDoc(id) }}
           settings={settings}
           savedUrlSet={savedUrlSet}
           webViewSuppressed={webViewSuppressed}
@@ -257,7 +262,7 @@ export function WatchlistView({
           onOpenTranslationSettings={onOpenTranslationSettings}
           onToast={onToast}
         />
-      ) : tab === 'saved' && savedSubView === 'history' ? (
+      ) : tab === 'history' ? (
         <ReadingHistoryPane
           settings={settings}
           savedUrlSet={savedUrlSet}
@@ -317,8 +322,6 @@ export function WatchlistView({
           setSavedSearch={setSavedSearch}
           savedFilter={savedFilter}
           setSavedFilter={setSavedFilter}
-          savedSubView={savedSubView}
-          setSavedSubView={setSavedSubView}
           localDocsRail={{
             query: localDocs.query,
             setQuery: localDocs.setQuery,
@@ -333,7 +336,8 @@ export function WatchlistView({
             loadMore: () => { void localDocs.loadMore() },
             retry: () => { void localDocs.refresh(true) },
             activeDocId: localDocTarget?.docId ?? null,
-            onSelectDoc: (doc) => selectLocalDoc(doc.id),
+            onRemove: (doc) => void localDocs.handleRemove(doc),
+            onSelectDoc: (doc) => { setImportingView(false); selectLocalDoc(doc.id) },
           }}
           onOpenTracks={getProgressBridge() ? () => setShowTracks(true) : undefined}
           allSavedTags={allSavedTags}

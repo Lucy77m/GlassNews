@@ -1,4 +1,5 @@
-import { FileText } from 'lucide-react'
+import { localDocDate, formatBytes } from './LocalDocsViews'
+import { FileText, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { TextField } from '@/components/common/Field'
 import { FilterChip } from '@/components/common/FilterChip'
@@ -24,6 +25,7 @@ export interface LocalDocsRailModel {
   loadMore: () => void
   retry: () => void
   activeDocId: string | null
+  onRemove: (doc: LocalImportedDocMeta) => void
   onSelectDoc: (doc: LocalImportedDocMeta) => void
 }
 
@@ -64,10 +66,11 @@ function LocalDocsFormatChips({
 function LocalDocsRailRows({
   docs,
   activeDocId,
-  onSelectDoc,
-}: Pick<LocalDocsRailModel, 'docs' | 'activeDocId' | 'onSelectDoc'>) {
+  onRemove, onSelectDoc,
+}: Pick<LocalDocsRailModel, 'docs' | 'activeDocId' | 'onRemove' | 'onSelectDoc'>) {
+  const { t } = useI18n()
   return (
-    <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" data-local-docs-rail-list="">
+    <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]" data-local-docs-rail-list="" data-local-doc-list="">
       {docs.map((doc) => {
         const active = activeDocId === doc.id
         return (
@@ -79,6 +82,7 @@ function LocalDocsRailRows({
           >
             <button
               type="button"
+              data-local-doc-id={doc.id}
               aria-current={active ? 'true' : undefined}
               onClick={() => onSelectDoc(doc)}
               className="gn-local-rail-open min-w-0 flex-1 cursor-pointer text-left"
@@ -91,6 +95,10 @@ function LocalDocsRailRows({
                 <span className="uppercase">{doc.format}</span>
                 <span className="truncate">{doc.fileName}</span>
               </span>
+              <span className="gn-meta block truncate pl-5 text-[var(--ink-muted)]">
+                {[doc.author, doc.pageCount != null && t('r34.localDocs.pages', { count: doc.pageCount }),
+                  formatBytes(doc.byteSize), localDocDate(doc, t)].filter(Boolean).join(' · ')}
+              </span>
             </button>
             <AddToDossierButton
               itemKind="saved"
@@ -100,6 +108,8 @@ function LocalDocsRailRows({
               excerpt={doc.fileName}
               compact
             />
+            <button type="button" className="gn-icon-btn size-7 shrink-0" onClick={() => onRemove(doc)}
+              aria-label={t('r34.localDocs.removeAria', { title: doc.title })}><Trash2 size={14} /></button>
           </li>
         )
       })}
@@ -116,16 +126,17 @@ function LocalDocsRailResults({
   activeDocId,
   loadMore,
   retry,
-  onSelectDoc,
+  onRemove, onSelectDoc,
   onClearFilters,
 }: Pick<
   LocalDocsRailModel,
-  'docs' | 'listStatus' | 'loadingMore' | 'hasMore' | 'activeDocId' | 'loadMore' | 'retry' | 'onSelectDoc'
+  'docs' | 'listStatus' | 'loadingMore' | 'hasMore' | 'activeDocId' | 'loadMore' | 'retry' | 'onRemove' | 'onSelectDoc'
 > & { filtered: boolean; onClearFilters: () => void }) {
   const { t } = useI18n()
   if (listStatus === 'loading') return <ListState kind="loading" title={t('common.loading')} />
   if (listStatus === 'error') {
     return (
+      <div data-local-doc-list-state="error">
       <ListState
         kind="error"
         title={t('r36.localDoc.listFailedTitle')}
@@ -133,6 +144,7 @@ function LocalDocsRailResults({
       >
         {t('r36.localDoc.loadFailedHint')}
       </ListState>
+      </div>
     )
   }
   if (docs.length === 0) {
@@ -150,14 +162,14 @@ function LocalDocsRailResults({
   }
   return (
     <>
-      <LocalDocsRailRows docs={docs} activeDocId={activeDocId} onSelectDoc={onSelectDoc} />
+      <LocalDocsRailRows docs={docs} activeDocId={activeDocId} onRemove={onRemove} onSelectDoc={onSelectDoc} />
       {hasMore && (
         <EditorialButton
           className="w-full justify-center"
           size="sm"
           disabled={loadingMore}
           onClick={loadMore}
-          data-local-docs-load-more=""
+          data-local-docs-load-more="" data-local-docs-pane-load-more=""
         >
           {loadingMore ? t('r37.localDocs.loadingMore') : t('r37.localDocs.loadMore')}
         </EditorialButton>
@@ -185,7 +197,7 @@ export function LocalDocsRail({
   loadMore,
   retry,
   activeDocId,
-  onSelectDoc,
+  onRemove, onSelectDoc,
 }: LocalDocsRailModel) {
   const { t } = useI18n()
   const allCount = LOCAL_DOC_FORMAT_FILTERS.reduce((sum, item) => sum + (formatCounts[item] ?? 0), 0)
@@ -218,7 +230,7 @@ export function LocalDocsRail({
         activeDocId={activeDocId}
         loadMore={loadMore}
         retry={retry}
-        onSelectDoc={onSelectDoc}
+        onRemove={onRemove} onSelectDoc={onSelectDoc}
         onClearFilters={clearFilters}
       />
     </div>

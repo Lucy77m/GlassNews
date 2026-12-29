@@ -21,7 +21,7 @@ export function ReadingStatsCard() {
   const [stats, setStats] = useState<ReadingStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => globalThis.sessionStorage?.getItem('gn-reading-stats-expanded') === '1')
   const [notice, setNotice] = useState('')
 
   const requests = useRequestScope(days)
@@ -67,7 +67,10 @@ export function ReadingStatsCard() {
     }
     if (!stats || !hasRead) return <span className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.empty')}</span>
     return (
-      <button type="button" aria-expanded={open} aria-label={t('r21.stats.title')} onClick={() => setOpen((value) => !value)}
+      <button type="button" aria-expanded={open} aria-label={t('r21.stats.title')} onClick={() => {
+        globalThis.sessionStorage?.setItem('gn-reading-stats-expanded', open ? '0' : '1')
+        setOpen(!open)
+      }}
         className="gn-stats-line gn-meta">
         <span className="gn-stats-figures">
           <span>{t('r21.stats.totalRead')} <b>{stats.totalRead}</b></span>

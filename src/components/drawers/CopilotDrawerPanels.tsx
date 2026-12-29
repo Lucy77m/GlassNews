@@ -6,7 +6,7 @@ import type { CopilotCitation, CopilotMessage } from '@/contracts/r20'
 import { translate, type I18nKey } from '@/i18n'
 import { LibraryEvidenceList } from './LibraryEvidenceList'
 import type { UseI18nResult } from '@/i18n/useI18n'
-import { cn } from '@/lib/utils'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import type { CopilotOpenContext } from './copilot-open'
 import type { CopilotConversation, CopilotQuestionMode, copilotModelReadiness } from './use-copilot-conversation'
 
@@ -41,24 +41,8 @@ export function CopilotScopeBar({
 }) {
   return (
     <div className="gn-copilot-scope-bar shrink-0" role="group" aria-label={t('r34.copilot.scopeLabel')}>
-      {SCOPE_OPTIONS.map((opt) => (
-        <button
-          key={opt.id}
-          type="button"
-          data-copilot-scope={opt.id}
-          aria-pressed={scope === opt.id}
-          disabled={disabled}
-          onClick={() => onScopeChange(opt.id)}
-          className={cn(
-            'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2 py-1 font-medium transition-colors disabled:opacity-50',
-            scope === opt.id
-              ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-              : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-          )}
-        >
-          {t(opt.label)}
-        </button>
-      ))}
+      <SegmentedControl compact ariaLabel={t('r34.copilot.scopeLabel')} value={scope} disabled={disabled}
+        onChange={onScopeChange} options={SCOPE_OPTIONS.map(opt => ({ value: opt.id, label: t(opt.label), scopeId: opt.id }))} />
       {scope === 'dossier' && (
         <select
           aria-label={t('r34.copilot.selectDossier')}

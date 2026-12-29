@@ -1,6 +1,6 @@
 # 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R38）
 
-**R38 看得清 · W2 已完成，下一波 W3** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+**R38 看得清 · W3 已完成，下一波 W4** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 > 2026-12-29。R32 已发布 `v0.1.2` 桌面版（Android 沿用 `v0.1.1`），R33–R36 已本地收口。上一阶段 **Stage R37** 为纯桌面端「收得进：外部网页到本机资料库采集闭环」，起点 `main@ff70999`，**移动端绝对冻结**、**严格零发布**。[当前状态](CURRENT.md)，[R37 验收](../docs/design/r37/acceptance.md)，[R36 验收](../docs/design/r36/acceptance.md)，[R35 验收](../docs/design/r35/acceptance.md)，[R34 验收](../docs/design/r34/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
 > 版本：桌面 `0.1.2` / Android `0.1.1`；桌面 SQLite **v25**（迁移前留 pre-v25 快照）；移动 SQLite **v4**、Backup **v4**。兼容边界见下。

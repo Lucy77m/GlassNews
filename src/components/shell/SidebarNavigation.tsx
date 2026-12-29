@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Bookmark, Filter, Flame, GitFork, Radio, Scale, Search } from 'lucide-react'
 import type { ContextAction } from '@/components/common/ContextActions'
 import { VIEW_I18N_KEYS } from '@/i18n'
@@ -213,6 +213,20 @@ export function SidebarNavigation({
   const { t, locale } = useI18n()
   const desktop = getPlatformAdapter().desktop
   const compactLabels = desktopCompactLabels(locale, desktop?.platform)
+  const scroll = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = scroll.current
+    if (!node || typeof ResizeObserver === 'undefined') return
+    const update = () => node.toggleAttribute('data-more-below', node.scrollHeight - node.scrollTop > node.clientHeight + 1)
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    for (const child of node.children) observer.observe(child)
+    node.addEventListener('scroll', update)
+    return () => {
+      observer.disconnect()
+      node.removeEventListener('scroll', update)
+    }
+  }, [view, collapsed, settingsOpen])
   const viewButton = (item: ViewItem) => {
     const label = t(VIEW_I18N_KEYS[item.id])
     const badge = calmMode ? { count: 0, aria: undefined } : describeViewBadge(item.id, unreadWatchingCount, savedArticlesCount, dueReviewCount, label, t)
@@ -225,7 +239,7 @@ export function SidebarNavigation({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-2.5">
+    <div ref={scroll} className="gn-sidebar-scroll flex-1 overflow-y-auto overflow-x-hidden px-2.5 py-2.5">
       <SidebarQuickJump {...{ collapsed, isMac, onOpenCommandPalette }} compactLabel={compactLabels?.quickJump} />
 
       <div
@@ -242,7 +256,8 @@ export function SidebarNavigation({
         {!collapsed && (
           <div className="gn-meta px-2.5 pt-0.5 pb-1 font-medium text-[var(--ink-subtle)]">{t('common.optionalEnhancements')}</div>
         )}
-        {viewButton(AI_DESK_ITEM)}
+        <div className="text-[var(--ink-muted)]">{viewButton(AI_DESK_ITEM)}</div>
+        {!collapsed && <p className="gn-meta px-2.5 text-[var(--ink-subtle)]">{t('common.aiDeskHint')}</p>}
       </nav>
 
       {!settingsOpen && view === 'realtime' && (
@@ -250,7 +265,7 @@ export function SidebarNavigation({
           onCreateTopic, getTopicActions }} compactCategories={compactLabels?.categories} />
       )}
 
-      {!collapsed && !settingsOpen && contextNavigation && (
+      {!collapsed && contextNavigation && (
         <div className="mt-3 border-t border-[var(--rule)] pt-3">{contextNavigation}</div>
       )}
     </div>

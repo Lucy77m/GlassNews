@@ -114,7 +114,7 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
     () =>
       subscribeOpenLocalDoc(() => {
         readingRequest.current++
-        setWatchTab('saved')
+        setWatchTab('local')
         navigateView('watchlist')
       }),
     [setWatchTab, navigateView],

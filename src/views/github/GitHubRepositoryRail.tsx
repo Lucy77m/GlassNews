@@ -47,7 +47,7 @@ function GitHubRailControls({
   const { t } = useI18n()
   const formError = formErrors.keyword ?? formErrors.minStars
   return (
-    <div className="grid gap-2 border-b border-[var(--rule)] pt-1 pb-2">
+    <div className="grid min-w-0 grid-cols-1 gap-1 border-b border-[var(--rule)] pt-1 pb-2">
       <form noValidate className="gn-github-search grid gap-1" onSubmit={submitSearch}>
         <div className="flex items-start gap-2">
           <TextField labelHidden label={t('github.searchGithubRepositories')} placeholder={t('github.warehouseKeywords')} maxLength={120}
@@ -62,8 +62,8 @@ function GitHubRailControls({
         </div>
         {formError && <p id={SEARCH_ERROR_ID} role="alert" className="gn-field-error gn-meta">{formError}</p>}
       </form>
-      <div className="flex flex-wrap items-center gap-1">
-      <div role="group" aria-label={t('github.githubList')} className="contents">
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+      <div role="group" aria-label={t('github.githubList')} className="flex shrink-0 gap-1">
         {boards.map(([key, label]) => (
           <FilterChip key={key} pressed={board === key} onClick={() => changeBoard(key)}>
             {t(label)}{key === 'tracked' && unread > 0 ? ' · ' + starFormat.format(unread) : ''}
@@ -85,7 +85,7 @@ function GitHubRailControls({
         </div>
       )}
       </div>
-      <p className="gn-meta text-[var(--ink-subtle)]">{description}</p>
+      <p className="gn-meta truncate text-[var(--ink-subtle)]" title={description}>{description}</p>
     </div>
   )
 }

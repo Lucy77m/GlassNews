@@ -191,7 +191,7 @@ export function AppShell({
     <div className="relative flex h-screen w-screen justify-center overflow-hidden bg-[var(--canvas)] text-[var(--ink)]">
       <div aria-hidden className="app-drag-region fixed inset-x-0 top-0 z-0 h-[var(--gn-titlebar-h)]" />
 
-      <div className="relative z-10 flex h-full w-full max-w-[var(--gn-shell-max-w)] overflow-hidden">
+      <div className="gn-desktop-shell relative z-10 flex h-full w-full max-w-[var(--gn-shell-max-w)] overflow-hidden">
         <div ref={sidebarWrapRef} className="h-full shrink-0">
           <Sidebar
             view={view}

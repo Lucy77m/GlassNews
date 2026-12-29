@@ -1,7 +1,7 @@
 import { aiDeskHasRail } from '@/views/ai-desk/ai-desk-rail'
 import {sidebarHealth} from '@/lib/sidebar-health'
 import { showToast } from '@/lib/toast-store'
-import {lazy,Suspense} from 'react'
+import {lazy,Suspense,useState} from 'react'
 const CaptureWindowView=lazy(()=>import('@/components/modals/QuickCaptureModal').then(m=>({default:m.CaptureWindowView})))
 const SettingsOverlay=lazy(()=>import('@/components/settings/SettingsOverlay').then(m=>({default:m.SettingsOverlay})))
 import { AppShell } from '@/components/shell/AppShell'
@@ -30,6 +30,7 @@ function MainDesktopApp() {
   const { t } = useI18n()
   
   const workspace = useDesktopWorkspace(false)
+  const [settingsNav, setSettingsNav] = useState<HTMLDivElement | null>(null)
   const {
     settings,
     view,
@@ -89,7 +90,7 @@ function MainDesktopApp() {
         swarmRun: workspace.swarmRunner.activeRun, recordCount: workspace.allLedgerCapsules.length,
       })}
       contextLabel={desktopContextLabel(workspace, t)}
-      contextNavigation={desktopContextNavigation(workspace, t)}
+      contextNavigation={desktopContextNavigation(workspace, t, setSettingsNav)}
       onViewChange={navigateView}
       domainFilter={domainFilter}
       onDomainFilterChange={handleDomainSelect}
@@ -162,7 +163,7 @@ function MainDesktopApp() {
       dueReviewCount={dueReviewCapsules.length}
       probe={probe}
       quickSetup={<QuickSetupStrip settings={settings} onSwitchNetworkMode={handleSwitchNetworkMode} />}
-      mainOverlay={settingsPresence.mounted ? <DesktopSettingsLayer workspace={workspace} /> : null}
+      mainOverlay={settingsPresence.mounted ? <DesktopSettingsLayer settingsNav={settingsNav} workspace={workspace} /> : null}
       overlays={
         <>
           <WorkspaceModals {...workspace} />
@@ -203,7 +204,7 @@ function CaptureWindowApp() {
   )
 }
 
-function DesktopSettingsLayer({ workspace }: { workspace: ReturnType<typeof useDesktopWorkspace> }) {
+function DesktopSettingsLayer({ workspace, settingsNav }: { settingsNav: HTMLDivElement | null; workspace: ReturnType<typeof useDesktopWorkspace> }) {
   const { t } = useI18n()
   const {
     settings,
@@ -231,6 +232,7 @@ function DesktopSettingsLayer({ workspace }: { workspace: ReturnType<typeof useD
   } = workspace
   return (
   <Suspense fallback={<p role="status">{t('common.loading')}</p>}><SettingsOverlay
+    settingsNav={settingsNav}
     section={settingsSection}
     onSectionChange={setSettingsSection}
     externalFocusRequest={settingsFocusRequest}

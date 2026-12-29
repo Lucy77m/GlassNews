@@ -1,3 +1,4 @@
+import type { WatchTab } from '@/views/watchlist/WatchlistView'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EMPTY_VISIBLE_RANGE } from '@/components/common/virtual-list-model'
 import { useVisibleTitleTranslation } from '@/lib/use-visible-title-translation'
@@ -32,7 +33,7 @@ export function useWatchlistController({
 }: {
   savedArticlesVisible?: boolean
   initialTarget?: { id: string; highlight?: import('@/contracts/r8').ArticleHighlight }
-  tab: 'topics' | 'saved' | 'highlights' | 'dossiers'
+  tab: WatchTab
   clusters: TopicCluster[]
   settings?: SettingsV1
   trackings: Record<string, TopicTracking>

@@ -10,7 +10,7 @@ import { registerLocalDocDropZone } from '@/lib/local-doc-drop-zone'
 import type { ToastFn } from '@/lib/toast-store'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { LocalDocsBatchPanel } from './LocalDocsBatchPanel'
-import { LocalDocsListContent, LocalDocStatusView } from './LocalDocsViews'
+import { LocalDocStatusView } from './LocalDocsViews'
 import type { LocalDocsDataModel, ResolvedLocalDoc } from './useLocalDocsData'
 
 function localDocToSourceItem(doc: LocalImportedDocMeta): SourceItem {
@@ -65,12 +65,11 @@ function LocalDocsReadingView({
       : null
     return (
       <ArticleReaderPane
+        coverage={<EditorialButton onClick={onBack}>{t('r23.capture.importLocalDoc')}</EditorialButton>}
         source={source}
         settings={settings}
         webViewSuppressed={webViewSuppressed}
         findIntent={findIntent}
-        onBack={onBack}
-        backLabel={t('r34.localDocs.title')}
         isSaved={savedUrlSet?.has(source.url) ?? false}
         savedUrls={savedUrlSet}
         onToggleSave={(item) => onToggleSaveArticle?.(item)}
@@ -140,14 +139,13 @@ function LocalDocsLibrary({
   const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const {
-    docs, listStatus, importing, setResolved, refresh, handleRemove,
-    query, setQuery, format, setFormat, formatCounts, hasMore, loadingMore, loadMore,
+    importing, setResolved,
+    formatCounts,
     batchEntries, batchRunning, batchTruncated, startBatch, cancelBatch, dismissBatch,
   } = model
 
   const allCount = (['md', 'html', 'txt', 'pdf', 'eml'] as const)
     .reduce((sum, key) => sum + (formatCounts[key] ?? 0), 0)
-  const filtered = Boolean(query.trim()) || format !== 'all'
 
   return (
     <div className="gn-section-py min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10" data-r34-local-docs-pane="">
@@ -204,24 +202,7 @@ function LocalDocsLibrary({
           />
         )}
 
-        <LocalDocsListContent
-          docs={docs}
-          listStatus={listStatus}
-          hasMore={hasMore}
-          loadingMore={loadingMore}
-          onLoadMore={() => void loadMore()}
-          filtered={filtered}
-          onClearFilters={() => {
-            setQuery('')
-            setFormat('all')
-          }}
-          onRetryList={() => void refresh(true)}
-          onOpen={(doc) => {
-            setResolved({ id: doc.id, status: 'ready', doc })
-            onSelectDocId?.(doc.id)
-          }}
-          onRemove={(doc) => void handleRemove(doc)}
-        />
+
       </div>
     </div>
   )

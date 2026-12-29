@@ -22,3 +22,11 @@
 - e2e/r29-ux-honesty-and-ja-layout.spec.ts 展开覆盖摘要后核实独立来源，追加 Escape 关闭断言。P18 通过。
 - tests/linux-renderer-parity.test.ts 从两组顶栏玻璃收紧为一组，另保留无关宿主。就绪后命中 0，撤销就绪后恢复 1，Windows 仍为 0。
 - tests/window-controls.test.ts 报摊要求 0，设置恰好 1 且至少两动作，保留展开与收起断言。
+
+## W3
+
+全波门禁通过。单测 2269 通过、22 跳过。100% 实窗 R31 W5.3 键盘、R34 副驾驶、R37 W4 批量导入与分页 3/3 通过。收藏中栏 3 行，首项 181px。统计展开状态按会话记忆，选题单按接口 200 上限标 200+。
+
+- tests/r31/settings-page.test.ts 折叠状态由允许换行改为强制 8 个标签、单行、可横滚。
+- e2e/r34-framing-docs-recall.spec.ts 与 e2e/helpers/r36-library.ts 范围按钮变为 radio，选中态逐处改查 aria-checked。
+- e2e/r37-batch-and-library.spec.ts 直接选本地文档侧栏标签，非空库从精读主动打开导入区，两处返回改点导入本地文档。加入选题单从唯一中栏列表触发。

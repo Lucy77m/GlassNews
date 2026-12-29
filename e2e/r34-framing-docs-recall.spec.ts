@@ -233,7 +233,7 @@ test('R34 copilot scopes answer from the chosen range and citations open inside 
     const ask = async (id: string) => {
       await page.evaluate(() => window.dispatchEvent(new CustomEvent('gn:open-copilot', { detail: {} })))
       await scope(id).click()
-      await expect(scope(id)).toHaveAttribute('aria-pressed', 'true')
+      await expect(scope(id)).toHaveAttribute('aria-checked', 'true')
       await page.locator('textarea').last().fill('固态电池')
       await page.locator('[data-copilot-ask-local]').click()
       await expect(page.locator('[data-copilot-citation-kind]').first()).toBeVisible({ timeout: 15_000 })

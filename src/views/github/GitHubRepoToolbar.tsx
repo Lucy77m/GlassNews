@@ -1,6 +1,6 @@
 import { Languages, ListTree } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { FilterChip } from '@/components/common/FilterChip'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { useI18n } from '@/i18n/useI18n'
@@ -36,14 +36,13 @@ export function GitHubRepoToolbar({
   const { t } = useI18n()
   return (
     <div role="toolbar" aria-label={t('github.githubReadingTool')} className="gn-github-toolbar">
-      <div role="group" aria-label={t('github.githubReadingMode')} className="flex min-w-0 max-w-full flex-wrap gap-1">
-        <FilterChip pressed={tab === 'readme'} onClick={() => onSwitchTab('readme')}>{t('github.readmeIntensiveReading')}</FilterChip>
-        <FilterChip pressed={tab === 'releases'} onClick={() => onSwitchTab('releases')}>
-          Releases{releaseCount !== undefined ? ' (' + stats.format(releaseCount) + ')' : ''}
-        </FilterChip>
-        {canOpenWeb && <FilterChip pressed={tab === 'web'} onClick={() => onSwitchTab('web')}>{t('reader.webMode')}</FilterChip>}
-      </div>
-      <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
+      <SegmentedControl compact ariaLabel={t('github.githubReadingMode')} value={tab} onChange={onSwitchTab}
+        options={[
+          { value: 'readme', label: t('github.readmeIntensiveReading') },
+          { value: 'releases', label: 'Releases' + (releaseCount !== undefined ? ' (' + stats.format(releaseCount) + ')' : '') },
+          ...(canOpenWeb ? [{ value: 'web' as const, label: t('reader.webMode') }] : []),
+        ]} />
+      <div role="group" aria-label={t('common.moreActions')} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
         <AddToDossierButton itemKind="note" entityId={repoName} title={repoName} url={url} compact />
         {tab === 'readme' && tocAvailable && (
           <button

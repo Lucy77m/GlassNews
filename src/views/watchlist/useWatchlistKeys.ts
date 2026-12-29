@@ -1,3 +1,4 @@
+import type { WatchTab } from '@/views/watchlist/WatchlistView'
 import { useListKeyboardNav } from '@/lib/use-list-keyboard-nav'
 import { openExternalUrl } from '@/lib/format'
 import type { ReadStateController } from '@/lib/use-read-state'
@@ -6,7 +7,7 @@ import type { SavedArticleItem } from '@/contracts/workspace'
 import { savedToSourceItem } from './watchlist-rows-model'
 
 interface WatchlistKeysInput {
-  tab: 'topics' | 'saved' | 'highlights' | 'dossiers'
+  tab: WatchTab
   activeTopic: TopicCluster | null
   activeSaved: SavedArticleItem | null
   filteredTracked: TopicCluster[]

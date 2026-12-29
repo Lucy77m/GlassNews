@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useLayoutEffect, useRef } from 'react'
 import { onRovingKeyDown } from '@/lib/roving-keys'
 import { hasSectionModifications } from '@/lib/byok-helpers'
 import { cn } from '@/lib/utils'
@@ -10,8 +11,9 @@ import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as Se
 import { SettingsSearchBar, type SettingsSearchTarget } from './SettingsSearchBar'
 
 export function SettingsOverlayNavigation({
-  section, settings, rightRailCollapsed, onSectionChange, onSearchSelect,
+  settingsNav, section, settings, rightRailCollapsed, onSectionChange, onSearchSelect,
 }: {
+  settingsNav?: HTMLDivElement | null
   section: SettingsSectionId
   settings: SettingsV1
   rightRailCollapsed: boolean
@@ -22,13 +24,11 @@ export function SettingsOverlayNavigation({
   const compactLabels = desktopCompactLabels(locale, getPlatformAdapter().desktop?.platform)
   const tabListRef = useRef<HTMLDivElement | null>(null)
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const [indicator, setIndicator] = useState({ left: 0, top: 0, width: 0, height: 0 })
 
   useLayoutEffect(() => {
     const updateIndicator = () => {
       const btn = tabRefs.current[section]
       if (!btn) return
-      setIndicator({ left: btn.offsetLeft, top: btn.offsetTop, width: btn.offsetWidth, height: btn.offsetHeight })
       // Keep direct jumps (e.g. to diagnostics) visible on scaled desktops.
       btn.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     }
@@ -39,28 +39,17 @@ export function SettingsOverlayNavigation({
     const activeTab = tabRefs.current[section]
     if (activeTab) ro.observe(activeTab)
     return () => ro.disconnect()
-  }, [section, rightRailCollapsed, locale])
+  }, [section, rightRailCollapsed, locale, settingsNav])
 
-  return (
-    <div className="shrink-0 border-b border-[var(--rule)] px-6 py-2.5">
+  const tabs = (
       <div
         ref={tabListRef}
-        className="relative flex min-w-0 max-w-full flex-wrap items-center gap-0.5 overflow-x-auto rounded-[var(--r-md)] bg-[var(--segment-track)] p-1 whitespace-nowrap"
+        aria-orientation={settingsNav ? 'vertical' : 'horizontal'}
+        className={settingsNav ? 'flex flex-col gap-0.5' : 'flex min-w-0 flex-nowrap overflow-x-auto'}
         role="tablist"
         onKeyDown={onRovingKeyDown}
         aria-label={t('settings.setCategories')}
       >
-        {indicator.width > 0 && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute top-0 left-0 rounded-[var(--r-sm)] bg-[var(--surface)] shadow-[var(--segment-shadow)] transition-[transform,width,height] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{
-              width: `${indicator.width}px`,
-              height: `${indicator.height}px`,
-              transform: `translate(${indicator.left}px, ${indicator.top}px)`,
-            }}
-          />
-        )}
         {SETTINGS_SECTIONS.map((item) => {
           const selected = item.id === section
           const modified = hasSectionModifications(settings, item.id)
@@ -79,7 +68,9 @@ export function SettingsOverlayNavigation({
               aria-label={compactLabels ? (modified ? fullLabel + ' · ' + t('settings.customized') : fullLabel) : undefined}
               onClick={() => onSectionChange(item.id)}
               className={cn(
-                'gn-caption relative z-10 inline-flex shrink-0 cursor-pointer items-center rounded-[var(--r-sm)] py-1.5 whitespace-nowrap transition-colors duration-150',
+                'gn-ui relative inline-flex shrink-0 cursor-pointer items-center py-1.5 whitespace-nowrap transition-colors duration-150',
+                settingsNav ? 'h-8 rounded-[var(--r-sm)] hover:bg-[var(--surface)]' : 'border-b-2 border-transparent',
+                selected && (settingsNav ? 'gn-nav-current' : '!border-[var(--accent)]'),
                 compactLabels ? 'gap-1 px-2' : 'gap-1.5 px-2.5',
                 selected
                   ? 'font-semibold text-[var(--ink)]'
@@ -97,7 +88,11 @@ export function SettingsOverlayNavigation({
           )
         })}
       </div>
-      <div className="mt-2.5">
+  )
+  return (
+    <div className="shrink-0 border-b border-[var(--rule)] px-[var(--gn-pane-x-compact)] py-2">
+      {settingsNav ? createPortal(tabs, settingsNav) : tabs}
+      <div className={settingsNav ? undefined : 'mt-2'}>
         <SettingsSearchBar settings={settings} onSelect={onSearchSelect} />
       </div>
     </div>

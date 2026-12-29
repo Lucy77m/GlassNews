@@ -145,11 +145,14 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
   }
 
   return (
+    <>
+    <button type="button" aria-label={t('r20.copilot.close')} tabIndex={-1} onClick={() => close()}
+      className="fixed inset-x-0 top-[var(--gn-titlebar-h)] bottom-0 z-40 bg-[var(--ink)]/12 motion-safe:transition-opacity" />
     <aside
       ref={drawerRef}
       aria-label={t('r20.copilot.title')}
       data-copilot-drawer=""
-      className="fixed inset-y-0 right-0 z-50 flex w-[min(460px,92vw)] min-w-0 flex-col border-l border-[var(--rule-strong)] bg-[var(--paper)] pt-[var(--gn-titlebar-h)] shadow-[var(--shadow-popover)]"
+      className="fixed top-[var(--gn-titlebar-h)] bottom-0 right-0 z-50 flex w-[min(460px,92vw)] min-w-0 flex-col border-l border-[var(--rule-strong)] bg-[var(--paper)] shadow-[var(--shadow-popover)]"
     >
       <header className="flex shrink-0 items-start justify-between gap-2 border-b border-[var(--rule)] px-4 py-3">
         <div className="min-w-0">
@@ -190,5 +193,6 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
         </>
       ) : <p className="gn-body p-4 text-[var(--ink-muted)]" role="alert">{t('r20.copilot.noBridge')}</p>}
     </aside>
+    </>
   )
 }

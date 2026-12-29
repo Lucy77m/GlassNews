@@ -121,11 +121,7 @@ export function SplitWorkspace({
 
 function splitLayout(railPosition: NonNullable<SplitWorkspaceProps['railPosition']>, collapsed: boolean, effectivePercent: number) {
   const listOnLeft = railPosition === 'left'
-  // 默认（未设置或 35）严格渲染 minmax(0, 35%)，不引入额外网格列
-  const railTrack =
-    effectivePercent === DEFAULT_SPLIT_RAIL_PERCENT
-      ? 'minmax(0, 35%)'
-      : `minmax(0, ${effectivePercent}%)`
+  const railTrack = `clamp(320px, ${effectivePercent}%, 460px)`
   const railColumn = collapsed ? '0px' : railTrack
   const gridColumns = listOnLeft ? railColumn + ' minmax(0, 1fr)' : 'minmax(0, 1fr) ' + railColumn
   const railVisibility = {

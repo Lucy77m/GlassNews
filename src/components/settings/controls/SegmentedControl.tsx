@@ -5,6 +5,7 @@ export type SegmentedOption<T extends string | number> = {
   value: T
   label: string
   hint?: string
+  scopeId?: string
 }
 
 type SegmentedControlProps<T extends string | number> = {
@@ -54,6 +55,7 @@ export function SegmentedControl<T extends string | number>({
             key={String(option.value)}
             type="button"
             role="radio"
+            data-copilot-scope={option.scopeId}
             aria-checked={selected}
             disabled={disabled}
             tabIndex={rovingTabIndex(idx, activeIdx)}

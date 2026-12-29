@@ -424,6 +424,7 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.openOriginalTextInBrowser': 'Open original text in browser',
   'common.openSTemperatureDifferenceComparison': 'Open {headline}’s temperature difference comparison between China and foreign countries',
   'common.optionalEnhancements': 'Optional enhancements',
+  'common.aiDeskHint': 'Optional for reading',
   'common.original': 'original',
   'common.originalPicture': 'Original picture',
   'common.originalWebHostingContainer': 'Original web hosting container',

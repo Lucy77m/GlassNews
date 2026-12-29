@@ -1,0 +1,31 @@
+@layer gn-components {
+  :root {
+    --gn-pane-x: 28px;
+    --gn-pane-x-compact: 20px;
+    --gn-pane-b: 40px;
+  }
+
+  @media (width < 1280px) {
+    :root {
+      --gn-pane-x: 20px;
+      --gn-pane-x-compact: 16px;
+      --gn-pane-b: 32px;
+    }
+  }
+
+  @media (width >= 1600px) {
+    :root {
+      --gn-pane-x: 36px;
+      --gn-pane-x-compact: 24px;
+      --gn-pane-b: 48px;
+    }
+
+    .gn-desktop-shell {
+      border-inline: 1px solid var(--rule);
+    }
+  }
+
+  .gn-sidebar-scroll[data-more-below] {
+    mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 12px), transparent);
+  }
+}

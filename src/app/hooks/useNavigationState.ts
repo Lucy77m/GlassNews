@@ -1,3 +1,4 @@
+import type { WatchTab } from '@/views/watchlist/WatchlistView'
 import { customCategoryKey } from '@/lib/category-preferences'
 import { reorderPinnedChannels, seedPinnedChannels, togglePinnedChannel, type ChannelEntry, type NewsstandFilter } from '@/lib/channel-directory'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -56,7 +57,7 @@ export function useNavigationState({ settings, hydrated, setSettingsOpen, setDra
   const [githubLanguage, setGitHubLanguage] = useState('')
   const [githubTopic, setGitHubTopic] = useState('')
   const [aiDeskTab, setAiDeskTab] = useState<AiDeskTab>('debate')
-  const [watchTab, setWatchTab] = useState<'topics' | 'saved' | 'highlights' | 'dossiers'>('topics')
+  const [watchTab, setWatchTab] = useState<WatchTab>('topics')
   const highlightsCount = useHighlightsCount()
   const [channelTarget, setChannelTarget] = useState<{
     channelKey?: string

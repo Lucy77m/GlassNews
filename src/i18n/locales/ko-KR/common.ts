@@ -424,6 +424,7 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.openOriginalTextInBrowser': '브라우저에서 원본 텍스트 열기',
   'common.openSTemperatureDifferenceComparison': '{headline}의 중국과 외국의 온도차 비교 열기',
   'common.optionalEnhancements': '선택적 개선 사항',
+  'common.aiDeskHint': '필요할 때만 사용',
   'common.original': '원래의',
   'common.originalPicture': '원본 사진',
   'common.originalWebHostingContainer': '원래 웹 호스팅 컨테이너',
