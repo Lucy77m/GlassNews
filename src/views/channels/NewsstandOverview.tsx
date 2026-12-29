@@ -1,4 +1,3 @@
-import { Badge } from '@/components/common/Badge'
 import { memo, useMemo, useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { LayoutGrid, RefreshCw, Star } from 'lucide-react'
@@ -233,7 +232,7 @@ const NewsstandCard = memo(function NewsstandCard({
   }
   const renderPreviewItems = () => (
     items.length > 0 ? (
-      <ol className="min-h-0 flex-1 space-y-1">
+      <ol className="min-h-0">
         {items.map((item, index) => (
           <li key={item.id}>
             <button type="button" onClick={() => onOpenChannel(entry, item.url)}
@@ -249,7 +248,7 @@ const NewsstandCard = memo(function NewsstandCard({
         ))}
       </ol>
     ) : (
-      <div className="gn-meta flex-1 space-y-2 text-[var(--ink-muted)]">
+      <div className="gn-meta row-span-5 space-y-2 text-[var(--ink-muted)]">
         <p className="break-words">{error ? t('channels.synchronizationException', { error }) : t('channels.thereAreCurrentlyNoCached')}</p>
         {error && <EditorialButton disabled={syncing} onClick={() => onRefresh(entry)}>{t('common.retry')}</EditorialButton>}
       </div>
@@ -262,27 +261,20 @@ const NewsstandCard = memo(function NewsstandCard({
         variant="link" className="gn-ui block w-full truncate text-left font-semibold text-[var(--ink)] hover:underline">
         {entry.label}{entry.kind==='custom_rss' && entry.feedUrl ? entry.feedUrl.replace(/^https?:\/\/[^/]+/,'').split('?')[0] : ''}
       </EditorialButton>
-      <p className="gn-meta truncate text-[var(--ink-subtle)]">
+      <p className="gn-meta text-[var(--ink-subtle)]">
         {KIND_LABELS[entry.kind]}
         {entry.region === 'global' ? t('channels.overseas2') : ''}
         {entry.kind === 'custom_rss' ? t('channels.mySubscription') : ''}
         {updatedAt ? ` · ${formatRelativeTimeZh(updatedAt)}` : ''}
+        {entry.capabilities?.map(cap => (
+          <span key={cap} data-source-capability={cap}> · {capLabel(cap)}</span>
+        ))}
       </p>
-      {entry.capabilities && entry.capabilities.length > 0 && (
-        <div className="mt-0.5 flex flex-wrap gap-1">
-          {entry.capabilities.map((cap) => (
-            <Badge key={cap} data-source-capability={cap}
-              className="border-[var(--rule)] px-1 text-[var(--ink-subtle)]">
-              {capLabel(cap)}
-            </Badge>
-          ))}
-        </div>
-      )}
     </div>
   )
 
   return (
-    <article className="flex h-full min-h-[11rem] flex-col gap-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
+    <article className="gn-newsstand-card min-h-[11rem] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
       <header className="flex items-start gap-2">
         <button type="button" onClick={() => onOpenChannel(entry)}
           className="gn-badge flex size-7 shrink-0 cursor-pointer items-center justify-center" aria-hidden tabIndex={-1}>
@@ -297,6 +289,7 @@ const NewsstandCard = memo(function NewsstandCard({
           <Star size={14} aria-hidden fill={pinned ? 'currentColor' : 'none'} />
         </EditorialButton>
         <EditorialButton type="button" aria-label={t('channels.refresh', { label: entry.label })} title={entry.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshThisSource')}
+          data-reveal-refresh={!error && !syncing || undefined}
           disabled={syncing} onClick={() => onRefresh(entry)} variant="icon" className="size-6 shrink-0">
           <RefreshCw size={14} aria-hidden className={syncing ? 'animate-spin' : undefined} />
         </EditorialButton>

@@ -48,7 +48,7 @@ function GitHubRailControls({
   const { t } = useI18n()
   const formError = formErrors.keyword ?? formErrors.minStars
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-1 border-b border-[var(--rule)] pt-1 pb-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2 border-b border-[var(--rule)] pt-1 pb-2">
       <form noValidate className="gn-github-search grid gap-1" onSubmit={submitSearch}>
         <div className="flex items-start gap-2">
           <TextField labelHidden label={t('github.searchGithubRepositories')} placeholder={t('github.warehouseKeywords')} maxLength={120}
@@ -63,30 +63,30 @@ function GitHubRailControls({
         </div>
         {formError && <p id={SEARCH_ERROR_ID} role="alert" className="gn-field-error gn-meta">{formError}</p>}
       </form>
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
-      <div role="group" aria-label={t('github.githubList')} className="flex shrink-0 gap-1">
+      <div role="group" aria-label={t('github.githubList')} className="gn-github-boards flex flex-wrap gap-1">
         {boards.map(([key, label]) => (
           <FilterChip key={key} pressed={board === key} onClick={() => changeBoard(key)}>
             {t(label)}{key === 'tracked' && unread > 0 ? ' · ' + starFormat.format(unread) : ''}
           </FilterChip>
         ))}
       </div>
-      {board !== 'tracked' && (
-        <div role="group" aria-label={t('github.githubListFiltering')} className="contents">
-          {board === 'trending' && <SelectField size="sm" labelHidden label={t('github.githubListFiltering')} value={period}
-            options={trendPeriods.map(([value, label]) => ({ value, label: t(label) }))}
-            onChange={(next) => { setPeriod(next); setRevision(0) }} />}
-          {board === 'new' && <SelectField size="sm" labelHidden label={t('github.githubListFiltering')} value={String(days)}
-            options={starPeriods.map(([value, label]) => ({ value: String(value), label: t(label) }))}
-            onChange={(next) => { setDays(Number(next) as GitHubQuery['days']); setRevision(0) }} />}
-          {board === 'all' && <label className="gn-caption flex min-h-6 items-center gap-2">
-            <input type="checkbox" checked={hideGuides} onChange={(event) => { setHideGuides(event.target.checked); setRevision(0) }} />{t('github.filterTutorialCollectionLibrary')}</label>}
-          <EditorialButton variant="ghost" className="ml-auto" disabled={pending} icon={<RefreshCw size={14} />}
-            onClick={() => setRevision((value) => value + 1)}>{t('github.refreshTheList')}</EditorialButton>
-        </div>
-      )}
+      <div className="flex min-w-0 items-center gap-2">
+        {board !== 'tracked' && (
+          <div role="group" aria-label={t('github.githubListFiltering')} className="contents">
+            {board === 'trending' && <SelectField size="sm" labelHidden label={t('github.githubListFiltering')} value={period}
+              options={trendPeriods.map(([value, label]) => ({ value, label: t(label) }))}
+              onChange={(next) => { setPeriod(next); setRevision(0) }} />}
+            {board === 'new' && <SelectField size="sm" labelHidden label={t('github.githubListFiltering')} value={String(days)}
+              options={starPeriods.map(([value, label]) => ({ value: String(value), label: t(label) }))}
+              onChange={(next) => { setDays(Number(next) as GitHubQuery['days']); setRevision(0) }} />}
+            {board === 'all' && <label className="gn-caption flex min-h-6 items-center gap-2">
+              <input type="checkbox" checked={hideGuides} onChange={(event) => { setHideGuides(event.target.checked); setRevision(0) }} />{t('github.filterTutorialCollectionLibrary')}</label>}
+            <EditorialButton variant="ghost" className="order-last shrink-0" disabled={pending} icon={<RefreshCw size={14} />}
+              onClick={() => setRevision((value) => value + 1)}>{t('github.refreshTheList')}</EditorialButton>
+          </div>
+        )}
+        <p className="gn-meta min-w-0 flex-1 truncate text-[var(--ink-subtle)]" title={description}>{description}</p>
       </div>
-      <p className="gn-meta truncate text-[var(--ink-subtle)]" title={description}>{description}</p>
     </div>
   )
 }
@@ -103,15 +103,15 @@ function GitHubRepositoryRow({ repo, board, index, selected, onSelect, unreadRel
   const { t } = useI18n()
   return (
     <ListRow type="button" data-github-repo={repo.name} aria-pressed={selected}
-      onClick={onSelect} className="gn-github-repo">
+      onClick={onSelect} className={board === 'tracked' ? 'gn-github-repo' : 'gn-github-repo gn-github-ranked'}>
       <span className="gn-lead flex min-w-0 items-baseline gap-2">
-        {board !== 'tracked' && <span className="gn-caption w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">{starFormat.format(index + 1)}</span>}
+        {board !== 'tracked' && <span className="gn-caption -ml-7 w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">{starFormat.format(index + 1)}</span>}
         <strong className="min-w-0 truncate font-semibold" title={repo.name}>{repo.name}</strong>
       </span>
-      {repo.description && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">{repo.description}</span>}
-      <span className="gn-meta mt-1 flex overflow-hidden whitespace-nowrap gap-x-2 text-[var(--ink-subtle)]">
+      {repo.description && <span className="gn-ui mt-1.5 line-clamp-2 break-words text-[var(--ink-muted)]">{repo.description}</span>}
+      <span className="gn-meta mt-2 flex flex-wrap items-baseline gap-x-2 text-[var(--ink-subtle)]">
         {repo.language && <span>{repo.language}</span>}<span>★ {starFormat.format(repo.stars)}</span>
-        {board === 'trending' && repo.gain !== undefined && <strong className="text-[var(--ink-muted)]">{t('github.starGain', { count: starFormat.format(repo.gain) })}</strong>}
+        {board === 'trending' && repo.gain !== undefined && <strong className="gn-caption ml-auto font-semibold text-[var(--accent)]">{t('github.starGain', { count: starFormat.format(repo.gain) })}</strong>}
         {unreadReleases > 0 && <strong className="text-[var(--ink-muted)]">{t('github.unreadReleases', { count: starFormat.format(unreadReleases) })}</strong>}
       </span>
     </ListRow>

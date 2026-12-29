@@ -30,6 +30,57 @@
     font-weight: 600;
   }
 
+  /* One shared header, five preview ranks and a footer per card row. */
+  .gn-newsstand-card {
+    display: grid;
+    grid-row: span 7;
+    grid-template-rows: subgrid;
+    row-gap: 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .gn-newsstand-card > ol {
+    display: grid;
+    grid-row: span 5;
+    grid-template-rows: subgrid;
+    row-gap: 8px;
+  }
+
+  .gn-newsstand-card li:first-child .gn-meta {
+    color: var(--accent);
+  }
+
+  .gn-newsstand-card li:first-child .gn-ui {
+    font-weight: 600;
+  }
+
+  @media (hover: hover) {
+    .gn-newsstand-card:not(:hover, :focus-within) [data-reveal-refresh] {
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  .gn-github-boards .gn-chip {
+    flex: 1 1 16%;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  .gn-github-repo.gn-feed-row {
+    padding-block: 14px;
+    border-bottom-color: var(--rule);
+  }
+
+  .gn-github-repo.gn-github-ranked {
+    padding-inline-start: calc(10px + 1.75rem);
+  }
+
   .gn-github-paper {
     border-radius: var(--r-lg);
   }
