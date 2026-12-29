@@ -125,6 +125,8 @@ async function openLocalDocs(page: Page) {
   await local.click()
   const pane = page.locator('[data-r34-local-docs-pane]')
   await expect(page.locator('[data-local-docs-rail-count]')).toBeVisible({ timeout: 15_000 })
+  // The first document opens by itself once the list arrives, so wait for the list before deciding.
+  await expect(page.locator('[data-local-docs-rail] [data-local-doc-rail-id], [data-local-docs-rail] .gn-content-state:not([data-kind="loading"])').first()).toBeVisible({ timeout: 15_000 })
   const openImport = page.locator('[data-workspace-main] [role="toolbar"]').getByRole('button', { name: '导入本地文档', exact: true })
   if (await page.locator('[data-local-doc-rail-id]').count()) await openImport.click()
   await expect(pane).toBeVisible({ timeout: 15_000 })

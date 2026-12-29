@@ -11,7 +11,7 @@
 | 报摊 | [target-newsstand.png](images/target-newsstand.png) | 补画，用户已认可 |
 | GitHub | [target-github.png](images/target-github.png) | 补画，用户已认可 |
 | 热力、关注与收藏、研判台、设置 | 本机 `artifacts/r39-w5c/G3.html` | 用户已认可并实施 |
-| 暖炭黑墨 | 无 | W6 出图，看图 G4 |
+| 暖炭黑墨 | 无，W6 出对比图 | G4 已确认 |
 
 图是 1440×900 静态稿，用来定层级、间距和取舍，不逐像素照抄。以下几处以文字为准。
 

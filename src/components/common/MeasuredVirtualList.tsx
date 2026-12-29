@@ -1,27 +1,15 @@
 import { useLayoutEffect, useMemo, useRef, useState, type Key } from 'react'
 import type { VirtualListProps } from './VirtualList'
-import { EMPTY_VISIBLE_RANGE, FALLBACK_ROWS, type VisibleRange } from './virtual-list-model'
+import { EMPTY_VISIBLE_RANGE, FALLBACK_ROWS, rowAt, type VisibleRange } from './virtual-list-model'
 
 type Measurement = { identity: unknown; height: number }
 const identityOf = <T,>(item: T) => item
-
-export function rowAt(offsets: number[], y: number) {
-  let lo = 0
-  let hi = offsets.length - 1
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1
-    if (offsets[mid + 1] <= y) lo = mid + 1
-    else hi = mid
-  }
-  return lo
-}
 
 export function MeasuredVirtualList<T>({
   items, estimateItemHeight, overscan = 6, scrollRef, selectedIndex = -1, enabled = true,
   getKey, renderRow, onVisibleRangeChange, measurementKey, measurementSession, measureIdentity = identityOf,
 }: VirtualListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null)
-  const [scrollMissing, setScrollMissing] = useState(false)
   const [range, setRange] = useState<VisibleRange>({ start: 0, end: FALLBACK_ROWS - 1 })
   const [cache, setCache] = useState(() => measurementSession?.cache ?? ({
     width: 0, key: measurementKey, rows: new Map<Key, Measurement>(),
@@ -36,6 +24,7 @@ export function MeasuredVirtualList<T>({
   }, [cache, items, getKey, estimateItemHeight, measureIdentity])
   const previous = useRef(offsets)
   const focus = useRef(false)
+  const retried = useRef(false)
   const restoring = useRef(Boolean(measurementSession?.current))
   const selectedKey = selectedIndex >= 0 && selectedIndex < items.length ? getKey(items[selectedIndex]) : null
   useLayoutEffect(() => {
@@ -51,7 +40,10 @@ export function MeasuredVirtualList<T>({
       // On the first commit a parent's scroll ref attaches after this effect. Run once more to
       // measure, and leave the scroll position to the page, which restores its own.
       focus.current = false
-      setScrollMissing(true)
+      if (!retried.current) {
+        retried.current = true
+        setRange(old => ({ ...old }))
+      }
     }
     if (!enabled || !scroll || !list) return
     const relativeTop = () => scroll.getBoundingClientRect().top - list.getBoundingClientRect().top
@@ -113,14 +105,12 @@ export function MeasuredVirtualList<T>({
       observer.disconnect()
       scroll.removeEventListener('scroll', read)
     }
-  }, [enabled, offsets, scrollRef, cache, measurementKey, items, selectedIndex, selectedKey, getKey, range, measurementSession, measureIdentity, scrollMissing])
+  }, [enabled, offsets, scrollRef, cache, measurementKey, items, selectedIndex, selectedKey, getKey, range, measurementSession, measureIdentity])
 
-  const visible = useMemo(() => enabled && items.length
-    ? { start: range.start, end: Math.min(items.length - 1, range.end) }
-    : EMPTY_VISIBLE_RANGE, [enabled, items.length, range])
-  useLayoutEffect(() => { onVisibleRangeChange?.(visible) }, [visible, onVisibleRangeChange])
-  const start = Math.max(0, visible.start - overscan)
-  const end = Math.min(items.length, visible.end + 1 + overscan)
+  const active = enabled && items.length > 0
+  useLayoutEffect(() => { onVisibleRangeChange?.(active ? range : EMPTY_VISIBLE_RANGE) }, [active, range, onVisibleRangeChange])
+  const start = Math.max(0, range.start - overscan)
+  const end = Math.min(items.length, range.end + 1 + overscan)
   return (
     <div ref={listRef} data-virtual-list="" data-measured-list="" data-item-count={items.length}
       className="gn-virtual-list" style={{ height: offsets[items.length] }}>

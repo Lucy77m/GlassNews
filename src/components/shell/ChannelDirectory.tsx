@@ -20,6 +20,17 @@ type DirectoryProps = {
   onManage: () => void
 }
 
+/** A channel can sit in two places. The place that was clicked stays chosen only while that channel is open. */
+function useCategoryChoice(activeKey?: string) {
+  const [choice, setChoice] = useState<string>()
+  const [lastActiveKey, setLastActiveKey] = useState(activeKey)
+  if (lastActiveKey !== activeKey) {
+    setLastActiveKey(activeKey)
+    if (choice !== activeKey) setChoice(undefined)
+  }
+  return [choice, setChoice] as const
+}
+
 export function ChannelDirectory({
   model, mode, active, globalMode = false, motionOff = false,
   onOpenNewsstand, onSelect, onTogglePin, onReorderPinned, onManage,
@@ -27,11 +38,8 @@ export function ChannelDirectory({
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<Set<string>>(() => new Set())
-  const [categoryChoice, setCategoryChoice] = useState<string>()
   const activeKey = mode === 'reader' ? active?.key : undefined
-  useEffect(() => {
-    setCategoryChoice(key => key === activeKey ? key : undefined)
-  }, [activeKey])
+  const [categoryChoice, setCategoryChoice] = useCategoryChoice(activeKey)
   const activeRowRef = useRef<HTMLButtonElement | null>(null)
   const keyword = query.trim().toLowerCase()
   const searching = keyword.length > 0

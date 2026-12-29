@@ -95,6 +95,15 @@ describe('R29 history views keep honest cold-start boundaries after decompositio
     expect(view.querySelector('button[title="' + translate('en-US','pulse.r16.noCoverage') + '"]')?.textContent).toContain('—')
   })
 
+  it('days without observation do not stretch the meters of observed days', () => {
+    fixtureSystemUiLocale('en-US')
+    const view = ui(createElement(ProgressTrendPicker, {
+      trend: { buckets: [bucket({ active: 170 }), bucket({ start: '2026-12-22T00:00:00Z', observed: true, active: 57 })] },
+      selectedDay: '', days: 7, dateLabel: date => date, onDaysChange: noOp, onDayChange: noOp,
+    }))
+    expect(view.querySelector('meter')?.getAttribute('max')).toBe('57')
+  })
+
   it('entity search still renders the real query and both categories of local candidate buttons', () => {
     fixtureSystemUiLocale('en-US')
     const view = ui(createElement(EntityArchiveSearchRail, {

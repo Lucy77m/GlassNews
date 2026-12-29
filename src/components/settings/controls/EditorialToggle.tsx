@@ -1,4 +1,5 @@
 import Switch from '@/components/liquid-glass/controls/Switch'
+import { resolveEffectivePaperTheme } from '@/settings/apply'
 import { useSettings } from '@/settings/store'
 import { getPaperPalette } from '@/styles/palette'
 
@@ -16,14 +17,13 @@ export function EditorialToggle({
   disabled = false,
 }: EditorialToggleProps) {
   const { settings } = useSettings()
-  const accentColor = getPaperPalette(settings.appearance.paperTheme).accent
+  const accentColor = getPaperPalette(resolveEffectivePaperTheme(settings)).accent
 
   return (
     <span className="inline-flex items-center overflow-visible">
       <Switch
         label=""
         ariaLabel={ariaLabel}
-        theme="light"
         size="sm"
         color={accentColor}
         checked={checked}

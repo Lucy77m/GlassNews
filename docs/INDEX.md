@@ -40,7 +40,7 @@
 - R36 找回资料，读到原句（仅桌面） → [交接](design/r36/spec-handoff.md) · [简报](design/r36/brief.md) · [实施计划](design/r36/implementation-plan.md) · [验收](design/r36/acceptance.md)
 - R37 收得进：外部网页到本机资料库采集闭环（仅桌面） → [交接](design/r37/spec-handoff.md) · [简报](design/r37/brief.md) · [实施计划](design/r37/implementation-plan.md) · [验收](design/r37/acceptance.md)
 - R38 看得清：桌面阅读工具与导航精简（仅桌面） → [交接](design/r38/spec-handoff.md) · [简报](design/r38/brief.md) · [实施计划](design/r38/implementation-plan.md) · [验收](design/r38/acceptance.md)
-- R39 新闻优先：留特色、去重复、排主次（仅桌面，进度见 CURRENT） → [交接](design/r39/spec-handoff.md) · [简报](design/r39/brief.md) · [实施计划](design/r39/implementation-plan.md) · [验收](design/r39/acceptance.md)
+- R39 新闻优先：留特色、去重复、排主次（仅桌面，已本地收口） → [交接](design/r39/spec-handoff.md) · [简报](design/r39/brief.md) · [实施计划](design/r39/implementation-plan.md) · [验收](design/r39/acceptance.md)
 
 ## Mobile Stage A1–A5
 

@@ -139,7 +139,7 @@ function LiveWireTopicButton({
         read && 'gn-feed-row-read', keyboardCursor && 'outline outline-1 -outline-offset-1 outline-[var(--accent)]')}>
       <span className="min-w-0 flex-1">
         <ListTitleText text={cluster.headline} settings={settings} className="gn-wire-title" />
-        <span className={cn('gn-meta mt-1 flex items-center gap-1.5 text-[var(--ink-subtle)]', read && 'opacity-75')} title={[rank, metadata, cluster.sources.length + t('pulse.source')].filter(Boolean).join(' · ')}>
+        <span className="gn-meta mt-1 flex items-center gap-1.5 text-[var(--ink-subtle)]" title={[rank, metadata, cluster.sources.length + t('pulse.source')].filter(Boolean).join(' · ')}>
           {platform && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: PLATFORM_META[platform].dotVar }} />}
           <span className="truncate">{metadata}</span>
           {active && !calm && <WireTrend values={cluster.sparkline24h} />}

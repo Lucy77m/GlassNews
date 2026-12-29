@@ -208,29 +208,28 @@ export function NewsstandOverview({
   )
 }
 
-const NewsstandCard = memo(function NewsstandCard({
-  entry, preview, settings, pinned, syncing, onTogglePin, onRefresh, onOpenChannel,
-}: {
+function capabilityLabel(cap: SourceCapability) {
+  if (cap === 'comments') return tr('r22.newsstand.capComments')
+  if (cap === 'podcast') return tr('r22.newsstand.capPodcast')
+  if (cap === 'fulltext') return tr('r22.newsstand.capFulltext')
+  return tr('r22.newsstand.capOfficial')
+}
+
+function cardError(entry: ChannelEntry, preview?: BackendChannelPreview) {
+  return preview?.error ?? (entry.hasError ? entry.status?.lastError ?? tr('channels.theLatestSyncFailed2') : undefined)
+}
+
+function NewsstandCardItems({ entry, items, error, settings, syncing, onRefresh, onOpenChannel }: {
   entry: ChannelEntry
-  preview?: BackendChannelPreview
+  items: SourceItem[]
+  error?: string
   settings: SettingsV1
-  pinned: boolean
   syncing: boolean
-  onTogglePin: (entry: ChannelEntry) => void
   onRefresh: (entry: ChannelEntry) => void
   onOpenChannel: (entry: ChannelEntry, sourceUrl?: string) => void
 }) {
   const { t } = useI18n()
-  const items: SourceItem[] = preview?.items ?? []
-  const error = preview?.error ?? (entry.hasError ? entry.status?.lastError ?? t('channels.theLatestSyncFailed2') : undefined)
-  const updatedAt = newsstandUpdatedAt(entry, preview)
-  const capLabel = (cap: SourceCapability) => {
-    if (cap === 'comments') return t('r22.newsstand.capComments')
-    if (cap === 'podcast') return t('r22.newsstand.capPodcast')
-    if (cap === 'fulltext') return t('r22.newsstand.capFulltext')
-    return t('r22.newsstand.capOfficial')
-  }
-  const renderPreviewItems = () => (
+  return (
     items.length > 0 ? (
       <ol className="min-h-0">
         {items.map((item, index) => (
@@ -254,8 +253,15 @@ const NewsstandCard = memo(function NewsstandCard({
       </div>
     )
   )
+}
 
-  const renderSourceInfo = () => (
+function NewsstandCardSource({ entry, updatedAt, onOpenChannel }: {
+  entry: ChannelEntry
+  updatedAt: ReturnType<typeof newsstandUpdatedAt>
+  onOpenChannel: (entry: ChannelEntry, sourceUrl?: string) => void
+}) {
+  const { t } = useI18n()
+  return (
     <div className="min-w-0 flex-1">
       <EditorialButton type="button" onClick={() => onOpenChannel(entry)}
         variant="link" className="gn-ui block w-full truncate text-left font-semibold text-[var(--ink)] hover:underline">
@@ -267,12 +273,28 @@ const NewsstandCard = memo(function NewsstandCard({
         {entry.kind === 'custom_rss' ? t('channels.mySubscription') : ''}
         {updatedAt ? ` · ${formatRelativeTimeZh(updatedAt)}` : ''}
         {entry.capabilities?.map(cap => (
-          <span key={cap} data-source-capability={cap}> · {capLabel(cap)}</span>
+          <span key={cap} data-source-capability={cap}> · {capabilityLabel(cap)}</span>
         ))}
       </p>
     </div>
   )
+}
 
+const NewsstandCard = memo(function NewsstandCard({
+  entry, preview, settings, pinned, syncing, onTogglePin, onRefresh, onOpenChannel,
+}: {
+  entry: ChannelEntry
+  preview?: BackendChannelPreview
+  settings: SettingsV1
+  pinned: boolean
+  syncing: boolean
+  onTogglePin: (entry: ChannelEntry) => void
+  onRefresh: (entry: ChannelEntry) => void
+  onOpenChannel: (entry: ChannelEntry, sourceUrl?: string) => void
+}) {
+  const { t } = useI18n()
+  const items: SourceItem[] = preview?.items ?? []
+  const error = cardError(entry, preview)
   return (
     <article className="gn-newsstand-card min-h-[11rem] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
       <header className="flex items-start gap-2">
@@ -280,7 +302,7 @@ const NewsstandCard = memo(function NewsstandCard({
           className="gn-badge flex size-7 shrink-0 cursor-pointer items-center justify-center" aria-hidden tabIndex={-1}>
           {entry.badgeText}
         </button>
-        {renderSourceInfo()}
+        <NewsstandCardSource entry={entry} updatedAt={newsstandUpdatedAt(entry, preview)} onOpenChannel={onOpenChannel} />
         <EditorialButton type="button" aria-pressed={pinned}
           aria-label={pinned ? t('common.unpin2', { label: entry.label }) : t('channels.pin', { label: entry.label })}
           title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
@@ -295,7 +317,7 @@ const NewsstandCard = memo(function NewsstandCard({
         </EditorialButton>
       </header>
 
-      {renderPreviewItems()}
+      <NewsstandCardItems entry={entry} items={items} error={error} settings={settings} syncing={syncing} onRefresh={onRefresh} onOpenChannel={onOpenChannel} />
 
       <footer className="flex items-center justify-between border-t border-[var(--rule)] pt-1.5">
         <EditorialButton type="button" onClick={() => onOpenChannel(entry)}

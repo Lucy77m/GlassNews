@@ -11,7 +11,7 @@ export function ProgressTrendPicker({ trend, selectedDay: day, days, dateLabel, 
   onDayChange: (day: string) => void
 }) {
   const { t, locale } = useI18n()
-  const trendMax = Math.max(1, ...(trend?.buckets.map(({ active }) => active) ?? []))
+  const trendMax = Math.max(1, ...(trend?.buckets.map(({ observed, active }) => observed ? active : 0) ?? []))
   return (
     <>
       <div className="mb-3 flex gap-1">

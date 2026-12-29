@@ -10,3 +10,15 @@ export function getVisibleRange(count: number, height: number, top: number, rowH
   const end = Math.min(count - 1, Math.ceil((safeTop + height) / rowHeight) - 1)
   return end >= start ? { start, end } : EMPTY_VISIBLE_RANGE
 }
+
+/** The row that covers y, by binary search over row tops. */
+export function rowAt(offsets: number[], y: number) {
+  let lo = 0
+  let hi = offsets.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (offsets[mid + 1] <= y) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}

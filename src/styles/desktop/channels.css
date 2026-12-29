@@ -63,13 +63,10 @@
   }
 
   .gn-github-boards .gn-chip {
-    flex: 1 1 16%;
-    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 50%;
     justify-content: center;
     padding-inline: 4px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-wrap: balance;
   }
 
   .gn-github-repo.gn-feed-row {

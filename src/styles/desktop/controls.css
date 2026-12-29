@@ -81,7 +81,7 @@
     color: var(--ink);
   }
 
-  .gn-chip[aria-pressed='true'] {
+  .gn-chip:is([aria-pressed='true'], [aria-selected='true']) {
     border-color: var(--ink-subtle);
     background: var(--surface-subtle);
     color: var(--ink);
@@ -139,7 +139,7 @@
   }
 
   @media (forced-colors: active) {
-    .gn-chip[aria-pressed='true'] {
+    .gn-chip:is([aria-pressed='true'], [aria-selected='true']) {
       border-color: Highlight;
     }
   }
@@ -148,9 +148,29 @@
     white-space: nowrap;
   }
 
+  /* The night surface is darker than the track on it, so a chosen segment looked pressed in. */
+  html[data-paper='charcoal-ink'] :is(.gn-segment, .gn-compact-tabs, [class*='bg-[var(--segment-track)]']) {
+    --surface: color-mix(in srgb, var(--ink) 6%, var(--surface-subtle));
+  }
+
+  /* Unchosen glass tabs use the shared gray, 3.85:1 on their track; take the paper's muted ink. */
+  html:not(.dark) [data-glass-host][role='radiogroup'] {
+    --color-neutral-500: var(--ink-muted);
+  }
+
   .gn-settings-row .gn-segment-btn {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  /* Longer languages: labels fold inside the segment instead of pushing the page sideways. */
+  .gn-topic-lenses .gn-segment {
+    max-width: 100%;
+  }
+
+  :is([data-pulse-views], .gn-topic-lenses) .gn-segment-btn {
+    white-space: normal;
+    text-wrap: balance;
   }
 
   /* Night paper: tinted capsules use the warm night glass fill instead of the shared white body.

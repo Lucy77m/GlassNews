@@ -24,8 +24,8 @@ export function PulseViewToggle({ model, children }: {
   return (
     <div data-pulse-views="" className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-3 py-1">
       {model.frontPageBridge && model.frontMode !== 'overview' && viewMode === 'front' &&
-        <EditorialButton variant="ghost" onClick={model.backToOverview}>{t('pulse.r17.backToOverview')}</EditorialButton>}
-      <div className="shrink-0"><SegmentedControl
+        <EditorialButton variant="ghost" className="shrink-0" onClick={model.backToOverview}>{t('pulse.r17.backToOverview')}</EditorialButton>}
+      <div className="min-w-0"><SegmentedControl
         ariaLabel={t('pulse.liveHotspotViewSwitching')}
         compact
         value={viewMode === 'radar' ? 'radar' : 'front'}
