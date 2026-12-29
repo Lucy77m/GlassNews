@@ -1,10 +1,8 @@
 import { EditorialToggle } from '../controls/EditorialToggle'
 import { useEffect, useState } from 'react'
-import { Copy } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import type { DeepLinkProtocolStatus } from '@/contracts/r23'
 import { getR23Bridge } from '@/platform/r23-bridge'
-import { EditorialButton } from '@/components/common/EditorialButton'
 import type { DesktopRuntimeCapabilities } from '@/env'
 import { getPlatformAdapter } from '@/platform'
 import { DEFAULT_SETTINGS } from '@/settings/defaults'
@@ -13,10 +11,7 @@ import { updateSettings } from '@/settings/store'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
 import { useI18n } from '@/i18n/useI18n'
-
-/** 只复制不执行的浏览器剪藏书签：仅把当前页链接与标题交给 glassnews://clip，由用户确认后再导入。 */
-const CLIP_BOOKMARKLET =
-  "javascript:(function(){var p='glassnews://clip?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(document.title);location.href=p;})()"
+import { ClipperCompanionCard } from './ClipperCompanionCard'
 
 interface DesktopBehaviorProps {
   settings: DesktopSettingsV1
@@ -29,7 +24,6 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
   const [capabilities, setCapabilities] = useState<DesktopRuntimeCapabilities | null>(null)
   const desktop = getPlatformAdapter().desktop
   const [protocolStatus, setProtocolStatus] = useState<DeepLinkProtocolStatus | null>(null)
-  const [bookmarkletCopied, setBookmarkletCopied] = useState(false)
   useEffect(() => {
     let active = true
     void desktop?.getRuntimeCapabilities?.().then((value) => {
@@ -94,17 +88,6 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
       onToast(t('r23.deeplink.protocolUpdated'), 'success')
     } catch {
       onToast(t('r23.deeplink.toggleFailed'), 'error')
-    }
-  }
-
-  const copyBookmarklet = async () => {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
-      await navigator.clipboard.writeText(CLIP_BOOKMARKLET)
-      setBookmarkletCopied(true)
-      onToast(t('r23.deeplink.bookmarkletCopied'), 'success')
-    } catch {
-      onToast(t('r23.deeplink.bookmarkletCopyFailed'), 'error')
     }
   }
 
@@ -221,26 +204,11 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
         </p>
       )}
 
-      <div className="mt-2 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3.5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="gn-caption font-semibold text-[var(--ink)]">{t('r23.deeplink.bookmarkletTitle')}</p>
-            <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{t('r23.deeplink.bookmarkletDesc')}</p>
-          </div>
-          <EditorialButton
-            variant="secondary"
-            size="sm"
-            icon={<Copy size={14} />}
-            onClick={() => void copyBookmarklet()}
-          >{t('r23.deeplink.bookmarkletCopy')}</EditorialButton>
-        </div>
-        <code className="mt-2 block max-h-24 overflow-y-auto break-all rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-2 gn-meta font-mono text-[var(--ink)]">
-          {CLIP_BOOKMARKLET}
-        </code>
-        {bookmarkletCopied && (
-          <p role="status" className="gn-meta mt-1.5 text-[var(--ink-muted)]">{t('r23.deeplink.bookmarkletCopied')}</p>
-        )}
-      </div>
+      <ClipperCompanionCard
+        settings={settings}
+        protocolStatus={protocolStatus}
+        onToast={onToast}
+      />
     </section>
   )
 }

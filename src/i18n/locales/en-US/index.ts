@@ -34,6 +34,7 @@ import { r33 } from './r33'
 import { r34 } from './r34'
 import { r35 } from './r35'
 import { r36 } from './r36'
+import { r37 } from './r37'
 import type { Messages } from '../zh-CN'
 
 export const enUS: Messages = {
@@ -73,4 +74,5 @@ export const enUS: Messages = {
   ...r34,
   ...r35,
   ...r36,
+  ...r37,
 }

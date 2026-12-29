@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
 import type { DeepLinkRoute } from '@/contracts/r23'
-import { setCaptureIntent } from '@/lib/capture-intent'
+import type { ClipIncomingPayload } from '@/contracts/r37'
+import { buildClipIntentFromBridge, buildClipIntentFromRoute, setCaptureIntent } from '@/lib/capture-intent'
 import { setPaletteIntent } from '@/lib/palette-intent'
 import { requestPulseViewMode } from '@/lib/pulse-view-intent'
 import type { Platform } from '@/contracts/glassnews'
 import type { ViewId } from '@/lib/workspace-filters'
 import { getR23Bridge } from '@/platform/r23-bridge'
+import { getR37Bridge } from '@/platform/r37-bridge'
 
 export interface DeepLinkRoutingHandlers {
   navigateView: (view: ViewId) => void
@@ -17,7 +19,7 @@ export interface DeepLinkRoutingHandlers {
 }
 
 /**
- * 消费 `glassnews://` 只读深链并分派到对应视图。
+ * 消费 `glassnews://` 只读深链与 `r37:clip-incoming` 回环桥待确认剪藏并分派到对应视图。
  * `clip` 只预填 QuickCaptureModal，绝不静默写库或抓取页面内容。
  */
 export function useDeepLinkRouting(handlers: DeepLinkRoutingHandlers): void {
@@ -64,7 +66,7 @@ export function useDeepLinkRouting(handlers: DeepLinkRoutingHandlers): void {
       }
       if (route.kind === 'clip') {
         closePalette()
-        setCaptureIntent({ input: route.url, ...(route.title ? { title: route.title } : {}) })
+        setCaptureIntent(buildClipIntentFromRoute(route))
         current.setQuickCaptureOpen(true)
       }
     }
@@ -89,6 +91,49 @@ export function useDeepLinkRouting(handlers: DeepLinkRoutingHandlers): void {
       .then((pending) => {
         if (!active || !Array.isArray(pending)) return
         for (const item of pending) handle(item)
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
+      try {
+        unsubscribe()
+      } catch {
+        // ignore unsubscribe failures
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const clipperBridge = getR37Bridge()?.clipperBridge
+    if (!clipperBridge) return
+    let active = true
+    const seenIds = new Set<string>()
+
+    const accept = (payload: ClipIncomingPayload) => {
+      if (!active || !payload || typeof payload.id !== 'string') return
+      if (seenIds.has(payload.id)) return
+      seenIds.add(payload.id)
+      if (seenIds.size > 50) {
+        const first = seenIds.values().next().value
+        if (typeof first === 'string') seenIds.delete(first)
+      }
+      const intent = buildClipIntentFromBridge(payload)
+      if (!intent) return
+      const current = handlersRef.current
+      current.setCommandPaletteOpen(false)
+      setCaptureIntent(intent)
+      current.setQuickCaptureOpen(true)
+    }
+
+    const unsubscribe = typeof clipperBridge.onClipIncoming === 'function'
+      ? clipperBridge.onClipIncoming(accept)
+      : () => {}
+    void clipperBridge
+      .consumePending()
+      .then((pending) => {
+        if (!active || !Array.isArray(pending)) return
+        for (const item of pending) accept(item)
       })
       .catch(() => {})
 

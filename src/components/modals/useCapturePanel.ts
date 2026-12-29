@@ -1,13 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DossierSummary } from '@/contracts/dossier'
 import type { TopicDomainTheme } from '@/contracts/glassnews'
-import { consumeCaptureIntent } from '@/lib/capture-intent'
+import {
+  CLIP_QUOTE_MAX_LENGTH,
+  CLIP_TITLE_MAX_LENGTH,
+  type ClipIntent,
+} from '@/contracts/r37'
+import {
+  buildClipSnapshotFileName,
+  buildClipSnapshotHtml,
+  clipInputText,
+  clipSnapshotByteLength,
+  validateClipPublicUrl,
+} from '@/lib/capture-clip'
+import { consumeCaptureIntent, peekCaptureIntent, type CaptureClipDraft } from '@/lib/capture-intent'
 import { detectTextLanguage, needsTranslation } from '@/lib/translation-lang'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import type { CapturePayload, CaptureTargetMode } from '@/lib/workspace-actions'
 import { getPlatformAdapter } from '@/platform'
 import { getDossierBridge } from '@/platform/dossier-bridge'
 import { getR23Bridge } from '@/platform/r23-bridge'
+import { getSettingsSnapshot, updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
 import { arrayBufferToBase64, isBinaryLocalDocument, maxLocalDocBytesForName } from '@/app/hooks/window-drop-input'
 import { requestOpenLocalDoc } from '@/lib/watchlist-intent'
@@ -32,7 +45,10 @@ export function useCapturePanel({
   const compactCapture = isStandalone && getPlatformAdapter().desktop?.platform === 'linux'
   useDialogFocus(cardRef, onClose, !exiting)
 
-  const [initialIntent] = useState(() => consumeCaptureIntent())
+  const [initialIntent] = useState(() => peekCaptureIntent())
+  useEffect(() => {
+    if (initialIntent && peekCaptureIntent() === initialIntent) consumeCaptureIntent()
+  }, [initialIntent])
   const [value, setValue] = useState(initialIntent?.input ?? '')
   const [clipboardError, setClipboardError] = useState('')
   const [webWatchOpen, setWebWatchOpen] = useState(false)
@@ -52,6 +68,28 @@ export function useCapturePanel({
   const [hasDossierBridge, setHasDossierBridge] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [localDocNotice, setLocalDocNotice] = useState('')
+
+  const [clip] = useState<CaptureClipDraft | null>(() => initialIntent?.clip ?? null)
+  const [clipTitle, setClipTitleState] = useState(
+    () => initialIntent?.clip?.title ?? initialIntent?.title ?? '',
+  )
+  const [clipQuote, setClipQuote] = useState(() => initialIntent?.clip?.quote ?? '')
+  const [clipIntent, setClipIntent] = useState<ClipIntent>(() => initialIntent?.clip?.intent ?? 'read')
+  const [clipFeeds] = useState<string[]>(() => initialIntent?.clip?.feeds ?? [])
+  const [clipSnapshotBytes] = useState(() =>
+    initialIntent?.clip?.snapshotHtml ? clipSnapshotByteLength(initialIntent.clip.snapshotHtml) : 0,
+  )
+  const [subscribedFeeds, setSubscribedFeeds] = useState<string[]>(() => {
+    try {
+      const urls = getSettingsSnapshot().settings.sources.customRssUrls
+      return Array.isArray(urls) ? [...urls] : []
+    } catch {
+      return []
+    }
+  })
+  const [clipFeedNotice, setClipFeedNotice] = useState('')
+  const [snapshotChoice, setSnapshotChoice] = useState<'link' | 'snapshot' | null>(null)
+  const [snapshotBusy, setSnapshotBusy] = useState(false)
 
   const detectedForeignLang = useMemo(() => {
     if (!needsTranslation(value, targetLang)) return null
@@ -113,6 +151,7 @@ export function useCapturePanel({
       setSubmitError('')
       setSubmitNotice('')
       setLocalDocNotice('')
+      setClipFeedNotice('')
     })
   }, [isStandalone])
 
@@ -121,7 +160,80 @@ export function useCapturePanel({
     setSubmitError('')
     setSubmitNotice('')
     setLocalDocNotice('')
+    setClipFeedNotice('')
     onClose()
+  }
+
+  const updateClipTitle = (next: string) => {
+    const bounded = clipInputText(next, CLIP_TITLE_MAX_LENGTH)
+    setClipTitleState(bounded)
+    setNewHeadline((prev) => (prev === clipTitle || !prev.trim() ? bounded : prev))
+  }
+
+  const updateClipQuote = (next: string) => {
+    setClipQuote(clipInputText(next, CLIP_QUOTE_MAX_LENGTH))
+  }
+
+  const subscribeClipFeed = (rawUrl: string): boolean => {
+    const checked = validateClipPublicUrl(rawUrl)
+    if (!checked.ok) {
+      setClipFeedNotice(t('r37.clip.feedInvalid'))
+      return false
+    }
+    updateSettings((prev) => {
+      const currentUrls = Array.isArray(prev.sources.customRssUrls) ? prev.sources.customRssUrls : []
+      const trimmed = currentUrls.map((item) => item.trim())
+      const nextUrls = trimmed.includes(checked.url) ? currentUrls : [...currentUrls, checked.url]
+      const nextDisabled = (prev.sources.disabledCustomRssUrls ?? []).filter((item) => item !== checked.url)
+      return {
+        ...prev,
+        sources: {
+          ...prev.sources,
+          customRssUrls: nextUrls,
+          disabledCustomRssUrls: nextDisabled,
+        },
+      }
+    })
+    setSubscribedFeeds((prev) => (prev.includes(checked.url) ? prev : [...prev, checked.url]))
+    setClipFeedNotice(t('r37.clip.feedSubscribed'))
+    return true
+  }
+
+  const importClipSnapshot = async () => {
+    const snapshotHtml = clip?.snapshotHtml
+    if (!snapshotHtml || snapshotBusy) return
+    const bridge = getR23Bridge()
+    if (!bridge?.localDocs) {
+      setSubmitError(t('r23.capture.localDocUnavailable'))
+      return
+    }
+    setSnapshotBusy(true)
+    setSubmitError('')
+    setClipFeedNotice('')
+    try {
+      const cleanTitle = clipInputText(clipTitle, CLIP_TITLE_MAX_LENGTH).trim()
+      const result = await bridge.localDocs.import({
+        fileName: buildClipSnapshotFileName(cleanTitle, clip.url),
+        content: buildClipSnapshotHtml(snapshotHtml, cleanTitle),
+        sourceUrl: clip.url,
+        clipOrigin: clip.source === 'bridge' ? 'clipper-bridge' : 'glassnews-clip',
+      })
+      if (result.ok && result.doc) {
+        setSnapshotChoice('snapshot')
+        if (isStandalone) {
+          setLocalDocNotice(t('r23.capture.localDocImported', { title: result.doc.title }))
+        } else {
+          onClose()
+          requestOpenLocalDoc(result.doc.id)
+        }
+      } else {
+        setSubmitError(result.error || t('r23.capture.localDocFailed'))
+      }
+    } catch {
+      setSubmitError(t('r23.capture.localDocFailed'))
+    } finally {
+      setSnapshotBusy(false)
+    }
   }
 
   const performSubmit = async (
@@ -130,6 +242,15 @@ export function useCapturePanel({
   ) => {
     const trimmed = value.trim()
     if (!trimmed) return
+    const clipMeta: CapturePayload['clip'] = clip
+      ? {
+          source: clip.source,
+          ...(clipTitle.trim() ? { title: clipTitle.trim().slice(0, CLIP_TITLE_MAX_LENGTH) } : {}),
+          ...(clipQuote.trim() ? { quote: clipQuote.trim().slice(0, CLIP_QUOTE_MAX_LENGTH) } : {}),
+          intent: clipIntent,
+          ...(clipFeeds.length > 0 ? { feeds: clipFeeds } : {}),
+        }
+      : undefined
     const outcome = await onSubmit({
       action,
       targetMode,
@@ -139,6 +260,7 @@ export function useCapturePanel({
       rawInput: trimmed,
       translateImmediately: Boolean(detectedForeignLang && translateImmediately),
       ...(options?.readLater ? { readLater: true } : {}),
+      ...(clipMeta ? { clip: clipMeta } : {}),
     })
     setValue('')
     setNewHeadline('')
@@ -208,12 +330,16 @@ export function useCapturePanel({
         setDossierId(created.id)
       }
       const url = /^https?:\/\//i.test(trimmed) ? trimmed : undefined
-      const itemTitle = url ? url : trimmed.slice(0, 120)
+      const clipItemTitle = clip ? clipTitle.trim().slice(0, 120) : ''
+      const clipExcerpt = clip ? clipQuote.trim().slice(0, CLIP_QUOTE_MAX_LENGTH) : ''
+      const itemTitle = clipItemTitle || (url ? url : trimmed.slice(0, 120))
       await bridge.addItem(finalId, {
         itemKind: url ? 'saved' : 'note',
         entityId: url ?? `capture-${Date.now()}`,
         title: itemTitle,
-        ...(url ? { url } : { excerpt: trimmed.slice(0, 500) }),
+        ...(url
+          ? { url, ...(clipExcerpt ? { excerpt: clipExcerpt } : {}) }
+          : { excerpt: trimmed.slice(0, 500) }),
       })
       setNewDossierTitle('')
       await performSubmit('save')
@@ -307,5 +433,21 @@ export function useCapturePanel({
     submitWithAction,
     handleAddToDossier,
     importLocalFile,
+    clip,
+    clipTitle,
+    setClipTitle: updateClipTitle,
+    clipQuote,
+    setClipQuote: updateClipQuote,
+    clipIntent,
+    setClipIntent,
+    clipFeeds,
+    subscribedFeeds,
+    subscribeClipFeed,
+    clipFeedNotice,
+    clipSnapshotBytes,
+    snapshotChoice,
+    setSnapshotChoice,
+    snapshotBusy,
+    importClipSnapshot,
   }
 }

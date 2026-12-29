@@ -212,9 +212,15 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
         await ensureBackendCluster(targetId)
       } else if (adapter.runtime === 'electron') {
         try {
+          const clipTitle = payload.clip?.title?.trim()
+          const clipQuote = payload.clip?.quote?.trim()
+          const captureTitle = payload.targetMode === 'new'
+            ? payload.newTopicHeadline?.trim() || clipTitle
+            : clipTitle || payload.newTopicHeadline
           const result = await adapter.backend.capture({
             rawInput: payload.rawInput, targetMode: payload.targetMode,
-            title: payload.newTopicHeadline, domainTheme: payload.domainTheme,
+            title: captureTitle, domainTheme: payload.domainTheme,
+            ...(clipQuote ? { excerpt: clipQuote.slice(0, 1200) } : {}),
             clusterId: createdNew ? undefined : payload.clusterId,
           })
           if (!result.ok || !result.cluster) throw new Error(result.error || t('common.quickCatchNotSaved'))
@@ -247,6 +253,8 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
 
       if (payload.readLater && capturedSource) {
         handleToggleSaveArticle(capturedSource, targetId || undefined)
+        const clipQuote = payload.clip?.quote?.trim()
+        if (clipQuote) handleUpdateSavedArticleMeta(capturedSource.url, { note: clipQuote })
       }
 
       if (payload.action === 'debate') {
@@ -298,6 +306,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       domainFilter,
       ensureBackendCluster,
       handleToggleSaveArticle,
+      handleUpdateSavedArticleMeta,
       navigateView,
       openTranslationSettings,
       refreshBackendState,

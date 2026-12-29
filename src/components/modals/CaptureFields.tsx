@@ -3,6 +3,7 @@ import { EditorialButton } from '@/components/common/EditorialButton'
 import { formatDetectedLanguageLabel } from '@/lib/translation-lang'
 
 import type { useCapturePanel } from './useCapturePanel'
+import { CaptureClipPreview } from './CaptureClipPreview'
 
 export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePanel> }) {
   const {
@@ -28,6 +29,7 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
   } = model
   return (
     <>
+      <CaptureClipPreview model={model} />
       <textarea
         data-autofocus
         aria-label={t('modals.typeOrPasteLinksAnd')}

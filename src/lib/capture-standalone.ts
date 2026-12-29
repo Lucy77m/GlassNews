@@ -33,10 +33,16 @@ export async function submitStandaloneCapture(
   deps: StandaloneCaptureDeps,
 ): Promise<StandaloneCaptureOutcome> {
   const createdNew = payload.targetMode === 'new'
+  const clipTitle = payload.clip?.title?.trim()
+  const clipQuote = payload.clip?.quote?.trim()
+  const captureTitle = payload.targetMode === 'new'
+    ? payload.newTopicHeadline?.trim() || clipTitle
+    : clipTitle || payload.newTopicHeadline
   const result = await deps.backend.capture({
     rawInput: payload.rawInput,
     targetMode: payload.targetMode,
-    title: payload.newTopicHeadline,
+    title: captureTitle,
+    ...(clipQuote ? { excerpt: clipQuote.slice(0, 1200) } : {}),
     domainTheme: payload.domainTheme,
     clusterId: createdNew ? undefined : payload.clusterId,
   })

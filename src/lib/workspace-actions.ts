@@ -18,6 +18,14 @@ import { tr } from '@/i18n/runtime'
 export type CaptureActionMode = 'save' | 'debate' | 'swarm'
 export type CaptureTargetMode = 'existing' | 'new'
 
+export interface CaptureClipPayload {
+  source: 'deeplink' | 'bridge'
+  title?: string
+  quote?: string
+  intent?: import('@/contracts/r37').ClipIntent
+  feeds?: string[]
+}
+
 export interface CapturePayload {
   action: CaptureActionMode
   targetMode: CaptureTargetMode
@@ -28,6 +36,8 @@ export interface CapturePayload {
   translateImmediately?: boolean
   /** 「存入稍后读」：保存后同时加入收藏文章列表。 */
   readLater?: boolean
+  /** R37：富剪藏元数据（仅用户确认后随提交传入，决定标题、稍后读备注与选题单摘录）。 */
+  clip?: CaptureClipPayload
 }
 
 function getLatestSnapshotForTopic(workspace: WorkspaceV1, topicId: string) {
@@ -343,20 +353,24 @@ export function captureMaterialToWorkspace(
 } {
   const iso = now.toISOString()
   const parsed = parseRawCaptureInput(payload.rawInput)
-  const detectedLang = detectTextLanguage(`${parsed.title} ${parsed.excerpt}`)
+  const clipTitle = payload.clip?.title?.trim()
+  const clipQuote = payload.clip?.quote?.trim()
+  const sourceTitle = clipTitle || parsed.title
+  const sourceExcerpt = clipQuote ? clipQuote.slice(0, 1200) : parsed.excerpt
+  const detectedLang = detectTextLanguage(`${sourceTitle} ${sourceExcerpt}`)
   const isZh = detectedLang === 'zh'
 
   if (payload.targetMode === 'new') {
     const newClusterId = `custom-topic-${now.getTime()}`
     const sourceId = 'S1'
-    const headline = payload.newTopicHeadline?.trim() || parsed.title
+    const headline = payload.newTopicHeadline?.trim() || sourceTitle
     const newSource: SourceItem = {
       id: sourceId,
       platform: 'manual',
       region: isZh ? 'cn' : 'en',
       detectedLang,
-      title: parsed.title,
-      excerpt: parsed.excerpt,
+      title: sourceTitle,
+      excerpt: sourceExcerpt,
       url: parsed.url ?? '',
       publishedAt: iso,
       capturedAt: iso,
@@ -468,8 +482,8 @@ export function captureMaterialToWorkspace(
     platform: 'manual',
     region: isZh ? 'cn' : 'en',
     detectedLang,
-    title: parsed.title,
-    excerpt: parsed.excerpt,
+    title: sourceTitle,
+    excerpt: sourceExcerpt,
     url: parsed.url ?? '',
     publishedAt: iso,
     capturedAt: iso,

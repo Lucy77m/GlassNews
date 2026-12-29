@@ -7,7 +7,7 @@
 | W0 | 核对基线、冻结清单与文档账本，静态与移动基线通过 | `PASS` |
 | W1 | 协议校验、回环桥安全边界、凭据脱敏/剥离、本地文档分页与筛选 | `PASS`（16/16 定向单测） |
 | W2 | 双浏览器 MV3 扩展权限白名单、四语等价、提取/构建审计 | `PASS`（17/17 定向单测） |
-| W3 | 确认前零写库零外发，确认后稍后读/选题单/本地快照闭环与设置引导 | 待实施 |
+| W3 | 确认前零写库零外发，确认后稍后读/选题单/本地快照闭环与设置引导 | `PASS`（7/7 定向单测 + 100% 缩放隔离实窗 e2e 1/1） |
 | W4 | 顺序批量导入与取消、左侧栏检索/筛选/超 200 篇分页/入选题单与性能 | 待实施 |
 | W5 | 真实 Chromium 扩展实跑、全量串行终检、冻结 0 差异与账本收口 | 待实施 |
 
@@ -41,3 +41,13 @@
 - `popup` 采用亮色编辑大报克制纸面风格：可编辑标题/摘录与计数、RSS 候选单选、4 种意图动作、可选「经已配对本机回环桥附带纯净快照」（`127.0.0.1` 仅回环、`X-GlassNews-Clipper-Token` 头部、诚实区分 401/403/413/429 与队列满/网络失败）、零协议兜底（复制链接与摘录 / 下载 `.html`）、折叠式配对配置（端口 1024–65535 校验、口令本地保存/清除与 `/v1/ping` 连通测试）。`background.js` 承载右键菜单与快捷键，仅通过 `storage.session` 传递待处理选中文字/意图，不做后台访问。
 - 新增 `scripts/build-clipper.mjs`（纯 Node 内置模块，零新依赖）一键输出 `out/extensions/chromium/` 与 `out/extensions/firefox/`，构建末尾强制审计：双 Manifest 权限白名单与禁项扫描、四语键集/占位符引用与 `content` 等价、弹出页无内联脚本/远程资源、JS 语法与零 Cookie/零额外网络 API/零 `eval`/零 `innerHTML` 赋值；已用负例验证审计会拒绝增权、host 通配、缺键与占位符漂移。
 - 定向单测 `tests/r37/clipper-extension.test.ts` 17/17 通过（含 4,096 字符预算、1,200 摘录截断、桌面协议解析互通、回环载荷、便携包、离线 HTML 转义与 CSP、元信息诚实、快照清洗/1.5 MB 裁剪、非公网页面矩阵与四语键集）；R37 三文件合计 33/33 通过；`pnpm typecheck`、`pnpm verify:i18n`、设计变量、核心行数、红线覆盖、Markdown 链接通过；`pnpm build:mobile` 首屏 `assets/index-3SDhg-9j.js` 521,884 B（≤ 819,200 B），冻结资产 0 diff；Firefox 真浏览器与日韩母语校对留待 W5 记为 `NOT_RUN`。
+
+### W3
+
+- 新增 `src/lib/capture-clip.ts`（纯函数：意图/文本清洗、公网 URL 校验、RSS 候选去重上限 10、快照 1.5 MB/NUL 边界与转义、`<title>` 包装与文件名）、`src/components/modals/CaptureClipPreview.tsx`、`src/components/settings/sections/ClipperCompanionCard.tsx`、四语 `src/i18n/locales/{zh-CN,en-US,ja-JP,ko-KR}/r37.ts` 与 `src/styles/desktop/r37-capture.css`（仅 `@layer gn-components`，78/380 行，0 新增玻璃宿主）。
+- `src/lib/capture-intent.ts`、`useDeepLinkRouting.ts`、`useCapturePanel.ts`、`CaptureFields.tsx` 统一消费 `glassnews://clip` 与 `r37:clip-incoming`：无论目标为已有或新选题单，确认面板均展示来源 URL、可编辑标题、可编辑划词摘录、高亮推荐意图、发现的 RSS 候选（显式点击“订阅此 RSS 源”经冻结 `@/core/url-safety` 校验后写入 `settings.sources.customRssUrls` 并移除 disabled 项）与可选本地快照；`useCapturePanel` 以 `peekCaptureIntent` + effect 单次消费避免渲染重试丢失意图，回环桥待确认队列按载荷 ID 去重。
+- 确认前仅预填内存状态，SQLite 与外部网络请求严格 0；确认后：稍后读把摘录写入 `savedArticle.note`，选题单把摘录写入 `DossierItem.excerpt`；附带快照时由用户显式选择“以本地快照导入并精读”或“仅按公网链接处理”，导入以转义标题包装的纯净 HTML 经 `local-doc-importer` 落为 `local-doc://` 并带 `sourceUrl`/`clipOrigin`，随后直接打开 `ArticleReaderPane` 且接入 R36 Ctrl+K 我的知识库检索/命中段落高亮直跳。`QuickCaptureModal.tsx` 保持 333/340 行，仅添加底部动作 `data-capture-action` 标记。
+- `ClipperCompanionCard.tsx` 集成进 `DesktopBehaviorSettings.tsx` 与 `settings-search-index.ts`（锚点 `diagnostics-clipper-companion`）：展示协议状态、Chromium/Firefox 离线加载说明与“打开扩展目录”；默认关闭的“本机回环接收端（127.0.0.1）”开关、1024–65535 端口校验与运行状态、复制配对口令（仅 `safeStorage`/剪贴板，不写入设置/SQLite/日志）、重置口令立即吊销旧配对；保留并升级书签，复制时自动附带当前页与选中文字（空白折叠、控制字符清除、≤1,200 字符 `quote`）。原 `DesktopBehaviorSettings.tsx` 中重复书签代码已移除。
+- 定向单测 `tests/r37/capture-confirm.test.ts` 7/7 通过；R37 全部 4 文件 40/40 通过；关联回归 `r12-phase3-capture-ipc`、`r23-deeplink-and-local-doc`、`r23-settings-and-search`、`r23-cross-module`、`r29-settings-focus` 合计 94 passed / 4 skipped。
+- 实窗 `e2e/r37-clipper-confirm.spec.ts` 在 100% 缩放隔离用户数据目录通过（1/1）：`glassnews://clip` 预填与回环桥推送均校验字段/意图/RSS/快照，数据库快照与请求监视确认确认前零写库零外发；确认后校验稍后读 `note`、选题单 `excerpt` 且不误入稍后读、快照入 `local-doc://` 并在正文阅读器显示原文、Ctrl+K 我的知识库检索 `QCP-9371` 直跳与命中 `1 / 1` 高亮；校验回环桥默认关闭、端口应用、开关、口令复制、`/v1/ping` 200、设置 JSON 无口令、重置后旧口令 401 新口令 200、关闭后连接拒绝与设置持久化；无横向溢出、玻璃宿主 ≤8、错误日志为空，截图 `artifacts/playwright-scale-100/` 下 `r37-clipper-confirm.png`。
+- 静态与构建：`pnpm typecheck`、`pnpm verify:i18n`、`pnpm verify:skill-sync`（51/9/7）、设计变量、核心行数、Markdown 链接（219/882）、红线覆盖通过；`pnpm build` 通过；`pnpm build:mobile` 首屏 `assets/index-zQkpNGfk.js` 521,884 B（≤ 819,200 B）；React Doctor 本地受跟踪源码 0 errors/security/a11y，可维护性告警桌面 7/10、总计 15/17（另有 1 条来自被忽略的旧生成物 `artifacts/r37/w1/out-prev/`，官方分 `NOT_RUN`）；移动端/共享核心/玻璃/主题/源表/依赖/旧测试/`electron/main.ts` 均 0 diff。

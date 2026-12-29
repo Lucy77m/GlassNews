@@ -104,21 +104,21 @@ function CapturePanel(props: CapturePanelProps) {
         size={compactCapture ? 'sm' : 'md'}
         disabled={submitting || !value.trim()}
         icon={<BookOpen size={14} />}
-        onClick={() => void submitWithAction('save')}
+        onClick={() => void submitWithAction('save')} data-capture-action="read-now"
       >{t('r23.capture.readNow')}</EditorialButton>
       <EditorialButton
         variant="secondary"
         size={compactCapture ? 'sm' : 'md'}
         disabled={submitting || !value.trim()}
         icon={<BookmarkPlus size={14} />}
-        onClick={() => void submitWithAction('save', { readLater: true })}
+        onClick={() => void submitWithAction('save', { readLater: true })} data-capture-action="read-later"
       >{t('r23.capture.saveToReadLater')}</EditorialButton>
       <EditorialButton
         variant="secondary"
         size={compactCapture ? 'sm' : 'md'}
         disabled={submitting || !value.trim()}
         icon={<FolderPlus size={14} />}
-        onClick={() => void handleAddToDossier()}
+        onClick={() => void handleAddToDossier()} data-capture-action="add-dossier"
       >{t('r20.capture.addDossier')}</EditorialButton>
     </div>
   )

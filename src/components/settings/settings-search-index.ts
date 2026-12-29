@@ -272,6 +272,14 @@ const ENTRIES: SettingsSearchEntry[] = [
     aliases: '诊断包 日志 脱敏 排障 diagnostics bundle 診断ログ 진단',
   },
   {
+    id: 'diagnostics-clipper-companion',
+    section: 'diagnostics',
+    anchor: 'diagnostics-clipper-companion',
+    requires: 'desktop',
+    titleKey: 'r37.companion.title',
+    aliases: '浏览器扩展 剪藏伴侣 回环接收端 口令 书签 划词扩展 extension clipper loopback bridge token bookmarklet RSS 拡張機能 ブリッジ トークン 확장 기능 브리지 토큰',
+  },
+  {
     id: 'diagnostics-protocol',
     section: 'diagnostics',
     anchor: 'diagnostics-protocol',
