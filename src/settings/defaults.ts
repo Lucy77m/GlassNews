@@ -2,6 +2,7 @@ import { tr } from '@/i18n/runtime'
 import { type DesktopSettingsV1 as SettingsV1 } from './schema'
 import { DEFAULT_SETTINGS } from './constants'
 import { sanitizeSettings } from './sanitize-settings'
+import { DEFAULT_CLIPPER_BRIDGE_SETTINGS, sanitizeClipperBridgePort, type ClipperBridgeSettings } from '@/contracts/r37'
 
 export function migrateSettings(raw: unknown): SettingsV1 {
   return sanitizeSettings(raw)
@@ -91,6 +92,20 @@ export { isValidHttpUrl } from './settings-values'
 export { isValidProxyUrl } from './settings-values'
 export { MODEL_CATALOG_VERSION } from './sanitize-providers'
 export { sanitizeSettings } from './sanitize-settings'
+
+/** R37：读取回环剪藏设置；缺失时回落到默认关闭的 `{ enabled: false, port: 47621 }`。 */
+export function resolveClipperBridgeSettings(raw: unknown): ClipperBridgeSettings {
+  const bridge = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>).desktop as Record<string, unknown> | undefined
+    : undefined
+  const source = bridge && typeof bridge === 'object' && !Array.isArray(bridge)
+    ? bridge.clipperBridge as Record<string, unknown> | undefined
+    : undefined
+  return {
+    enabled: source?.enabled === true,
+    port: sanitizeClipperBridgePort(source?.port, DEFAULT_CLIPPER_BRIDGE_SETTINGS.port),
+  }
+}
 export { computeEffectiveMinFontPx } from './settings-format'
 export { detectActivePreset } from './settings-format'
 export { formatExportFilename } from './settings-format'

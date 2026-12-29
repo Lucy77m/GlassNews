@@ -5,9 +5,17 @@ import type {
   DeepLinkProtocolStatus,
   DeepLinkRoute,
 } from '../src/contracts/r23'
-import { isPrivateOrReservedHost } from './backend/url-safety'
+import {
+  CLIP_INTENTS,
+  CLIP_MAX_URL_LENGTH,
+  CLIP_QUOTE_MAX_LENGTH,
+  type ClipIntent,
+} from '../src/contracts/r37'
+import { validatePublicArticleUrl } from './backend/public-url'
 import { isPortableBuild } from './release-config'
 import { GLASSNEWS_PROTOCOL, isSafeDeepLinkId } from './deep-link-format'
+
+export { validatePublicArticleUrl } from './backend/public-url'
 
 export type DeepLinkParseResult =
   | { ok: true; route: DeepLinkRoute }
@@ -15,62 +23,37 @@ export type DeepLinkParseResult =
 
 const MAX_URL_LENGTH = 2048
 const CONTROL_OR_SPACE = /[\s\u0000-\u001f\u007f]/
+const QUOTE_CONTROL = /[\u0000-\u001f\u007f]/
 const MAX_PENDING = 30
 
-/**
- * 严格公网 http/https 校验（只读路由 `article` / `clip` 的 `url` 参数）：
- * 硬拒回环、私网、云元数据、IPv6 字面量、非标准端口、凭据与 file:/javascript:/data:。
- */
-export function validatePublicArticleUrl(rawUrl: unknown): { ok: true; url: string } | { ok: false; error: string } {
-  const raw = typeof rawUrl === 'string' ? rawUrl.trim() : ''
-  if (!raw) return { ok: false, error: '缺少链接' }
-  if (raw.length > MAX_URL_LENGTH) return { ok: false, error: '链接过长' }
-  if (!/^https?:\/\//i.test(raw)) return { ok: false, error: '仅允许 http/https 公网链接' }
-  if (CONTROL_OR_SPACE.test(raw) || raw.includes('\\')) return { ok: false, error: '链接包含非法字符' }
-  let parsed: URL
-  try {
-    parsed = new URL(raw)
-  } catch {
-    return { ok: false, error: '链接格式无效' }
+function isClipRouteRaw(raw: string): boolean {
+  return new RegExp(`^${GLASSNEWS_PROTOCOL}://clip(?:[/?#]|$)`, 'i').test(raw)
+}
+
+function parseClipExtras(parsed: URL): { ok: true; extras: Pick<Extract<DeepLinkRoute, { kind: 'clip' }>, 'quote' | 'intent' | 'feed'> } | { ok: false; error: string } {
+  const extras: Pick<Extract<DeepLinkRoute, { kind: 'clip' }>, 'quote' | 'intent' | 'feed'> = {}
+  const quoteRaw = parsed.searchParams.get('quote')
+  if (quoteRaw !== null && quoteRaw !== '') {
+    const quote = quoteRaw.trim()
+    if (!quote || quote.length > CLIP_QUOTE_MAX_LENGTH || QUOTE_CONTROL.test(quote)) {
+      return { ok: false, error: '摘录无效（须不超过 1,200 字符且不含控制字符）' }
+    }
+    extras.quote = quote
   }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { ok: false, error: '仅允许 http/https 公网链接' }
+  const intentRaw = parsed.searchParams.get('intent')
+  if (intentRaw !== null && intentRaw !== '') {
+    if (!(CLIP_INTENTS as readonly string[]).includes(intentRaw)) {
+      return { ok: false, error: '剪藏意图无效' }
+    }
+    extras.intent = intentRaw as ClipIntent
   }
-  if (parsed.username || parsed.password) {
-    return { ok: false, error: '链接不得包含用户名或密码' }
+  const feedRaw = parsed.searchParams.get('feed')
+  if (feedRaw !== null && feedRaw !== '') {
+    const feedCheck = validatePublicArticleUrl(feedRaw)
+    if (!feedCheck.ok) return { ok: false, error: `RSS 源链接无效：${feedCheck.error}` }
+    extras.feed = feedCheck.url
   }
-  if (parsed.host.indexOf('@') !== -1) {
-    return { ok: false, error: '链接不得包含凭据' }
-  }
-  if (parsed.port !== '' && parsed.port !== '80' && parsed.port !== '443') {
-    return { ok: false, error: '仅允许标准端口 80/443' }
-  }
-  if (parsed.protocol === 'http:' && parsed.port === '443') {
-    return { ok: false, error: '端口与协议不匹配' }
-  }
-  if (parsed.protocol === 'https:' && parsed.port === '80') {
-    return { ok: false, error: '端口与协议不匹配' }
-  }
-  const host = parsed.hostname.toLowerCase()
-  if (!host) return { ok: false, error: '链接缺少主机名' }
-  if (host.includes('[') || host.includes(']') || host.includes(':')) {
-    return { ok: false, error: '禁止使用 IPv6 字面量地址' }
-  }
-  if (host.endsWith('.')) return { ok: false, error: '主机名格式无效' }
-  if (
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    host === 'metadata.google.internal'
-  ) {
-    return { ok: false, error: '禁止访问本机、内网或云元数据地址' }
-  }
-  if (!host.includes('.')) return { ok: false, error: '仅允许公网域名或公网 IP' }
-  if (isPrivateOrReservedHost(host)) {
-    return { ok: false, error: '禁止访问回环、私网或保留地址' }
-  }
-  return { ok: true, url: parsed.toString() }
+  return { ok: true, extras }
 }
 
 function cleanRouteText(raw: string, maxLen: number): string | null {
@@ -84,7 +67,8 @@ function cleanRouteText(raw: string, maxLen: number): string | null {
 export function parseGlassNewsDeepLink(rawUrl: unknown): DeepLinkParseResult {
   const raw = typeof rawUrl === 'string' ? rawUrl.trim() : ''
   if (!raw) return { ok: false, error: '缺少深度链接' }
-  if (raw.length > MAX_URL_LENGTH) return { ok: false, error: '深度链接过长' }
+  const maxRawLength = isClipRouteRaw(raw) ? CLIP_MAX_URL_LENGTH : MAX_URL_LENGTH
+  if (raw.length > maxRawLength) return { ok: false, error: '深度链接过长' }
   if (!new RegExp(`^${GLASSNEWS_PROTOCOL}://`, 'i').test(raw)) {
     return { ok: false, error: '仅支持 glassnews:// 协议' }
   }
@@ -166,10 +150,17 @@ export function parseGlassNewsDeepLink(rawUrl: unknown): DeepLinkParseResult {
     if (!urlCheck.ok) return { ok: false, error: urlCheck.error }
     const titleRaw = parsed.searchParams.get('title') ?? ''
     const title = titleRaw ? cleanRouteText(titleRaw, 200) ?? undefined : undefined
-    const route: DeepLinkRoute =
-      host === 'article'
-        ? { kind: 'article', url: urlCheck.url, ...(title ? { title } : {}) }
-        : { kind: 'clip', url: urlCheck.url, ...(title ? { title } : {}) }
+    if (host === 'article') {
+      return { ok: true, route: { kind: 'article', url: urlCheck.url, ...(title ? { title } : {}) } }
+    }
+    const extras = parseClipExtras(parsed)
+    if (!extras.ok) return extras
+    const route: DeepLinkRoute = {
+      kind: 'clip',
+      url: urlCheck.url,
+      ...(title ? { title } : {}),
+      ...extras.extras,
+    }
     return { ok: true, route }
   }
   return { ok: false, error: '未知的 glassnews 路由' }
@@ -345,7 +336,8 @@ export class DeepLinkRuntime {
 
   private buildPayload(route: DeepLinkRoute, rawUrl: string): DeepLinkEventPayload {
     const now = this.deps.now ? this.deps.now() : new Date()
-    return { route, rawUrl: rawUrl.slice(0, MAX_URL_LENGTH), receivedAt: now.toISOString() }
+    const maxRaw = route.kind === 'clip' ? CLIP_MAX_URL_LENGTH : MAX_URL_LENGTH
+    return { route, rawUrl: rawUrl.slice(0, maxRaw), receivedAt: now.toISOString() }
   }
 
   private enqueue(payload: DeepLinkEventPayload): void {

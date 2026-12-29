@@ -2,6 +2,7 @@ import type { LibraryFiltersInput } from './library-match'
 import type { ArticleBlock } from './backend'
 import type { AudioPlaybackState } from './r21'
 import type { SearchScope, SearchTimeRange } from './r8'
+import type { ClipIntent } from './r37'
 
 /* ------------------------------------------------------------------ */
 /* SettingsV1 optional extensions (defaults live in settings/defaults) */
@@ -187,6 +188,14 @@ export interface LocalDocImportInput {
   fileName: string
   content: string
   encoding?: 'utf8' | 'base64'
+  /** R37：采集来源页 URL（仅公网 http/https，严格校验）。 */
+  sourceUrl?: string
+  /** R37：作者（采集元信息或用户确认值）。 */
+  author?: string
+  /** R37：明确出版时间（仅 ISO 日期/时间，无效则不写入、不伪造）。 */
+  publishedAt?: string
+  /** R37：剪藏来源标签（如 `glassnews-clip` / `clipper-bridge` / `snapshot`）。 */
+  clipOrigin?: string
 }
 
 export interface LocalDocImportResult {
@@ -297,7 +306,7 @@ export type DeepLinkRoute =
   | { kind: 'radar' }
   | { kind: 'search'; q: string }
   | { kind: 'article'; url: string; title?: string }
-  | { kind: 'clip'; url: string; title?: string }
+  | { kind: 'clip'; url: string; title?: string; quote?: string; intent?: ClipIntent; feed?: string }
 
 export interface DeepLinkEventPayload {
   route: DeepLinkRoute

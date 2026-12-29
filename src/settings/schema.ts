@@ -299,6 +299,8 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     trayResumeIntervalMin?: 30 | 60
     /** R23：非便携安装版是否注册 glassnews:// 协议处理器（默认 true；便携版恒不注册）。 */
     enableProtocolHandler?: boolean
+    /** R37：可选本机回环剪藏接收端（默认关闭；配对 Token 仅存 safeStorage，不在此处）。 */
+    clipperBridge?: { enabled: boolean; port: number }
   }
   /** R23：定时滚动本地自动备份（默认关闭，仅写零密钥 Backup v4）。 */
   backup?: BackupSettings

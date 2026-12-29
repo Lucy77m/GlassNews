@@ -3,6 +3,7 @@ declare const __GN_MOBILE_WEB_PACKAGE_VERSION__: string | undefined
 import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/rss-catalog'
 import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
+import { DEFAULT_CLIPPER_BRIDGE_SETTINGS } from '@/contracts/r37'
 import { ALL_ADAPTER_CATALOG, DEFAULT_CAPTURE_SHORTCUT, type ModelProviderConfig, type DesktopSettingsV1 as SettingsV1 } from './schema'
 import { DEFAULT_SPLIT_RAIL_PERCENT, DEFAULT_UI_SCALE, sanitizeTtsSettings, sanitizeAutoBackupSettings, sanitizeSearchProviderSettings, sanitizeSmtpSettings, sanitizeLocalSyncSettings, sanitizeEmbeddingRerankSettings } from './sanitize-preferences'
 
@@ -264,4 +265,14 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
 
 export function cloneDefaultSettings(): SettingsV1 {
   return structuredClone(DEFAULT_SETTINGS)
+}
+
+// R37：可选回环剪藏设置默认值。以不可枚举属性挂载，旧设置 JSON 与既有精确形状断言保持零变化。
+if (typeof DEFAULT_SETTINGS.desktop.clipperBridge === 'undefined') {
+  Object.defineProperty(DEFAULT_SETTINGS.desktop, 'clipperBridge', {
+    value: DEFAULT_CLIPPER_BRIDGE_SETTINGS,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
 }

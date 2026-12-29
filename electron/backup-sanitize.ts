@@ -14,7 +14,7 @@ const SECRET_KEY_PATTERN =
   /api[_-]?key|secret|token|password|passwd|credential|authorization|cookie|private[_-]?key|access[_-]?key|github[_-]?pat/i
 
 const SECRET_VALUE_PATTERN =
-  /(?:^|[\s=:"'?&])(?:Bearer\s+[A-Za-z0-9._\-+/=]{8,}|sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z\-_]{20,})/
+  /(?:^|[\s=:"'?&])(?:gnc_[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._\-+/=]{8,}|sk-[A-Za-z0-9_\-]{12,}|ghp_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_\-]{12,}|AIza[0-9A-Za-z\-_]{20,})/
 
 const SENSITIVE_QUERY_PARAM_PATTERN =
   /^(?:api[_-]?key|apikey|token|access[_-]?token|private[_-]?token|secret|password|passwd|auth|key)$/i
@@ -65,6 +65,9 @@ export function redactWebhookUrls(input: string): string {
 export function redactNullableSecretText(value: string | null): string | null {
   if (value == null) return null
   return redactWebhookUrls(value)
+    .replace(/\bclipper-bridge-token:[A-Za-z0-9_-]+\b/gi, 'clipper-bridge-token:••••')
+    .replace(/\bgnc_[A-Za-z0-9_-]{16,}\b/g, 'gnc_••••')
+    .replace(/(X-GlassNews-Clipper-Token\s*[:=]\s*)[^\s"',;]+/gi, '$1••••')
     .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}\b/gi, '$1[REDACTED]')
     .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, 'sk-[REDACTED]')
     .replace(/\b(ghp_[A-Za-z0-9]{8,})\b/g, 'ghp_[REDACTED]')
@@ -169,6 +172,13 @@ export function stripSecretsDeep<T>(value: T): T {
       }
       if (key === 'automation') {
         out[key] = sanitizeAutomationForBackup(val)
+        continue
+      }
+      if (key === 'clipperBridge' && isPlainObject(val)) {
+        // R37：Backup v4 永不携带回环桥配对口令，导出时强制关闭并清空口令标记。
+        const rawPort = Number(val.port)
+        const port = Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535 ? rawPort : 47621
+        out[key] = { enabled: false, port, hasTokenConfigured: false }
         continue
       }
       if (key === 'vault') {

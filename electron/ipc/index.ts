@@ -19,6 +19,7 @@ import { registerStability } from './r24-stability-ipc'
 import { registerLanTransferIpc } from './lan-transfer-ipc'
 import { registerR34KnowledgeIpc } from './r34-knowledge-ipc'
 import { registerR35SignalIpc } from './domains/r35-signal-ipc'
+import { registerR37CaptureIpc } from './domains/r37-capture-ipc'
 import type { MainIpcContext } from './types'
 
 export function registerAllIpcHandlers(ctx: MainIpcContext): void {
@@ -45,5 +46,6 @@ function registerDomains(ctx: MainIpcContext): void {
   registerLanTransferIpc(ctx)
   registerR34KnowledgeIpc(ctx)
   registerR35SignalIpc(ctx)
+  registerR37CaptureIpc(ctx)
   registerMcpIpc(ctx)
 }

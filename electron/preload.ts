@@ -10,6 +10,7 @@ import type { R22Bridge } from '../src/contracts/r22'
 import type { DeepLinkEventPayload, R23Bridge } from '../src/contracts/r23'
 import type { R34Bridge } from '../src/contracts/r34'
 import type { R35Bridge } from '../src/contracts/r35'
+import type { ClipIncomingPayload, R37Bridge } from '../src/contracts/r37'
 import type { LanTransferBridge } from '../src/contracts/lan-transfer'
 import type { BackendFeedSource } from '../src/contracts/backend'
 import type { GitHubRequest } from '../src/contracts/github'
@@ -252,6 +253,24 @@ contextBridge.exposeInMainWorld('glassNewsDesktop', {
     backtestRule: (input) => ipcRenderer.invoke('r35:rule-backtest', input),
     countInterests: (interests) => ipcRenderer.invoke('r35:rule-backtest', { interests }),
   } satisfies R35Bridge,
+  r37: {
+    clipperBridge: {
+      status: () => ipcRenderer.invoke('r37:clipper-bridge', { action: 'status' }),
+      configure: (input) => ipcRenderer.invoke('r37:clipper-bridge', { ...input, action: 'configure' }),
+      rotateToken: () => ipcRenderer.invoke('r37:clipper-bridge', { action: 'rotate-token' }),
+      copyToken: () => ipcRenderer.invoke('r37:clipper-bridge', { action: 'copy-token' }),
+      openExtensionDir: () => ipcRenderer.invoke('r37:clipper-bridge', { action: 'open-extension-dir' }),
+      consumePending: () => ipcRenderer.invoke('r37:clipper-bridge', { action: 'consume-pending' }),
+      onClipIncoming: (listener: (payload: ClipIncomingPayload) => void) => {
+        const handler = (_event: Electron.IpcRendererEvent, payload: ClipIncomingPayload) => listener(payload)
+        ipcRenderer.on('r37:clip-incoming', handler)
+        return () => ipcRenderer.removeListener('r37:clip-incoming', handler)
+      },
+    } satisfies R37Bridge['clipperBridge'],
+    localDocs: {
+      queryPage: (query) => ipcRenderer.invoke('r37:local-docs-query', query),
+    } satisfies R37Bridge['localDocs'],
+  } satisfies R37Bridge,
   github: (request: GitHubRequest) => ipcRenderer.invoke('backend:github', request),
   platform: process.platform,
   openCapture: () => ipcRenderer.invoke('capture:open'),

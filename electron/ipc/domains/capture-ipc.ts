@@ -110,10 +110,18 @@ export function parseR23SavedSearchInput(input: unknown): SavedSearchInput {
 export function parseLocalDocImportInput(input: unknown): LocalDocImportInput {
   const rec = asRecord(input)
   const encoding = rec.encoding === 'base64' ? 'base64' : rec.encoding === 'utf8' ? 'utf8' : undefined
+  const sourceUrl = bounded(rec.sourceUrl, 2048)
+  const author = bounded(rec.author, 160)
+  const publishedAt = bounded(rec.publishedAt, 80)
+  const clipOrigin = bounded(rec.clipOrigin, 40)
   return {
     fileName: bounded(rec.fileName, 260),
     content: typeof rec.content === 'string' ? rec.content : '',
     ...(encoding ? { encoding } : {}),
+    ...(sourceUrl ? { sourceUrl } : {}),
+    ...(author ? { author } : {}),
+    ...(publishedAt ? { publishedAt } : {}),
+    ...(clipOrigin ? { clipOrigin } : {}),
   }
 }
 

@@ -8,7 +8,9 @@ import type {
   LocalImportedDoc,
   LocalImportedDocMeta,
 } from '../../src/contracts/r23'
+import type { LocalDocsPageQuery, LocalDocsPageResult } from '../../src/contracts/r37'
 import type { DbRow } from './database'
+import { validatePublicArticleUrl } from './public-url'
 import { deleteSearchDoc, upsertSearchDoc } from './search-index'
 import {
   decodeLocalDocBytes,
@@ -22,6 +24,12 @@ import {
 export const MAX_LOCAL_DOC_BYTES = 5 * 1024 * 1024
 export { MAX_LOCAL_PDF_BYTES }
 export const LOCAL_DOC_URL_PREFIX = 'local-doc://'
+export const LOCAL_DOC_FORMATS: readonly LocalDocFormat[] = ['md', 'html', 'txt', 'pdf', 'eml']
+const LOCAL_DOC_QUERY_MAX_LENGTH = 200
+const LOCAL_DOC_QUERY_MAX_TERMS = 8
+const LOCAL_DOC_PAGE_DEFAULT_LIMIT = 50
+const LOCAL_DOC_PAGE_MAX_LIMIT = 100
+const CLIP_ORIGIN_PATTERN = /^[a-z][a-z0-9-]{0,31}$/
 
 const MAX_BLOCKS = 4000
 const MAX_BLOCK_TEXT = 12000
@@ -333,6 +341,93 @@ function sanitizeStoredBlocks(raw: unknown): ArticleBlock[] {
   return blocks
 }
 
+interface NormalizedClipMeta {
+  author?: string
+  publishedAt?: string
+  sourceMeta?: Record<string, string | number | boolean>
+}
+
+function cleanClipAuthor(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160)
+  return cleaned || undefined
+}
+
+/**
+ * R37 时间诚实校验：只接受明确的 ISO 日期/带时区时间；无效或未提供时返回 undefined，
+ * 绝不回退到导入时刻充当发布时间。
+ */
+export function normalizeClipPublishedAt(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.length > 40) return undefined
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed)
+  if (dateOnly) {
+    const year = Number(dateOnly[1])
+    const month = Number(dateOnly[2])
+    const day = Number(dateOnly[3])
+    if (year < 1990 || year > 2100) return undefined
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined
+    return `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}`
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.exec(trimmed)
+  if (!iso) return undefined
+  const year = Number(iso[1])
+  const month = Number(iso[2])
+  const day = Number(iso[3])
+  if (year < 1990 || year > 2100) return undefined
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined
+  const hour = Number(iso[4])
+  const minute = Number(iso[5])
+  const second = Number(iso[6] ?? '0')
+  if (hour > 23 || minute > 59 || second > 59) return undefined
+  const timestamp = Date.parse(trimmed)
+  if (!Number.isFinite(timestamp)) return undefined
+  return new Date(timestamp).toISOString()
+}
+
+function normalizeClipImportFields(
+  input: LocalDocImportInput,
+  nowIso: string,
+): { ok: true; meta: NormalizedClipMeta } | { ok: false; error: string } {
+  const meta: NormalizedClipMeta = {}
+  let sourceUrl: string | undefined
+  let clipOrigin: string | undefined
+  if (typeof input.sourceUrl === 'string' && input.sourceUrl.trim()) {
+    const checked = validatePublicArticleUrl(input.sourceUrl)
+    if (!checked.ok) return { ok: false, error: `来源链接无效：${checked.error}` }
+    sourceUrl = checked.url
+  }
+  if (typeof input.clipOrigin === 'string' && input.clipOrigin.trim()) {
+    const origin = input.clipOrigin.trim()
+    if (!CLIP_ORIGIN_PATTERN.test(origin)) return { ok: false, error: '剪藏来源标识无效' }
+    clipOrigin = origin
+  }
+  const author = cleanClipAuthor(input.author)
+  if (author) meta.author = author
+  const publishedAt = normalizeClipPublishedAt(input.publishedAt)
+  if (publishedAt) meta.publishedAt = publishedAt
+  const hasClipInput =
+    sourceUrl !== undefined ||
+    clipOrigin !== undefined ||
+    author !== undefined ||
+    (typeof input.publishedAt === 'string' && input.publishedAt.trim().length > 0)
+  if (hasClipInput) {
+    meta.sourceMeta = {
+      ...(sourceUrl ? { sourceUrl } : {}),
+      ...(clipOrigin ? { clipOrigin } : {}),
+      capturedAt: nowIso,
+    }
+  }
+  return { ok: true, meta }
+}
+
 function persistParsedLocalDoc(
   params: {
     fileName: string
@@ -341,10 +436,11 @@ function persistParsedLocalDoc(
     byteSize: number
     parsed: ParsedLocalDoc
     nowIso: string
+    clip?: NormalizedClipMeta
   },
   db: DatabaseSync,
 ): LocalDocImportResult {
-  const { fileName, format, hashInput, byteSize, parsed, nowIso } = params
+  const { fileName, format, hashInput, byteSize, parsed, nowIso, clip } = params
   if (parsed.blocks.length === 0) {
     return { ok: false, error: '未能从文档中提取可用正文' }
   }
@@ -359,7 +455,13 @@ function persistParsedLocalDoc(
   const finalId = existing?.id ? String(existing.id) : docId
   const createdAt = existing?.created_at ? String(existing.created_at) : nowIso
   const updatedAt = nowIso
-  const sourceMetaJson = JSON.stringify(parsed.sourceMeta ?? {})
+  const finalAuthor = clip?.author ?? parsed.author
+  const finalPublishedAt = clip?.publishedAt ?? parsed.publishedAt
+  const mergedSourceMeta: Record<string, string | number | boolean> = {
+    ...(parsed.sourceMeta ?? {}),
+    ...(clip?.sourceMeta ?? {}),
+  }
+  const sourceMetaJson = JSON.stringify(mergedSourceMeta)
 
   db.prepare(
     `INSERT INTO local_imported_docs
@@ -386,8 +488,8 @@ function persistParsedLocalDoc(
     JSON.stringify(parsed.blocks),
     plainText,
     byteSize,
-    parsed.author ?? null,
-    parsed.publishedAt ?? null,
+    finalAuthor ?? null,
+    finalPublishedAt ?? null,
     parsed.pageCount ?? null,
     sourceMetaJson,
     createdAt,
@@ -402,11 +504,11 @@ function persistParsedLocalDoc(
         entityId: finalId,
         title,
         body: plainText,
-        tags: `${format} ${fileName} ${parsed.author ?? ''} local_doc`.trim(),
+        tags: `${format} ${fileName} ${finalAuthor ?? ''} local_doc`.trim(),
         platform: 'local',
         sourceLabel: fileName,
         url: docUrl,
-        publishedAt: parsed.publishedAt ?? createdAt,
+        publishedAt: finalPublishedAt ?? createdAt,
         updatedAt,
       },
       db,
@@ -424,10 +526,10 @@ function persistParsedLocalDoc(
       format,
       title,
       byteSize,
-      ...(parsed.author ? { author: parsed.author } : {}),
-      ...(parsed.publishedAt ? { publishedAt: parsed.publishedAt } : {}),
+      ...(finalAuthor ? { author: finalAuthor } : {}),
+      ...(finalPublishedAt ? { publishedAt: finalPublishedAt } : {}),
       ...(parsed.pageCount !== undefined ? { pageCount: parsed.pageCount } : {}),
-      ...(parsed.sourceMeta && Object.keys(parsed.sourceMeta).length > 0 ? { sourceMeta: parsed.sourceMeta } : {}),
+      ...(Object.keys(mergedSourceMeta).length > 0 ? { sourceMeta: mergedSourceMeta } : {}),
       createdAt,
       updatedAt,
     },
@@ -453,6 +555,10 @@ export function importLocalDoc(
   if (byteSize === 0) return { ok: false, error: '文档内容为空' }
   if (byteSize > MAX_LOCAL_DOC_BYTES) return { ok: false, error: '本地文档超过 5 MB 上限' }
 
+  const nowIso = (options.now ?? new Date()).toISOString()
+  const clipMeta = normalizeClipImportFields(input, nowIso)
+  if (!clipMeta.ok) return { ok: false, error: clipMeta.error }
+
   let parsed: ParsedLocalDoc
   if (format === 'md') {
     parsed = { blocks: parseMarkdownBlocks(content) }
@@ -462,9 +568,8 @@ export function importLocalDoc(
   } else {
     parsed = { blocks: parsePlainTextBlocks(content) }
   }
-  const nowIso = (options.now ?? new Date()).toISOString()
   return persistParsedLocalDoc(
-    { fileName, format, hashInput: content, byteSize, parsed, nowIso },
+    { fileName, format, hashInput: content, byteSize, parsed, nowIso, clip: clipMeta.meta },
     db,
   )
 }
@@ -487,9 +592,13 @@ export async function importLocalDocAsync(
   const buffer = decoded.buffer
   const byteSize = buffer.byteLength
 
+  const nowIso = (options.now ?? new Date()).toISOString()
+  const clipMeta = normalizeClipImportFields(input, nowIso)
+  if (!clipMeta.ok) return { ok: false, error: clipMeta.error }
+
   if (format === 'md' || format === 'html' || format === 'txt') {
     const text = encoding === 'base64' ? buffer.toString('utf8') : input.content
-    return importLocalDoc({ fileName, content: text }, db, options)
+    return importLocalDoc({ ...input, fileName, content: text }, db, options)
   }
 
   const outcome =
@@ -498,9 +607,8 @@ export async function importLocalDocAsync(
       : await parseEmlDocument(buffer, parseHtmlBlocks, parsePlainTextBlocks)
   if (!outcome.ok) return { ok: false, error: outcome.error }
 
-  const nowIso = (options.now ?? new Date()).toISOString()
   return persistParsedLocalDoc(
-    { fileName, format, hashInput: buffer, byteSize, parsed: outcome.parsed, nowIso },
+    { fileName, format, hashInput: buffer, byteSize, parsed: outcome.parsed, nowIso, clip: clipMeta.meta },
     db,
   )
 }
@@ -513,6 +621,74 @@ export function listLocalDocs(db: DatabaseSync): LocalImportedDocMeta[] {
     )
     .all() as DbRow[]
   return rows.map(metaFromRow)
+}
+
+/**
+ * R37：本地文档库分页筛选查询（突破 `listLocalDocs()` 的 200 条上限）。
+ * query 在标题/文件名/作者上做不区分大小写子串匹配，空格分隔的多词须同时满足；
+ * formatCounts 为全库 5 种格式的真实计数（不随 query/format 变化）。
+ */
+export function queryLocalDocsPage(query: LocalDocsPageQuery | undefined, db: DatabaseSync): LocalDocsPageResult {
+  const rawQuery = typeof query?.query === 'string' ? query.query.trim() : ''
+  const terms = rawQuery
+    ? rawQuery
+        .slice(0, LOCAL_DOC_QUERY_MAX_LENGTH)
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, LOCAL_DOC_QUERY_MAX_TERMS)
+    : []
+  const format: LocalDocFormat | 'all' =
+    typeof query?.format === 'string' && (LOCAL_DOC_FORMATS as readonly string[]).includes(query.format)
+      ? (query.format as LocalDocFormat)
+      : 'all'
+  const rawLimit = Number(query?.limit)
+  const limit = Number.isFinite(rawLimit) && rawLimit >= 1
+    ? Math.min(LOCAL_DOC_PAGE_MAX_LIMIT, Math.floor(rawLimit))
+    : LOCAL_DOC_PAGE_DEFAULT_LIMIT
+  const rawOffset = Number(query?.offset)
+  const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0
+
+  const where: string[] = []
+  const params: Array<string | number> = []
+  if (format !== 'all') {
+    where.push('format = ?')
+    params.push(format)
+  }
+  for (const term of terms) {
+    where.push(
+      "(instr(lower(title), lower(?)) > 0 OR instr(lower(file_name), lower(?)) > 0 OR instr(lower(COALESCE(author, '')), lower(?)) > 0)",
+    )
+    params.push(term, term, term)
+  }
+  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''
+  const totalRow = db
+    .prepare(`SELECT COUNT(*) AS c FROM local_imported_docs ${whereSql}`)
+    .get(...params) as DbRow | undefined
+  const total = Math.max(0, Number(totalRow?.c ?? 0))
+  const rows = db
+    .prepare(
+      `SELECT id, doc_url, file_name, format, title, byte_size, author, published_at, page_count, source_meta_json, created_at, updated_at
+       FROM local_imported_docs ${whereSql}
+       ORDER BY updated_at DESC, id DESC
+       LIMIT ? OFFSET ?`,
+    )
+    .all(...params, limit, offset) as DbRow[]
+  const formatCounts: Record<LocalDocFormat, number> = { md: 0, html: 0, txt: 0, pdf: 0, eml: 0 }
+  const countRows = db
+    .prepare('SELECT format, COUNT(*) AS c FROM local_imported_docs GROUP BY format')
+    .all() as DbRow[]
+  for (const row of countRows) {
+    const key = String(row.format ?? '')
+    if ((LOCAL_DOC_FORMATS as readonly string[]).includes(key)) {
+      formatCounts[key as LocalDocFormat] = Math.max(0, Number(row.c ?? 0))
+    }
+  }
+  return {
+    items: rows.map(metaFromRow),
+    total,
+    formatCounts,
+    hasMore: offset + rows.length < total,
+  }
 }
 
 export function getLocalDoc(id: string, db: DatabaseSync): LocalImportedDoc | null {

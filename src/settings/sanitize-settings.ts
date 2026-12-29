@@ -375,6 +375,16 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         typeof desktop.enableProtocolHandler === 'boolean'
           ? desktop.enableProtocolHandler
           : DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true,
+      ...(desktop.clipperBridge !== undefined
+        ? {
+            clipperBridge: (() => {
+              const rawBridge = asRecord(desktop.clipperBridge)
+              const rawPort = Number(rawBridge.port)
+              const port = Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535 ? rawPort : 47621
+              return { enabled: rawBridge.enabled === true, port }
+            })(),
+          }
+        : {}),
     },
     backup: {
       autoBackup: sanitizeAutoBackupSettings(asRecord(root.backup).autoBackup),

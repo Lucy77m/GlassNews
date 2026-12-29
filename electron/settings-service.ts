@@ -1,6 +1,6 @@
 import { writeAtomicFile } from './atomic-file'
 import { app, nativeTheme, safeStorage } from 'electron'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { getBackendFetch } from './backend/net-client'
@@ -12,6 +12,8 @@ import { validateWebhookEndpointUrl } from './backend/webhook-url'
 import { showDesktopNotice } from './desktop-notice'
 import { mainT } from './i18n-main'
 import type { WebhookSecretPayload } from '../src/contracts/automation'
+import { CLIPPER_BRIDGE_TOKEN_KEY } from '../src/contracts/r37'
+export { CLIPPER_BRIDGE_TOKEN_KEY } from '../src/contracts/r37'
 
 export const WEBHOOK_SECRET_PREFIX = 'webhook-secret:'
 export const SIYUAN_TOKEN_KEY = 'siyuan-api-token'
@@ -41,6 +43,7 @@ export function isProtectedVaultKey(providerId: string): boolean {
     providerId === SIYUAN_TOKEN_KEY ||
     providerId === SMTP_SECRET_KEY ||
     providerId === SYNC_PASSPHRASE_KEY ||
+    providerId === CLIPPER_BRIDGE_TOKEN_KEY ||
     providerId.startsWith(WEBHOOK_SECRET_PREFIX) ||
     providerId.startsWith(TTS_API_KEY_PREFIX) ||
     providerId.startsWith(SEARCH_API_KEY_PREFIX) ||
@@ -52,6 +55,28 @@ export function isProtectedVaultKey(providerId: string): boolean {
 
 export function readEmbeddingRerankApiKey(): string | null {
   return readDecryptedCredential(EMBEDDING_RERANK_API_KEY)
+}
+
+/** R37：本机回环接收端配对 Token（仅 safeStorage，绝不入设置/日志/备份/MCP）。 */
+export function readClipperBridgeToken(): string | null {
+  return readDecryptedCredential(CLIPPER_BRIDGE_TOKEN_KEY)
+}
+
+/** 生成并保存新配对口令（覆盖旧值即吊销旧配对）；仅主进程内部调用。 */
+export function rotateClipperBridgeToken(): { ok: true; generated: true } | { ok: false; error: string } {
+  const token = `gnc_${randomBytes(24).toString('base64url')}`
+  const saved = saveCredential(CLIPPER_BRIDGE_TOKEN_KEY, token)
+  return saved.ok ? { ok: true, generated: true } : { ok: false, error: saved.error }
+}
+
+/** 主进程内部：读取现有口令；不存在时生成并保存。口令明文只用于主进程写剪贴板或回环桥验签。 */
+export function ensureClipperBridgeToken(): { ok: true; token: string; generated: boolean } | { ok: false; error: string } {
+  const existing = readClipperBridgeToken()
+  if (existing) return { ok: true, token: existing, generated: false }
+  const token = `gnc_${randomBytes(24).toString('base64url')}`
+  const saved = saveCredential(CLIPPER_BRIDGE_TOKEN_KEY, token)
+  if (!saved.ok) return { ok: false, error: saved.error }
+  return { ok: true, token, generated: true }
 }
 
 function saveScopedSecret(
