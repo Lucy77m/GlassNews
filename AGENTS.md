@@ -2,7 +2,7 @@
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 
-**R41 开工 · 仅桌面 · 7d69253**。授权两轮探针后调源与重锁、入口合并与旧断言等价迁移、十个 schema 壳清理和无引用脚本归档。按波从简检查，W0/W6/W7 双构建，W7 全量。冻结移动与核心，零发布。下文旧阶段冲突处以 R41 为准。[brief](docs/design/r41/brief.md) · [spec-handoff](docs/design/r41/spec-handoff.md) · [implementation-plan](docs/design/r41/implementation-plan.md) · [acceptance](docs/design/r41/acceptance.md) · [ADR](docs/adr/r41-slimming-entry-consolidation-and-source-quality.md)
+**R41 瘦身、入口收拢与信源质量 · W0–W7 已完成并本地收口。** 起点 `main@7d69253`，仅桌面，冻结移动与核心，零发布。设置 8 栏并为 5 栏，关注与收藏 6 项并为 4 组，信源按本机数据评 A/B/C，样例数据移出生产包，单阶段脚本归档到 `scripts/archive/`。下文旧阶段冲突处以 R41 为准。[brief](docs/design/r41/brief.md) · [spec-handoff](docs/design/r41/spec-handoff.md) · [implementation-plan](docs/design/r41/implementation-plan.md) · [acceptance](docs/design/r41/acceptance.md) · [ADR](docs/adr/r41-slimming-entry-consolidation-and-source-quality.md)
 
 **R40 有颜色，有手感 · W0–W6 已完成并本地收口。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](docs/design/r40/brief.md) · [设计交接](docs/design/r40/spec-handoff.md) · [实施计划](docs/design/r40/implementation-plan.md) · [验收表](docs/design/r40/acceptance.md) · [ADR](docs/adr/r40-desktop-papers-and-texture.md)。 **用户要求测试与验收从简**：每波只跑类型检查、设计变量检查和相关单测，再截图自看；全量与双构建只在收口跑一次。本轮口径以 R40 验收表为准，优先于下文“每波必跑”和 R38、R39 的像素门槛。
 
@@ -27,7 +27,7 @@
 7. **Local-First 隐私**：Electron 主进程单栈（TS + `node:sqlite` WAL + `net.fetch`），零 Python/uv、零注册/云/遥测；事实论断回溯真实 `SourceItem` ID 与原链，模拟标「模拟推演 · 非真实发言」；密钥/Token 仅存 `safeStorage`，禁入 settings/SQLite/日志/备份/MCP。
 8. **`4+1` 与真实信源**：实时热点/平台与频道/GitHub 开源/关注与收藏 + 可选 AI 研判台；GitHub 仅桌面桥接显示；新源先实网探针 100% 通过后锁表（`tests/fixtures/sources-probe.json`）；默认 27/56 源、11 套默认全关源包、99 条精选报刊目录、12 路评论源不擅改。
 9. **持久层与发版基线**：SQLite **v25**（R34 升级：v13–v24→v25 幂等迁移 + 迁移前 pre-v25 快照，兼容列出 pre-v23/24/25）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；桌面版本 `0.1.2`（Android 沿用 `0.1.1`），保留既有 IPC 名零删改（含 R34 的 5 个 `r34:*` 与 R35 的 `r35:rule-backtest`）；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；正式发布须走 R32 打包、跨平台 CI 与校验清单复核。
-10. **核心行数上限**：`electron/main.ts ≤ 350`、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 420`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；W3 拆后锁 `DossierWorkspace.tsx ≤ 380`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
+10. **核心行数上限**：`electron/main.ts ≤ 350`、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 320`、`SettingsInspector.tsx ≤ 220`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；W3 拆后锁 `DossierWorkspace.tsx ≤ 380`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
 
 R31 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/R25/R26 语料。Ollama 免密、不探端口；拖放只导允许文件或预填公开链接。共享变量既有值不改，桌面新样式入 `src/styles/desktop/`。R33/R34 主进程解析（含桌面专属 `unpdf` MIT + `postal-mime` MIT-0）只入 `electron/backend/`，不入 `src/core/` 或 `src/mobile/`；`main.ts` 守 ≤315 行；Windows 实窗统一大写 `D:\GlassNews` 严格串行、禁改旧脚本，各波本地提交不发布。
 

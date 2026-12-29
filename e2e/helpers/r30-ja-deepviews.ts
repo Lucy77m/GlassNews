@@ -265,10 +265,12 @@ async function verifyDossier(fixture: R30Fixture) {
   const { page } = fixture
   const rows = await seedDossier(fixture)
   await openR30View(fixture, 'watchlist')
-  // Let the sidebar count finish before injecting the workspace read failure.
-  await expect(page.getByRole('tab', { name: ja('dossier.tabLabel') + ' 1', exact: true })).toContainText('1')
+  // Open the group first, so only the dossier segment reads through the injected failure.
+  await page.getByRole('tab').filter({ hasText: ja('r41.watch.notes') }).click()
+  const segment = page.locator('[data-watch-segments]').getByRole('radio', { name: ja('dossier.tabLabel'), exact: true })
+  await expect(segment).toBeVisible()
   await installReadRecovery(fixture, 'dossier', rows)
-  await page.getByRole('tab', { name: ja('dossier.tabLabel') + ' 1', exact: true }).click()
+  await segment.click()
   const rail = page.getByRole('complementary', { name: ja('dossier.title'), exact: true })
   const workspace = page.getByTestId('dossier-workspace')
   await expect(rail.getByRole('status')).toHaveText(ja('common.loading'))

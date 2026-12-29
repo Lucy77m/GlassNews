@@ -117,3 +117,30 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1180, height: 760 }])
     })
   })
 }
+
+test('R41 dialogs loaded on demand open, take focus and close', async () => {
+  await withR39Window({ size: { width: 1180, height: 760 } }, async fixture => {
+    const { page } = fixture
+    const region = page.getByRole('region', { name: '设置', exact: true })
+    const check = async (open: () => Promise<void>) => {
+      await open()
+      const dialog = page.locator('dialog[open]')
+      await expect(dialog).toHaveCount(1)
+      await expect.poll(() => dialog.evaluate(node => node.contains(document.activeElement))).toBe(true)
+      await guard(page)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(region).toBeVisible()
+    }
+    await page.keyboard.press('Control+,')
+    await page.locator('[data-r29-settings-tab-label="sources"]').click()
+    await region.locator('[data-settings-group="sources-discovery"] > button').click()
+    await region.locator('[data-settings-group="sources-advanced"] > button').click()
+    await check(() => region.getByRole('button', { name: '新建网页监测' }).click())
+    await check(() => region.getByRole('button', { name: '连通性体检与单源路由' }).click())
+    await page.locator('[data-r29-settings-tab-label="automation"]').click()
+    await region.locator('[data-settings-group="automation-advanced"] > button').click()
+    await check(() => region.getByRole('button', { name: '新建规则' }).first().click())
+    await check(() => region.getByRole('button', { name: '添加推送渠道' }).click())
+  })
+})

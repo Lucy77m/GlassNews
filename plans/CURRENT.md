@@ -2,7 +2,20 @@
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 
-**R41 开工 · 仅桌面 · 7d69253**。授权两轮探针后调源与重锁、入口合并与旧断言等价迁移、十个 schema 壳清理和无引用脚本归档。按波从简检查，W0/W6/W7 双构建，W7 全量。冻结移动与核心，零发布。下文旧阶段冲突处以 R41 为准。[brief](../docs/design/r41/brief.md) · [spec-handoff](../docs/design/r41/spec-handoff.md) · [implementation-plan](../docs/design/r41/implementation-plan.md) · [acceptance](../docs/design/r41/acceptance.md) · [ADR](../docs/adr/r41-slimming-entry-consolidation-and-source-quality.md)
+**R41 瘦身、入口收拢与信源质量 · W0–W7 已完成并本地收口。** 起点 `main@7d69253`，仅桌面，冻结移动与核心，零发布。设置 8 栏并为 5 栏，关注与收藏 6 项并为 4 组，信源按本机数据评 A/B/C，样例数据移出生产包，单阶段脚本归档到 `scripts/archive/`。下文旧阶段冲突处以 R41 为准。[brief](../docs/design/r41/brief.md) · [spec-handoff](../docs/design/r41/spec-handoff.md) · [implementation-plan](../docs/design/r41/implementation-plan.md) · [acceptance](../docs/design/r41/acceptance.md) · [ADR](../docs/adr/r41-slimming-entry-consolidation-and-source-quality.md)
+
+| 波次 | 交付 | 提交 |
+| --- | --- | --- |
+| W0 | 范围、基线与验收口径 | `6857f41` |
+| W1 | 正文去重、网址去追踪、热搜词真实来源、正文配方 | `5d96d0d` |
+| W2 | 桌面信源独立成表，两轮实测后调源重锁 | `a3be539` |
+| W3 | 信源本地评级，头版优先可读报道 | `ed44bc7` |
+| W4 | 关注与收藏 4 组，头版快报与深度工具入口 | `e30fe1b` |
+| W5 | 设置 5 栏、折叠组、质量总览 | `6a80ffe` |
+| W6 | 包体、兼容壳、脚本归档 | `52b01e1` |
+| W7 | 全量回归、前后对照与收口 | 本次提交 |
+
+**R41 收口结果** 单测 2299 通过、0 失败，性能组 9 通过，收口实窗 20 通过，补跑的旧用例修正入口后通过。双构建、类型、四语、巡检通过，冻结目录 0 差异。入口脚本 659.55 kB 降到 567.01 kB。未提升的正文成功率、失效的 r16-progress 实窗用例和未实测项见[验收记录](../docs/design/r41/acceptance.md)。
 
 **R40 有颜色，有手感 · W0–W6 已完成并本地收口。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](../docs/design/r40/brief.md) · [设计交接](../docs/design/r40/spec-handoff.md) · [实施计划](../docs/design/r40/implementation-plan.md) · [验收表](../docs/design/r40/acceptance.md) · [ADR](../docs/adr/r40-desktop-papers-and-texture.md)。
 

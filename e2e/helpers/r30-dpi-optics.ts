@@ -90,7 +90,7 @@ async function prepareView(fixture: R30Fixture, view: View): Promise<Measure[]> 
     }
     case 'watchlist': {
       const savedTabs = page.getByRole('tablist', { name: localized(fixture, 'common.switchBetweenFollowingAndFavorites'), exact: true })
-      const savedTab = savedTabs.getByRole('tab').filter({ hasText: localized(fixture, 'common.collectArticles') })
+      const savedTab = savedTabs.getByRole('tab').filter({ hasText: localized(fixture, 'r41.watch.saved') })
       await savedTab.click()
       await expect(savedTab).toHaveAttribute('aria-selected', 'true')
       const rail = page.getByRole('complementary', { name: localized(fixture, 'watchlist.followAndFavoriteList'), exact: true })
