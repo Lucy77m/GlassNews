@@ -2,7 +2,7 @@ import { getProgressBridge } from '@/platform/progress-bridge'
 import { useEffect, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { SelectField, TextField } from '@/components/common/Field'
-import { StateLine } from '@/components/common/PaneState'
+import { PaneState, StateLine } from '@/components/common/PaneState'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { PersonalTrack } from '@/contracts/progress'
 import { useI18n } from '@/i18n/useI18n'
@@ -106,6 +106,7 @@ export function PersonalTracks(props: Props) {
   return (
     <>
       {renderTrackList()}
+      {!tracks.length && !error && <PaneState kind="empty" title={t('r41.tracks.empty')}>{t('r41.tracks.emptyHint')}</PaneState>}
       {selected && !broken && <ProgressWorkspace key={`${selected.id}:${mode}`} {...props} track={selected} mode={mode} />}
     </>
   )

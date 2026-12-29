@@ -167,7 +167,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       // 3) Reading stats card in Watchlist saved tab.
       await page.getByRole('navigation', { name: '核心视图' }).getByRole('button', { name: /关注与收藏|Watchlist/ }).click()
       await page.waitForTimeout(600)
-      await page.getByRole('tab', { name: /收藏文章|Saved/ }).click()
+      await page.getByRole('tab', { name: /收藏与历史|Saved/ }).click()
       const statsCard = page.getByRole('region', { name: '本地阅读统计' })
       await expect(statsCard).toBeVisible({ timeout: 15000 })
       await expect(statsCard.getByText('累计阅读')).toBeVisible({ timeout: 10000 })

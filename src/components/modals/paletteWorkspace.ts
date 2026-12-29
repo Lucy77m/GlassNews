@@ -1,5 +1,5 @@
 import { updateSettings } from '@/settings/store'
-import { Activity, Archive, BookOpen, CloudDownload, Database, FileText, FolderOpen, History, Keyboard, MessageSquare, Play, Radio, Settings } from 'lucide-react'
+import { Activity, Archive, BookOpen, CloudDownload, Database, FileText, FolderOpen, Gauge, History, Keyboard, ListTree, MessageSquare, Play, Radio, Settings } from 'lucide-react'
 import type { I18nKey } from '@/i18n'
 import { showToast } from '@/lib/toast-store'
 import { getR21Bridge } from '@/platform/r21-bridge'
@@ -7,7 +7,8 @@ import type { SettingsSectionId } from '@/settings/schema'
 import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { requestPulseViewMode, requestWeeklyReview } from '@/lib/pulse-view-intent'
-import { requestWatchlistSavedView } from '@/lib/watchlist-intent'
+import { getProgressBridge } from '@/platform/progress-bridge'
+import { requestWatchlistSavedView, requestWatchlistTracks } from '@/lib/watchlist-intent'
 import { useI18n } from '@/i18n/useI18n'
 import { type CommandItem, type PaletteCommandItemOptions } from './palette-types'
 
@@ -83,6 +84,39 @@ export function paletteWorkspace(options: PaletteCommandItemOptions, t: ReturnTy
         onClose()
         requestPulseViewMode('entity-archive', onSelectView)
       },
+    },
+    ...(getProgressBridge() ? [{
+      id: 'action-catch-up',
+      group: 'actions' as const,
+      label: t('pulse.r16.catchUp'),
+      subtitle: t('r41.catchUpHint'),
+      keywords: 'catch up since 上次以来 上次看完 变化 回顾',
+      icon: History,
+      run: () => {
+        onClose()
+        requestPulseViewMode('catch-up', onSelectView)
+      },
+    }, {
+      id: 'action-tracks',
+      group: 'actions' as const,
+      label: t('r41.watch.tracks'),
+      subtitle: t('r41.watch.tracksHint'),
+      keywords: 'tracks 追踪 主线 个人追踪轨 关注',
+      icon: ListTree,
+      run: () => {
+        onClose()
+        onSelectView('watchlist')
+        requestWatchlistTracks()
+      },
+    }] : []),
+    {
+      id: 'action-source-quality',
+      group: 'actions',
+      label: t('r41.quality.check'),
+      subtitle: t('r41.quality.checkHint'),
+      keywords: 'quality 信源 质量 体检 评级 停更 可读性',
+      icon: Gauge,
+      run: () => openSettingsSection('sources'),
     },
     {
       id: 'action-dossiers',

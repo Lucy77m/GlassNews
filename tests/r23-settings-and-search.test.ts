@@ -30,7 +30,7 @@ import {
   saveSavedSearch,
   setSavedSearchPinned,
 } from '../electron/backend/saved-searches'
-import { SOURCE_DIRECTORY } from '../src/contracts/source-directory'
+import { SOURCE_DIRECTORY } from '../src/contracts/desktop-source-directory'
 import { SETTINGS_SECTIONS } from '../src/settings/schema'
 import {
   SETTINGS_SEARCH_ENTRIES,

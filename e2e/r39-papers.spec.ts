@@ -66,7 +66,7 @@ for (const paper of PAPERS) test(`R39 ${paper} keeps text, dots and chosen state
     await page.locator('[data-github-repo]').first().waitFor()
     await check('github')
     await openR30View(fixture, 'watchlist')
-    await page.getByRole('tab', { name: /^收藏文章/ }).first().click()
+    await page.getByRole('tab', { name: /^收藏与历史/ }).first().click()
     await page.locator('[data-virtual-row]').nth(3).waitFor()
     await check('saved')
     await openR30View(fixture, 'ai_desk')

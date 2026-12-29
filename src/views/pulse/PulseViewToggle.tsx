@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
@@ -22,6 +23,7 @@ export function PulseViewToggle({ model, children }: {
   const subView = viewMode === 'front' || viewMode === 'radar' ? null : viewMode
   const active = subView && t(SUB_VIEW_LABELS[subView])
   return (
+    <>
     <div data-pulse-views="" className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-3 py-1">
       {model.frontPageBridge && model.frontMode !== 'overview' && viewMode === 'front' &&
         <EditorialButton variant="ghost" className="shrink-0" onClick={model.backToOverview}>{t('pulse.r17.backToOverview')}</EditorialButton>}
@@ -35,10 +37,14 @@ export function PulseViewToggle({ model, children }: {
           { value: 'radar', label: t('pulse.r16.trends') },
         ]}
       /></div>
-      {active && <EditorialButton variant="ghost" onClick={() => setViewMode('front')}>{active} · {t('common.return')}</EditorialButton>}
       {children && <div className="ml-auto shrink-0">{children}</div>}
       <PulseViewMenu model={model} />
     </div>
+    {active && <div data-pulse-tool-bar="" className="flex shrink-0 items-center gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-1">
+      <EditorialButton variant="ghost" icon={<ArrowLeft size={14} />} onClick={() => setViewMode('front')}>{t('r41.tools.back')}</EditorialButton>
+      <span className="gn-ui min-w-0 truncate text-[var(--ink-muted)]">{t('r41.tools')} · <strong className="font-semibold text-[var(--ink)]">{active}</strong></span>
+    </div>}
+    </>
   )
 }
 
@@ -55,7 +61,7 @@ function PulseViewMenu({ model }: { model: PulseWorkspaceModel }) {
     setViewMode('entity-archive')
   }
   return (
-    <MoreActions label={t('common.moreActions')}>
+    <MoreActions label={t('r41.tools')} text>
       {getProvenanceBridge() && (
         <MenuItem data-testid="open-rumor-desk-btn" checked={viewMode === 'rumors'}
           onClick={() => setViewMode(viewMode === 'rumors' ? 'front' : 'rumors')}>
@@ -66,14 +72,12 @@ function PulseViewMenu({ model }: { model: PulseWorkspaceModel }) {
         onClick={toggleArchive}>
         {t('r23.pulse.entityArchive')}
       </MenuItem>
-      {viewMode !== 'radar' && getProgressBridge() ? (
+      {getProgressBridge() && (
         <MenuItem checked={viewMode === 'catch-up'}
           onClick={() => setViewMode(viewMode === 'catch-up' ? 'front' : 'catch-up')}>
           {t('pulse.r16.catchUp')}
         </MenuItem>
-      ) : <span className="gn-meta truncate text-[var(--ink-subtle)]">
-        {viewMode === 'front' ? t('pulse.65FrontPageFeature35') : t('pulse.24HourPeriodByPeriod')}
-      </span>}
+      )}
     </MoreActions>
   )
 }

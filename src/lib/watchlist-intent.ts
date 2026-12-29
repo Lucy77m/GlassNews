@@ -183,3 +183,21 @@ export function subscribeOpenTopic(listener: (topicId: string) => void): () => v
   window.addEventListener(OPEN_TOPIC_EVENT, handler)
   return () => window.removeEventListener(OPEN_TOPIC_EVENT, handler)
 }
+
+const OPEN_TRACKS_EVENT = 'gn-open-watch-tracks'
+let pendingTracks = false
+
+/** 请求打开「关注与追踪 → 个人追踪轨」。页面未挂载时先记下，挂载后取走。 */
+export function requestWatchlistTracks(): void {
+  pendingTracks = true
+  if (typeof window !== 'undefined') window.dispatchEvent(new window.Event(OPEN_TRACKS_EVENT))
+}
+
+export const peekWatchlistTracks = (): boolean => pendingTracks
+export function consumeWatchlistTracks(): void { pendingTracks = false }
+
+export function subscribeWatchlistTracks(listener: () => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  window.addEventListener(OPEN_TRACKS_EVENT, listener)
+  return () => window.removeEventListener(OPEN_TRACKS_EVENT, listener)
+}

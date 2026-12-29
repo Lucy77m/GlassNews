@@ -23,8 +23,9 @@ test('R19 creator dossier workbench: 4th watchlist tab, glass budget <= 8, creat
       await page.getByRole('navigation', { name: '核心视图' }).getByRole('button', { name: /关注与收藏|Watchlist/ }).click()
       await page.waitForTimeout(600)
 
-      // Click the 4th ContextTab: 选题单
-      await page.getByRole('tab', { name: /选题单|Dossiers/ }).click()
+      // 高亮与选题单 → 选题单
+      await page.getByRole('tab', { name: /高亮与选题单|Highlights and dossiers/ }).click()
+      await page.locator('[data-watch-segments]').getByRole('radio', { name: /^(选题单|Dossiers)$/ }).click()
       await expect(page.getByRole('complementary', { name: /创作与研究选题单|Creator & Research Dossiers/ })).toBeVisible({ timeout: 15000 })
 
       // Verify glass host count <= 8
@@ -45,9 +46,10 @@ test('R19 creator dossier workbench: 4th watchlist tab, glass budget <= 8, creat
       expect(created?.id).toBeTruthy()
 
       // Switch tab away and back to trigger fresh load of dossier list
-      await page.getByRole('tab', { name: /收藏文章|Saved/ }).click()
+      await page.getByRole('tab', { name: /收藏与历史|Saved/ }).click()
       await page.waitForTimeout(300)
-      await page.getByRole('tab', { name: /选题单|Dossiers/ }).click()
+      await page.getByRole('tab', { name: /高亮与选题单|Highlights and dossiers/ }).click()
+      await page.locator('[data-watch-segments]').getByRole('radio', { name: /^(选题单|Dossiers)$/ }).click()
       await expect(page.getByText('R19 E2E 实测选题单').first()).toBeVisible({ timeout: 10000 })
       await page.getByText('R19 E2E 实测选题单').first().click()
 

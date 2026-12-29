@@ -1,3 +1,4 @@
+import { peekWatchlistTracks } from '@/lib/watchlist-intent'
 import type { WatchTab } from '@/views/watchlist/WatchlistView'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EMPTY_VISIBLE_RANGE } from '@/components/common/virtual-list-model'
@@ -47,8 +48,8 @@ export function useWatchlistController({
   onMarkArticleRead: (url: string) => void
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
-  const [showTracks, setShowTracks] = useState(false)
-  const showingSaved = tab === 'saved' && savedArticlesVisible && !showTracks
+  const [showTracks, setShowTracks] = useState(() => tab === 'topics' && peekWatchlistTracks())
+  const showingSaved = tab === 'saved' && savedArticlesVisible
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
   const [selectedTopicId, setSelectedTopicId] = useState<string>('')

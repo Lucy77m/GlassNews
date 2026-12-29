@@ -26,10 +26,14 @@ export type PulseLifecycleFilter = 'all' | 'new' | 'surging' | 'cross'
 const getTitle = (item: TopicCluster) => item.headline
 const getKey = (item: TopicCluster) => item.id
 
+const togglePreferEditorial = () => updateSettings((prev) => ({
+  ...prev, reading: { ...prev.reading, preferEditorialOverHotboard: !prev.reading.preferEditorialOverHotboard },
+}))
+
 export const LiveWireRail = memo(function LiveWireRail({
   settings, regionFilter, onRegionChange, showRegions, clusters, selectedClusterId, keyboardCursorId,
   sortMode, onSortChange, trackings, unreadCountByTopic, onToggleWatch, syncing,
-  topicVisibility, onOpenRuleSettings, onOpenSourcesSettings, onSelectCluster, onOpenClusterInNewTab, collapsed = false, translationVisible = true,
+  topicVisibility, onOpenRuleSettings, onSelectCluster, onOpenClusterInNewTab, collapsed = false, translationVisible = true,
   unreadOnly = false, onToggleUnreadOnly, unreadClusterCount = 0, onMarkAllRead,
   isClusterRead, onToggleClusterRead, hasMoreClusters = false, onLoadMoreClusters,
   lifecycleFilter = 'all', onLifecycleFilterChange, canSortByGap,
@@ -51,7 +55,6 @@ export const LiveWireRail = memo(function LiveWireRail({
   syncing?: boolean
   topicVisibility?: TopicVisibility
   onOpenRuleSettings?: (target: RuleSettingsTarget) => void
-  onOpenSourcesSettings: () => void
   onSelectCluster: (id: string) => void
   onOpenClusterInNewTab?: (id: string) => void
   unreadOnly?: boolean
@@ -141,7 +144,8 @@ export const LiveWireRail = memo(function LiveWireRail({
         <LiveWireFilterPanel filters={{
           region: showRegions ? { value: regionFilter, onChange: onRegionChange } : undefined,
           status: onLifecycleFilterChange ? { value: lifecycleFilter, onChange: onLifecycleFilterChange, surgingAvailable } : undefined,
-          gapAvailable, hideUnverified, onToggleHideUnverified: toggleHideUnverified, mutedKeywords, boostKeywords, mutedCount, onOpenSourcesSettings,
+          gapAvailable, hideUnverified, onToggleHideUnverified: toggleHideUnverified, mutedKeywords, boostKeywords, mutedCount,
+          preferEditorial: settings.reading.preferEditorialOverHotboard === true, onTogglePreferEditorial: togglePreferEditorial,
           onOpenBlocked: () => setExplain('blocked'),
         }} />
         {onMarkAllRead && <LiveWireMarkAllRead visibleClusters={visibleClusters} isClusterRead={isClusterRead} onMarkAllRead={onMarkAllRead} />}

@@ -41,12 +41,15 @@ type Props = {
   onOpenTopic: (topicId: string) => void
   onOpenDifference: (topicId: string, difference: ReportDifference) => void
   onToast?: ToastFn
+  onOpenBriefing?: () => void
+  unreadAlertCount?: number
 }
 
 export function FrontPageOverview({
   settings, digest, onSelectCategory, category, track, customScope, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
   subfilter = 'all', includeBroadAi = false, readTopicIds, onClearFilters,
   revision, refreshToken, scrollRef, topicOf, onContentShown, onOpenTopic, onOpenDifference, onToast,
+  onOpenBriefing, unreadAlertCount = 0,
 }: Props) {
   const { t, locale } = useI18n()
   const bridge = getFrontPageBridge()
@@ -134,6 +137,11 @@ export function FrontPageOverview({
             month: 'short', day: 'numeric', weekday: 'short',
           }).format(new Date(overview.generatedAt))}</span>}
           <div className="flex shrink-0 items-center gap-1">
+            {onOpenBriefing && <EditorialButton size="sm" variant="ghost" data-front-briefing="" onClick={onOpenBriefing}
+              aria-label={unreadAlertCount > 0 ? t('r41.briefing.unread', { count: unreadAlertCount }) : undefined}>
+              {t('r41.briefing')}
+              {unreadAlertCount > 0 && <span aria-hidden data-unread-dot="" className="size-1.5 shrink-0 rounded-full bg-[var(--vermilion)]" />}
+            </EditorialButton>}
             <EditorialButton
               size="sm"
               variant="ghost"

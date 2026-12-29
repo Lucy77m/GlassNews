@@ -47,7 +47,7 @@ test('R39 saved and tracked lists share the hotspot title without growing their 
   await withR39Window({ size: { width: 1180, height: 760 } }, async fixture => {
     const { page } = fixture
     await openR30View(fixture, 'watchlist')
-    for (const tab of [/^关注议题/, /^收藏文章/]) {
+    for (const tab of [/^关注与追踪/, /^收藏与历史/]) {
       await page.getByRole('tab', { name: tab }).first().click()
       const rows = page.locator('[data-workspace-rail] [data-virtual-row]')
       await rows.nth(1).waitFor()

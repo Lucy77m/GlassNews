@@ -17,7 +17,8 @@ export type LiveWireFilters = {
   mutedKeywords: string[]
   boostKeywords: string[]
   mutedCount: number
-  onOpenSourcesSettings: () => void
+  preferEditorial: boolean
+  onTogglePreferEditorial: () => void
   onOpenBlocked: () => void
 }
 
@@ -43,12 +44,10 @@ export function LiveWireFilterPanel({ filters }: { filters: LiveWireFilters }) {
     if (hideUnverified) onToggleHideUnverified()
     trigger.current?.focus()
   }
-  /** 有话题被挡掉时先列出是哪些；否则直接去看规则。 */
-  const openRules = () => {
+  const openBlocked = () => {
     setOpen(false)
     trigger.current?.focus()
-    if (filters.mutedCount) filters.onOpenBlocked()
-    else filters.onOpenSourcesSettings()
+    filters.onOpenBlocked()
   }
 
   return (
@@ -73,10 +72,11 @@ export function LiveWireFilterPanel({ filters }: { filters: LiveWireFilters }) {
           )}
           <FilterGroup label={t('r31.pulse.content')} title={t('r31.pulse.content')}>
             <FilterChip pressed={hideUnverified} onClick={onToggleHideUnverified}>{t('r18.rumor.hideUnverified')}</FilterChip>
+            <FilterChip data-prefer-editorial="" pressed={filters.preferEditorial} onClick={filters.onTogglePreferEditorial}>{t('r41.depth')}</FilterChip>
           </FilterGroup>
           <div className="flex min-h-7 items-center justify-between gap-2 border-t border-[var(--rule)] pt-2">
             <LiveWireRuleNotice mutedCount={filters.mutedCount} mutedKeywords={filters.mutedKeywords}
-              boostKeywords={filters.boostKeywords} onOpenSourcesSettings={openRules} />
+              boostKeywords={filters.boostKeywords} onOpenBlocked={filters.mutedCount ? openBlocked : undefined} />
             <EditorialButton variant="ghost" className="ml-auto" disabled={!count} onClick={clear}>{t('pulse.clearFilters')}</EditorialButton>
           </div>
         </dialog>

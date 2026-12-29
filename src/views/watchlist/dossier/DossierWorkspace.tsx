@@ -15,6 +15,7 @@ import { useDossierWorkspaceFocus } from './use-dossier-workspace-focus'
 import { useDossierWorkspaceLists } from './use-dossier-workspace-lists'
 
 interface DossierWorkspaceProps {
+  railLead?: import('react').ReactNode
   settings?: DesktopSettingsV1
   rightRailCollapsed?: boolean
   onToast?: ToastFn
@@ -24,7 +25,7 @@ function readFailure(phase: string, message: string, reload: () => Promise<void>
   return phase === 'error' ? { message, retry: () => void reload() } : undefined
 }
 
-export function DossierWorkspace({ settings, rightRailCollapsed = false, onToast }: DossierWorkspaceProps) {
+export function DossierWorkspace({ railLead, settings, rightRailCollapsed = false, onToast }: DossierWorkspaceProps) {
   const { t } = useI18n()
   const scrollRef = useRef<HTMLDivElement>(null)
   const [subTab, setSubTab] = useState<DossierSubTab>('materials')
@@ -99,7 +100,7 @@ export function DossierWorkspace({ settings, rightRailCollapsed = false, onToast
           <ScrollToTopButton scrollRef={scrollRef} resetKey={selectedId} />
         </div>
       }
-      rail={<DossierRail rows={list.value ?? []} phase={list.phase} failure={listFailure} selectedId={selectedId} query={query} filter={filter}
+      rail={<DossierRail lead={railLead} rows={list.value ?? []} phase={list.phase} failure={listFailure} selectedId={selectedId} query={query} filter={filter}
         createButtonRef={focus.railCreateRef} selectedButtonRef={focus.selectedButtonRef} createForm={rightRailCollapsed ? null : form}
         onBeginCreate={beginCreate} onQuery={setQuery} onFilter={setFilter} onSelect={select} />}
       collapsed={rightRailCollapsed}

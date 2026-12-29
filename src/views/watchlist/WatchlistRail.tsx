@@ -53,7 +53,7 @@ export function WatchlistRail({
   savedFilter,
   setSavedFilter,
   localDocsRail,
-  onOpenTracks,
+  segments,
   allSavedTags,
   selectedTag,
   setSelectedTag,
@@ -179,8 +179,8 @@ export function WatchlistRail({
           ariaLabel={t('watchlist.followAndFavoriteList')}
           header={
             <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
-              <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]">{railTitle}</span>
-              {onOpenTracks && <EditorialButton variant="ghost" className="ml-auto shrink-0" onClick={onOpenTracks}>{t('pulse.r16.tracks')}</EditorialButton>}
+              {railTitle && <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]">{railTitle}</span>}
+              {segments}
             </div>
           }
           footer={tab === 'topics' && hasMoreClusters && onLoadMoreClusters &&

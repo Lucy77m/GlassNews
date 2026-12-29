@@ -17,7 +17,6 @@ type DirectoryProps = {
   onSelect: (entry: ChannelEntry) => void
   onTogglePin: (entry: ChannelEntry) => void
   onReorderPinned: (key: string, targetKey?: string, edge?: 'before' | 'after') => void
-  onManage: () => void
 }
 
 /** A channel can sit in two places. The place that was clicked stays chosen only while that channel is open. */
@@ -33,7 +32,7 @@ function useCategoryChoice(activeKey?: string) {
 
 export function ChannelDirectory({
   model, mode, active, globalMode = false, motionOff = false,
-  onOpenNewsstand, onSelect, onTogglePin, onReorderPinned, onManage,
+  onOpenNewsstand, onSelect, onTogglePin, onReorderPinned,
 }: DirectoryProps) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
@@ -137,8 +136,6 @@ export function ChannelDirectory({
         <input type="search" aria-label={t('common.filterMedia')} placeholder={t('common.filterMedia2')} value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="gn-meta h-7 min-w-0 flex-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2" />
-        <button type="button" onClick={onManage}
-          className="gn-meta shrink-0 cursor-pointer text-[var(--accent)] hover:underline">{t('common.manage')}</button>
       </div>
 
       <EditorialButton type="button" aria-current={mode === 'overview' ? 'page' : undefined}

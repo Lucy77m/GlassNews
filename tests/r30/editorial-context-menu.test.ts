@@ -214,7 +214,7 @@ describe('R30 Windows editorial context menu', () => {
     await render(h(LiveWireRail, {
       settings: cloneDefaultSettings(), regionFilter: 'all', onRegionChange: noop, showRegions: false,
       clusters: [cluster], selectedClusterId: cluster.id, sortMode: 'heat', onSortChange: noop,
-      trackings: {}, unreadCountByTopic: {}, onToggleWatch, onOpenSourcesSettings: noop,
+      trackings: {}, unreadCountByTopic: {}, onToggleWatch,
       onSelectCluster: vi.fn(), translationVisible: false,
     }), workspace)
     await context(trigger('hotspot'))

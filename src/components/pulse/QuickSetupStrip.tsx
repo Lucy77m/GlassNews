@@ -7,6 +7,7 @@ import { updateSettings } from '@/settings/store'
 import { showToast } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { useI18n } from '@/i18n/useI18n'
+import { cn } from '@/lib/utils'
 
 type SetupPresetId = 'cn-daily' | 'global-tech' | 'creator'
 
@@ -19,18 +20,20 @@ type QuickSetupStripProps = {
   settings: SettingsV1
   /** 切换网络模式时优先复用工作区的统一入口（触发重新同步与提示）。 */
   onSwitchNetworkMode?: (mode: NetworkMode) => void
+  /** 设置页里常驻，不受首页收起状态影响，也没有跳过和不再显示。 */
+  embedded?: boolean
 }
 
 /**
  * 首页顶部零玻璃轻量「场景快配条」：首次冷启动绝不弹居中/全屏模态；
  * 任何网络模式切换都必须由用户在条内显式确认，严禁静默修改。
  */
-export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStripProps) {
+export function QuickSetupStrip({ settings, onSwitchNetworkMode, embedded = false }: QuickSetupStripProps) {
   const { t } = useI18n()
   const welcomeState = useSyncExternalStore(welcomeProgress.subscribe, welcomeProgress.snapshot, welcomeProgress.snapshot)
   const [pendingConfirm, setPendingConfirm] = useState<SetupPresetId | null>(null)
 
-  if (welcomeState === 'collapsed' || (settings.reading.onboardingDismissed && welcomeState !== 'opened')) return null
+  if (!embedded && (welcomeState === 'collapsed' || (settings.reading.onboardingDismissed && welcomeState !== 'opened'))) return null
 
   const dismissForever = () => {
     welcomeProgress.skip()
@@ -113,8 +116,8 @@ export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStr
   return (
     <section
       aria-label={t('r23.setup.title')}
-      data-quick-setup-strip=""
-      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-2"
+      {...(embedded ? { 'data-scene-presets': '' } : { 'data-quick-setup-strip': '' })}
+      className={cn('flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-[var(--rule)] py-2', !embedded && 'bg-[var(--surface-tint)] px-4')}
     >
       {pendingConfirm ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2" role="status">
@@ -157,12 +160,14 @@ export function QuickSetupStrip({ settings, onSwitchNetworkMode }: QuickSetupStr
             >
               {t('r23.setup.creator')}
             </EditorialButton>
-            <EditorialButton variant="ghost" size="sm" onClick={welcomeProgress.skip}>
-              {t('r23.setup.skip')}
-            </EditorialButton>
-            <EditorialButton variant="ghost" size="sm" onClick={dismissForever}>
-              {t('r23.setup.dismiss')}
-            </EditorialButton>
+            {!embedded && <>
+              <EditorialButton variant="ghost" size="sm" onClick={welcomeProgress.skip}>
+                {t('r23.setup.skip')}
+              </EditorialButton>
+              <EditorialButton variant="ghost" size="sm" onClick={dismissForever}>
+                {t('r23.setup.dismiss')}
+              </EditorialButton>
+            </>}
           </div>
         </>
       )}

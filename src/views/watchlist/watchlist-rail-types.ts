@@ -14,7 +14,7 @@ export type SavedFilter = 'all' | 'unread' | 'read'
 
 export interface WatchlistRailProps {
   scrollRef: RefObject<HTMLDivElement | null>
-  railTitle: string
+  railTitle?: string
   tab: WatchlistTab
   hasMoreClusters?: boolean
   onLoadMoreClusters?: () => Promise<boolean>
@@ -38,7 +38,7 @@ export interface WatchlistRailProps {
   /** R37 W4：本地文档子视图的左侧栏模型（搜索 / 格式计数 / 分页 / 入选题单）。 */
   localDocsRail?: LocalDocsRailModel
   /** Opens the reader's own story lines; only where the desktop records progress. */
-  onOpenTracks?: () => void
+  segments?: import('react').ReactNode
   allSavedTags: string[]
   selectedTag: string
   setSelectedTag: (value: string) => void

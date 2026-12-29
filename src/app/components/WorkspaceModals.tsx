@@ -30,6 +30,7 @@ import { useDeepLinkRouting } from '../hooks/useDeepLinkRouting'
 import {
   consumeWatchlistSavedView,
   requestOpenLocalDoc,
+  subscribeWatchlistTracks,
   requestOpenDossier,
   requestOpenHighlight,
   requestOpenSavedArticle,
@@ -117,6 +118,11 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
     consumeWatchlistSavedView()
     setWatchTab(view)
   }), [setWatchTab])
+  useEffect(() => subscribeWatchlistTracks(() => {
+    readingRequest.current++
+    setWatchTab('topics')
+    navigateView('watchlist')
+  }), [setWatchTab, navigateView])
   useEffect(
     () =>
       subscribeOpenLocalDoc(() => {

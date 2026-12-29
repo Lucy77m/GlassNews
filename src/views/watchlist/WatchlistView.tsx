@@ -1,10 +1,10 @@
 import type { ToastFn } from '@/lib/toast-store'
-import { getProgressBridge } from '@/platform/progress-bridge'
 import { WatchlistRail } from './WatchlistRail'
 import { TrackedTopicDetail } from './TrackedTopicDetail'
 import { SavedArticlePane } from './SavedArticlePane'
 import { PersonalTracks } from './PersonalTracks'
 import { useCallback, useEffect } from 'react'
+import { WatchSegments, type WatchSegment } from './WatchSegments'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PaneState } from '@/components/common/PaneState'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
@@ -16,7 +16,7 @@ import { HighlightsMainPane } from './HighlightsTab'
 import { LocalDocsPane } from './LocalDocsPane'
 import { ReadingHistoryPane } from './ReadingHistoryPane'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
-import { subscribeOpenDossier } from '@/lib/watchlist-intent'
+import { consumeWatchlistTracks, subscribeOpenDossier, subscribeWatchlistTracks } from '@/lib/watchlist-intent'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { I18nKey } from '@/i18n'
@@ -36,6 +36,7 @@ const RAIL_TITLES: Record<WatchTab, I18nKey> = {
 type WatchlistViewProps = {
   initialTarget?:{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}
   tab: WatchTab
+  onTabChange?: (tab: WatchTab) => void
   clusters: TopicCluster[]
   settings?: SettingsV1
   trackings: Record<string, TopicTracking>
@@ -75,6 +76,7 @@ type WatchlistViewProps = {
 export function WatchlistView({
   initialTarget,
   tab,
+  onTabChange,
   clusters,
   settings,
   trackings,
@@ -116,15 +118,23 @@ export function WatchlistView({
     readState, rightRailCollapsed, webViewSuppressed, onToggleSaveArticle, onMarkArticleRead,
   })
   useEffect(() => subscribeOpenDossier(() => setShowTracks(false)), [setShowTracks])
+  useEffect(() => {
+    consumeWatchlistTracks()
+    return subscribeWatchlistTracks(() => { consumeWatchlistTracks(); setShowTracks(true) })
+  }, [setShowTracks])
+  const selectSegment = onTabChange && ((segment: WatchSegment) => {
+    setShowTracks(segment === 'tracks')
+    onTabChange(segment === 'tracks' ? 'topics' : segment)
+  })
   const closeTracks = useCallback(() => setShowTracks(false), [setShowTracks])
   const { model: localDocs, target: localDocTarget, open: openLocalDoc } = useWatchlistLocalDocs({
     enabled: tab === 'local', onOpenRequest: closeTracks, onToast,
   })
 
-  if (showTracks && settings) {
+  if (showTracks && tab === 'topics' && settings) {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
       <div className="shrink-0 border-b border-[var(--rule)] px-4 py-1">
-        <EditorialButton aria-pressed onClick={() => setShowTracks(false)}>{t('pulse.r16.tracks')}</EditorialButton>
+        <WatchSegments value="tracks" onChange={selectSegment} />
       </div>
       <PersonalTracks settings={settings} revision={revision} savedUrls={savedUrlSet}
         onSave={onToggleSaveArticle} webViewSuppressed={webViewSuppressed} />
@@ -133,6 +143,7 @@ export function WatchlistView({
   if (tab === 'dossiers') {
     return (
       <DossierWorkspace
+        railLead={<WatchSegments value="dossiers" onChange={selectSegment} />}
         settings={settings}
         rightRailCollapsed={rightRailCollapsed}
         onToast={onToast}
@@ -261,7 +272,7 @@ export function WatchlistView({
       rail={
         <WatchlistRail
           scrollRef={scrollRef}
-          railTitle={t(RAIL_TITLES[tab])}
+          railTitle={tab === 'local' || !selectSegment ? t(RAIL_TITLES[tab]) : undefined}
           tab={tab}
           hasMoreClusters={hasMoreClusters}
           onLoadMoreClusters={onLoadMoreClusters}
@@ -299,7 +310,7 @@ export function WatchlistView({
             onRemove: (doc) => void localDocs.handleRemove(doc),
             onSelectDoc: (doc) => openLocalDoc(doc.id),
           }}
-          onOpenTracks={getProgressBridge() ? () => setShowTracks(true) : undefined}
+          segments={<WatchSegments value={tab} onChange={selectSegment} />}
           allSavedTags={allSavedTags}
           selectedTag={selectedTag}
           setSelectedTag={setSelectedTag}

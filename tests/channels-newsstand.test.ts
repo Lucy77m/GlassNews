@@ -218,8 +218,8 @@ describe('R6 channel previews batch query', () => {
 
   it('keeps the preset RSS media key and newest first preview when refreshed individually', async () => {
     const feed = 'https://example.test/rss'
-    const body = '<rss><channel><item><title>旧文章</title><link>https://example.test/old</link>' +
-      '<pubDate>2026-12-12T00:00:00Z</pubDate></item><item><title>新文章</title>' +
+    const body = '<rss><channel><item><title>更早的旧文章</title><link>https://example.test/old</link>' +
+      '<pubDate>2026-12-12T00:00:00Z</pubDate></item><item><title>刚发布的新文章</title>' +
       '<link>https://example.test/new</link><pubDate>2026-12-14T00:00:00Z</pubDate></item></channel></rss>'
     vi.stubGlobal('fetch', vi.fn(async () => new Response(body)))
     try {
@@ -229,10 +229,10 @@ describe('R6 channel previews batch query', () => {
       const previews = backend.listBackendChannelPreviews({
         networkMode: 'cn-direct', channels: [{ platform: 'rss', sourceLabel: source.sourceLabel }],
       }).previews
-      expect(previews[0].items.map((item) => item.title)).toEqual(['新文章', '旧文章'])
+      expect(previews[0].items.map((item) => item.title)).toEqual(['刚发布的新文章', '更早的旧文章'])
       expect(backend.listBackendChannelItems({
         platform: 'rss', sourceLabel: source.sourceLabel, limit: 1, anchorUrl: 'https://example.test/new',
-      }).map((item) => item.title)).toEqual(['新文章'])
+      }).map((item) => item.title)).toEqual(['刚发布的新文章'])
     } finally {
       vi.unstubAllGlobals()
     }

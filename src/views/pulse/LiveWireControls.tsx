@@ -26,24 +26,26 @@ export function LiveWireMarkAllRead({ visibleClusters, isClusterRead, onMarkAllR
   )
 }
 
-export function LiveWireRuleNotice({ mutedKeywords, boostKeywords, mutedCount, onOpenSourcesSettings }: {
+export function LiveWireRuleNotice({ mutedKeywords, boostKeywords, mutedCount, onOpenBlocked }: {
   mutedKeywords: string[]
   boostKeywords: string[]
   mutedCount: number
-  onOpenSourcesSettings: () => void
+  /** 有话题被挡掉时才能点开，列出是哪些。 */
+  onOpenBlocked?: () => void
 }) {
   const { t } = useI18n()
   if (!mutedKeywords.length && !boostKeywords.length && !mutedCount) return null
-  return (
-    <EditorialButton type="button" onClick={onOpenSourcesSettings}
-      variant="plain" className="gn-meta flex min-h-6 min-w-0 items-center gap-2 text-left text-[var(--ink-muted)] hover:text-[var(--ink)]">
-      <Filter size={14} className="shrink-0" aria-hidden />
-      <span className="min-w-0">
-        {mutedCount ? t('pulse.blocked') + mutedCount + t('pulse.strip') : t('pulse.blockWords') + mutedKeywords.length}
-        {boostKeywords.length > 0 && t('pulse.wordsOfConcern') + boostKeywords.length}
-      </span>
-    </EditorialButton>
-  )
+  const notice = <>
+    <Filter size={14} className="shrink-0" aria-hidden />
+    <span className="min-w-0">
+      {mutedCount ? t('pulse.blocked') + mutedCount + t('pulse.strip') : t('pulse.blockWords') + mutedKeywords.length}
+      {boostKeywords.length > 0 && t('pulse.wordsOfConcern') + boostKeywords.length}
+    </span>
+  </>
+  const className = 'gn-meta flex min-h-6 min-w-0 items-center gap-2 text-left text-[var(--ink-muted)]'
+  return onOpenBlocked
+    ? <EditorialButton type="button" onClick={onOpenBlocked} variant="plain" className={className + ' hover:text-[var(--ink)]'}>{notice}</EditorialButton>
+    : <p className={className}>{notice}</p>
 }
 
 export function LiveWireEmptyNotice({ syncing, unreadOnly }: { syncing?: boolean; unreadOnly: boolean }) {

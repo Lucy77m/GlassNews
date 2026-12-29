@@ -18,6 +18,9 @@ import { SegmentedControl } from '@/components/settings/controls/SegmentedContro
 import { useOnline } from '@/lib/use-online'
 import { formatRelativeTimeZh } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { newsstandIssues } from '@/lib/newsstand-issues'
+import type { I18nKey } from '@/i18n'
+import { useSourceQualityMetrics } from './useSourceQualityMetrics'
 import { tr } from '@/i18n/runtime'
 import { onRovingKeyDown, rovingTabIndex } from '@/lib/roving-keys'
 import { useI18n } from '@/i18n/useI18n'
@@ -78,6 +81,7 @@ export function NewsstandOverview({
 }: NewsstandOverviewProps) {
   const { t } = useI18n()
   const online = useOnline()
+  const metrics = useSourceQualityMetrics()
   const filters = showMineFilter ? [...FILTER_ORDER, 'mine' as NewsstandFilter] : FILTER_ORDER
   const enabledPackEntryCount = entries.filter((entry) => Boolean(entry.packId)).length
   const groups = useMemo(() => groupNewsstandEntries(entries, pinnedKeys, previews), [entries, pinnedKeys, previews])
@@ -114,7 +118,7 @@ export function NewsstandOverview({
               </h2>
               <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))' }}>
                 {groups[group].map(entry => (
-                  <NewsstandCard key={entry.key} entry={entry} preview={previews[entry.key]}
+                  <NewsstandCard key={entry.key} entry={entry} preview={previews[entry.key]} issues={newsstandIssues(entry, metrics).join(' ')}
                     settings={settings} pinned={group === 'pinned'}
                     syncing={syncingKey === entry.key} onTogglePin={onTogglePin}
                     onRefresh={onRefresh} onOpenChannel={onOpenChannel} />
@@ -257,8 +261,9 @@ function NewsstandCardItems({ entry, items, error, settings, syncing, onRefresh,
   )
 }
 
-function NewsstandCardSource({ entry, updatedAt, onOpenChannel }: {
+function NewsstandCardSource({ entry, updatedAt, issues, onOpenChannel }: {
   entry: ChannelEntry
+  issues: string
   updatedAt: ReturnType<typeof newsstandUpdatedAt>
   onOpenChannel: (entry: ChannelEntry, sourceUrl?: string) => void
 }) {
@@ -277,15 +282,20 @@ function NewsstandCardSource({ entry, updatedAt, onOpenChannel }: {
         {entry.capabilities?.map(cap => (
           <span key={cap} data-source-capability={cap}> · {capabilityLabel(cap)}</span>
         ))}
+        {issues && issues.split(' ').map(issue => (
+          <span key={issue} data-source-issue={issue.split('.').at(-1)} className="text-[var(--vermilion)]"> · {t(issue as I18nKey)}</span>
+        ))}
       </p>
     </div>
   )
 }
 
 const NewsstandCard = memo(function NewsstandCard({
-  entry, preview, settings, pinned, syncing, onTogglePin, onRefresh, onOpenChannel,
+  entry, preview, issues, settings, pinned, syncing, onTogglePin, onRefresh, onOpenChannel,
 }: {
   entry: ChannelEntry
+  /** 问题标签键，空格分隔。用字符串好让未变的卡片跳过重绘。 */
+  issues: string
   preview?: BackendChannelPreview
   settings: SettingsV1
   pinned: boolean
@@ -304,7 +314,7 @@ const NewsstandCard = memo(function NewsstandCard({
           className="shrink-0 cursor-pointer" aria-hidden tabIndex={-1}>
           <SourceMark size="lg" platform={entry.id} label={entry.label} category={entry.category} />
         </button>
-        <NewsstandCardSource entry={entry} updatedAt={newsstandUpdatedAt(entry, preview)} onOpenChannel={onOpenChannel} />
+        <NewsstandCardSource entry={entry} issues={issues} updatedAt={newsstandUpdatedAt(entry, preview)} onOpenChannel={onOpenChannel} />
         <EditorialButton type="button" aria-pressed={pinned}
           aria-label={pinned ? t('common.unpin2', { label: entry.label }) : t('channels.pin', { label: entry.label })}
           title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}

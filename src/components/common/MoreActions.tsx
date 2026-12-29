@@ -1,7 +1,7 @@
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassButtonGroupItem } from '@/components/liquid-glass'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { Ellipsis } from 'lucide-react'
+import { ChevronDown, Ellipsis } from 'lucide-react'
 import { onRovingKeyDown } from '@/lib/roving-keys'
 import { usePopoverLayer } from '@/lib/use-popover-layer'
 
@@ -10,6 +10,8 @@ type MoreActionsProps = {
   label: string
   children: ReactNode
   readerFlow?: boolean
+  /** Shows the label itself instead of the ellipsis. */
+  text?: boolean
 }
 
 /** One line of a menu. `checked` marks one of several choices. */
@@ -19,7 +21,7 @@ export function MenuItem({ checked, ...props }: ButtonHTMLAttributes<HTMLButtonE
     : <button {...props} type="button" role="menuitemradio" aria-checked={checked} />
 }
 
-export function MoreActions({ label, children, triggerVariant = 'icon', readerFlow = false }: MoreActionsProps) {
+export function MoreActions({ label, children, triggerVariant = 'icon', readerFlow = false, text = false }: MoreActionsProps) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -28,7 +30,10 @@ export function MoreActions({ label, children, triggerVariant = 'icon', readerFl
     if (open) root.current?.querySelector<HTMLElement>('[role^="menuitem"]:not(:disabled)')?.focus({ preventScroll: true })
   }, [open])
 
-  const button = (
+  const button = text ? (
+    <EditorialButton ref={trigger} type="button" variant="ghost" icon={<ChevronDown size={14} aria-hidden />}
+      aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>{label}</EditorialButton>
+  ) : (
     <EditorialButton ref={trigger} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} data-r30-reader-more={readerFlow ? '' : undefined}
       variant="icon" className={triggerVariant === 'icon' ? ' size-7' : undefined}
       onClick={() => setOpen(!open)}>

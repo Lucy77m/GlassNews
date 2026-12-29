@@ -30,3 +30,21 @@ W3 由 Codex 起稿，额度停止后由 Claude 接手收尾。`front-page.ts` 8
 
 - tests/r35/interests.test.ts 131、133
 - tests/r35/topic-visibility.test.ts 142
+
+## W4 入口收拢
+
+- 关注与收藏侧栏 6 项收为 4 组。`WatchTab` 六个值与全部深链入口保留，组内在列表栏顶切换。原来藏在列表头的「我的主线」改为「个人追踪轨」分段，只在关注组出现，空状态补了说明。
+- 头版标题栏新增「每日快报」，有未读提醒时带点。风声观察室、实体档案、上次以来归入「深度工具」菜单，原 `data-testid` 保留，进入后有统一返回条。
+- 筛选面板新增「优先深度报道」，去掉跳信源设置的入口。被挡话题仍可点开查看，没有话题被挡时只显示文字。
+- 顶栏「场景快配」移到设置的信源页常驻。频道目录里的「管理」去掉，管理信源保留侧栏底和报摊页头，各空状态与故障页的求助按钮不动。
+- 报摊只给异常源标问题，最多两条，条件为连续失败 3 次、停更超 30 天、强付费墙、5 条以上样本且转载率达 60%。
+- Ctrl+K 补上次以来、个人追踪轨、信源质量体检，其余三项原已可达。
+- G1 实窗 1440×900 与 1180×760 通过，无横向溢出，玻璃宿主不超过 5。截图存本机 artifacts/r41/g1。
+
+旧测试改动，原断言目标保留。
+
+- tests/channels-newsstand.test.ts，样例标题只有 3 字，会被 W1 的 4 字门槛过滤，改为更长标题
+- tests/r23-settings-and-search.test.ts，目录计数改对桌面目录，承接 W2
+- tests/r30/editorial-context-menu.test.ts，去掉已移除的入参
+- e2e/r38-chrome-budget.spec.ts、r39-workspaces.spec.ts、r39-papers.spec.ts、r19-creator-dossier.spec.ts、r21-ecosystem-and-polish.spec.ts、r16-progress.spec.ts、helpers/r30-curation-reading.ts，选择器改到四组与分段，R38 侧栏项数由 6 改 4
+- e2e/r16-progress.spec.ts 在 R39 改掉「7 / 30 天趋势」标签后已失效，本轮只改入口选择器，未修，记 WARN_NOT_MET

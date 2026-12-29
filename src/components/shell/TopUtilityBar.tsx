@@ -29,7 +29,6 @@ type TopUtilityBarProps = {
   contrastOpen?: boolean
   onCloseSettings?: () => void
   onOpenContrast: () => void
-  onOpenQuickSetup?: () => void
   onOpenCapture: () => void
   onOpenExport: () => void
   onSyncAll?: () => void
@@ -55,7 +54,6 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   contrastOpen = false,
   onCloseSettings,
   onOpenContrast,
-  onOpenQuickSetup,
   onOpenCapture,
   onOpenExport,
   onSyncAll,
@@ -92,7 +90,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
 
       <UtilityActions cluster={cluster} onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail}
         onSyncAll={onSyncAll} onOpenContrast={onOpenContrast}
-        onOpenQuickSetup={onOpenQuickSetup} onOpenCapture={onOpenCapture} onOpenExport={onOpenExport}
+        onOpenCapture={onOpenCapture} onOpenExport={onOpenExport}
         t={t} settingsOpen={settingsOpen} rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel}
         toggleShortcutHint={toggleShortcutHint} syncing={syncing} syncHint={syncHint} comparable={comparable} refreshable={refreshable && Boolean(onSyncAll)}
         contrastOpen={contrastOpen} railControl={!leftRail && showRailToggle ? railToggleControl : null} />
@@ -215,7 +213,7 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
 
 type UtilityActionsProps = Pick<TopUtilityBarProps,
   'cluster' | 'onCloseSettings' | 'onToggleRightRail' | 'onSyncAll' | 'onOpenContrast' |
-  'onOpenQuickSetup' | 'onOpenCapture' | 'onOpenExport'> & {
+  'onOpenCapture' | 'onOpenExport'> & {
   t: ReturnType<typeof useI18n>['t']
   settingsOpen: boolean
   rightRailCollapsed: boolean
@@ -263,11 +261,10 @@ function UtilitySettings({ onCloseSettings, onToggleRightRail, rightRailCollapse
   )
 }
 
-function UtilityMore({ cluster, inGroup, showCapture, onOpenQuickSetup, onOpenCapture, onOpenExport, t }: Pick<UtilityActionsProps,
-  'cluster' | 'onOpenQuickSetup' | 'onOpenCapture' | 'onOpenExport' | 't'> & { inGroup: boolean; showCapture: boolean }) {
+function UtilityMore({ cluster, inGroup, showCapture, onOpenCapture, onOpenExport, t }: Pick<UtilityActionsProps,
+  'cluster' | 'onOpenCapture' | 'onOpenExport' | 't'> & { inGroup: boolean; showCapture: boolean }) {
   return (
     <MoreActions label={t('common.topBarMore')} triggerVariant={inGroup ? 'glass-group-item' : 'icon'}>
-      {onOpenQuickSetup && <MenuItem data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</MenuItem>}
       {!showCapture && <MenuItem onClick={onOpenCapture}>{t('modals.importMaterial')}</MenuItem>}
       {cluster && <MenuItem onClick={onOpenExport}>{t('common.exportReport')}</MenuItem>}
     </MoreActions>
@@ -275,9 +272,9 @@ function UtilityMore({ cluster, inGroup, showCapture, onOpenQuickSetup, onOpenCa
 }
 
 function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
-  onOpenQuickSetup, onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
+  onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
   toggleActionLabel, toggleShortcutHint, syncing, syncHint, comparable, refreshable, contrastOpen, railControl }: UtilityActionsProps) {
-  const showCapture = !settingsOpen && !comparable && !refreshable && Boolean(onOpenQuickSetup || cluster)
+  const showCapture = !settingsOpen && !comparable && !refreshable && Boolean(cluster)
   const hasPageAction = refreshable || comparable || showCapture
   return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
@@ -303,7 +300,7 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
         )}
         {hasPageAction && <GlassButtonGroupSeparator />}
         <UtilityMore cluster={cluster} inGroup={settingsOpen || hasPageAction} showCapture={showCapture} t={t}
-          onOpenQuickSetup={onOpenQuickSetup} onOpenCapture={onOpenCapture} onOpenExport={onOpenExport} />
+          onOpenCapture={onOpenCapture} onOpenExport={onOpenExport} />
       </GlassCapsule>
       {railControl}
     </div>

@@ -10,7 +10,6 @@ import { Sidebar } from './Sidebar'
 import { TopUtilityBar } from './TopUtilityBar'
 import { WindowControls } from './WindowControls'
 import { StabilityBanner } from '@/app/components/StabilityBanner'
-import { welcomeProgress } from '@/lib/welcome-progress'
 import { LocaleNetworkNotice } from './LocaleNetworkNotice'
 import { BroadsheetAudioBar } from '@/components/reader/BroadsheetAudioBar'
 import { AudioQueueDrawer } from '@/components/audio/AudioQueueDrawer'
@@ -228,7 +227,6 @@ export function AppShell({
           <div ref={topBarWrapRef} className="relative z-20 shrink-0">
             <TopUtilityBar
               view={view}
-              onOpenQuickSetup={!settingsOpen ? () => { onViewChange('realtime'); welcomeProgress.reopen() } : undefined}
               cluster={cluster}
               contextLabel={contextLabel}
               hideRailToggle={hideRailToggle || railEmpty}

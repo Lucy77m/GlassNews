@@ -10,6 +10,7 @@ import { CN_ADAPTER_CATALOG, GLOBAL_ADAPTER_CATALOG, type RssPreset, type Deskto
 import { updateSettings } from '@/settings/store'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
+import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
 import { GitHubPatSettings } from './GitHubPatSettings'
 import { AdapterCatalogPanel } from './sources/AdapterCatalogPanel'
 import { CustomRssAndToolsPanel } from './sources/CustomRssAndToolsPanel'
@@ -208,6 +209,7 @@ export function SourcesSection({
               ]}
             />
           </SettingRow>
+          <QuickSetupStrip embedded settings={settings} onSwitchNetworkMode={onSwitchNetworkMode} />
         </div>
       </section>
 

@@ -20,6 +20,7 @@ export type ChannelEntryStatus = {
   lastSuccessAt?: string | null
   itemCount?: number
   lastSyncedAt?: string | null
+  consecutiveFailures?: number
 }
 
 export type ChannelEntry = {

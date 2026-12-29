@@ -53,6 +53,7 @@ export function DossierCreateForm({ title, busy, failure, inputRef, onChange, on
 }
 
 interface DossierRailProps {
+  lead?: import('react').ReactNode
   rows: DossierSummary[]
   selectedId: string
   query: string
@@ -69,7 +70,7 @@ interface DossierRailProps {
 }
 
 export function DossierRail({
-  rows, selectedId, query, filter, phase, failure, createButtonRef, selectedButtonRef,
+  lead, rows, selectedId, query, filter, phase, failure, createButtonRef, selectedButtonRef,
   createForm, onBeginCreate, onQuery, onFilter, onSelect,
 }: DossierRailProps) {
   const { t } = useI18n()
@@ -77,6 +78,7 @@ export function DossierRail({
   return (
     <RailColumn ariaLabel={t('dossier.title')} header={
       <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+        {lead && <div className="w-full">{lead}</div>}
         <span className="gn-ui min-w-0 font-semibold text-[var(--ink)] [overflow-wrap:anywhere]">
           {t('dossier.title')}{phase === 'ready' ? ' (' + rows.length + ')' : ''}
         </span>

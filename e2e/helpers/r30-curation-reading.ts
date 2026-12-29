@@ -262,7 +262,7 @@ async function exerciseResume(page: Page, evidence: Movement[]) {
   await expect(resume).toBeFocused()
   evidence.push({ name: '跨日真实缓存续读，按段落而非旧像素恢复，实际滚轮写回 SQLite，Esc 还焦',
     detail: { before, restored, after } })
-  await page.getByRole('button', { name: '上次看完之后 · 返回' }).click()
+  await page.getByRole('button', { name: '返回头版', exact: true }).click()
   await expect(pulseRow(page, orbital)).toBeVisible()
 }
 

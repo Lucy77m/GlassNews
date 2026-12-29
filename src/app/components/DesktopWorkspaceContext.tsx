@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
-import { getR23Bridge } from '@/platform/r23-bridge'
 import { getR37Bridge } from '@/platform/r37-bridge'
-import { getDossierBridge } from '@/platform/dossier-bridge'
 import { ChannelDirectory } from '@/components/shell/ChannelDirectory'
 import { ContextTabs } from '@/components/shell/ContextTabs'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import { GitHubSidebarNav } from '@/views/github/GitHubSidebarNav'
+import { watchGroupOf } from '@/views/watchlist/watch-groups'
 import type { UseI18nResult } from '@/i18n/useI18n'
 import type { useDesktopWorkspace } from '../hooks/useDesktopWorkspace'
 
@@ -48,7 +47,7 @@ export function desktopContextNavigation(workspace: Workspace, t: Translate, nav
         globalMode={settings.sources.networkMode === 'global'} motionOff={settings.motion.mode === 'off'}
         onOpenNewsstand={() => workspace.setChannelMode('overview')}
         onSelect={workspace.openChannelEntry} onTogglePin={workspace.toggleChannelPin}
-        onReorderPinned={workspace.reorderChannelPin} onManage={workspace.openSourcesSettings} />
+        onReorderPinned={workspace.reorderChannelPin} />
     case 'github':
       return <GitHubSidebarNav language={workspace.githubLanguage} topic={workspace.githubTopic}
         onLanguage={workspace.setGitHubLanguage} onTopic={workspace.setGitHubTopic} />
@@ -64,26 +63,18 @@ export function desktopContextNavigation(workspace: Workspace, t: Translate, nav
 }
 
 function WatchTabs({ workspace, t }: { workspace: Workspace; t: Translate }) {
-  const [counts, setCounts] = useState<Record<string, number>>({})
+  const [localCount, setLocalCount] = useState<number>()
   const { watchTab, clustersRevision } = workspace
   useEffect(() => {
     let current = true
-    const record = (key: string, value?: number) => {
-      if (current && value !== undefined) setCounts(previous => ({ ...previous, [key]: value }))
-    }
     void getR37Bridge()?.localDocs?.queryPage?.({ limit: 1, offset: 0, format: 'all', query: '' })
-      .then(page => record('local', page.total)).catch(() => {})
-    void getR23Bridge()?.readingHistory?.list?.({ limit: 1 })
-      .then(page => record('history', page.total)).catch(() => {})
-    void getDossierBridge()?.list?.({ status: 'all', limit: 200 })
-      .then(rows => record('dossiers', rows.length)).catch(() => {})
+      .then(page => { if (current) setLocalCount(page.total) }).catch(() => {})
     return () => { current = false }
   }, [watchTab, clustersRevision])
   const watching = Object.values(workspace.effectiveTrackings).filter(item => item.status === 'watching').length
-  return <ContextTabs label={t('common.switchBetweenFollowingAndFavorites')} value={watchTab} onChange={workspace.setWatchTab}
+  return <ContextTabs label={t('common.switchBetweenFollowingAndFavorites')} value={watchGroupOf(watchTab)} onChange={workspace.setWatchTab}
     items={[
-      ['topics', t('common.focusOnIssues'), watching], ['saved', t('common.collectArticles'), workspace.savedArticles.length],
-      ['local', t('r34.localDocs.subTab'), counts.local], ['history', t('r23.history.subTabHistory'), counts.history],
-      ['highlights', t('common.highlightExcerpt'), workspace.highlightsCount], ['dossiers', t('dossier.tabLabel'), counts.dossiers === 200 ? '200+' : counts.dossiers],
+      ['topics', t('r41.watch.follow'), watching], ['saved', t('r41.watch.saved'), workspace.savedArticles.length],
+      ['local', t('r34.localDocs.subTab'), localCount], ['highlights', t('r41.watch.notes'), workspace.highlightsCount],
     ]} />
 }

@@ -52,6 +52,8 @@ export function PulseScopedFrontPage({ model, rail }: PulseWorkspaceParts) {
           onOpenTopic={(topicId) => void handleOpenTopicFromFrontPage(topicId)}
           onOpenDifference={handleOpenDifference}
           onToast={onToast}
+          onOpenBriefing={model.onOpenBriefing}
+          unreadAlertCount={model.unreadAlertCount}
         />
       </div>
   )

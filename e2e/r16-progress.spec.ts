@@ -44,7 +44,7 @@ test('desktop catch-up, evidence, reversible exclusion and acknowledgment surviv
           await expect(page.getByRole('button', { name: '已看完本批' })).toBeDisabled()
           await expect(page.getByRole('button', { name: /本次标题/ })).toHaveCount(0)
           await page.getByRole('navigation', { name: '核心视图' }).getByText('关注与收藏', { exact: true }).click()
-          await page.getByRole('button', { name: '我的主线', exact: true }).click()
+          await page.locator('[data-watch-segments]').getByRole('radio', { name: '个人追踪轨', exact: true }).click()
           await expect(page.getByRole('textbox', { name: '主线名称' })).toHaveValue('回访验收主线')
           await expect(page.getByRole('textbox', { name: '关键词' })).toHaveValue('回访验收')
           continue
@@ -68,7 +68,7 @@ test('desktop catch-up, evidence, reversible exclusion and acknowledgment surviv
         await page.getByRole('button', { name: '30 天', exact: true }).click()
         await expect(page.getByRole('button', { name: /源成功/ }).first()).toBeVisible()
         await page.getByRole('navigation', { name: '核心视图' }).getByText('关注与收藏', { exact: true }).click()
-        await page.getByRole('button', { name: '我的主线', exact: true }).click()
+        await page.locator('[data-watch-segments]').getByRole('radio', { name: '个人追踪轨', exact: true }).click()
         await page.getByRole('button', { name: '添加主线' }).click()
         await page.getByRole('textbox', { name: '主线名称' }).fill('回访验收主线')
         await page.getByRole('textbox', { name: '关键词' }).fill('回访验收')
