@@ -1,6 +1,8 @@
-# GlassNews 当前开发状态 · Stage R37 · 收得进（仅桌面）
+# GlassNews 当前开发状态 · Stage R38 · 看得清（仅桌面）
 
-**阶段：R37 W0–W5 已完成并本地收口（严格零发布）。** 本地起点 `main@ff70999`（R36 已本地收口），W0–W5 各自本地提交、零推送。已发布版本仍为桌面 `v0.1.2`、Android `v0.1.1`。
+**R38 看得清 · W0 已完成，下一波 W1** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+
+**上一阶段：R37 W0–W5 已完成并本地收口（严格零发布）。** 本地起点 `main@ff70999`（R36 已本地收口），W0–W5 各自本地提交、零推送。已发布版本仍为桌面 `v0.1.2`、Android `v0.1.1`。
 
 **两条总纪律（持续有效）：**
 1. **移动端绝对冻结**：`src/mobile/`、`android/`、`src/core/` 全程 **0 diff**，严禁 Android Studio / Gradle / APK / 模拟器；仅以 `pnpm build:mobile` 守共享核心与首屏 JS ≤ 819,200 B。

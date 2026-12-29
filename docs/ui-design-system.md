@@ -168,3 +168,9 @@
 - 设置行放不下时，控件换到下一行，分段控件里的文字折行，不出现横向滚动。
 
 `node scripts/check-design-tokens.mjs` 检查四件事：变量和 `gn-` 样式类都有定义、移动端代码不依赖桌面变量、桌面样式不外泄、原生弹框与固定黑白色为 0。只作标记用的名称写成 `data-*`。
+
+## Stage R38 桌面阅读预算
+
+主栏工具 ≤2 行，中栏 ≤3 行。常规玻璃宿主 ≤4，硬上限 5，单动作使用扁平按钮。精读正文无玻璃。筛选统一 FilterChip，徽章 Badge，列表 ListRow，按钮 EditorialButton，分段 SegmentedControl，空态 PaneState / ListState / StateLine，多项玻璃入口 GlassCapsule。
+
+紧凑 1180–1279、标准 1280–1599、宽松 ≥1600。中栏宽 320–460px，宽屏纸面最大 1680px。主区使用 --gn-pane-x、--gn-pane-x-compact、--gn-pane-b。
