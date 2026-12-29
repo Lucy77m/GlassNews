@@ -61,9 +61,18 @@ export function namesFor(term: string) {
 
 let mentions: RegExp | undefined
 
-/** Extract exact strings from the input, preserving case and word boundaries. */
-export function findLibraryNames(text: string): string[] {
+function namePattern() {
   names ??= buildNames()
   mentions ??= new RegExp([...names.keys()].sort((a, b) => b.length - a.length).map(literalPattern).join('|'), 'giu')
-  return Array.from(text.matchAll(mentions), (match) => match[0])
+  return mentions
+}
+
+/** Extract exact strings from the input, preserving case and word boundaries. */
+export function findLibraryNames(text: string): string[] {
+  return Array.from(text.matchAll(namePattern()), (match) => match[0])
+}
+
+/** A multi-word name should never additionally vote for its individual words. */
+export function withoutLibraryNames(text: string): string {
+  return text.replace(namePattern(), ' ')
 }

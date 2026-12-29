@@ -21,4 +21,8 @@ export const r36 = {
   'r36.field.excerpt': '摘要',
   'r36.field.draft': '草稿',
   'r36.search.invalid': '请检查筛选条件的格式，每种条件只能用一次。',
+  'r36.evidence.count': '找到 {count} 条本地证据',
+  'r36.evidence.none': '我的知识库中没有匹配的证据。请换个关键词，或先添加相关资料。',
+  'r36.evidence.published': '发布于 {date}',
+  'r36.evidence.recorded': '本机记录 {date}',
 } as const

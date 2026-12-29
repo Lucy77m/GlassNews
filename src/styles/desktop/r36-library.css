@@ -35,6 +35,23 @@
     overflow-wrap: anywhere;
   }
 
+  .gn-library-citation {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    gap: 3px;
+    padding: 9px 4px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    color: var(--ink);
+  }
+
+  .gn-library-citation:hover,
+  .gn-library-citation:focus-visible {
+    background: var(--surface-tint);
+  }
+
   @media (forced-colors: active) {
     .gn-library-mark {
       text-decoration: underline;

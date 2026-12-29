@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { listReadItemKeys, markReadItems, markUnreadItems } from '../backend/read-state'
 import { createHighlight, deleteHighlight, listHighlights, updateHighlight } from '../backend/highlights'
 import { getReadingProgress, listReadingProgress, saveReadingProgress } from '../backend/reading-progress'
-import type { CreateHighlightInput, HighlightColor, ReadingProgressWriteInput, UpdateHighlightInput } from '../../src/contracts/r8'
-import type { HighlightCategory } from '../../src/contracts/r23'
+import type { CreateHighlightInput, ListHighlightsFilter, ReadingProgressWriteInput, UpdateHighlightInput } from '../../src/contracts/r8'
 import { deleteSearchDoc, upsertSearchDoc } from '../backend/search-index'
 import type { ReaderWebBounds } from '../../src/contracts/backend'
 import type { MainIpcContext } from './types'
@@ -23,7 +22,7 @@ export function registerReaderIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle(
     'highlights:list',
-    (_event, filter?: { articleUrl?: string; color?: HighlightColor; category?: HighlightCategory; query?: string; limit?: number }) =>
+    (_event, filter?: ListHighlightsFilter) =>
       listHighlights(filter),
   )
 

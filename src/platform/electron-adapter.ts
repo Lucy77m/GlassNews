@@ -52,7 +52,7 @@ import type {
   DailyBriefing,
   DailyBriefingQuery,
   DailyBriefingSummary,
-  HighlightColor,
+  ListHighlightsFilter,
   OfflineMediaStats,
   OfflineSnapshotResult,
   ReadingProgress,
@@ -154,12 +154,7 @@ export function createElectronPlatformAdapter(
       },
     },
     highlights: {
-      async list(filter?: {
-        articleUrl?: string
-        color?: HighlightColor
-        query?: string
-        limit?: number
-      }): Promise<ArticleHighlight[]> {
+      async list(filter?: ListHighlightsFilter): Promise<ArticleHighlight[]> {
         if (desktopApi.highlightsList) {
           return desktopApi.highlightsList(filter)
         }

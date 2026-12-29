@@ -1,3 +1,4 @@
+import type { LibraryKind, LibraryMatch } from './library-match'
 import type { TopicCategory } from './glassnews'
 import type { TimeBasis } from './glassnews'
 
@@ -226,6 +227,9 @@ export interface CopilotCitation {
   highlightId?: string
   dossierId?: string
   localDocId?: string
+  /** Present on local personal-library evidence, never on model prompts. */
+  libraryKind?: LibraryKind
+  libraryMatches?: LibraryMatch[]
   observedAt?: string
   publishedAt?: string
   timeBasis?: TimeBasis

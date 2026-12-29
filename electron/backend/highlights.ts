@@ -4,6 +4,7 @@ import type {
   ArticleHighlight,
   CreateHighlightInput,
   HighlightColor,
+  ListHighlightsFilter,
   UpdateHighlightInput,
 } from '../../src/contracts/r8'
 import type { HighlightCategory } from '../../src/contracts/r23'
@@ -55,13 +56,7 @@ export function rowToHighlight(row: DbRow): ArticleHighlight {
   }
 }
 
-export interface ListHighlightsFilter {
-  articleUrl?: string
-  color?: HighlightColor
-  category?: HighlightCategory
-  query?: string
-  limit?: number
-}
+export type { ListHighlightsFilter } from '../../src/contracts/r8'
 
 export function listHighlights(
   filter?: ListHighlightsFilter,
@@ -70,6 +65,12 @@ export function listHighlights(
   const db = dbInstance ?? getDatabase()
   const where: string[] = []
   const params: Array<string | number> = []
+
+  if (filter?.highlightId !== undefined) {
+    if (typeof filter.highlightId !== 'string' || !filter.highlightId.trim() || filter.highlightId.length > 200) return []
+    where.push('id = ?')
+    params.push(filter.highlightId.trim())
+  }
 
   if (filter?.articleUrl) {
     const normalized = normalizeReadUrl(filter.articleUrl) || filter.articleUrl.trim()

@@ -22,6 +22,7 @@ import {
   peekPendingLocalDocId,
   peekWatchlistSavedView,
   subscribeOpenLocalDoc,
+  subscribeOpenDossier,
   subscribeWatchlistSavedView,
   type WatchlistSavedView,
 } from '@/lib/watchlist-intent'
@@ -115,16 +116,6 @@ export function WatchlistView({
       setSavedSubView(view)
     })
   }, [])
-  useEffect(
-    () =>
-      subscribeOpenLocalDoc((docId) => {
-        consumeWatchlistSavedView()
-        consumePendingLocalDocId()
-        setSavedSubView('local')
-        setSelectedLocalDocId(docId)
-      }),
-    [],
-  )
   const {
     scrollRef, showTracks, setShowTracks, range, setRange, loadingMore, setLoadingMore,
     topicFilter, setTopicFilter, savedFilter, setSavedFilter, savedSearch, setSavedSearch,
@@ -134,8 +125,21 @@ export function WatchlistView({
     activeTopicChanges,
   } = useWatchlistController({
     initialTarget, tab, clusters, settings, trackings, changes, unreadCountByTopic, savedArticles,
+    savedArticlesVisible: savedSubView === 'saved',
     readState, rightRailCollapsed, webViewSuppressed, onToggleSaveArticle, onMarkArticleRead,
   })
+  useEffect(
+    () =>
+      subscribeOpenLocalDoc((docId) => {
+        consumeWatchlistSavedView()
+        consumePendingLocalDocId()
+        setShowTracks(false)
+        setSavedSubView('local')
+        setSelectedLocalDocId(docId)
+      }),
+    [setShowTracks],
+  )
+  useEffect(() => subscribeOpenDossier(() => setShowTracks(false)), [setShowTracks])
   const railTitle =
     tab === 'topics' ? t('common.focusOnIssues') : tab === 'saved' ? t('common.collectArticles') : t('common.highlightExcerpt')
 

@@ -2,6 +2,7 @@ export type WatchlistSavedView = 'saved' | 'local' | 'history'
 
 const WATCHLIST_SAVED_VIEW_EVENT = 'gn-watchlist-saved-view'
 const OPEN_LOCAL_DOC_EVENT = 'gn-open-local-doc'
+const OPEN_SAVED_ARTICLE_EVENT = 'gn-open-saved-article'
 const OPEN_HIGHLIGHT_EVENT = 'gn-open-highlight'
 const OPEN_DOSSIER_EVENT = 'gn-open-dossier'
 const OPEN_TOPIC_EVENT = 'gn-open-topic'
@@ -74,6 +75,22 @@ export function subscribeOpenLocalDoc(listener: (docId: string) => void): () => 
   }
   window.addEventListener(OPEN_LOCAL_DOC_EVENT, handler)
   return () => window.removeEventListener(OPEN_LOCAL_DOC_EVENT, handler)
+}
+
+/** A saved citation opens its workspace record, never a browser tab. */
+export function requestOpenSavedArticle(url: string): void {
+  if (typeof window === 'undefined' || !url.trim()) return
+  window.dispatchEvent(new CustomEvent<string>(OPEN_SAVED_ARTICLE_EVENT, { detail: url.trim() }))
+}
+
+export function subscribeOpenSavedArticle(listener: (url: string) => void): () => void {
+  if (typeof window === 'undefined') return () => {}
+  const handler = (event: Event) => {
+    const url = (event as CustomEvent<unknown>).detail
+    if (typeof url === 'string' && url.trim()) listener(url.trim())
+  }
+  window.addEventListener(OPEN_SAVED_ARTICLE_EVENT, handler)
+  return () => window.removeEventListener(OPEN_SAVED_ARTICLE_EVENT, handler)
 }
 
 /** 请求应用内跳往指定划词高亮（或高亮列表顶部）。 */

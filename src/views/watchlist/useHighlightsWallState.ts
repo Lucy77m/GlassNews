@@ -48,9 +48,12 @@ export function useHighlightsWallState(enabled: boolean,initial?:ArticleHighligh
     setLoading(true)
     try {
       const list = await getPlatformAdapter().highlights.list({ limit: 400 })
-      if(initial&&!list.some(row=>row.id===initial.id)){
-        const target=(await getPlatformAdapter().highlights.list({articleUrl:initial.articleUrl,limit:500})).find(h=>h.id===initial.id)
-        if(target) list.unshift(target)
+      if (initial && !list.some((row) => row.id === initial.id)) {
+        const targets = await getPlatformAdapter().highlights.list({
+          highlightId: initial.id, articleUrl: initial.articleUrl, limit: 500,
+        })
+        const target = targets.find((item) => item.id === initial.id)
+        if (target) list.unshift(target)
       }
       setHighlights(list)
       setLoadFailed(false)

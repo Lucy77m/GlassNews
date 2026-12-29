@@ -9,6 +9,7 @@ import {
   requestOpenDossier,
   requestOpenHighlight,
   requestOpenLocalDoc,
+  requestOpenSavedArticle,
   requestOpenTopic,
 } from '@/lib/watchlist-intent'
 import { flushSettings, getSettingsSnapshot } from '@/settings/store'
@@ -263,16 +264,20 @@ export function useCopilotConversation(bridge: R20CopilotBridge | undefined) {
   }
 
   async function openCitation(citation: CopilotCitation) {
+    if (citation.kind === 'highlight' && citation.highlightId) {
+      requestOpenHighlight(citation.highlightId, citation.url)
+      return
+    }
+    if (citation.libraryKind === 'saved' && citation.url) {
+      requestOpenSavedArticle(citation.url)
+      return
+    }
     if (citation.kind === 'local_doc' || citation.localDocId || citation.url?.startsWith('local-doc://')) {
       const docId = citation.localDocId || citation.url?.replace(/^local-doc:\/\//i, '') || ''
       if (docId) {
         requestOpenLocalDoc(docId)
         return
       }
-    }
-    if (citation.kind === 'highlight' && citation.highlightId) {
-      requestOpenHighlight(citation.highlightId, citation.url)
-      return
     }
     if (citation.kind === 'dossier' && citation.dossierId) {
       requestOpenDossier(citation.dossierId)

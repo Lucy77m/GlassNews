@@ -3,7 +3,8 @@ import { BookmarkPlus, Send, Square, Trash2 } from 'lucide-react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import type { DossierSummary } from '@/contracts/dossier'
 import type { CopilotCitation, CopilotMessage } from '@/contracts/r20'
-import type { I18nKey } from '@/i18n'
+import { translate, type I18nKey } from '@/i18n'
+import { LibraryEvidenceList } from './LibraryEvidenceList'
 import type { UseI18nResult } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
 import type { CopilotOpenContext } from './copilot-open'
@@ -137,7 +138,8 @@ const STATUS_KEYS = {
 
 function isInAppCitation(citation: CopilotCitation): boolean {
   return Boolean(
-    citation.kind === 'local_doc' ||
+    citation.libraryKind === 'saved' ||
+      citation.kind === 'local_doc' ||
       citation.localDocId ||
       citation.url?.startsWith('local-doc://') ||
       (citation.kind === 'highlight' && citation.highlightId) ||
@@ -151,14 +153,20 @@ function CopilotMessageItem({ message, t, openCitation }: {
   t: Translate
   openCitation: (citation: CopilotCitation) => void
 }) {
+  const localAnswer = message.mode === 'local_evidence' && message.role === 'assistant'
+  const library = localAnswer && message.citations.length > 0 && message.citations.every((item) => item.libraryKind)
+  const content = localAnswer && !message.citations.length && message.content === translate('zh-CN', 'r36.evidence.none')
+    ? t('r36.evidence.none') : message.content
   return (
     <li className="min-w-0 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
       <div className="gn-meta mb-1 flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)]">
         <span>{message.role === 'user' ? t('r20.copilot.send') : message.mode === 'byok_grounded' ? t('r20.copilot.groundedMode') : t('r20.copilot.localMode')}</span>
         {message.status !== 'completed' && <span className="text-[var(--accent)]">{t(STATUS_KEYS[message.status])}</span>}
       </div>
-      <p className="gn-body whitespace-pre-wrap break-words text-[var(--ink)]">{message.content || (message.status === 'running' ? t('r20.copilot.thinking') : '')}</p>
-      {message.citations.length > 0 && (
+      {library ? <LibraryEvidenceList citations={message.citations} onOpen={openCitation} /> : (
+        <p className="gn-body whitespace-pre-wrap break-words text-[var(--ink)]">{content || (message.status === 'running' ? t('r20.copilot.thinking') : '')}</p>
+      )}
+      {!library && message.citations.length > 0 && (
         <div className="mt-2 border-t border-[var(--rule)] pt-2">
           <p className="gn-meta mb-1 text-[var(--ink-subtle)]">{t('r20.copilot.citations')}</p>
           <div className="flex min-w-0 flex-wrap gap-1">

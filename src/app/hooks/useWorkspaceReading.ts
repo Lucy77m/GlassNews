@@ -26,7 +26,7 @@ export function useWorkspaceReading({ desktop, store, overlays, nav, data }: Pic
   const { view, setAiDeskTab, activeCustomTopic, domainFilter, setSelectedClusterId, navigateView } = nav
   const { clustersRevision, ensureBackendCluster, effectiveClusters, keywordFiltered, includeBroadAi, activeCluster } = data
 
-  const [readingTarget, setReadingTarget] = useState<{ id: string; highlight?: ArticleHighlight }>()
+  const [readingTarget, setReadingTarget] = useState<{ id: string; highlight?: ArticleHighlight; requestId?: number }>()
 
   const {
     setBackendDebates, backendDebateRuns, debateRunning, debateError, activeDebate, runActiveDebate, retryDebateHistory,

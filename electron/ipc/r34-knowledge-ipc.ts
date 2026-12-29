@@ -1,7 +1,6 @@
-import { ipcMain } from 'electron'
+import { ipcMain, type WebContents } from 'electron'
 import type {
   ContextRecallInput,
-  ContextRecallResult,
   FramingBriefInput,
   FramingLensInput,
   HighlightReviewActInput,
@@ -10,8 +9,8 @@ import type {
   HighlightReviewListInput,
   HighlightReviewQueueResult,
 } from '../../src/contracts/r34'
-import { getDatabase } from '../backend/database'
-import { queryContextRecall } from '../backend/context-recall'
+import { captureDatabaseCancellation, getDatabase } from '../backend/database'
+import { queryContextRecallInSlices } from '../backend/context-recall'
 import { generateFramingBrief } from '../backend/framing-ai'
 import { buildTopicFramingLens } from '../backend/framing-lens'
 import { actOnHighlightReview, listDailyHighlightReview } from '../backend/highlight-review'
@@ -92,7 +91,9 @@ function sanitizeReviewActInput(raw: unknown): HighlightReviewActInput | null {
  * R34 受控桌面 IPC（仅 5 个通道，经 registerTrustedIpc 统一校验 sender）。
  * 既有 266 个通道名零删改，electron/main.ts 零扩容。
  */
-export function registerR34KnowledgeIpc(_ctx: MainIpcContext): void {
+export function registerR34KnowledgeIpc(ctx: MainIpcContext): void {
+  const latestArticle = new WeakMap<WebContents, symbol>()
+  const latestTopic = new WeakMap<WebContents, symbol>()
   ipcMain.handle('r34:framing-lens', (_event, raw: unknown) => {
     const input = sanitizeFramingInput(raw)
     if (!input.topicId) return null
@@ -109,9 +110,15 @@ export function registerR34KnowledgeIpc(_ctx: MainIpcContext): void {
     })
   })
 
-  ipcMain.handle('r34:context-recall', (_event, raw: unknown): ContextRecallResult => {
+  ipcMain.handle('r34:context-recall', ({ sender }, raw: unknown) => {
     const input = sanitizeRecallInput(raw)
-    return queryContextRecall(getDatabase(), input)
+    const surface = input.articleUrl ? latestArticle : input.topicId ? latestTopic : null
+    const ticket = Symbol()
+    surface?.set(sender, ticket)
+    const cancelled = captureDatabaseCancellation(() =>
+      ctx.isQuitting || ctx.backupRestoreInFlight || sender.isDestroyed() ||
+      (surface !== null && surface.get(sender) !== ticket))
+    return queryContextRecallInSlices(getDatabase(), input, cancelled)
   })
 
   ipcMain.handle('r34:highlight-review-list', (_event, raw: unknown): HighlightReviewQueueResult => {

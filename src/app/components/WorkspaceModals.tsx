@@ -9,7 +9,7 @@ import { ToastViewport } from '@/components/common/ToastViewport'
 import { showToast } from '@/lib/toast-store'
 import { openRealtimeTopic } from '../open-topic'
 import { TopicUnavailableDrawer } from '@/components/drawers/TopicUnavailableDrawer'
-import { lazy, Suspense, useEffect, useEffectEvent } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useRef } from 'react'
 const CustomTopicPopover=lazy(()=>import('@/components/modals/CustomTopicPopover').then(m=>({default:m.CustomTopicPopover})))
 const ChangeLogDrawer=lazy(()=>import('@/components/drawers/ChangeLogDrawer').then(m=>({default:m.ChangeLogDrawer})))
 const ContrastDrawer=lazy(()=>import('@/components/drawers/ContrastDrawer').then(m=>({default:m.ContrastDrawer})))
@@ -29,6 +29,11 @@ import { useI18n } from '@/i18n/useI18n'
 import { useDeepLinkRouting } from '../hooks/useDeepLinkRouting'
 import {
   requestOpenLocalDoc,
+  requestOpenDossier,
+  requestOpenHighlight,
+  requestOpenSavedArticle,
+  requestWatchlistSavedView,
+  subscribeOpenSavedArticle,
   subscribeOpenDossier,
   subscribeOpenHighlight,
   subscribeOpenLocalDoc,
@@ -104,9 +109,11 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
     setCommandPaletteOpen: props.setCommandPaletteOpen,
   })
   const { setWatchTab, navigateView, setReadingTarget } = props
+  const readingRequest = useRef(0)
   useEffect(
     () =>
       subscribeOpenLocalDoc(() => {
+        readingRequest.current++
         setWatchTab('saved')
         navigateView('watchlist')
       }),
@@ -115,34 +122,44 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
   useEffect(
     () =>
       subscribeOpenDossier(() => {
+        readingRequest.current++
         setWatchTab('dossiers')
         navigateView('watchlist')
       }),
     [setWatchTab, navigateView],
   )
-  useEffect(
-    () =>
-      subscribeOpenHighlight(({ highlightId, articleUrl }) => {
-        if (!highlightId) {
-          setWatchTab('highlights')
-          navigateView('watchlist')
-          return
-        }
-        void getPlatformAdapter()
-          .highlights.list({ ...(articleUrl ? { articleUrl } : {}), limit: 500 })
-          .then((list) => {
-            const found = list.find((h) => h.id === highlightId)
-            setReadingTarget({ id: highlightId, ...(found ? { highlight: found } : {}) })
-            setWatchTab('highlights')
-            navigateView('watchlist')
-          })
-          .catch(() => {
-            setWatchTab('highlights')
-            navigateView('watchlist')
-          })
-      }),
-    [setReadingTarget, setWatchTab, navigateView],
-  )
+  const openSaved = useEffectEvent((url: string) => {
+    const requestId = ++readingRequest.current
+    if (!props.savedArticles.some((article) => article.url === url)) {
+      showToast(t('common.collectionRemoved'), 'warning')
+      return
+    }
+    requestWatchlistSavedView('saved')
+    setReadingTarget({ id: url, requestId })
+    setWatchTab('saved')
+    navigateView('watchlist')
+  })
+  const openHighlight = useEffectEvent(async (id: string, articleUrl?: string) => {
+    const requestId = ++readingRequest.current
+    if (id) {
+      try {
+        const list = await getPlatformAdapter().highlights.list({ highlightId: id, ...(articleUrl ? { articleUrl } : {}), limit: 500 })
+        if (requestId !== readingRequest.current) return
+        const highlight = list.find((item) => item.id === id)
+        if (!highlight) return showToast(t('common.thisCommentCannotBeFound'), 'warning')
+        setReadingTarget({ id, requestId, highlight })
+      } catch {
+        if (requestId === readingRequest.current) showToast(t('common.unableToReadFavoritesAnd'), 'error')
+        return
+      }
+    } else setReadingTarget(undefined)
+    setWatchTab('highlights')
+    navigateView('watchlist')
+  })
+  useEffect(() => subscribeOpenSavedArticle((url) => openSaved(url)), [])
+  useEffect(() => subscribeOpenHighlight(({ highlightId, articleUrl }) => {
+    void openHighlight(highlightId, articleUrl)
+  }), [])
   const handleOpenTopic = useEffectEvent((topicId: string) => {
     void openRealtimeTopic(props, topicId)
   })
@@ -253,15 +270,9 @@ function PaletteLayer(props: WorkspaceModalsProps) {
       canOpenContrast={props.activeClusterHasBilingual}
       networkMode={props.settings.sources.networkMode}
       exiting={props.commandPalettePresence.exiting}
-      onSelectReading={async (tab,id,url)=>{
-        try{
-          if(tab==='saved'&&!props.savedArticles.some(a=>a.url===id)) return showToast(t('common.collectionRemoved'), 'warning')
-          const highlight=tab==='highlights' ? (await getPlatformAdapter().highlights.list({articleUrl:url,limit:500})).find(h=>h.id===id) : undefined
-          if(tab==='highlights'&&!highlight) return showToast(t('common.thisCommentCannotBeFound'), 'error')
-          props.setReadingTarget({id,highlight})
-          props.setWatchTab(tab)
-          props.navigateView('watchlist')
-        }catch{showToast(t('common.unableToReadFavoritesAnd'), 'error')}
+      onSelectReading={(tab, id, url) => {
+        if (tab === 'saved') requestOpenSavedArticle(id)
+        else requestOpenHighlight(id, url)
       }}
       onSelectDebate={async id=>{
         try{
@@ -321,10 +332,7 @@ function PaletteLayer(props: WorkspaceModalsProps) {
           props.setSettingsOpen(true)
         }
       }}
-      onSelectDossier={() => {
-        props.setWatchTab('dossiers')
-        props.navigateView('watchlist')
-      }}
+      onSelectDossier={requestOpenDossier}
       onSelectLocalDoc={(id) => {
         requestOpenLocalDoc(id)
       }}

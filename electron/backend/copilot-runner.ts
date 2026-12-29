@@ -19,6 +19,8 @@ import {
 import { resolveModelSlotReadiness, type ModelSlotByokLike } from '../../src/core/model-slot-pure'
 import { redactSensitiveText } from '../mcp/redaction'
 import { askLocalLibrary } from './library-qa'
+import { planLibraryEvidence } from './library-evidence'
+import { searchLibraryInSlices, type LibraryPage } from './library-search'
 import {
   createCopilotSession,
   getCopilotSession,
@@ -158,10 +160,22 @@ function ensureSession(db: DatabaseSync, input: CopilotAskInput, nowIso: string)
   )
 }
 
+/** Precompute private evidence in slices before touching a session. Only
+ * the main process supplies this page, never the renderer or the provider. */
+export async function askLocalCopilotInSlices(
+  db: DatabaseSync, input: CopilotAskInput, cancelled: () => boolean, now = new Date().toISOString(),
+) {
+  const libraryPage = input.scopeKind === 'library'
+    ? await searchLibraryInSlices(db, planLibraryEvidence(input.query.trim() || input.selectionText || ''), cancelled)
+    : undefined
+  if (cancelled()) throw new Error('Local search cancelled')
+  return askLocalCopilot(db, input, { now, libraryPage })
+}
+
 export function askLocalCopilot(
   db: DatabaseSync,
   input: CopilotAskInput,
-  options: { now?: string } = {},
+  options: { now?: string; libraryPage?: LibraryPage } = {},
 ): CopilotLocalAskResult {
   const nowIso = options.now ?? new Date().toISOString()
   const session = ensureSession(db, input, nowIso)
@@ -175,6 +189,7 @@ export function askLocalCopilot(
       selectionText: input.selectionText,
     },
     nowIso,
+    options.libraryPage,
   )
   const userContent = (input.query || (input.selectionText ? '请解释当前选中文本' : '')).trim().slice(0, 4000)
   insertCopilotMessage(
@@ -315,6 +330,7 @@ export async function askGroundedCopilot(
       selectionText: input.selectionText,
     },
     nowIso,
+    'provider',
   )
   const userContent = (input.query || (input.selectionText ? '请解释当前选中文本' : '')).trim().slice(0, 4000)
   const userMessage = insertCopilotMessage(

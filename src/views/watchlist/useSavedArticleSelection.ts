@@ -4,7 +4,7 @@ import type { SavedArticleItem } from '@/contracts/workspace'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 
 interface SavedSelectionInput {
-  tab: 'topics' | 'saved' | 'highlights' | 'dossiers'
+  tab: 'topics' | 'saved' | 'highlights' | 'dossiers' | null
   initialTarget?: { id: string; highlight?: import('@/contracts/r8').ArticleHighlight }
   filteredSaved: SavedArticleItem[]
   savedArticles: SavedArticleItem[]

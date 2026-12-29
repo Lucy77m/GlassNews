@@ -6,8 +6,11 @@ import type {
   LibraryQaResult,
 } from '../../src/contracts/r20'
 import type { CoverageLensResult } from '../../src/contracts/r20'
+import { r36 as libraryMessages } from '../../src/i18n/locales/zh-CN/r36'
 import { computeCoverageLens } from '../../src/lib/coverage-lens'
-import { collectDossierScopeCitations, collectPersonalLibraryCitations } from './library-qa-scopes'
+import { collectLibraryEvidence, planLibraryEvidence } from './library-evidence'
+import { searchLibrary, type LibraryPage } from './library-search'
+import { collectDossierScopeCitations, collectProviderLibraryCitations } from './library-qa-scopes'
 
 export interface LibraryQaInput {
   query: string
@@ -89,7 +92,9 @@ function addCitation(
   base: Omit<CopilotCitation, 'id'>,
 ): CopilotCitation | null {
   if (collector.citations.length >= MAX_CITATIONS) return null
-  const dedupeKey = `${base.kind}|${normalizeUrlKey(base.url ?? '')}|${base.title.toLowerCase()}|${base.excerpt.slice(0, 48)}`
+  const dedupeKey = base.libraryKind
+    ? [base.libraryKind, base.highlightId ?? base.dossierId ?? base.localDocId ?? base.url].join('|')
+    : `${base.kind}|${normalizeUrlKey(base.url ?? '')}|${base.title.toLowerCase()}|${base.excerpt.slice(0, 48)}`
   if (collector.seen.has(dedupeKey)) return null
   collector.seen.add(dedupeKey)
   const citation: CopilotCitation = { id: `S${collector.citations.length + 1}`, ...base }
@@ -136,8 +141,12 @@ function timeLabel(citation: CopilotCitation): string {
  * 聚合本地 FTS5 搜索索引、报道版本、溯源/传闻状态与划词高亮，
  * 输出带 [S1]..[Sn] 可回溯引用的结构化证据包与时间线摘要。
  */
-export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso = new Date().toISOString()): LibraryQaResult {
-  const query = String(input.query ?? '').trim()
+export function askLocalLibrary(
+  db: DatabaseSync, input: LibraryQaInput, nowIso = new Date().toISOString(),
+  evidence?: LibraryPage | 'provider',
+): LibraryQaResult {
+  const privateLocal = input.scopeKind === 'library' && evidence !== 'provider'
+  const query = String(input.query ?? '').trim() || (privateLocal ? String(input.selectionText ?? '').trim() : '')
   const tokens = tokenize(query)
   const collector: CitationCollector = { citations: [], seen: new Set() }
   const timeline: CopilotTimelineEntry[] = []
@@ -154,7 +163,7 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
 
   // 1) 当前选中文本：作为最高优先级的现场证据
   const selection = String(input.selectionText ?? '').trim()
-  if (selection) {
+  if (selection && !privateLocal) {
     addCitation(collector, {
       kind: 'article',
       title: '当前选中文本',
@@ -170,7 +179,12 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
 
   // 2a) R34 专一范围：我的知识库（library）或指定选题单（dossier）
   if (input.scopeKind === 'library') {
-    collectPersonalLibraryCitations(db, tokens, add, timeline, caveats)
+    if (evidence === 'provider') {
+      collectProviderLibraryCitations(db, tokens, add, timeline, caveats)
+    } else {
+      const page = evidence ?? searchLibrary(db, planLibraryEvidence(query, MAX_CITATIONS))
+      collectLibraryEvidence(page, add, timeline, caveats)
+    }
   } else if (input.scopeKind === 'dossier' && input.scopeEntityId) {
     collectDossierScopeCitations(db, input.scopeEntityId, add, timeline, caveats)
   }
@@ -456,10 +470,12 @@ export function askLocalLibrary(db: DatabaseSync, input: LibraryQaInput, nowIso 
   if (hasDebunked) caveats.push('证据中包含已辟谣内容（debunked），请勿引用为事实。')
   if (unknownTimeCount > 0) caveats.push('部分来源未提供可核验发布时间，仅列示本机观测时间，不代表来源发布时间。')
   if (collector.citations.length === 0) {
-    caveats.push('本地资料库暂无与该问题直接匹配的证据，可先在桌面端同步更多来源或打开相关文章。')
+    caveats.push(privateLocal ? '当前知识库没有匹配项。' : '本地资料库暂无与该问题直接匹配的证据，可先在桌面端同步更多来源或打开相关文章。')
   }
 
-  const answer = buildDeterministicAnswer(query, collector.citations, dedupedTimeline)
+  const answer = privateLocal && !collector.citations.length
+    ? libraryMessages['r36.evidence.none']
+    : buildDeterministicAnswer(query, collector.citations, dedupedTimeline)
 
   return {
     query,

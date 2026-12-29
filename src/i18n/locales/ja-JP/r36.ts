@@ -21,4 +21,8 @@ export const r36 = {
   'r36.field.excerpt': '要旨',
   'r36.field.draft': '下書き',
   'r36.search.invalid': '絞り込みの書式を確認し、各条件は一度だけ指定してください。',
+  'r36.evidence.count': 'ローカルの根拠 {count} 件',
+  'r36.evidence.none': 'マイライブラリに一致する根拠がありません。別のキーワードを試すか、関連資料を追加してください。',
+  'r36.evidence.published': '公開日 {date}',
+  'r36.evidence.recorded': '端末での記録日 {date}',
 } as const

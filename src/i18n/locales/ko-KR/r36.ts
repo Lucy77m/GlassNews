@@ -21,4 +21,8 @@ export const r36 = {
   'r36.field.excerpt': '요약',
   'r36.field.draft': '초안',
   'r36.search.invalid': '필터 형식을 확인하고 각 필터를 한 번만 사용하세요.',
+  'r36.evidence.count': '로컬 근거 {count}건',
+  'r36.evidence.none': '내 라이브러리에 일치하는 근거가 없습니다. 다른 검색어를 입력하거나 관련 자료를 추가하세요.',
+  'r36.evidence.published': '게시일 {date}',
+  'r36.evidence.recorded': '로컬 기록일 {date}',
 } as const

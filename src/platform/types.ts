@@ -62,7 +62,7 @@ import type {
   DailyBriefing,
   DailyBriefingQuery,
   DailyBriefingSummary,
-  HighlightColor,
+  ListHighlightsFilter,
   OfflineMediaStats,
   OfflineSnapshotResult,
   ReadingProgress,
@@ -251,13 +251,7 @@ export interface GlassNewsDesktopBridge {
   readStateList?: () => Promise<string[]>
   readStateMarkRead?: (keys: string[]) => Promise<string[]>
   readStateMarkUnread?: (keys: string[]) => Promise<string[]>
-  highlightsList?: (filter?: {
-    articleUrl?: string
-    color?: HighlightColor
-    category?: import('@/contracts/r23').HighlightCategory
-    query?: string
-    limit?: number
-  }) => Promise<ArticleHighlight[]>
+  highlightsList?: (filter?: ListHighlightsFilter) => Promise<ArticleHighlight[]>
   highlightsCreate?: (input: CreateHighlightInput) => Promise<ArticleHighlight>
   highlightsUpdate?: (input: UpdateHighlightInput) => Promise<ArticleHighlight | null>
   highlightsDelete?: (id: string) => Promise<boolean>
@@ -305,13 +299,7 @@ export interface PlatformAdapter {
     markUnread(keys: string[]): Promise<string[]>
   }
   highlights: {
-    list(filter?: {
-      articleUrl?: string
-      color?: HighlightColor
-      category?: import('@/contracts/r23').HighlightCategory
-      query?: string
-      limit?: number
-    }): Promise<ArticleHighlight[]>
+    list(filter?: ListHighlightsFilter): Promise<ArticleHighlight[]>
     create(input: CreateHighlightInput): Promise<ArticleHighlight>
     update(input: UpdateHighlightInput): Promise<ArticleHighlight | null>
     remove(id: string): Promise<boolean>

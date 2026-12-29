@@ -16,6 +16,7 @@ const getSavedTitle = (item: SavedArticleItem) => item.title
 
 export function useWatchlistController({
   initialTarget,
+  savedArticlesVisible = true,
   tab,
   clusters,
   settings,
@@ -29,6 +30,7 @@ export function useWatchlistController({
   onToggleSaveArticle,
   onMarkArticleRead,
 }: {
+  savedArticlesVisible?: boolean
   initialTarget?: { id: string; highlight?: import('@/contracts/r8').ArticleHighlight }
   tab: 'topics' | 'saved' | 'highlights' | 'dossiers'
   clusters: TopicCluster[]
@@ -45,6 +47,7 @@ export function useWatchlistController({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [showTracks, setShowTracks] = useState(false)
+  const showingSaved = tab === 'saved' && savedArticlesVisible && !showTracks
   const [range, setRange] = useState(EMPTY_VISIBLE_RANGE)
   const [loadingMore, setLoadingMore] = useState(false)
   const [selectedTopicId, setSelectedTopicId] = useState<string>('')
@@ -68,7 +71,7 @@ export function useWatchlistController({
     range,
     settings,
     getSavedTitle,
-    tab === 'saved' && !rightRailCollapsed && !webViewSuppressed,
+    showingSaved && !rightRailCollapsed && !webViewSuppressed,
   )
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0
@@ -87,10 +90,11 @@ export function useWatchlistController({
     null
   const distinctSummary = activeTopic && resolveDistinctSummary(activeTopic.headline, activeTopic.neutralSummary)
   const { activeSaved, selectedSavedUrl, setSelectedSavedUrl } = useSavedArticleSelection({
-    tab, initialTarget, filteredSaved, savedArticles, readState, onMarkArticleRead,
+    tab: showingSaved ? tab : null, initialTarget, filteredSaved, savedArticles, readState, onMarkArticleRead,
   })
 
-  useWatchlistKeys({ tab, activeTopic, activeSaved, filteredTracked, filteredSaved, readState, webViewSuppressed,
+  useWatchlistKeys({ tab, activeTopic, activeSaved, filteredTracked, filteredSaved, readState,
+    webViewSuppressed: webViewSuppressed || (tab === 'saved' && !showingSaved),
     readingTopicSource, setSelectedTopicId, setSelectedSavedUrl, onMarkArticleRead, onToggleSaveArticle })
 
   const savedUrlSet = useMemo(

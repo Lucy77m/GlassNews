@@ -1,3 +1,4 @@
+import type { LibraryMatch } from './library-match'
 import type { ArticleHighlight } from './r8'
 import type { TimeBasis } from './glassnews'
 import type { ProvenanceKind } from './provenance'
@@ -116,6 +117,7 @@ export interface ContextRecallItem {
   title: string
   snippet: string
   matchedTerms: string[]
+  libraryMatches?: LibraryMatch[]
   score: number
   updatedAt: string
   articleUrl?: string

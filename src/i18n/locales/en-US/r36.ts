@@ -21,4 +21,8 @@ export const r36 = {
   'r36.field.excerpt': 'Excerpt',
   'r36.field.draft': 'Draft',
   'r36.search.invalid': 'Check the filter syntax and use each filter only once.',
+  'r36.evidence.count': 'Local evidence · {count} matches',
+  'r36.evidence.none': 'No evidence matched in My Library. Try another keyword or add related material.',
+  'r36.evidence.published': 'Published {date}',
+  'r36.evidence.recorded': 'Recorded locally {date}',
 } as const

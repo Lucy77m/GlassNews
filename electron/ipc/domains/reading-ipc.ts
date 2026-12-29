@@ -11,7 +11,7 @@ import type {
   TtsTestRequest,
   WebWatchSourceInput,
 } from '../../../src/contracts/r20'
-import { getDatabase } from '../../backend/database'
+import { captureDatabaseCancellation, getDatabase } from '../../backend/database'
 import {
   createWebWatchSource,
   deleteWebWatchSource,
@@ -29,7 +29,7 @@ import {
   syncSearchWatchFeed,
   updateSearchWatchFeed,
 } from '../../backend/search-watch-engine'
-import { abortCopilotRun, askGroundedCopilot, askLocalCopilot } from '../../backend/copilot-runner'
+import { abortCopilotRun, askGroundedCopilot, askLocalCopilotInSlices } from '../../backend/copilot-runner'
 import {
   deleteCopilotSession,
   listCopilotMessages,
@@ -100,7 +100,7 @@ function isTtsScope(value: unknown): value is TtsKeyScope {
   return typeof value === 'string' && (TTS_KEY_SCOPES as readonly string[]).includes(value)
 }
 
-export function registerR20ExperienceIpc(_ctx: MainIpcContext): void {
+export function registerR20ExperienceIpc(ctx: MainIpcContext): void {
   // ------------------------- Visual Web Watch -------------------------
   ipcMain.handle('r20:web-watch-list', () => listWebWatchSources(getDatabase()))
 
@@ -202,9 +202,17 @@ export function registerR20ExperienceIpc(_ctx: MainIpcContext): void {
     ok: deleteCopilotSession(getDatabase(), bounded(sessionId, 120)),
   }))
 
-  ipcMain.handle('r20:copilot-ask-local', (_event, input: unknown) => {
+  ipcMain.handle('r20:copilot-ask-local', ({ sender }, input: unknown) => {
     const rec = asRecord(input)
-    return askLocalCopilot(getDatabase(), rec as unknown as CopilotAskInput, { now: new Date().toISOString() })
+    const request: CopilotAskInput = rec.scopeKind === 'library' ? {
+      scopeKind: 'library',
+      query: bounded(rec.query, 4000),
+      selectionText: bounded(rec.selectionText, 4000),
+      sessionId: bounded(rec.sessionId, 120) || undefined,
+    } : rec as unknown as CopilotAskInput
+    const cancelled = captureDatabaseCancellation(() =>
+      ctx.isQuitting || ctx.backupRestoreInFlight || sender.isDestroyed())
+    return askLocalCopilotInSlices(getDatabase(), request, cancelled)
   })
 
   ipcMain.handle('r20:copilot-ask-grounded', (_event, input: unknown) => {

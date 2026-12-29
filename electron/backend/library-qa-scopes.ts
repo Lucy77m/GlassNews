@@ -37,10 +37,10 @@ function matchesAnyToken(haystack: string, tokens: string[]): boolean {
 }
 
 /**
- * R34：`library` 范围专一检索个人知识资产（划词高亮、本地导入文档含 PDF/EML、选题单、收藏文章），
- * 绝不被万条热榜或热源稀释。
+ * Keep the R34 provider path independent. New local-only names, passages and
+ * ranking must not change what an explicitly requested model sees.
  */
-export function collectPersonalLibraryCitations(
+export function collectProviderLibraryCitations(
   db: DatabaseSync,
   tokens: string[],
   addCitation: CitationAdder,

@@ -29,6 +29,16 @@ export interface ArticleHighlight {
   updatedAt: string
 }
 
+export interface ListHighlightsFilter {
+  /** Optional desktop deep link. Applied before the row limit. */
+  highlightId?: string
+  articleUrl?: string
+  color?: HighlightColor
+  category?: HighlightCategory
+  query?: string
+  limit?: number
+}
+
 export interface CreateHighlightInput {
   articleUrl: string
   articleTitle: string

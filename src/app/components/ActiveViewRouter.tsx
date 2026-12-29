@@ -282,7 +282,7 @@ function WatchlistRoute(props: ActiveViewRouterProps) {
   return (
     <WatchlistView
       revision={props.clustersRevision}
-      key={props.readingTarget?.id} initialTarget={props.readingTarget}
+      key={props.readingTarget?.requestId ?? props.readingTarget?.id} initialTarget={props.readingTarget}
       tab={props.watchTab}
       clusters={props.effectiveClusters}
       settings={props.settings}

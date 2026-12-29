@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, History, MessageSquare } from 'lucide-react'
+import { LibraryMatchLabel, MatchText } from '@/components/common/LibraryMatchText'
 import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import type { ContextRecallItem } from '@/contracts/r34'
 import { useI18n } from '@/i18n/useI18n'
@@ -118,12 +119,18 @@ function RecallResults({
                 >
                   <div className="gn-meta flex flex-wrap items-center gap-1.5 text-[var(--ink-subtle)]">
                     <span className="gn-framing-chip gn-framing-chip-accent">{t(KIND_I18N[item.kind])}</span>
-                    {item.matchedTerms.slice(0, 2).map((term) => (
+                    {item.libraryMatches?.length ? <LibraryMatchLabel matches={item.libraryMatches} /> : item.matchedTerms.slice(0, 2).map((term) => (
                       <span key={term} className="gn-framing-chip">{term}</span>
                     ))}
                   </div>
-                  <p className="gn-caption mt-1 font-medium text-[var(--ink)]">{item.title}</p>
-                  <p className="gn-meta mt-0.5 line-clamp-2 text-[var(--ink-muted)]">{item.snippet}</p>
+                  <p className="gn-caption mt-1 font-medium break-words text-[var(--ink)]">
+                    <MatchText text={item.title} matches={item.libraryMatches ?? []} />
+                  </p>
+                  {item.snippet && item.snippet !== item.title && (
+                    <p className="gn-library-snippet gn-meta mt-0.5 line-clamp-2">
+                      <MatchText text={item.snippet} matches={item.libraryMatches ?? []} />
+                    </p>
+                  )}
                 </button>
               </div>
             </li>
