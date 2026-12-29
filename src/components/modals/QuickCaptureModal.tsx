@@ -1,4 +1,4 @@
-import { ArrowUpRight, BookOpen, BookmarkPlus, ChevronDown, FolderPlus, Layers3, Sparkles, X } from 'lucide-react'
+import { ArrowUpRight, BookOpen, BookmarkPlus, ChevronDown, FolderPlus, Layers3, PenLine, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassCard } from '@/components/liquid-glass'
 import { GlassNewsMark } from '@/components/shell/GlassNewsMark'
@@ -94,7 +94,7 @@ function CapturePanel(props: CapturePanelProps) {
         onClick={() => setAiOpen((prev) => !prev)}
         variant="plain" className="gn-meta inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
       >
-        <Sparkles size={14} />
+        <PenLine size={14} />
         <span>{t('r23.capture.aiOptional')}</span>
         <ChevronDown size={14} className={cn('transition-transform', aiOpen && 'rotate-180')} />
       </EditorialButton>

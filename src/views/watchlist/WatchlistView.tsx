@@ -4,7 +4,7 @@ import { WatchlistRail } from './WatchlistRail'
 import { TrackedTopicDetail } from './TrackedTopicDetail'
 import { SavedArticlePane } from './SavedArticlePane'
 import { PersonalTracks } from './PersonalTracks'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PaneState } from '@/components/common/PaneState'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
@@ -16,27 +16,26 @@ import { HighlightsMainPane } from './HighlightsTab'
 import { LocalDocsPane } from './LocalDocsPane'
 import { ReadingHistoryPane } from './ReadingHistoryPane'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
-import type { LocalDocPassageTarget } from '@/lib/library-passage-jump'
-import {
-  consumePendingLocalDocTarget,
-  consumeWatchlistSavedView,
-  peekPendingLocalDocTarget,
-  peekWatchlistSavedView,
-  subscribeOpenLocalDoc,
-  subscribeOpenDossier,
-  subscribeWatchlistSavedView,
-} from '@/lib/watchlist-intent'
+import { subscribeOpenDossier } from '@/lib/watchlist-intent'
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import type { I18nKey } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
-import { useLocalDocsData } from './useLocalDocsData'
+import { useWatchlistLocalDocs } from './useWatchlistLocalDocs'
 import { useWatchlistController } from './useWatchlistController'
 
 export type WatchTab = 'topics' | 'local' | 'history' | 'saved' | 'highlights' | 'dossiers'
+const RAIL_TITLES: Record<WatchTab, I18nKey> = {
+  topics: 'common.focusOnIssues',
+  saved: 'common.collectArticles',
+  local: 'r34.localDocs.subTab',
+  history: 'r23.history.subTabHistory',
+  highlights: 'common.highlightExcerpt',
+  dossiers: 'common.highlightExcerpt',
+}
 type WatchlistViewProps = {
   initialTarget?:{id:string;highlight?:import('@/contracts/r8').ArticleHighlight}
   tab: WatchTab
-  onTabChange: (tab: WatchTab) => void
   clusters: TopicCluster[]
   settings?: SettingsV1
   trackings: Record<string, TopicTracking>
@@ -75,7 +74,7 @@ type WatchlistViewProps = {
 
 export function WatchlistView({
   initialTarget,
-  tab, onTabChange,
+  tab,
   clusters,
   settings,
   trackings,
@@ -104,20 +103,6 @@ export function WatchlistView({
   onLoadMoreClusters,
 }: WatchlistViewProps) {
   const { t } = useI18n()
-  const [localDocTarget, setLocalDocTarget] = useState<LocalDocPassageTarget | null>(
-    () => peekPendingLocalDocTarget(),
-  )
-  const manualLocalDocSeq = useRef(0)
-  useEffect(() => {
-    const pending = peekWatchlistSavedView()
-    if (pending) onTabChange(pending)
-    consumeWatchlistSavedView()
-    consumePendingLocalDocTarget()
-    return subscribeWatchlistSavedView((view) => {
-      consumeWatchlistSavedView()
-      onTabChange(view)
-    })
-  }, [onTabChange])
   const {
     scrollRef, showTracks, setShowTracks, range, setRange, loadingMore, setLoadingMore,
     topicFilter, setTopicFilter, savedFilter, setSavedFilter, savedSearch, setSavedSearch,
@@ -130,36 +115,11 @@ export function WatchlistView({
 
     readState, rightRailCollapsed, webViewSuppressed, onToggleSaveArticle, onMarkArticleRead,
   })
-  useEffect(
-    () =>
-      subscribeOpenLocalDoc((_docId, target) => {
-        consumeWatchlistSavedView()
-        consumePendingLocalDocTarget()
-        setShowTracks(false)
-        onTabChange('local')
-        setLocalDocTarget(target)
-      }),
-    [setShowTracks, onTabChange],
-  )
   useEffect(() => subscribeOpenDossier(() => setShowTracks(false)), [setShowTracks])
-  const selectLocalDoc = useCallback((id: string | null) => {
-    setLocalDocTarget(id ? { docId: id, requestId: -(++manualLocalDocSeq.current) } : null)
-  }, [])
-  const localDocs = useLocalDocsData({
-    readingId: localDocTarget?.docId ?? null,
-    targetRequestId: localDocTarget?.requestId ?? 0,
-    selectDoc: selectLocalDoc,
-    onToast,
-    enabled: tab === 'local',
+  const closeTracks = useCallback(() => setShowTracks(false), [setShowTracks])
+  const { model: localDocs, target: localDocTarget, open: openLocalDoc } = useWatchlistLocalDocs({
+    enabled: tab === 'local', onOpenRequest: closeTracks, onToast,
   })
-  const [importingView, setImportingView] = useState(false)
-  const firstDoc = localDocs.docs[0]?.id
-  useEffect(() => {
-    if (tab === 'local' && !localDocTarget && !importingView && !localDocs.batchEntries.length && firstDoc) selectLocalDoc(firstDoc)
-  }, [tab, localDocTarget, importingView, localDocs.batchEntries.length, firstDoc, selectLocalDoc])
-  const railTitle =
-    tab === 'topics' ? t('common.focusOnIssues') : tab === 'saved' ? t('common.collectArticles') :
-      tab === 'local' ? t('r34.localDocs.subTab') : tab === 'history' ? t('r23.history.subTabHistory') : t('common.highlightExcerpt')
 
   if (showTracks && settings) {
     return <section className="gn-sheet flex h-full min-h-0 flex-col">
@@ -254,7 +214,7 @@ export function WatchlistView({
           model={localDocs}
           selectedDocId={localDocTarget?.docId ?? null}
           selectedTarget={localDocTarget}
-          onSelectDocId={(id) => { setImportingView(!id); selectLocalDoc(id) }}
+          onSelectDocId={openLocalDoc}
           settings={settings}
           savedUrlSet={savedUrlSet}
           webViewSuppressed={webViewSuppressed}
@@ -301,7 +261,7 @@ export function WatchlistView({
       rail={
         <WatchlistRail
           scrollRef={scrollRef}
-          railTitle={railTitle}
+          railTitle={t(RAIL_TITLES[tab])}
           tab={tab}
           hasMoreClusters={hasMoreClusters}
           onLoadMoreClusters={onLoadMoreClusters}
@@ -337,7 +297,7 @@ export function WatchlistView({
             retry: () => { void localDocs.refresh(true) },
             activeDocId: localDocTarget?.docId ?? null,
             onRemove: (doc) => void localDocs.handleRemove(doc),
-            onSelectDoc: (doc) => { setImportingView(false); selectLocalDoc(doc.id) },
+            onSelectDoc: (doc) => openLocalDoc(doc.id),
           }}
           onOpenTracks={getProgressBridge() ? () => setShowTracks(true) : undefined}
           allSavedTags={allSavedTags}

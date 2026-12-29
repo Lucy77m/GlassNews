@@ -238,34 +238,52 @@ function UtilityRefresh({ onSyncAll, syncing, syncHint, t }: Pick<UtilityActions
   )
 }
 
+function UtilitySettings({ onCloseSettings, onToggleRightRail, rightRailCollapsed, toggleActionLabel, toggleShortcutHint, t }: Pick<UtilityActionsProps,
+  'onCloseSettings' | 'onToggleRightRail' | 'rightRailCollapsed' | 'toggleActionLabel' | 'toggleShortcutHint' | 't'>) {
+  return (
+    <>
+      {onCloseSettings && (
+        <>
+          <GlassButtonGroupItem onClick={onCloseSettings}>
+            <ArrowLeft size={14} />{t('common.return')}</GlassButtonGroupItem>
+          <GlassButtonGroupSeparator />
+        </>
+      )}
+      <GlassButtonGroupItem
+        aria-expanded={!rightRailCollapsed}
+        aria-label={toggleActionLabel}
+        title={`${toggleActionLabel} (${toggleShortcutHint})`}
+        className="!px-0 w-7"
+        onClick={onToggleRightRail}
+      >
+        <PanelRight size={14} aria-hidden />
+      </GlassButtonGroupItem>
+      <GlassButtonGroupSeparator />
+    </>
+  )
+}
+
+function UtilityMore({ cluster, inGroup, showCapture, onOpenQuickSetup, onOpenCapture, onOpenExport, t }: Pick<UtilityActionsProps,
+  'cluster' | 'onOpenQuickSetup' | 'onOpenCapture' | 'onOpenExport' | 't'> & { inGroup: boolean; showCapture: boolean }) {
+  return (
+    <MoreActions label={t('common.topBarMore')} triggerVariant={inGroup ? 'glass-group-item' : 'icon'}>
+      {onOpenQuickSetup && <MenuItem data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</MenuItem>}
+      {!showCapture && <MenuItem onClick={onOpenCapture}>{t('modals.importMaterial')}</MenuItem>}
+      {cluster && <MenuItem onClick={onOpenExport}>{t('common.exportReport')}</MenuItem>}
+    </MoreActions>
+  )
+}
+
 function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
   onOpenQuickSetup, onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
   toggleActionLabel, toggleShortcutHint, syncing, syncHint, comparable, refreshable, contrastOpen, railControl }: UtilityActionsProps) {
   const showCapture = !settingsOpen && !comparable && !refreshable && Boolean(onOpenQuickSetup || cluster)
+  const hasPageAction = refreshable || comparable || showCapture
   return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
       <GlassCapsule aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
-        {settingsOpen && onCloseSettings && (
-          <>
-            <GlassButtonGroupItem onClick={onCloseSettings}>
-              <ArrowLeft size={14} />{t('common.return')}</GlassButtonGroupItem>
-            <GlassButtonGroupSeparator />
-          </>
-        )}
-        {settingsOpen && (
-          <>
-            <GlassButtonGroupItem
-              aria-expanded={!rightRailCollapsed}
-              aria-label={toggleActionLabel}
-              title={`${toggleActionLabel} (${toggleShortcutHint})`}
-              className="!px-0 w-7"
-              onClick={onToggleRightRail}
-            >
-              <PanelRight size={14} aria-hidden />
-            </GlassButtonGroupItem>
-            <GlassButtonGroupSeparator />
-          </>
-        )}
+        {settingsOpen && <UtilitySettings onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail} t={t}
+          rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel} toggleShortcutHint={toggleShortcutHint} />}
         {refreshable && (
           <UtilityRefresh onSyncAll={onSyncAll} syncing={syncing} syncHint={syncHint} t={t} />
         )}
@@ -283,12 +301,9 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
             <Plus size={14} aria-hidden />
           </GlassButtonGroupItem>
         )}
-        {(refreshable || comparable || showCapture) && <GlassButtonGroupSeparator />}
-        <MoreActions label={t('common.topBarMore')} triggerVariant={refreshable || comparable || settingsOpen || showCapture ? 'glass-group-item' : 'icon'}>
-          {onOpenQuickSetup && <MenuItem data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</MenuItem>}
-          {!showCapture && <MenuItem onClick={onOpenCapture}>{t('modals.importMaterial')}</MenuItem>}
-          {cluster && <MenuItem onClick={onOpenExport}>{t('common.exportReport')}</MenuItem>}
-        </MoreActions>
+        {hasPageAction && <GlassButtonGroupSeparator />}
+        <UtilityMore cluster={cluster} inGroup={settingsOpen || hasPageAction} showCapture={showCapture} t={t}
+          onOpenQuickSetup={onOpenQuickSetup} onOpenCapture={onOpenCapture} onOpenExport={onOpenExport} />
       </GlassCapsule>
       {railControl}
     </div>

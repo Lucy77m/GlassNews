@@ -1,4 +1,4 @@
-import { Sparkles, Square } from 'lucide-react'
+import { FileText, Square } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { FramingBriefResult } from '@/contracts/r34'
 import { useI18n } from '@/i18n/useI18n'
@@ -29,7 +29,7 @@ export function FramingBriefSection({
     <section className="gn-framing-brief space-y-2.5" aria-label={t('r34.framing.aiTitle')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-          <Sparkles size={14} className="text-[var(--accent)]" aria-hidden />
+          <FileText size={14} className="text-[var(--accent)]" aria-hidden />
           <span>{t('r34.framing.aiTitle')}</span>
         </div>
         <div className="flex items-center gap-2">

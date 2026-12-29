@@ -1,5 +1,5 @@
 import { updateSettings } from '@/settings/store'
-import { Activity, BookOpen, CloudDownload, Database, FileText, FolderOpen, History, Keyboard, MessageSquare, Play, Radio, Settings, Sparkles } from 'lucide-react'
+import { Activity, Archive, BookOpen, CloudDownload, Database, FileText, FolderOpen, History, Keyboard, MessageSquare, Play, Radio, Settings } from 'lucide-react'
 import type { I18nKey } from '@/i18n'
 import { showToast } from '@/lib/toast-store'
 import { getR21Bridge } from '@/platform/r21-bridge'
@@ -78,7 +78,7 @@ export function paletteWorkspace(options: PaletteCommandItemOptions, t: ReturnTy
       label: t('r23.palette.action.entityArchive'),
       subtitle: t('r23.palette.action.entityArchiveSub'),
       keywords: 'entity 实体 30天 档案 全景 时间线 温差',
-      icon: Sparkles,
+      icon: Archive,
       run: () => {
         onClose()
         requestPulseViewMode('entity-archive', onSelectView)
@@ -103,7 +103,7 @@ export function paletteWorkspace(options: PaletteCommandItemOptions, t: ReturnTy
       label: t('r23.palette.action.copilot'),
       subtitle: t('r23.palette.action.copilotSub'),
       keywords: 'copilot 副驾驶 本地 问答 证据 零密钥',
-      icon: Sparkles,
+      icon: MessageSquare,
       run: () => {
         onClose()
         openCopilotDrawer(trimmedQuery ? { scopeKind: 'query', query: trimmedQuery } : {})

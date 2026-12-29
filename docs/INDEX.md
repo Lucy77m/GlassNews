@@ -39,6 +39,7 @@
 - R35 少看噪声，并且知道为什么（仅桌面） → [交接](design/r35/spec-handoff.md) · [简报](design/r35/brief.md) · [实施计划](design/r35/implementation-plan.md) · [验收](design/r35/acceptance.md)
 - R36 找回资料，读到原句（仅桌面） → [交接](design/r36/spec-handoff.md) · [简报](design/r36/brief.md) · [实施计划](design/r36/implementation-plan.md) · [验收](design/r36/acceptance.md)
 - R37 收得进：外部网页到本机资料库采集闭环（仅桌面） → [交接](design/r37/spec-handoff.md) · [简报](design/r37/brief.md) · [实施计划](design/r37/implementation-plan.md) · [验收](design/r37/acceptance.md)
+- R38 看得清：桌面阅读工具与导航精简（仅桌面） → [交接](design/r38/spec-handoff.md) · [简报](design/r38/brief.md) · [实施计划](design/r38/implementation-plan.md) · [验收](design/r38/acceptance.md)
 
 ## Mobile Stage A1–A5
 
@@ -59,6 +60,7 @@
 - R35 → [可解释的个人信噪比](adr/r35-explainable-signal.md)
 - R36 → [离线检索个人资料](adr/r36-local-library-search.md)
 - R37 → [浏览器伴侣扩展与受控批量采集](adr/r37-browser-clipper-and-batch-capture.md)
+- R38 → [桌面编辑界面](adr/r38-desktop-editorial-purification.md)
 
 ## 归档、红线与工具
 

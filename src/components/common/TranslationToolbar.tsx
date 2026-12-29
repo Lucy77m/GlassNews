@@ -1,6 +1,6 @@
 import { Badge } from '@/components/common/Badge'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { Languages, Loader2, RefreshCw, Sparkles } from 'lucide-react'
+import { Languages, Loader2, RefreshCw, BookOpen } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ToastFn } from '@/lib/toast-store'
 import type { TopicCluster } from '@/contracts/glassnews'
@@ -187,7 +187,7 @@ export function TranslationToolbar({
  compact ? 'px-2 py-1' : 'px-2.5 py-1',
  )}
           >
-            <Sparkles size={14} />
+            <BookOpen size={14} />
             <span>{t('common.switchToAiRefinedTranslation')}</span>
           </EditorialButton>
         )}

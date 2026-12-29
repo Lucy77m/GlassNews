@@ -1,6 +1,6 @@
 import { FilterChip } from '@/components/common/FilterChip'
 import type { RefObject } from 'react'
-import { Download, Search, Sparkles, X } from 'lucide-react'
+import { Download, Search, GitBranch, X } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { RailColumn } from '@/components/common/RailColumn'
@@ -126,7 +126,7 @@ export function EntityArchiveSearchRail({
               <EditorialButton variant="secondary" size="sm" icon={<Download size={14} />} onClick={onExport}>
                 {t('r23.entity.exportBrief')}
               </EditorialButton>
-              <EditorialButton variant="secondary" size="sm" icon={<Sparkles size={14} />} onClick={onAddToMainline}>
+              <EditorialButton variant="secondary" size="sm" icon={<GitBranch size={14} />} onClick={onAddToMainline}>
                 {t('r23.entity.addMainline')}
               </EditorialButton>
               <AddToDossierButton

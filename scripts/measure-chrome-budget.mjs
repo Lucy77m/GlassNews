@@ -70,4 +70,3 @@ await withR30Window({}, async fixture => {
     }
   }
 })
-

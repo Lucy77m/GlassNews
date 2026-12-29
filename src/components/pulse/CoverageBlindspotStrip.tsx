@@ -115,10 +115,10 @@ export function CoverageBlindspotStrip({ topicId, className, variant, compact = 
         className="gn-meta cursor-pointer whitespace-nowrap text-[var(--accent)]" onClick={() => setOpen(!open)}>
         {t('r20.coverage.badge', { covered: 5 - missing.size, sources: result.independentSourceCount })}
       </button>
-      {open && <div role="dialog" aria-label={t('r20.coverage.title')}
-        className="absolute top-full left-0 z-30 mt-2 w-80 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--sheet)] p-3 shadow-[var(--shadow-card)]">
+      {open && <dialog open aria-label={t('r20.coverage.title')}
+        className="absolute top-full right-auto left-0 z-30 m-0 mt-2 max-h-none w-80 max-w-none rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--sheet)] p-3 text-[var(--ink)] shadow-[var(--shadow-card)]">
         {details}
-      </div>}
+      </dialog>}
     </div>
   )
 }

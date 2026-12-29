@@ -1,4 +1,4 @@
-import { ShieldCheck, Sparkles, Square } from 'lucide-react'
+import { ShieldCheck, ListTree, Square } from 'lucide-react'
 import type { DossierAiFactCheckPayload, DossierAiOutlinePayload } from '@/contracts/dossier'
 import { useI18n } from '@/i18n/useI18n'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -18,7 +18,7 @@ function ReviewControls({ review, canCheck, hasMaterial }: ReviewProps) {
   }
   return (
     <>
-      <EditorialButton disabled={!hasMaterial || review.stop.busy} icon={<Sparkles size={14} />} onClick={review.runOutline}>{t('dossier.runAiOutline')}</EditorialButton>
+      <EditorialButton disabled={!hasMaterial || review.stop.busy} icon={<ListTree size={14} />} onClick={review.runOutline}>{t('dossier.runAiOutline')}</EditorialButton>
       <EditorialButton disabled={!canCheck || review.stop.busy} icon={<ShieldCheck size={14} />} onClick={review.runFactCheck}>{t('dossier.runAiFactCheck')}</EditorialButton>
     </>
   )

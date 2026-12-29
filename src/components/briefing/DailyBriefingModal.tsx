@@ -11,7 +11,7 @@ import {
   Bell,
   ExternalLink,
   GitBranch,
-  Sparkles,
+  Newspaper,
   Tag,
   X,
 } from 'lucide-react'
@@ -410,7 +410,7 @@ function renderBriefingTopics({
         {/* 1. Top topics */}
         <section className="space-y-2.5">
           <h2 className="gn-caption flex items-center gap-1.5 border-b border-[var(--rule)] pb-1.5 font-semibold text-[var(--ink-muted)]">
-            <Sparkles size={14} aria-hidden="true" />{t('modals.frontPageHotSpots')}{briefing.topTopics.length})
+            <Newspaper size={14} aria-hidden="true" />{t('modals.frontPageHotSpots')}{briefing.topTopics.length})
           </h2>
           {briefing.topTopics.length === 0 ? (
             <p className="gn-caption text-[var(--ink-subtle)]">{t('modals.thereIsCurrentlyNoHotspot')}</p>

@@ -1,4 +1,4 @@
-import { localDocDate, formatBytes } from './LocalDocsViews'
+import { localDocDate, formatBytes } from './local-doc-format'
 import { FileText, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { TextField } from '@/components/common/Field'

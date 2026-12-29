@@ -28,6 +28,7 @@ import { PersistenceAlert } from './WorkspaceRecoveryView'
 import { useI18n } from '@/i18n/useI18n'
 import { useDeepLinkRouting } from '../hooks/useDeepLinkRouting'
 import {
+  consumeWatchlistSavedView,
   requestOpenLocalDoc,
   requestOpenDossier,
   requestOpenHighlight,
@@ -37,6 +38,7 @@ import {
   subscribeOpenDossier,
   subscribeOpenHighlight,
   subscribeOpenLocalDoc,
+  subscribeWatchlistSavedView,
   subscribeOpenTopic,
 } from '@/lib/watchlist-intent'
 
@@ -110,9 +112,15 @@ export function WorkspaceModals(props: WorkspaceModalsProps) {
   })
   const { setWatchTab, navigateView, setReadingTarget } = props
   const readingRequest = useRef(0)
+  // The tab lives here, so a request also lands when the page behind it is not open yet.
+  useEffect(() => subscribeWatchlistSavedView((view) => {
+    consumeWatchlistSavedView()
+    setWatchTab(view)
+  }), [setWatchTab])
   useEffect(
     () =>
       subscribeOpenLocalDoc(() => {
+        consumeWatchlistSavedView()
         readingRequest.current++
         setWatchTab('local')
         navigateView('watchlist')

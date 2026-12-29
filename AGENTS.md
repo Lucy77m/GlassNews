@@ -1,12 +1,12 @@
 # GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R38 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R38 看得清 · W5 已完成，下一波 W6** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](docs/design/r38/implementation-plan.md)与[验收记录](docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+**R38 看得清 · W0–W6 已完成并本地收口（零发布），下一阶段待用户指令。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](docs/design/r38/implementation-plan.md)与[验收记录](docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 ## 1. 冷启动最小读入
 
 先读本页、[规范](plans/SPEC.md)、[当前进度](plans/CURRENT.md)。
 
-**R37（纯桌面，收得进）** 从 `main@ff70999` 接续，R36 已本地收口，R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`。[简报](docs/design/r37/brief.md) · [交接](docs/design/r37/spec-handoff.md) · [计划](docs/design/r37/implementation-plan.md) · [验收](docs/design/r37/acceptance.md) · [ADR](docs/adr/r37-browser-clipper-and-batch-capture.md) · [R36 验收](docs/design/r36/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/`、`src/core/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）。**严格零发布**（禁 push/tag/Release/上游 PR，`signpath-release.yml` 保持 `.example`）。SQLite v25 / Backup v4 / MCP 51·9·7 与既有 IPC 名保持不变，仅新增 `r37:clipper-bridge` 与 `r37:local-docs-query`，不加依赖，不改聚类词典。外部传入只预填确认面板，回环桥默认关闭且口令仅存 `safeStorage`。先核对 CURRENT 进度。
+**上一阶段 R37（纯桌面，收得进）** 从 `main@ff70999` 接续，R36 已本地收口，R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`。[简报](docs/design/r37/brief.md) · [交接](docs/design/r37/spec-handoff.md) · [计划](docs/design/r37/implementation-plan.md) · [验收](docs/design/r37/acceptance.md) · [ADR](docs/adr/r37-browser-clipper-and-batch-capture.md) · [R36 验收](docs/design/r36/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/`、`src/core/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）。**严格零发布**（禁 push/tag/Release/上游 PR，`signpath-release.yml` 保持 `.example`）。SQLite v25 / Backup v4 / MCP 51·9·7 与既有 IPC 名保持不变，仅新增 `r37:clipper-bridge` 与 `r37:local-docs-query`，不加依赖，不改聚类词典。外部传入只预填确认面板，回环桥默认关闭且口令仅存 `safeStorage`。先核对 CURRENT 进度。
 
 ## 2. 项目硬红线（不可违背）
 
@@ -14,7 +14,7 @@
 2. **双网络与真数据诚实**：先稳「纯国内直连」默认 27 源，再显式切「全球全源」默认 56 源；单源隔离容错并暴露健康；禁空壳开关、Mock 假新闻、伪刷新；无缓存诚实空态与重试并透传失败原因。
 3. **MIT 与合规采集**：只收 MIT/Apache-2.0/ISC/BSD 底座（readability、linkedom 等），禁 GPL/AGPL 源码（`MiroFish`/`BettaFish`/`TrendRadar`/`Folo`/`RSSHub`）与 `MediaCrawler` 或绕微博/X 登录墙爬虫；`persist:reader-web` 必须 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true`，分区 Cookie 禁后台使用。
 4. **编辑大报与暖炭黑墨**：4 亮色纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`，`followSystemDark` 默认关）；`220/56px` 侧栏、`44px` 融合顶栏、`4+1` 双栏 `65/35`；严禁黑底霓虹、发光边框、纯 `#000000`。
-5. **WebGL2 与 CORS**：`liquid-glass` 仅悬浮导航/主动作/解锁/精选浮窗；同视口 `[data-glass-host] ≤ 8`，真实属性 `data-glass-host`/`data-glass-ready`/`data-glass-fallback`；外图经 `backend:proxy-image`；1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0，不放宽。
+5. **WebGL2 与 CORS**：`liquid-glass` 仅悬浮导航/主动作/解锁/精选浮窗；同视口 `[data-glass-host] ≤ 5`，真实属性 `data-glass-host`/`data-glass-ready`/`data-glass-fallback`；外图经 `backend:proxy-image`；1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0，不放宽。
 6. **Tailwind v4 与工程护栏**：`globals.css` 顶层禁未分层 `*`/`button` 重置；新样式全入 `@layer gn-components`；禁单文件堆全站视图或压缩 CSS；React Doctor 干净受跟踪源码 0 errors/security/a11y、桌面≤10/总≤17，原仓单列、不改配置或加抑制，一律 `--no-telemetry --no-supply-chain --no-score --no-cache`，官方分 `NOT_RUN`。
 7. **Local-First 隐私**：Electron 主进程单栈（TS + `node:sqlite` WAL + `net.fetch`），零 Python/uv、零注册/云/遥测；事实论断回溯真实 `SourceItem` ID 与原链，模拟标「模拟推演 · 非真实发言」；密钥/Token 仅存 `safeStorage`，禁入 settings/SQLite/日志/备份/MCP。
 8. **`4+1` 与真实信源**：实时热点/平台与频道/GitHub 开源/关注与收藏 + 可选 AI 研判台；GitHub 仅桌面桥接显示；新源先实网探针 100% 通过后锁表（`tests/fixtures/sources-probe.json`）；默认 27/56 源、11 套默认全关源包、99 条精选报刊目录、12 路评论源不擅改。

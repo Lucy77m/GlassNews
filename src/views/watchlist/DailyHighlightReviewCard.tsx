@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BellOff, BookOpen, Check, ChevronDown, ChevronRight, Clock, RotateCcw, Sparkles } from 'lucide-react'
+import { BellOff, BookOpen, Check, ChevronDown, ChevronRight, Clock, RotateCcw, Highlighter } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { HighlightReviewAction, HighlightReviewItem, HighlightReviewQueueResult } from '@/contracts/r34'
 import { useI18n } from '@/i18n/useI18n'
@@ -64,7 +64,7 @@ export function DailyHighlightReviewCard({
           variant="link" className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
         >
           {collapsed ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
-          <Sparkles size={14} className="text-[var(--accent)]" aria-hidden />
+          <Highlighter size={14} className="text-[var(--accent)]" aria-hidden />
           <span>{t('r34.review.title')}</span>
           {queue.dueCount > 0 && (
             <span className="gn-framing-chip gn-framing-chip-accent tabular-nums">

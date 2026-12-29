@@ -1,6 +1,6 @@
 # 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R38）
 
-**R38 看得清 · W5 已完成，下一波 W6** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+**R38 看得清 · W0–W6 已完成并本地收口（零发布），下一阶段待用户指令。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 > 2026-12-29。R32 已发布 `v0.1.2` 桌面版（Android 沿用 `v0.1.1`），R33–R36 已本地收口。上一阶段 **Stage R37** 为纯桌面端「收得进：外部网页到本机资料库采集闭环」，起点 `main@ff70999`，**移动端绝对冻结**、**严格零发布**。[当前状态](CURRENT.md)，[R37 验收](../docs/design/r37/acceptance.md)，[R36 验收](../docs/design/r36/acceptance.md)，[R35 验收](../docs/design/r35/acceptance.md)，[R34 验收](../docs/design/r34/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
 > 版本：桌面 `0.1.2` / Android `0.1.1`；桌面 SQLite **v25**（迁移前留 pre-v25 快照）；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
@@ -16,7 +16,7 @@
 - **100% Local-First 单栈**：Electron 主进程 TypeScript + `node:sqlite`（WAL）+ `net.fetch`，零 Python/uv、缓存/历史/密钥（`safeStorage`）落本机、兼容系统代理。更新通道绑定 `https://github.com/Lucy77m/GlassNews`（最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 可关，开发态 `dev` 不请求 GitHub API）。
 - **方案 B `4+1`**：`220/56px` 左侧导航为信息主区（实时热点·默认首页 / 平台与频道 / GitHub 开源 / 关注与收藏）＋细线分隔可选增强区（AI 研判台：多方研判 / 趋势推演 / 预测复盘）；底栏展示网络模式与信源健康。
 - **双网络与源包**：默认「纯国内直连」27 源，显式「全球全源」共 56 源；`cn-direct` / `global` 双轨，11 套**默认全关**源包（`ai-research`/`macro-markets`/`dev-security`/`east-asia-jp-kr`/`rumors-signals`/`cn-tech-indie`/`cn-business-macro`/`cn-culture-community`/`global-tech-engineering`/`global-security-infra`/`global-world-design-gaming`），内置 99 条静态只读报刊目录；新增/调整源须两轮实网探针 100% 通过后锁 `tests/fixtures/sources-probe.json`。
-- **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑）、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
+- **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑）、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 5`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
 - **MIT 开源保洁**：只收 MIT/Apache-2.0/ISC/BSD（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 与登录墙爬虫；字体 OFL（Android MPL-2.0 仅原样 PSL 数据），见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)；原貌网页隔离 `persist:reader-web`。
 - **持久层**：SQLite **v25**（R34 升级：v13–v24 幂等迁移 + 迁移前 pre-v25 快照，兼容列 pre-v23/24/25）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留既有 IPC 名零删改，含 R34 的 5 个受控 `r34:*` 桌面通道与 R35 的 `r35:rule-backtest`；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）。
 - **设置兼容**：`SettingsV1` 仅带默认值可选扩展（含 R29 `reading.aiCircleIncludeBroadMentions`、R33 `reading.customSiteSelectors`/`desktop.lowLoadMode`/`reading.calmMode`、R34 `reading.showDailyReviewInBriefing` 默认 `true`、R37 `desktop.clipperBridge` 默认 `{ enabled: false, port: 47621 }`），旧 `settings.json` 与备份 v4 可读。
@@ -27,7 +27,15 @@
 - Android 精确 7 项权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止；清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP（default/script/connect 仅 self，object/frame none，禁内联/eval）；LAN 直传核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入普通备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。详见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
 
-## Stage R38 现行门槛（从 `ff70999` 接续）
+## Stage R38 现行门槛（从 `9ff062e` 接续）
+
+- **范围**：仅桌面界面。后端、IPC、依赖、移动端、共享核心、玻璃库、主题与语料 0 diff，零发布。
+- **阅读预算**：主栏工具 ≤2 行，中栏 ≤3 行。热点首段上沿 1180×760 ≤300px、1440×900 ≤260px，收藏首项 ≤240px，横向溢出为 0。
+- **玻璃**：同视口宿主常规 ≤4、硬上限 5，每组至少两个动作，正文 0 宿主。
+- **静态门禁**：`check-design-tokens.mjs` 除长类名原生按钮上限 40 外，其余欠账均为 0。实窗预算由 `e2e/r38-chrome-budget.spec.ts` 守护。
+- **旧测试**：只允许随 R38 布局调整选择器与路径，不削弱断言，逐条登记在 [R38 验收](../docs/design/r38/acceptance.md)。
+
+## Stage R37 已收口门槛（从 `ff70999` 接续，契约与采集边界继续有效）
 
 - **范围与冻结**：纯桌面 W0–W5 分波本地提交。**移动端绝对冻结**（`src/mobile/`、`android/`、`src/core/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守 0 Node/Electron/新依赖与首屏 ≤819,200 B）。**严格零发布**（禁 push/tag/Release/上游 PR，`.example` 不激活）。冻结资产（`liquid-glass/`、`themes.css`、`palette.ts`、`sources-probe.json`、`artifacts/r28/`、R17/R24/R25/R26 语料、默认 27/56 源 / 11 源包 / 99 目录 / 12 评论源、`package.json`、`pnpm-lock.yaml`）0 改动；旧脚本与旧断言禁改。
 - **契约**：SQLite **v25**、Backup **v4**、MCP **51/9/7** 不变；桌面 `0.1.2`，本地文档 5 格式不变；既有 IPC 名零删改，仅新增 `r37:clipper-bridge` 与 `r37:local-docs-query`；`main.ts` 0 行新增（≤315）；不新增 npm 包。
@@ -57,7 +65,7 @@
 4. **禁暗黑赛博风与纯黑**：默认亮色大报；唯一夜间纸面 `charcoal-ink` 克制出版级（默认关、不发光、不霓虹、无纯 `#000000`），不增额外暗黑主题。
 5. **禁滥用 WebGL 与不安全注入**：滚动卡/列表不堆玻璃；外图必经本地代理；正文只渲染受控 `ArticleBlock[]`，禁未清洗 HTML 注入与 `dangerouslySetInnerHTML` 渲染评论/译文。
 6. **禁无出处 AI 与隐私外传**：事实论断绑定真实 `SourceItem` ID 与原文链接；合成内容标「模拟推演 · 非真实发言」；禁强制登录、云端托管、遥测或未触发外传密钥/本地数据；备份 v4 不含密钥、口令、Cookie、离线正文或图片。
-7. **禁放宽门禁**：`[data-glass-host] ≤ 8`、双尺寸静止/移鼠 0 绘制、行数上限、MCP 51/9/7、`plans/` 顶层 2 份、四语等价不得删减或放宽；不改未跟踪 `docs/assets/social-preview.miora`。
+7. **禁放宽门禁**：`[data-glass-host] ≤ 5`、双尺寸静止/移鼠 0 绘制、行数上限、MCP 51/9/7、`plans/` 顶层 2 份、四语等价不得删减或放宽；不改未跟踪 `docs/assets/social-preview.miora`。
 8. **时间、差异与聚类诚实**：榜单采集时刻不得伪装为发布时间，未知不显示“报道于”；转载/跨型号年份地区的相似数字不算确认变化；AI 不参与头版排序/变化判定/证据生成；首屏最多五条且同事件不重复占位；部分失败/离线/无缓存如实标覆盖与空态；冻结语料只读、不偷看留出集，未达 97%/90% 记 `WARN_NOT_MET`。
 9. **凭据隔离**：Webhook/思源/TTS/Search/WebDAV/SMTP/同步/加密迁移凭据仅经 `safeStorage`（`credentials.enc`），不入 `settings.json`、SQLite、日志、备份 v4、同步明文或 MCP 输出；SMTP/WebDAV/评论/网页监测严守 SSRF 逐跳、TLS、大小/超时与零 JS 护栏。
 10. **零 Key 能力与双端边界**：精读舱、听读、本地副驾驶、盲点条、网页监测、零 Key 搜索源、回顶/键盘速览、源包目录与公开评论不得绑付费 Key；`src/mobile/` 与 `src/core/` 保持 0 Node/Electron 导入，新配置仅可选带默认值。

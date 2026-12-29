@@ -1,7 +1,7 @@
 import { Badge } from '@/components/common/Badge'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
-import { Loader2, Sparkles } from 'lucide-react'
+import { Loader2, MessagesSquare } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import type { I18nKey } from '@/i18n'
 import type {
@@ -102,7 +102,7 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
     <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3.5 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Sparkles size={14} className="text-[var(--accent)]" aria-hidden />
+          <MessagesSquare size={14} className="text-[var(--accent)]" aria-hidden />
           <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('r22.comments.synthesis.action')}</h3>
         </div>
         <EditorialButton
@@ -111,7 +111,7 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
           onClick={() => void runSynthesis()}
           variant="plain" className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 gn-meta font-medium text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] disabled:opacity-55"
         >
-          {running ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} aria-hidden />}
+          {running ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <MessagesSquare size={14} aria-hidden />}
           <span>
             {running
               ? t('r22.comments.synthesis.running')
