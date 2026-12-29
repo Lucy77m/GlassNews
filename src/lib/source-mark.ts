@@ -1,4 +1,4 @@
-import { ALL_ADAPTER_CATALOG } from '@/contracts/adapter-catalog'
+import { ALL_ADAPTER_CATALOG } from '@/contracts/desktop-adapter-catalog'
 import type { Platform, TopicCategory } from '@/contracts/glassnews'
 import { channelBadgeText } from './channel-directory'
 

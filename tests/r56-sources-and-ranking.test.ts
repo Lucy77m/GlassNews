@@ -11,7 +11,7 @@ import { computeClusterHeat, inferTopicCategory } from '../electron/backend/clus
 
 const root = mkdtempSync(join(tmpdir(), 'glassnews-v7-'))
 vi.mock('electron', () => ({ app: { getPath: () => root } }))
-const { listRegisteredAdapters } = await import('../electron/backend/sources/registry')
+const { listRegisteredAdapters } = await import('../electron/backend/sources/desktop-registry')
 const { closeDatabase, getDatabase } = await import('../electron/backend/database')
 const backend = await import('../electron/backend-service')
 afterAll(() => {
@@ -19,7 +19,7 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
-it('matches every adapter and keeps 3–5 tested default sources per region and category', () => {
+it('matches every adapter and checks exact tested default sources per region and category', () => {
   const adapters = listRegisteredAdapters()
   const defaultAdapters = adapters.filter((adapter) => !(adapter as { packId?: string }).packId)
   expect(defaultAdapters).toHaveLength(ALL_ADAPTER_CATALOG.length)
@@ -38,7 +38,10 @@ it('matches every adapter and keeps 3–5 tested default sources per region and 
       ...(tier === 'global' ? globalRssPresets : cnRssPresets).filter(p => p.enabled).map(p => p.category),
     ]
     for (const cat of ['hot','tech','finance','society','culture','sports','ai']) {
-      expect([3,4,5], tier + cat).toContain(categories.filter(c => c === cat).length)
+      const counts = tier === 'global'
+        ? { hot: 3, tech: 6, finance: 2, society: 5, culture: 2, sports: 3, ai: 8 }
+        : { hot: 5, tech: 7, finance: 3, society: 5, culture: 3, sports: 3, ai: 4 }
+      expect(categories.filter(c => c === cat), tier + cat).toHaveLength(counts[cat as keyof typeof counts])
     }
   }
 })

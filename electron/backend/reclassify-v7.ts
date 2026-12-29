@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Platform, SourceItem } from '../../src/contracts/glassnews'
 import { detectCultureSubtags } from '../../src/lib/culture-subtags'
 import { categoryToDomainTheme, computeClusterHeat, inferTopicCategory } from './clustering'
-import { getAdapterById } from './sources/registry'
+import { getAdapterById } from './sources/desktop-registry'
 import type { SourceCategory } from './sources/types'
 
 function host(url: unknown) {

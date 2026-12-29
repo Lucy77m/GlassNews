@@ -1,6 +1,6 @@
 declare const __GN_MOBILE_WEB_PACKAGE_VERSION__: string | undefined
 
-import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/rss-catalog'
+import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/desktop-rss-catalog'
 import { sanitizeNavigationSettings } from '@/lib/category-preferences'
 import { DEFAULT_AGENT_PORT as AGENT_DEFAULT_PORT } from '@/contracts/agent'
 import { DEFAULT_CLIPPER_BRIDGE_SETTINGS } from '@/contracts/r37'
@@ -17,7 +17,7 @@ export const RETIRED_RSS_PRESETS = new Map([
   ['meituan-tech', 'https://tech.meituan.com/feed/'],
 ])
 
-export { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/rss-catalog'
+export { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../contracts/desktop-rss-catalog'
 
 export const DEFAULT_PROVIDERS: ModelProviderConfig[] = [
   {

@@ -13,7 +13,7 @@ import {
   type SourceCapability,
   type SourceDirectoryFilters,
   type SourceDirectoryLanguage,
-} from '../../../src/contracts/source-directory'
+} from '../../../src/contracts/desktop-source-directory'
 import { fetchArticleComments, fetchTopicDiscussions } from '../../backend/comments/aggregator'
 import {
   TOPIC_CATEGORIES,

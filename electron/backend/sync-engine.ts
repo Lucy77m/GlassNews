@@ -11,7 +11,7 @@ import { createSourceSyncFetch } from './source-sync-fetch'
 import type { RouteTracker, SourceRoutingConfig } from '../../src/contracts/source-routing'
 import { requestAdapterItems, requestRssFeed } from './source-requests'
 import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHealth, recordSourceHealth, resetSourceBackoff, sourceTelemetry } from './source-health'
-import { getAdapterById, listRegisteredAdapters } from './sources/registry'
+import { getAdapterById, listRegisteredAdapters } from './sources/desktop-registry'
 import type { AdapterContext } from './sources/types'
 import { normalizeFeedUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
 import { loadMatchCandidates, reconcileEmbeddingReranks, saveSource, updateMetrics, getBackendTopicDetail, type EmbeddingReconcileOptions } from './topic-store'
@@ -349,7 +349,7 @@ async function fetchAdapter(
     if (rawItems.length === 0) {
       throw new Error(`${adapter.label} 返回 0 条数据`)
     }
-    const guarded = guardRawItems(adapter.id, rawItems)
+    const guarded = guardRawItems(adapter.id === 'googletrends' ? 'rss' : adapter.id, rawItems)
     blockedDomainCount = guarded.blockedDomainCount
     const cleaned = cleanBatch(guarded.items, adapter.id)
     if (cleaned.length === 0) {

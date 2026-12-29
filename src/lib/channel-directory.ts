@@ -8,8 +8,8 @@ import {
   type NavigationSettings,
 } from '@/settings/schema'
 import { resolveBuiltInCategoryOrder } from './category-preferences'
-import { SOURCE_PACKS } from '@/contracts/source-packs'
-import { getSourceCapabilitiesByUrl, type SourceCapability } from '@/contracts/source-directory'
+import { SOURCE_PACKS } from '@/contracts/desktop-source-packs'
+import { getSourceCapabilitiesByUrl, type SourceCapability } from '@/contracts/desktop-source-directory'
 
 export type ChannelCategory = Exclude<TopicCategory, 'all'>
 export type ChannelRegion = 'cn' | 'global'

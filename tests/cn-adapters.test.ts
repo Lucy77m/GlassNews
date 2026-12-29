@@ -11,7 +11,7 @@ vi.mock('electron', () => ({
 
 const backend = await import('../electron/backend-service')
 const { fetchText, NetHttpError } = await import('../electron/backend/net-client')
-const { listRegisteredAdapters } = await import('../electron/backend/sources/registry')
+const { listRegisteredAdapters } = await import('../electron/backend/sources/desktop-registry')
 const { buildClsRollUrl, buildClsSign } = await import('../electron/backend/sources/cn/cls')
 
 function jsonResponse(payload: unknown, status = 200): Response {
@@ -441,7 +441,7 @@ describe('net-client 与 27 个国内直连适配器', () => {
 
     const adapters = listRegisteredAdapters('cn-direct')
     expect(adapters).toHaveLength(29)
-    expect(adapters.filter((a) => a.defaultEnabled)).toHaveLength(22)
+    expect(adapters.filter((a) => a.defaultEnabled)).toHaveLength(24)
 
     const fixtureFetch = createFixtureFetch()
     for (const adapter of adapters) {
@@ -511,9 +511,9 @@ describe('net-client 与 27 个国内直连适配器', () => {
     })
 
     expect(first.ok).toBe(true)
-    expect(first.adapterResults).toHaveLength(22)
-    expect(first.adapterResults.filter((r) => r.ok)).toHaveLength(21)
-    expect(first.totalImported).toBe(21)
+    expect(first.adapterResults).toHaveLength(24)
+    expect(first.adapterResults.filter((r) => r.ok)).toHaveLength(23)
+    expect(first.totalImported).toBe(23)
 
     const zhihuResult = first.adapterResults.find((r) => r.adapterId === 'zhihu')
     expect(zhihuResult?.ok).toBe(false)
@@ -534,7 +534,7 @@ describe('net-client 与 27 个国内直连适配器', () => {
       fetchImpl: createFixtureFetch(),
       retries: 0,
     })
-    expect(second.adapterResults.filter((r) => r.ok)).toHaveLength(22)
+    expect(second.adapterResults.filter((r) => r.ok)).toHaveLength(24)
     expect(second.totalImported).toBe(1) // 仅补入上轮失败的 zhihu
 
     const clsItems = backend.listBackendChannelItems({ platform: 'cls' })

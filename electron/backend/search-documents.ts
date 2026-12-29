@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { SearchDocKind } from '../../src/contracts/r8'
 import { getDatabase, type DbRow } from './database'
 import { loadTranslationsByTextMap } from '../translation-service'
-import { SOURCE_DIRECTORY } from '../../src/contracts/source-directory'
+import { SOURCE_DIRECTORY } from '../../src/contracts/desktop-source-directory'
 import { parseJsonSafe, collectJsonText } from './search-text'
 
 /** 静态目录无发布时间：固定时间戳，避免出现在 since: 时间窗结果中。 */

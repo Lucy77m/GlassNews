@@ -66,7 +66,7 @@
     "verify:r11": "vitest run tests/r11 && pnpm test:e2e",
     "verify:r10": "node scripts/verify-r10-desktop.mjs",
     "verify:r11:portable": "pwsh.exe -NoProfile -File scripts/verify-r11-portable.ps1",
-    "probe:sources": "node scripts/probe-sources.mjs",
+    "probe:sources": "node --experimental-transform-types scripts/probe-sources.mjs",
     "probe:comments": "node scripts/probe-comments.mjs",
     "package": "electron-builder",
     "package:win:dir": "pnpm build && electron-builder --win --dir",

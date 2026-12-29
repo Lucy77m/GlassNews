@@ -1,7 +1,7 @@
 import { welcomeProgress } from '@/lib/welcome-progress'
 import { useState, useSyncExternalStore } from 'react'
 import type { NetworkMode } from '@/contracts/glassnews'
-import type { SourcePackId } from '@/contracts/source-packs'
+import type { SourcePackId } from '@/contracts/desktop-source-packs'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
 import { showToast } from '@/lib/toast-store'

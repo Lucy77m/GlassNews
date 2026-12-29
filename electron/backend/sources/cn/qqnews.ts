@@ -42,7 +42,7 @@ export const qqnewsAdapter: SourceAdapter = {
       const hotEvent = asRecord(row.hotEvent)
       const hotScore = asNumber(hotEvent.hotScore, 0)
       const heatRaw = hotScore > 0 ? `热度 ${hotScore}` : undefined
-      const abstract = decodeHtmlText(asString(row.abstract) || asString(row.nlpContentAbstract) || asString(row.nlpAbstract))
+      const abstract = decodeHtmlText(asString(row.abstract) || (ctx?.desktop ? asString(row.nlpContentAbstract) || asString(row.nlpAbstract) : ''))
       const rank = items.length + 1
 
       items.push({

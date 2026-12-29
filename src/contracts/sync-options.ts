@@ -1,8 +1,8 @@
 import type { BackendSyncAllOptions } from './backend'
 import type { NetworkMode, TopicCategory } from './glassnews'
-import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from './rss-catalog'
-import { SOURCE_PACKS, isPackSourceDisabled } from './source-packs'
-import { ALL_ADAPTER_CATALOG } from './adapter-catalog'
+import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from './desktop-rss-catalog'
+import { SOURCE_PACKS, isPackSourceDisabled } from './desktop-source-packs'
+import { ALL_ADAPTER_CATALOG } from './desktop-adapter-catalog'
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}

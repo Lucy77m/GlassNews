@@ -44,10 +44,10 @@ describe('R26 W4 · runtime source probe packs, 304 and freshness', () => {
     const sanitized = sanitizeSourceProbe({
       scope: 'enabled',
       enabledSourcePacks: { 'cn-tech-indie': true, 'dev-security': 'yes', 'not-a-pack': true },
-      disabledPackSources: ['pack-cn-leiphone', 42, 'x'.repeat(200)],
+      disabledPackSources: ['pack-cn-appinn', 42, 'x'.repeat(200)],
     })
     expect(sanitized.enabledSourcePacks).toEqual({ 'cn-tech-indie': true })
-    expect(sanitized.disabledPackSources).toEqual(['pack-cn-leiphone'])
+    expect(sanitized.disabledPackSources).toEqual(['pack-cn-appinn'])
   })
 
   it('includes enabled optional source packs in the probe, honoring network mode and disabled pack sources', async () => {
@@ -74,12 +74,12 @@ describe('R26 W4 · runtime source probe packs, 304 and freshness', () => {
       })
       const ids = enabled.items.map((item) => item.id)
       expect(ids).toEqual(expect.arrayContaining([
-        'pack-cn-solidot', 'pack-cn-leiphone', 'pack-cn-dgtle', 'pack-cn-appinn', 'pack-cn-cnblogs',
+        'pack-cn-solidot', 'pack-cn-appinn', 'pack-cn-cnblogs',
         'zhihu_daily', 'pack-cn-douban-movie', 'pack-cn-chinanews-culture',
       ]))
       // Global pack stays out of cn-direct probes.
       expect(ids).not.toContain('pack-lobsters')
-      expect(enabled.summary).toMatchObject({ total: 10, failing: 0, notModified: 0 })
+      expect(enabled.summary).toMatchObject({ total: 8, failing: 0, notModified: 0 })
       const adapter = enabled.items.find((item) => item.id === 'zhihu_daily')
       expect(adapter).toMatchObject({ targetType: 'adapter', ok: true })
       expect(adapter?.newestItemAgeDays).toBeUndefined()
@@ -93,10 +93,10 @@ describe('R26 W4 · runtime source probe packs, 304 and freshness', () => {
         globalRssFeeds: [],
         customRssUrls: [],
         enabledSourcePacks: { 'cn-tech-indie': true },
-        disabledPackSources: ['pack-cn-leiphone'],
+        disabledPackSources: ['pack-cn-appinn'],
       })
       expect(filtered.items.map((item) => item.id)).toEqual([
-        'pack-cn-solidot', 'pack-cn-dgtle', 'pack-cn-appinn', 'pack-cn-cnblogs',
+        'pack-cn-solidot', 'pack-cn-cnblogs',
       ])
 
       const off = await probeBackendSources({
@@ -224,7 +224,7 @@ describe('R26 W4 · SourceHealthCheckupPanel freshness display and single-source
       ...defaults.sources,
       networkMode: 'global' as const,
       enabledSourcePacks: { 'cn-tech-indie': true },
-      disabledPackSources: ['pack-cn-leiphone'],
+      disabledPackSources: ['pack-cn-appinn'],
     }
     const lists = {
       enabledAdapterIds: ['weibo' as const],
@@ -234,7 +234,7 @@ describe('R26 W4 · SourceHealthCheckupPanel freshness display and single-source
     }
     expect(buildProbeRequest({ scope: 'enabled' }, sources, lists)).toMatchObject({
       scope: 'enabled', networkMode: 'global', enabledAdapterIds: ['weibo'],
-      enabledSourcePacks: { 'cn-tech-indie': true }, disabledPackSources: ['pack-cn-leiphone'],
+      enabledSourcePacks: { 'cn-tech-indie': true }, disabledPackSources: ['pack-cn-appinn'],
       cnRssFeeds: [{ url: 'https://a.example/feed.xml' }],
       globalRssFeeds: [{ url: 'https://b.example/feed.xml' }],
       customRssUrls: ['https://c.example/feed.xml'],

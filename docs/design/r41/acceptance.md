@@ -2,3 +2,21 @@
 
 W0 基线 main@7d69253。双构建成功，R39 隔离资料窗四页截图与统计保存在 artifacts/r41/w0。后续波次待验。
 W1 类型检查、6 文件 35 测试通过。正文配方新增 27 站。订阅地址保留原参数，文章独立去追踪。懂球帝实测 12 条，description 和 b_description 可同时为空，保留署名。澎湃单次 1142 ms，不能据此认定长期稳定。质量 IPC 保留 backend:get-source-quality 和原 days 校验。
+
+## W2 桌面信源
+
+共享层由 src/core/sources-bridge.ts 导出，用户确认改用桌面覆盖表与显式解析。移动仍读原表。Node 24.22.3 默认 strip-only 不支持冻结核心的构造参数属性，探针命令显式使用 transform-types。
+改前两轮均 56/56 默认通过，240/244 总通过。改后两轮默认均 59/59（国内 30，全球增量 29），237/237 至少一次通过，236 稳定，非默认 hnrss 一轮失败。Google Trends 10/10 唯一且有摘要，重复率从 R40 锁表 0.9 到 0。80 个独立 URL 配方与 Readability 同页比较，44 个文本更长，≥200 字符均 57/80，成功率提升 WARN_NOT_MET，长度不等同质量。
+- 默认关 tieba、tmz、pitchfork、billboard、wsj-markets、economic-times-markets，保留手动。
+- 默认开 chinanews、geekpark、v2ex、ruanyifeng、arstechnica、simonwillison、mit-tr-ai、the-decoder、dw-world。
+- 11 包保留，目录 99→95，镜像 37→34。cn-leiphone 两轮 403、gl-pcgamer 两轮网络失败、cn-dgtle 35.5 天，三者从包和目录移除，cn-ftchinese-news 43.2 天移出目录。无自动退订。
+- HTTPS 终点更新 abc-international、cn-cyzone、gl-githubblog、gl-bloomberg-markets、gl-bloomberg-tech、gl-archdaily、pod-99pi。正式漂移 0。
+- 类型检查与 81 项测试通过。证据 artifacts/r41/pre.json、pre2.json、formal.json。
+
+旧测试行号（旧起行,行数→新起行,行数）。改用桌面注册表，精确核对新默认分类、镜像与锁表数量，停用样例由退役雷锋网换成仍在包中的 Appinn。
+
+- tests/cn-adapters.test.ts 14→14、444→444、514,3→514,3、537→537
+- tests/r22-sources-and-directory.test.ts 13→13、18→18、29→29、57→57、238→238
+- tests/r26-w3-source-health.test.ts 4,4→4,4、75→75、80→80、84→84、89→89、94→94、97→97、127→127、163,2→163,2、188→188
+- tests/r26-w4-runtime-source-health.test.ts 47→47、50→50、77→77、82→82、96→96、99→99、227→227、237→237
+- tests/r56-sources-and-ranking.test.ts 14→14、22→22、41→41,4

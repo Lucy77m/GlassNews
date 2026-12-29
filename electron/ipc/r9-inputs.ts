@@ -1,7 +1,7 @@
 import type { Platform, TopicCategory } from '../../src/contracts/glassnews'
 import type { ReclusterRecentOptions, SourceHealthProbeRequest } from '../../src/contracts/r9'
-import { SOURCE_PACK_IDS, type SourcePackId } from '../../src/contracts/source-packs'
-import { listRegisteredAdapters } from '../backend/sources/registry'
+import { SOURCE_PACK_IDS, type SourcePackId } from '../../src/contracts/desktop-source-packs'
+import { listRegisteredAdapters } from '../backend/sources/desktop-registry'
 import { safeImageUrl } from '../backend/image-proxy'
 import { asRecord } from '../desktop-settings'
 

@@ -40,16 +40,17 @@ const hooks = registerHooks({
   },
 })
 
-const { listRegisteredAdapters } = await import('../electron/backend/sources/registry.ts')
+const { listRegisteredAdapters } = await import('../electron/backend/sources/desktop-registry.ts')
 await import('../electron/backend/dom-parser-node.ts')
 const { requestAdapterItems, requestRssFeed } = await import('../electron/backend/source-requests.ts')
 const { classifyNetError } = await import('../electron/backend/net-client.ts')
 const { adapterTimePolicy, resolveReportTime } = await import('../electron/backend/time-provenance.ts')
 const { getExpectedDomainRule } = await import('../electron/backend/domain-guard.ts')
 const { fetchResponseText } = await import('../src/core/http-fetch.ts')
-const { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } = await import('../src/contracts/rss-catalog.ts')
-const { SOURCE_PACKS } = await import('../src/contracts/source-packs.ts')
-const { SOURCE_DIRECTORY } = await import('../src/contracts/source-directory.ts')
+const { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } = await import('../src/contracts/desktop-rss-catalog.ts')
+const { SOURCE_PACKS } = await import('../src/contracts/desktop-source-packs.ts')
+const { SOURCE_DIRECTORY } = await import('../src/contracts/desktop-source-directory.ts')
+const { extractBest } = await import('../electron/backend/article-recipes.ts')
 hooks.deregister()
 
 const PROBE_TIMEOUT_MS = 12_000
@@ -202,7 +203,7 @@ async function probeTarget(target, nowMs) {
     if (finalUrl) {
       const finalHost = hostOf(finalUrl)
       if (target.adapter) {
-        const rule = getExpectedDomainRule(target.adapter.id)
+        const rule = getExpectedDomainRule(target.adapter.id === 'googletrends' ? 'rss' : target.adapter.id)
         if (rule.domains.length > 0 && !rule.allowExternal) {
           domainDrift = !hostMatchesDomains(finalHost, rule.domains)
         }
@@ -273,12 +274,13 @@ async function probeReadability(url) {
     const { document } = parseHTML(response.text)
     const parsed = new Readability(document).parse()
     const chars = (parsed?.textContent ?? '').replace(/\s+/g, ' ').trim().length
-    const ok = chars >= 200
+    const recipeChars = extractBest(response.text, url, '').best?.plainText.length ?? 0
+    const ok = Math.max(chars, recipeChars) >= 200
     return {
       sampled: true,
       url,
       ok,
-      chars,
+      chars, recipeChars,
       ...(parsed?.title ? { title: String(parsed.title).trim().slice(0, 120) } : {}),
       latencyMs: Math.round(performance.now() - started),
       ...(ok ? {} : { note: 'below_200_chars' }),

@@ -15,10 +15,10 @@ export const googletrendsAdapter: SourceAdapter = {
     const xml = await getText('https://trends.google.com/trending/rss?geo=US', ctx)
     const seen = new Set<string>()
     return Array.from(xml.matchAll(/<item\b[^]*?<\/item>/gi)).flatMap(([block], i) => {
-      const entry = parseFeedXml(block)[0]
+      const entry = parseFeedXml(block, ctx?.desktop ? { geo: 'US' } : {})[0]
       if (!entry) return []
-      const url = canonicalizeArticleUrl(entry.url)
-      if (seen.has(url)) return []
+      const url = ctx?.desktop ? canonicalizeArticleUrl(entry.url) : entry.url
+      if (ctx?.desktop && seen.has(url)) return []
       seen.add(url)
       const heatRaw = block.match(/<ht:approx_traffic>([^<]+)/i)?.[1]
       return [{

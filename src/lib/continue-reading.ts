@@ -1,7 +1,7 @@
 import type { Platform, SourceItem } from '@/contracts/glassnews'
 import type { ReadingProgress } from '@/contracts/r8'
 import type { ReadingHistoryEntry } from '@/contracts/r23'
-import { ALL_ADAPTER_CATALOG } from '@/contracts/adapter-catalog'
+import { ALL_ADAPTER_CATALOG } from '@/contracts/desktop-adapter-catalog'
 import { normalizeReadUrl } from '@/lib/read-state-keys'
 
 export const CONTINUE_READING_LIMIT = 5

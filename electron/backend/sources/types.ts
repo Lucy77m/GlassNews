@@ -26,6 +26,7 @@ export interface RawFeedItem {
 }
 
 export interface AdapterContext {
+  desktop?: boolean
   fetchImpl?: FetchLike
   timeoutMs?: number
   retries?: number

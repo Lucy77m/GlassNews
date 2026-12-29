@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { parseFeedXml } from '../electron/backend/feed-parser'
-import { listRegisteredAdapters } from '../electron/backend/sources/registry'
-import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../src/contracts/rss-catalog'
-import { SOURCE_PACKS } from '../src/contracts/source-packs'
-import { SOURCE_DIRECTORY, getDirectoryEntryById } from '../src/contracts/source-directory'
+import { listRegisteredAdapters } from '../electron/backend/sources/desktop-registry'
+import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../src/contracts/desktop-rss-catalog'
+import { SOURCE_PACKS } from '../src/contracts/desktop-source-packs'
+import { SOURCE_DIRECTORY, getDirectoryEntryById } from '../src/contracts/desktop-source-directory'
 import {
   DONGQIUDI_COMMENT_PROVIDER,
   JUEJIN_COMMENT_PROVIDER,
@@ -72,29 +72,29 @@ describe('R26 W3 · feed parser date normalization', () => {
 })
 
 describe('R26 W3 · source catalog 1:1 maintenance', () => {
-  it('keeps 27 CN / 56 global defaults, 11 packs, 99 directory entries and exact pack mirrors', () => {
+  it('keeps 30 CN / 59 global defaults, 11 packs, 95 directory entries and exact pack mirrors', () => {
     const adapters = listRegisteredAdapters()
     const cnAdapters = listRegisteredAdapters('cn-direct')
     expect(DEFAULT_CN_RSS_PRESETS).toHaveLength(8)
     expect(DEFAULT_GLOBAL_RSS_PRESETS).toHaveLength(48)
-    expect(cnAdapters.filter((adapter) => adapter.defaultEnabled)).toHaveLength(22)
+    expect(cnAdapters.filter((adapter) => adapter.defaultEnabled)).toHaveLength(24)
     expect(
       cnAdapters.filter((adapter) => adapter.defaultEnabled).length +
       DEFAULT_CN_RSS_PRESETS.filter((preset) => preset.enabled).length,
-    ).toBe(27)
+    ).toBe(30)
     expect(
       adapters.filter((adapter) => adapter.defaultEnabled).length +
       DEFAULT_CN_RSS_PRESETS.filter((preset) => preset.enabled).length +
       DEFAULT_GLOBAL_RSS_PRESETS.filter((preset) => preset.enabled).length,
-    ).toBe(56)
+    ).toBe(59)
     expect(cnAdapters.find((adapter) => adapter.id === 'zhihu_daily')).toMatchObject({ defaultEnabled: false })
     expect(adapters.find((adapter) => adapter.id === 'sspai')).toMatchObject({ defaultEnabled: true })
 
     expect(SOURCE_PACKS).toHaveLength(11)
-    expect(SOURCE_DIRECTORY).toHaveLength(99)
+    expect(SOURCE_DIRECTORY).toHaveLength(95)
     const packFeedUrls = new Set(SOURCE_PACKS.flatMap((pack) => pack.feeds.map((feed) => feed.url)))
     const mirrorEntries = SOURCE_DIRECTORY.filter((entry) => entry.packId)
-    expect(mirrorEntries).toHaveLength(37)
+    expect(mirrorEntries).toHaveLength(34)
     for (const entry of mirrorEntries) {
       expect(packFeedUrls.has(entry.url), entry.id).toBe(true)
       const owner = SOURCE_PACKS.find((pack) => pack.feeds.some((feed) => feed.url === entry.url))
@@ -124,7 +124,7 @@ describe('R26 W3 · source catalog 1:1 maintenance', () => {
     expect(DEFAULT_GLOBAL_RSS_PRESETS.find((preset) => preset.id === 'economic-times-markets')).toMatchObject({
       url: 'https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms',
       category: 'finance',
-      enabled: true,
+      enabled: false,
     })
     expect(DEFAULT_GLOBAL_RSS_PRESETS.find((preset) => preset.id === 'spin')).toMatchObject({
       url: 'https://www.spinmagazine.com/feed/',
@@ -160,8 +160,8 @@ describe('R26 W3 · source catalog 1:1 maintenance', () => {
     ]))
     expect(getDirectoryEntryById('dir-cn-cnblogs')?.packId).toBe('cn-tech-indie')
     expect(getDirectoryEntryById('dir-gl-googlesec')?.packId).toBe('global-security-infra')
-    expect(new Set(SOURCE_DIRECTORY.map((entry) => entry.id)).size).toBe(99)
-    expect(new Set(directoryUrls).size).toBe(99)
+    expect(new Set(SOURCE_DIRECTORY.map((entry) => entry.id)).size).toBe(95)
+    expect(new Set(directoryUrls).size).toBe(95)
   })
 
   it('migrates version 4 catalog settings to the R26 catalog without dropping unrelated presets', () => {
@@ -185,7 +185,7 @@ describe('R26 W3 · source catalog 1:1 maintenance', () => {
     expect(migrated.sources.globalRssPresets).toHaveLength(49)
     expect(migrated.sources.cnRssPresets.find((preset) => preset.id === 'meituan-tech')?.url).toBe('https://tech.meituan.com/atom.xml')
     expect(migrated.sources.cnRssPresets.find((preset) => preset.id === 'custom-cn')?.url).toBe('https://example.org/cn.xml')
-    expect(migrated.sources.globalRssPresets.find((preset) => preset.id === 'economic-times-markets')?.enabled).toBe(true)
+    expect(migrated.sources.globalRssPresets.find((preset) => preset.id === 'economic-times-markets')?.enabled).toBe(false)
     expect(migrated.sources.globalRssPresets.find((preset) => preset.id === 'spin')).toMatchObject({ url: 'https://www.spinmagazine.com/feed/', enabled: false })
     expect(migrated.sources.globalRssPresets.find((preset) => preset.id === 'custom-global')?.url).toBe('https://example.org/global.xml')
     expect(migrated.sources.globalRssPresets.map((preset) => preset.id)).not.toContain('nikkei-asia')

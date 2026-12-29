@@ -8,12 +8,12 @@ import type {
   SourceProxyMode,
 } from '../../src/contracts/source-routing'
 import { isSourceProxyMode } from '../../src/contracts/source-routing'
-import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../../src/contracts/rss-catalog'
+import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../../src/contracts/desktop-rss-catalog'
 import { guardRawItems } from './domain-guard'
 import { classifyNetError, createRouteAwareFetch, SOURCE_HEALTH_HINT, type FetchLike } from './net-client'
 import { isProxyConfigured, resolveSourceRoutePlan } from './source-routing'
 import { requestAdapterItems, requestRssFeed } from './source-requests'
-import { getAdapterById, listRegisteredAdapters } from './sources/registry'
+import { getAdapterById, listRegisteredAdapters } from './sources/desktop-registry'
 
 export interface ConnectivityRssPreset {
   id?: string
@@ -278,7 +278,7 @@ async function probeDescriptor(
       const rawItems = await requestAdapterItems(adapter, {
         timeoutMs: PROBE_TIMEOUT_MS, retries: 0, fetchImpl: routeFetch,
       }, (response) => { httpStatus = response.status })
-      const guarded = guardRawItems(adapter.id, rawItems)
+      const guarded = guardRawItems(adapter.id === 'googletrends' ? 'rss' : adapter.id, rawItems)
       blockedDomainCount = guarded.blockedDomainCount
       if (guarded.items.length === 0) {
         return {

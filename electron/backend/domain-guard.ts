@@ -46,7 +46,7 @@ export const EXPECTED_SOURCE_DOMAINS: Partial<Record<Platform, ExpectedDomainRul
   dongqiudi: { domains: ['dongqiudi.com'] },
   hupu: { domains: ['hupu.com'] },
   smzdm: { domains: ['smzdm.com'] },
-  googletrends: { domains: ['google.com'], allowExternal: true }, // Linked publisher articles
+  googletrends: { domains: ['google.com'] },
   hn: {
     domains: ['news.ycombinator.com', 'ycombinator.com'],
     allowExternal: true,

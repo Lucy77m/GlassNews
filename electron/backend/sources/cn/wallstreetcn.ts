@@ -30,8 +30,8 @@ export const wallstreetcnAdapter: SourceAdapter = {
     list.forEach((raw, idx) => {
       const row = asRecord(raw)
       const id = asString(row.id)
-      const contentText = decodeHtmlText(asString(row.content_text) || asString(row.content).replace(/<[^>]+>/g, ' ').trim())
-      const title = decodeHtmlText(asString(row.title) || asString(row.highlight_title)) || contentText.slice(0, 72)
+      const contentText = decodeHtmlText(asString(row.content_text) || (ctx?.desktop ? asString(row.content).replace(/<[^>]+>/g, ' ').trim() : asString(row.content)))
+      const title = decodeHtmlText(asString(row.title) || (ctx?.desktop ? asString(row.highlight_title) : '')) || contentText.slice(0, 72)
       const url = asString(row.uri) || (id ? `https://wallstreetcn.com/livenews/${id}` : '')
       if (!title || !url) return
 

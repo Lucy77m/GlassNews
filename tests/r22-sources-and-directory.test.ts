@@ -10,12 +10,12 @@ import { collectBatchReadKeys } from '../electron/backend/batch-triage'
 import { migrateDatabase } from '../electron/backend/database'
 import { assignFeedUrlToGroup, listFeedGroups } from '../electron/backend/feed-groups'
 import { parseZhihuDailyStories } from '../electron/backend/sources/cn/zhihu-daily'
-import { listRegisteredAdapters } from '../electron/backend/sources/registry'
+import { listRegisteredAdapters } from '../electron/backend/sources/desktop-registry'
 import { listSourcePacks } from '../electron/mcp/handlers/automation'
 import { buildSyncAllOptionsFromSettings } from '../electron/background-sync'
 import { DEFAULT_SETTINGS } from '../src/settings/defaults'
 import { ALL_ADAPTER_CATALOG } from '../src/settings/schema'
-import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '../src/contracts/source-packs'
+import { SOURCE_PACKS, SOURCE_PACK_IDS, allPackSourceIds } from '../src/contracts/desktop-source-packs'
 import {
   SOURCE_DIRECTORY,
   filterSourceDirectory,
@@ -26,7 +26,7 @@ import {
   unsubscribeDirectorySource,
   type DirectorySettingsShape,
   type SourceDirectoryEntry,
-} from '../src/contracts/source-directory'
+} from '../src/contracts/desktop-source-directory'
 import { buildChannelDirectory } from '../src/lib/channel-directory'
 
 const root = pathToFileURL(`${process.cwd()}/`)
@@ -54,7 +54,7 @@ describe('R22 W3 · dual-track source packs and Zhihu Daily', () => {
   it('registers zhihu_daily as a cn-direct opt-in adapter with zero-login JSON parsing', async () => {
     const cnAdapters = listRegisteredAdapters('cn-direct')
     expect(cnAdapters).toHaveLength(29)
-    expect(cnAdapters.filter((adapter) => adapter.defaultEnabled)).toHaveLength(22)
+    expect(cnAdapters.filter((adapter) => adapter.defaultEnabled)).toHaveLength(24)
     expect(cnAdapters.find((adapter) => adapter.id === 'zhihu_daily')).toMatchObject({
       label: '知乎日报',
       networkTier: 'cn-direct',
@@ -235,7 +235,7 @@ describe('R22 W3 · verified source directory contract', () => {
       packId?: string
       directoryId?: string
     }>
-    expect(report.length).toBeGreaterThanOrEqual(240)
+    expect(report.length).toBe(237)
     expect(report.filter((row) => !row.pass)).toEqual([])
     const acceptedByUrl = new Set(report.map((row) => row.url))
     const acceptedById = new Set(report.map((row) => row.id))

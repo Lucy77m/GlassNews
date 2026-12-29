@@ -14,7 +14,7 @@ import {
   unsubscribeDirectorySource,
   type SourceCapability,
   type SourceDirectoryEntry,
-} from '@/contracts/source-directory'
+} from '@/contracts/desktop-source-directory'
 import { getR22Bridge } from '@/platform/r22-bridge'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'

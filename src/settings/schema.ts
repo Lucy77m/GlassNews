@@ -13,7 +13,7 @@ import type { SourceProxyMode } from '@/contracts/source-routing'
 import type { LanguagePreference } from '@/i18n/types'
 import type { AgentApiSettings } from '@/contracts/agent'
 import type { AutomationSettings } from '@/contracts/automation'
-import type { SourcePackId } from '@/contracts/source-packs'
+import type { SourcePackId } from '@/contracts/desktop-source-packs'
 import type { SiyuanVaultSettings } from '@/contracts/dossier'
 import type { InterestRule } from '@/contracts/r35'
 import type { BroadsheetTtsSettings, KeymapSettings, SearchProviderSettings } from '@/contracts/r20'
@@ -61,11 +61,11 @@ export type SlotKey =
 
 export type ReadingPresetId = 'deep-reading' | 'high-density' | 'presentation'
 
-export { ALL_ADAPTER_CATALOG, CN_ADAPTER_CATALOG, GLOBAL_ADAPTER_CATALOG } from '../contracts/adapter-catalog'
-export type { AdapterCatalogItem, CNAdapterCatalogItem } from '../contracts/adapter-catalog'
+export { ALL_ADAPTER_CATALOG, CN_ADAPTER_CATALOG, GLOBAL_ADAPTER_CATALOG } from '../contracts/desktop-adapter-catalog'
+export type { AdapterCatalogItem, CNAdapterCatalogItem } from '../contracts/desktop-adapter-catalog'
 
-export type { GlobalRssPreset } from '../contracts/rss-catalog'
-import type { GlobalRssPreset } from '../contracts/rss-catalog'
+export type { GlobalRssPreset } from '../contracts/desktop-rss-catalog'
+import type { GlobalRssPreset } from '../contracts/desktop-rss-catalog'
 import { tr } from '@/i18n/runtime'
 
 export type RssPreset = GlobalRssPreset

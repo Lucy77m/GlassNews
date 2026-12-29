@@ -154,7 +154,7 @@ function trendArticle(block: string, link: string, title: string, geo: string) {
   }
 }
 
-export function parseFeedXml(xml: string, { maxEntries = 60, geo = 'US' }: { maxEntries?: number; geo?: string } = {}): FeedEntry[] {
+export function parseFeedXml(xml: string, { maxEntries = 60, geo }: { maxEntries?: number; geo?: string } = {}): FeedEntry[] {
   const entries: FeedEntry[] = []
   if (maxEntries <= 0) return entries
   for (const match of xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)) {
@@ -175,7 +175,7 @@ export function parseFeedXml(xml: string, { maxEntries = 60, geo = 'US' }: { max
         : longestRaw
     const contentHtml = normalizedRawHtml ? normalizedRawHtml.slice(0, 60_000) : undefined
     const link = atomLink(block)
-    const trend = trendArticle(block, link, title, geo)
+    const trend = geo ? trendArticle(block, link, title, geo) : undefined
     const excerpt = trend?.excerpt || tagValue(block, 'description') || tagValue(block, 'summary') || tagValue(block, 'encoded') || tagValue(block, 'content')
     const url = trend?.url || link
     const id = trend?.url || tagValue(block, 'guid') || tagValue(block, 'id') || url
