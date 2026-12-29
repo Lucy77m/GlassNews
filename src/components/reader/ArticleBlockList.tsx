@@ -175,6 +175,7 @@ function AnnotatedText({
             <mark
               className="gn-mark-find"
               data-active={seg.findActive ? 'true' : undefined}
+              data-find-active={seg.findActive ? 'true' : undefined}
               data-find-match-index={seg.findMatchIndex}
             >
               {seg.text}
@@ -206,6 +207,7 @@ function AnnotatedText({
               key={`${seg.start}-${seg.end}-${i}`}
               className="gn-mark-find"
               data-active={seg.findActive ? 'true' : undefined}
+              data-find-active={seg.findActive ? 'true' : undefined}
               data-find-match-index={seg.findMatchIndex}
             >
               {seg.text}

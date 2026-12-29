@@ -1,4 +1,5 @@
 import type { ArticleBlock } from '@/contracts/backend'
+import { libraryLiteralPattern } from '@/contracts/library-match'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
 import { decodeDisplayEntities } from './editorial-display'
 import { tr } from '@/i18n/runtime'
@@ -191,18 +192,43 @@ export function buildAnnotatedSegments(
   return segments
 }
 
+export interface FindMatchesOptions {
+  matchBoundary?: boolean
+}
+
 export function findMatchesInBlocks(
   blocks: ArticleBlock[],
   rawQuery: string,
+  options?: FindMatchesOptions,
 ): ArticleFindMatch[] {
-  const needle = rawQuery.trim().toLowerCase()
+  const trimmed = rawQuery.trim()
+  const needle = trimmed.toLowerCase()
   if (!needle) return []
 
   const results: ArticleFindMatch[] = []
   let matchIndex = 0
+  const boundaryRe = options?.matchBoundary
+    ? new RegExp(libraryLiteralPattern(trimmed), 'gi')
+    : null
 
   const scanText = (rawText: string, blockIndex: number, listItemIndex?: number) => {
     const decoded = decodeDisplayEntities(rawText)
+    if (boundaryRe) {
+      boundaryRe.lastIndex = 0
+      let found: RegExpExecArray | null
+      while ((found = boundaryRe.exec(decoded)) !== null) {
+        if (!found[0]) break
+        results.push({
+          matchIndex,
+          blockIndex,
+          listItemIndex,
+          start: found.index,
+          end: found.index + found[0].length,
+        })
+        matchIndex += 1
+      }
+      return
+    }
     const lower = decoded.toLowerCase()
     let cursor = 0
     while (cursor <= lower.length - needle.length) {

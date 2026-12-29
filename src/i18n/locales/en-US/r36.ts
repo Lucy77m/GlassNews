@@ -25,4 +25,10 @@ export const r36 = {
   'r36.evidence.none': 'No evidence matched in My Library. Try another keyword or add related material.',
   'r36.evidence.published': 'Published {date}',
   'r36.evidence.recorded': 'Recorded locally {date}',
+  'r36.localDoc.missingTitle': 'Local document not found',
+  'r36.localDoc.missingHint': 'It may have been removed, or this reference is out of date.',
+  'r36.localDoc.loadFailedTitle': 'Unable to load local document',
+  'r36.localDoc.loadFailedHint': 'Try again, or return to Local Documents to open another file.',
+  'r36.localDoc.listFailedTitle': 'Unable to load Local Documents',
+  'r36.localDoc.backToList': 'Back to Local Documents',
 } as const

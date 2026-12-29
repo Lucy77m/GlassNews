@@ -25,4 +25,10 @@ export const r36 = {
   'r36.evidence.none': '我的知识库中没有匹配的证据。请换个关键词，或先添加相关资料。',
   'r36.evidence.published': '发布于 {date}',
   'r36.evidence.recorded': '本机记录 {date}',
+  'r36.localDoc.missingTitle': '找不到这篇本地文档',
+  'r36.localDoc.missingHint': '该文档可能已被删除，或对应的检索记录已过期。',
+  'r36.localDoc.loadFailedTitle': '本地文档加载失败',
+  'r36.localDoc.loadFailedHint': '请重试读取，或返回本地文档列表查看其他资料。',
+  'r36.localDoc.listFailedTitle': '无法读取本地文档列表',
+  'r36.localDoc.backToList': '返回本地文档',
 } as const

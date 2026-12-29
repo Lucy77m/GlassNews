@@ -3,6 +3,7 @@ import type { Platform } from '@/contracts/glassnews'
 import { asLibraryKind } from '@/contracts/library-match'
 import type { SearchDocKind } from '@/contracts/r8'
 import { platformName } from '@/lib/format'
+import { selectBodyFindTerm } from '@/lib/library-passage-jump'
 import { requestPulseViewMode, requestWeeklyReview } from '@/lib/pulse-view-intent'
 import { requestWatchlistSavedView } from '@/lib/watchlist-intent'
 import { tr } from '@/i18n/runtime'
@@ -115,7 +116,8 @@ export function paletteSearch(options: PaletteCommandItemOptions, t: ReturnType<
                 onSelectView('realtime')
               }
             } else if (hit.kind === 'local_doc') {
-              if (onSelectLocalDoc) onSelectLocalDoc(hit.entityId, hit.url)
+              const findTerm = selectBodyFindTerm(hit.libraryMatches)
+              if (onSelectLocalDoc) onSelectLocalDoc(hit.entityId, hit.url, findTerm)
               else if (hit.url && onSelectSource) {
                 onSelectSource({
                   url: hit.url,

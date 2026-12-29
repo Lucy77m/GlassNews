@@ -5,6 +5,7 @@ import type { I18nKey } from '@/i18n'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { getPlatformAdapter } from '@/platform'
 import { getDossierBridge } from '@/platform/dossier-bridge'
+import { selectBodyFindTerm } from '@/lib/library-passage-jump'
 import {
   requestOpenDossier,
   requestOpenHighlight,
@@ -275,7 +276,7 @@ export function useCopilotConversation(bridge: R20CopilotBridge | undefined) {
     if (citation.kind === 'local_doc' || citation.localDocId || citation.url?.startsWith('local-doc://')) {
       const docId = citation.localDocId || citation.url?.replace(/^local-doc:\/\//i, '') || ''
       if (docId) {
-        requestOpenLocalDoc(docId)
+        requestOpenLocalDoc(docId, { findTerm: selectBodyFindTerm(citation.libraryMatches) })
         return
       }
     }

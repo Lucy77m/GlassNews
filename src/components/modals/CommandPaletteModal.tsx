@@ -48,7 +48,7 @@ export type CommandPaletteModalProps = {
   onOpenSettings: () => void
   onOpenSettingsSection?: (section: SettingsSectionId) => void
   onSelectDossier?: (id: string) => void
-  onSelectLocalDoc?: (id: string, url?: string) => void
+  onSelectLocalDoc?: (id: string, url?: string, findTerm?: string) => void
   onOpenHelp: () => void
   onClose: () => void
 }

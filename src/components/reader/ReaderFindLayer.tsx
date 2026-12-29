@@ -15,6 +15,7 @@ export interface ReaderFindLayerProps {
   query: string
   matchCount: number
   activeIndex: number
+  focusNonce?: number
   onQueryChange(next: string): void
   onNext(): void
   onPrev(): void
@@ -98,6 +99,7 @@ export function ReaderFindLayer(props: ReaderFindLayerProps) {
       query={query}
       matchCount={inWebMode ? webState.matches : props.matchCount}
       activeIndex={inWebMode ? webState.activeIndex : props.activeIndex}
+      focusNonce={props.focusNonce}
       onQueryChange={props.onQueryChange}
       onNext={inWebMode ? () => go(true) : props.onNext}
       onPrev={inWebMode ? () => go(false) : props.onPrev}

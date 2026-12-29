@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { FileText, Trash2, Upload } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
+import { Upload } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { PaneState } from '@/components/common/PaneState'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { LocalImportedDocMeta } from '@/contracts/r23'
 import { useI18n } from '@/i18n/useI18n'
-import { arrayBufferToBase64, isBinaryLocalDocument, maxLocalDocBytesForName } from '@/app/hooks/window-drop-input'
-import { formatDateZh } from '@/lib/format'
+import { passageTargetToFindIntent, type LocalDocPassageTarget } from '@/lib/library-passage-jump'
 import type { ToastFn } from '@/lib/toast-store'
-import { getR23Bridge } from '@/platform/r23-bridge'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { LocalDocsListContent, LocalDocStatusView } from './LocalDocsViews'
+import { useLocalDocsData } from './useLocalDocsData'
 
 function localDocToSourceItem(doc: LocalImportedDocMeta): SourceItem {
   return {
@@ -29,23 +28,9 @@ function localDocToSourceItem(doc: LocalImportedDocMeta): SourceItem {
   }
 }
 
-/** 内容日期、文件日期与导入日期含义不同，分别标明。 */
-function localDocDate(doc: LocalImportedDocMeta, t: ReturnType<typeof useI18n>['t']): string {
-  if (doc.publishedAt) return formatDateZh(doc.publishedAt)
-  const fileDate = doc.sourceMeta?.fileDate
-  return typeof fileDate === 'string'
-    ? t('r35.localDocs.fileDate', { date: formatDateZh(fileDate) })
-    : t('r35.localDocs.importedAt', { date: formatDateZh(doc.updatedAt) })
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  if (bytes >= 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  return `${bytes} B`
-}
-
 export interface LocalDocsPaneProps {
   selectedDocId?: string | null
+  selectedTarget?: LocalDocPassageTarget | null
   onSelectDocId?: (id: string | null) => void
   settings?: SettingsV1
   savedUrlSet?: Set<string>
@@ -57,6 +42,7 @@ export interface LocalDocsPaneProps {
 
 export function LocalDocsPane({
   selectedDocId,
+  selectedTarget,
   onSelectDocId,
   settings,
   savedUrlSet,
@@ -67,109 +53,61 @@ export function LocalDocsPane({
 }: LocalDocsPaneProps) {
   const { t } = useI18n()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [docs, setDocs] = useState<LocalImportedDocMeta[]>([])
-  const [loading, setLoading] = useState(true)
-  const [importing, setImporting] = useState(false)
-  const [readingId, setReadingId] = useState<string | null>(selectedDocId ?? null)
+  const [localReadingId, setLocalReadingId] = useState<string | null>(
+    selectedTarget?.docId ?? selectedDocId ?? null,
+  )
 
-  const refresh = useCallback(async () => {
-    const bridge = getR23Bridge()?.localDocs
-    if (!bridge) {
-      setDocs([])
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    try {
-      const list = await bridge.list()
-      setDocs(Array.isArray(list) ? list : [])
-    } catch {
-      setDocs([])
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const readingId = onSelectDocId
+    ? (selectedTarget?.docId ?? selectedDocId ?? null)
+    : localReadingId
 
-  useEffect(() => {
+  const selectDoc = useCallback((id: string | null) => {
+    if (onSelectDocId) onSelectDocId(id)
+    else setLocalReadingId(id)
+  }, [onSelectDocId])
+
+  const {
+    docs, listStatus, importing, resolved, setResolved,
+    refresh, retryDoc, handleImportFile, handleRemove,
+  } = useLocalDocsData({
+    readingId,
+    targetRequestId: selectedTarget?.requestId ?? 0,
+    selectDoc,
+    onToast,
+  })
+
+  const handleBack = () => {
+    setResolved(null)
+    selectDoc(null)
     void refresh()
-  }, [refresh, selectedDocId])
-
-  useEffect(() => {
-    if (selectedDocId) setReadingId(selectedDocId)
-  }, [selectedDocId])
-
-  const handleImportFile = async (file: File) => {
-    const bridge = getR23Bridge()?.localDocs
-    if (!bridge) {
-      onToast?.(t('r23.capture.localDocUnavailable'), 'error')
-      return
-    }
-    if (file.size > maxLocalDocBytesForName(file.name)) {
-      onToast?.(t('r23.capture.localDocTooLarge'), 'error')
-      return
-    }
-    setImporting(true)
-    try {
-      const result = isBinaryLocalDocument(file.name)
-        ? await bridge.import({
-            fileName: file.name,
-            content: arrayBufferToBase64(await file.arrayBuffer()),
-            encoding: 'base64',
-          })
-        : await bridge.import({ fileName: file.name, content: await file.text() })
-      if (result.ok && result.doc) {
-        onToast?.(t('r23.capture.localDocImported', { title: result.doc.title }), 'success')
-        await refresh()
-        setReadingId(result.doc.id)
-        onSelectDocId?.(result.doc.id)
-      } else {
-        onToast?.(result.error || t('r23.capture.localDocFailed'), 'error')
-      }
-    } catch {
-      onToast?.(t('r23.capture.localDocFailed'), 'error')
-    } finally {
-      setImporting(false)
-    }
   }
 
-  const handleRemove = async (doc: LocalImportedDocMeta) => {
-    const bridge = getR23Bridge()?.localDocs
-    if (!bridge) return
-    try {
-      const res = await bridge.remove(doc.id)
-      if (res.ok) {
-        setDocs((prev) => prev.filter((item) => item.id !== doc.id))
-        if (readingId === doc.id) {
-          setReadingId(null)
-          onSelectDocId?.(null)
-        }
-        onToast?.(t('r34.localDocs.removed'), 'success')
-      }
-    } catch {
-      onToast?.(t('r23.capture.localDocFailed'), 'error')
+  if (readingId) {
+    if (resolved?.id === readingId && resolved.status === 'ready' && resolved.doc) {
+      const source = localDocToSourceItem(resolved.doc)
+      const findIntent = selectedTarget?.docId === readingId
+        ? passageTargetToFindIntent(selectedTarget)
+        : null
+      return (
+        <ArticleReaderPane
+          source={source}
+          settings={settings}
+          webViewSuppressed={webViewSuppressed}
+          findIntent={findIntent}
+          onBack={handleBack}
+          backLabel={t('r34.localDocs.title')}
+          isSaved={savedUrlSet?.has(source.url) ?? false}
+          savedUrls={savedUrlSet}
+          onToggleSave={(item) => onToggleSaveArticle?.(item)}
+          onOpenTranslationSettings={onOpenTranslationSettings}
+          onToast={onToast}
+        />
+      )
     }
-  }
-
-  const activeDoc = readingId ? docs.find((item) => item.id === readingId) ?? null : null
-  if (activeDoc) {
-    const source = localDocToSourceItem(activeDoc)
-    return (
-      <ArticleReaderPane
-        source={source}
-        settings={settings}
-        webViewSuppressed={webViewSuppressed}
-        onBack={() => {
-          setReadingId(null)
-          onSelectDocId?.(null)
-        }}
-        backLabel={t('r34.localDocs.title')}
-        isSaved={savedUrlSet?.has(source.url) ?? false}
-        savedUrls={savedUrlSet}
-        onToggleSave={(item) => onToggleSaveArticle?.(item)}
-        onOpenTranslationSettings={onOpenTranslationSettings}
-        onToast={onToast}
-      />
-    )
+    const status = resolved?.id === readingId && resolved.status !== 'ready'
+      ? resolved.status
+      : 'loading'
+    return <LocalDocStatusView status={status} onRetry={retryDoc} onBack={handleBack} />
   }
 
   return (
@@ -209,54 +147,16 @@ export function LocalDocsPane({
           </div>
         </header>
 
-        {loading ? (
-          <PaneState kind="loading" title={t('common.loading')} />
-        ) : docs.length === 0 ? (
-          <PaneState kind="empty" title={t('r34.localDocs.emptyTitle')}>
-            {t('r34.localDocs.emptyHint')}
-          </PaneState>
-        ) : (
-          <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
-            {docs.map((doc) => (
-              <li key={doc.id} className="group flex items-start justify-between gap-3 py-3">
-                <button
-                  type="button"
-                  data-local-doc-id={doc.id}
-                  onClick={() => {
-                    setReadingId(doc.id)
-                    onSelectDocId?.(doc.id)
-                  }}
-                  className="min-w-0 flex-1 cursor-pointer text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <FileText size={14} className="shrink-0 text-[var(--accent)]" aria-hidden />
-                    <span className="gn-ui truncate font-semibold text-[var(--ink)] group-hover:text-[var(--accent)]">
-                      {doc.title}
-                    </span>
-                    <span className="gn-meta shrink-0 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 uppercase text-[var(--ink-muted)]">
-                      {doc.format}
-                    </span>
-                  </div>
-                  <div className="gn-meta mt-1 flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-                    <span>{doc.fileName}</span>
-                    {doc.author && <span>· {doc.author}</span>}
-                    {doc.pageCount != null && <span>· {t('r34.localDocs.pages', { count: doc.pageCount })}</span>}
-                    <span>· {formatBytes(doc.byteSize)}</span>
-                    <span>· {localDocDate(doc, t)}</span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('r34.localDocs.removeAria', { title: doc.title })}
-                  onClick={() => void handleRemove(doc)}
-                  className="gn-icon-btn size-7 shrink-0 text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <LocalDocsListContent
+          docs={docs}
+          listStatus={listStatus}
+          onRetryList={() => void refresh(true)}
+          onOpen={(doc) => {
+            setResolved({ id: doc.id, status: 'ready', doc })
+            selectDoc(doc.id)
+          }}
+          onRemove={(doc) => void handleRemove(doc)}
+        />
       </div>
     </div>
   )

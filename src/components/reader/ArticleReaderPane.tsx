@@ -11,6 +11,7 @@ import type { SourceItem } from '@/contracts/glassnews'
 import type { ArticleDocument } from '@/contracts/backend'
 import { displaySourceName, formatDateZh } from '@/lib/format'
 import type { ReadingResumeIntent } from '@/lib/continue-reading'
+import type { ReaderFindIntent } from '@/lib/library-passage-jump'
 import { useReaderFlowKeys } from './hooks/useReaderFlowKeys'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { ReaderFindLayer } from './ReaderFindLayer'
@@ -55,6 +56,7 @@ export type ArticleReaderPaneProps = {
   savedTags?: string[]
   scrollToHighlightId?: string | null
   onHighlightScrolled?: () => void
+  findIntent?: ReaderFindIntent | null
 }
 
 export { ProxiedArticleImage } from './ArticleBlockList'
@@ -81,6 +83,7 @@ function ArticleReaderSession({
   savedNote, savedTags,
   scrollToHighlightId,
   onHighlightScrolled,
+  findIntent,
 }: ArticleReaderPaneProps) {
   const { t } = useI18n()
   const audioSnapshot = useSyncExternalStore((listener) => getBroadsheetAudio().subscribe(listener), () => getBroadsheetAudio().getSnapshot(), () => getBroadsheetAudio().getSnapshot())
@@ -100,11 +103,11 @@ function ArticleReaderSession({
     handleTranslateArticle, handleForceRefresh, resetDocument,
   } = article
   const {
-    tocOpen, setTocOpen, findOpen, setFindOpen, findQuery,
-    setFindQuery, setFindActiveIndex, lightboxIndex, closeLightbox, resolvedImages, tocItems,
+    tocOpen, setTocOpen, findOpen, setFindOpen, findQuery, findFocusNonce,
+    setFindQuery, closeFind, setFindActiveIndex, lightboxIndex, closeLightbox, resolvedImages, tocItems,
     readingMinutes, findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
     handleImageResolved, handleOpenLightbox, handleJumpToc,
-  } = useArticleReaderTools({ doc, fallbackSummary, bodyScrollRef })
+  } = useArticleReaderTools({ doc, loading, fallbackSummary, bodyScrollRef, findIntent })
   const [editingSite, setEditingSite] = useState('')
   const isHttpSource = /^https?:\/\//i.test(activeSource.url)
   const site = isHttpSource ? (URL.parse(activeSource.url)?.hostname ?? '') : ''
@@ -150,7 +153,6 @@ function ArticleReaderSession({
     webState, effectiveWebViewSuppressed, settings, displayTitle,
   })
 
-  const closeFind = () => { setFindOpen(false); setFindQuery('') }
   const { windowsFlow, contextSubject, editActiveArticle } = useReaderEditorialActions(
     activeSource, displayTitle, activeSaved, onToggleSave, onEditorialOpenTab,
   )
@@ -236,6 +238,7 @@ function ArticleReaderSession({
         <ReaderFindLayer
           open={findOpen} inWebMode={inWebMode} webApi={readerWebApi}
           query={findQuery} matchCount={findMatches.length} activeIndex={safeFindActiveIndex}
+          focusNonce={findFocusNonce}
           onQueryChange={setFindQuery}
           onNext={() => setFindActiveIndex((i) => i + 1)}
           onPrev={() => setFindActiveIndex((i) => i - 1)}
@@ -316,7 +319,8 @@ function describeVisibleReaderParts({ inWebMode, loading, doc, tocOpen, findOpen
 
 function readerRootAttributes(windowsFlow: boolean, sourceId: string, doc: ArticleDocument | null) {
   return {
-    ...(windowsFlow ? { tabIndex: -1, 'data-r30-reading-flow': '', 'data-r30-reading-source': sourceId } : {}),
+    tabIndex: -1,
+    ...(windowsFlow ? { 'data-r30-reading-flow': '', 'data-r30-reading-source': sourceId } : {}),
     'data-content-source': doc?.contentSource === 'fast_path' ? 'api-direct' : doc?.contentSource ?? '',
   }
 }

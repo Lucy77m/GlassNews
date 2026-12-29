@@ -4,6 +4,7 @@ import { LibraryMatchLabel, MatchText } from '@/components/common/LibraryMatchTe
 import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import type { ContextRecallItem } from '@/contracts/r34'
 import { useI18n } from '@/i18n/useI18n'
+import { selectBodyFindTerm } from '@/lib/library-passage-jump'
 import {
   requestOpenDossier,
   requestOpenHighlight,
@@ -61,7 +62,7 @@ function RecallResults({
 
   const openRecallItem = (item: ContextRecallItem) => {
     if (item.kind === 'local_doc' && item.localDocId) {
-      requestOpenLocalDoc(item.localDocId)
+      requestOpenLocalDoc(item.localDocId, { findTerm: selectBodyFindTerm(item.libraryMatches) })
       return
     }
     if (item.kind === 'dossier' && item.dossierId) {

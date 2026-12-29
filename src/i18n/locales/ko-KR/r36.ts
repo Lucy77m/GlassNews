@@ -25,4 +25,10 @@ export const r36 = {
   'r36.evidence.none': '내 라이브러리에 일치하는 근거가 없습니다. 다른 검색어를 입력하거나 관련 자료를 추가하세요.',
   'r36.evidence.published': '게시일 {date}',
   'r36.evidence.recorded': '로컬 기록일 {date}',
+  'r36.localDoc.missingTitle': '이 로컬 문서를 찾을 수 없습니다',
+  'r36.localDoc.missingHint': '문서가 삭제되었거나 해당 참조 기록이 오래되었을 수 있습니다.',
+  'r36.localDoc.loadFailedTitle': '로컬 문서를 불러오지 못했습니다',
+  'r36.localDoc.loadFailedHint': '다시 시도하거나 로컬 문서 목록으로 돌아가 다른 자료를 여세요.',
+  'r36.localDoc.listFailedTitle': '로컬 문서 목록을 불러오지 못했습니다',
+  'r36.localDoc.backToList': '로컬 문서로 돌아가기',
 } as const

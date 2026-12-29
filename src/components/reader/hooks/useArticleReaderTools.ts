@@ -1,24 +1,174 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ArticleDocument } from '@/contracts/backend'
 import { estimateReadingMinutes, extractArticleToc, type ArticleTocItem } from '@/lib/article-toc'
-import { findMatchesInBlocks, type FindMatchSpan } from '@/lib/highlight-anchor'
+import { findMatchesInBlocks, type ArticleFindMatch, type FindMatchSpan } from '@/lib/highlight-anchor'
+import type { ReaderFindIntent } from '@/lib/library-passage-jump'
 import { type LightboxImageItem } from '../ImageLightbox'
 import type { RefObject } from 'react'
 import { matchesAcceleratorEvent } from '@/settings/defaults'
 
-export function useArticleReaderTools({
-  doc, fallbackSummary, bodyScrollRef,
+interface ManualFindOverride {
+  open: boolean
+  query: string
+  matchBoundary: boolean
+  forRequestId: number
+}
+
+interface ActiveIndexState {
+  key: string
+  index: number
+}
+
+function buildFindSpanMaps(findMatches: readonly ArticleFindMatch[], activeIndex: number) {
+  const findSpansByBlock = new Map<number, FindMatchSpan[]>()
+  const listFindSpansByBlock = new Map<number, Map<number, FindMatchSpan[]>>()
+  findMatches.forEach((match, idx) => {
+    const span: FindMatchSpan = {
+      start: match.start,
+      end: match.end,
+      matchIndex: match.matchIndex,
+      active: idx === activeIndex,
+    }
+    if (match.listItemIndex !== undefined) {
+      let perBlock = listFindSpansByBlock.get(match.blockIndex)
+      if (!perBlock) {
+        perBlock = new Map<number, FindMatchSpan[]>()
+        listFindSpansByBlock.set(match.blockIndex, perBlock)
+      }
+      const existing = perBlock.get(match.listItemIndex) ?? []
+      existing.push(span)
+      perBlock.set(match.listItemIndex, existing)
+      return
+    }
+    const existing = findSpansByBlock.get(match.blockIndex) ?? []
+    existing.push(span)
+    findSpansByBlock.set(match.blockIndex, existing)
+  })
+  return { findSpansByBlock, listFindSpansByBlock }
+}
+
+function useReaderFindState({
+  doc, loading, bodyScrollRef, findIntent,
 }: {
   doc: ArticleDocument | null
+  loading: boolean
+  bodyScrollRef: RefObject<HTMLDivElement | null>
+  findIntent?: ReaderFindIntent | null
+}) {
+  const [manualFind, setManualFind] = useState<ManualFindOverride | null>(null)
+  const [activeIndexState, setActiveIndexState] = useState<ActiveIndexState>({ key: '', index: 0 })
+  const lastJumpedRequestRef = useRef(0)
+
+  const intentQuery = findIntent?.query.trim() ?? ''
+  const intentRequestId = findIntent?.requestId ?? 0
+  const intentActive = Boolean(
+    intentQuery && !loading && doc?.blocks.length && manualFind?.forRequestId !== intentRequestId,
+  )
+
+  const findOpen = intentActive || (manualFind?.open ?? false)
+  const findQuery = intentActive ? intentQuery : (manualFind?.query ?? '')
+  const findMatchBoundary = intentActive
+    ? Boolean(findIntent?.matchBoundary)
+    : (manualFind?.matchBoundary ?? false)
+  const findFocusNonce = intentActive ? intentRequestId : 0
+
+  const findMatches = useMemo(
+    () => (
+      findOpen && findQuery.trim() && doc?.blocks
+        ? findMatchesInBlocks(doc.blocks, findQuery, findMatchBoundary ? { matchBoundary: true } : undefined)
+        : []
+    ),
+    [doc?.blocks, findMatchBoundary, findOpen, findQuery],
+  )
+
+  const activeKey = `${intentActive ? intentRequestId : 0}:${findQuery}`
+  const findActiveIndex = activeIndexState.key === activeKey ? activeIndexState.index : 0
+  const safeFindActiveIndex =
+    findMatches.length > 0 ? ((findActiveIndex % findMatches.length) + findMatches.length) % findMatches.length : 0
+
+  const setFindActiveIndex = useCallback(
+    (updater: number | ((prev: number) => number)) => {
+      setActiveIndexState((prev) => {
+        const current = prev.key === activeKey ? prev.index : 0
+        const next = typeof updater === 'function' ? updater(current) : updater
+        return { key: activeKey, index: next }
+      })
+    },
+    [activeKey],
+  )
+
+  const { findSpansByBlock, listFindSpansByBlock } = useMemo(
+    () => buildFindSpanMaps(findMatches, safeFindActiveIndex),
+    [findMatches, safeFindActiveIndex],
+  )
+
+  useEffect(() => {
+    if (!findOpen || findMatches.length === 0) return
+    const isFreshIntentJump = intentActive && lastJumpedRequestRef.current !== intentRequestId
+    const frame = window.requestAnimationFrame(() => {
+      const activeMark = bodyScrollRef.current?.querySelector<HTMLElement>('[data-find-active="true"]')
+      if (!activeMark) return
+      const reducedMotion = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (isFreshIntentJump) lastJumpedRequestRef.current = intentRequestId
+      activeMark.scrollIntoView({
+        behavior: isFreshIntentJump || reducedMotion ? 'instant' : 'smooth',
+        block: 'center',
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [findOpen, findMatches.length, safeFindActiveIndex, intentActive, intentRequestId, bodyScrollRef])
+
+  const setFindOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setManualFind((prev) => {
+        const currentOpen = intentActive || (prev?.open ?? false)
+        const currentQuery = intentActive ? intentQuery : (prev?.query ?? '')
+        const currentBoundary = intentActive ? Boolean(findIntent?.matchBoundary) : (prev?.matchBoundary ?? false)
+        const resolvedOpen = typeof next === 'function' ? next(currentOpen) : next
+        return {
+          open: resolvedOpen,
+          query: resolvedOpen ? currentQuery : '',
+          matchBoundary: resolvedOpen ? currentBoundary : false,
+          forRequestId: intentRequestId,
+        }
+      })
+    },
+    [findIntent?.matchBoundary, intentActive, intentQuery, intentRequestId],
+  )
+
+  const handleFindQueryChange = useCallback(
+    (next: string) => {
+      setManualFind({ open: true, query: next, matchBoundary: false, forRequestId: intentRequestId })
+    },
+    [intentRequestId],
+  )
+
+  const closeFind = useCallback(() => {
+    setManualFind({ open: false, query: '', matchBoundary: false, forRequestId: intentRequestId })
+  }, [intentRequestId])
+
+  return {
+    intentActive, findOpen, setFindOpen, findQuery, findFocusNonce,
+    setFindQuery: handleFindQueryChange, closeFind, setFindActiveIndex,
+    findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
+  }
+}
+
+export function useArticleReaderTools({
+  doc, loading = false, fallbackSummary, bodyScrollRef, findIntent,
+}: {
+  doc: ArticleDocument | null
+  loading?: boolean
   fallbackSummary?: string | null
   bodyScrollRef: RefObject<HTMLDivElement | null>
+  findIntent?: ReaderFindIntent | null
 }) {
   const [tocOpen, setTocOpen] = useState(false)
-  const [findOpen, setFindOpen] = useState(false)
-  const [findQuery, setFindQuery] = useState('')
-  const [findActiveIndex, setFindActiveIndex] = useState(0)
   const [lightboxKey, setLightboxKey] = useState<string | null>(null)
   const [resolvedImages, setResolvedImages] = useState<LightboxImageItem[]>([])
+  const findState = useReaderFindState({ doc, loading, bodyScrollRef, findIntent })
+
   const lightboxIndex = lightboxKey === null ? null :
     resolvedImages.findIndex((image) => (image.originalUrl || image.src) === lightboxKey)
   const tocItems = useMemo(() => extractArticleToc(doc?.blocks ?? []), [doc?.blocks])
@@ -26,73 +176,47 @@ export function useArticleReaderTools({
     () => estimateReadingMinutes(doc?.blocks ?? [], fallbackSummary ?? undefined),
     [doc?.blocks, fallbackSummary],
   )
-  const readingMinutes = readingStats.minutes
 
-  const findMatches = useMemo(
-    () => (findOpen && findQuery.trim() && doc?.blocks ? findMatchesInBlocks(doc.blocks, findQuery) : []),
-    [doc?.blocks, findOpen, findQuery],
-  )
-  const safeFindActiveIndex =
-    findMatches.length > 0 ? ((findActiveIndex % findMatches.length) + findMatches.length) % findMatches.length : 0
-
-  const { findSpansByBlock, listFindSpansByBlock } = useMemo(() => {
-    const blockMap = new Map<number, FindMatchSpan[]>()
-    const listMap = new Map<number, Map<number, FindMatchSpan[]>>()
-    findMatches.forEach((match, idx) => {
-      const span: FindMatchSpan = {
-        start: match.start,
-        end: match.end,
-        matchIndex: match.matchIndex,
-        active: idx === safeFindActiveIndex,
-      }
-      if (match.listItemIndex !== undefined) {
-        let perBlock = listMap.get(match.blockIndex)
-        if (!perBlock) {
-          perBlock = new Map<number, FindMatchSpan[]>()
-          listMap.set(match.blockIndex, perBlock)
-        }
-        const existing = perBlock.get(match.listItemIndex) ?? []
-        existing.push(span)
-        perBlock.set(match.listItemIndex, existing)
-      } else {
-        const existing = blockMap.get(match.blockIndex) ?? []
-        existing.push(span)
-        blockMap.set(match.blockIndex, existing)
-      }
-    })
-    return { findSpansByBlock: blockMap, listFindSpansByBlock: listMap }
-  }, [findMatches, safeFindActiveIndex])
-  useEffect(() => {
-    setFindActiveIndex(0)
-  }, [findQuery])
-
-  useEffect(() => {
-    if (!findOpen || findMatches.length === 0) return
-    const activeMark = bodyScrollRef.current?.querySelector<HTMLElement>('[data-find-active="true"]')
-    activeMark?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [findOpen, findMatches.length, safeFindActiveIndex, bodyScrollRef])
   const handleImageResolved = useCallback((item: LightboxImageItem) => {
     const key = item.originalUrl || item.src
-    setResolvedImages((prev) => {
-      if (prev.some((existing) => (existing.originalUrl || existing.src) === key)) return prev
-      return [...prev, item]
-    })
+    setResolvedImages((prev) =>
+      prev.some((existing) => (existing.originalUrl || existing.src) === key) ? prev : [...prev, item],
+    )
   }, [])
 
   const handleOpenLightbox = useCallback((item: LightboxImageItem) => {
     handleImageResolved(item)
     setLightboxKey(item.originalUrl || item.src)
   }, [handleImageResolved])
+
   const closeLightbox = () => setLightboxKey(null)
   const handleJumpToc = useCallback((item: ArticleTocItem) => {
     const target = bodyScrollRef.current?.querySelector<HTMLElement>(`#${item.id}`)
     target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [bodyScrollRef])
+
   return {
-    tocOpen, setTocOpen, findOpen, setFindOpen, findQuery,
-    setFindQuery, setFindActiveIndex, lightboxIndex, closeLightbox, resolvedImages, tocItems,
-    readingMinutes, findMatches, safeFindActiveIndex, findSpansByBlock, listFindSpansByBlock,
-    handleImageResolved, handleOpenLightbox, handleJumpToc,
+    tocOpen: findState.intentActive ? false : tocOpen,
+    setTocOpen,
+    findOpen: findState.findOpen,
+    setFindOpen: findState.setFindOpen,
+    findQuery: findState.findQuery,
+    findFocusNonce: findState.findFocusNonce,
+    setFindQuery: findState.setFindQuery,
+    closeFind: findState.closeFind,
+    setFindActiveIndex: findState.setFindActiveIndex,
+    lightboxIndex,
+    closeLightbox,
+    resolvedImages,
+    tocItems,
+    readingMinutes: readingStats.minutes,
+    findMatches: findState.findMatches,
+    safeFindActiveIndex: findState.safeFindActiveIndex,
+    findSpansByBlock: findState.findSpansByBlock,
+    listFindSpansByBlock: findState.listFindSpansByBlock,
+    handleImageResolved,
+    handleOpenLightbox,
+    handleJumpToc,
   }
 }
 

@@ -4,7 +4,7 @@ import { WatchlistRail } from './WatchlistRail'
 import { TrackedTopicDetail } from './TrackedTopicDetail'
 import { SavedArticlePane } from './SavedArticlePane'
 import { PersonalTracks } from './PersonalTracks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PaneState } from '@/components/common/PaneState'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
@@ -16,10 +16,11 @@ import { HighlightsMainPane } from './HighlightsTab'
 import { LocalDocsPane } from './LocalDocsPane'
 import { ReadingHistoryPane } from './ReadingHistoryPane'
 import { DossierWorkspace } from './dossier/DossierWorkspace'
+import type { LocalDocPassageTarget } from '@/lib/library-passage-jump'
 import {
-  consumePendingLocalDocId,
+  consumePendingLocalDocTarget,
   consumeWatchlistSavedView,
-  peekPendingLocalDocId,
+  peekPendingLocalDocTarget,
   peekWatchlistSavedView,
   subscribeOpenLocalDoc,
   subscribeOpenDossier,
@@ -105,12 +106,13 @@ export function WatchlistView({
   const [savedSubView, setSavedSubView] = useState(
     (): WatchlistSavedView => peekWatchlistSavedView() ?? 'saved',
   )
-  const [selectedLocalDocId, setSelectedLocalDocId] = useState<string | null>(
-    () => peekPendingLocalDocId(),
+  const [localDocTarget, setLocalDocTarget] = useState<LocalDocPassageTarget | null>(
+    () => peekPendingLocalDocTarget(),
   )
+  const manualLocalDocSeq = useRef(0)
   useEffect(() => {
     consumeWatchlistSavedView()
-    consumePendingLocalDocId()
+    consumePendingLocalDocTarget()
     return subscribeWatchlistSavedView((view) => {
       consumeWatchlistSavedView()
       setSavedSubView(view)
@@ -130,12 +132,12 @@ export function WatchlistView({
   })
   useEffect(
     () =>
-      subscribeOpenLocalDoc((docId) => {
+      subscribeOpenLocalDoc((_docId, target) => {
         consumeWatchlistSavedView()
-        consumePendingLocalDocId()
+        consumePendingLocalDocTarget()
         setShowTracks(false)
         setSavedSubView('local')
-        setSelectedLocalDocId(docId)
+        setLocalDocTarget(target)
       }),
     [setShowTracks],
   )
@@ -233,8 +235,11 @@ export function WatchlistView({
         )
       ) : tab === 'saved' && savedSubView === 'local' ? (
         <LocalDocsPane
-          selectedDocId={selectedLocalDocId}
-          onSelectDocId={setSelectedLocalDocId}
+          selectedDocId={localDocTarget?.docId ?? null}
+          selectedTarget={localDocTarget}
+          onSelectDocId={(id) =>
+            setLocalDocTarget(id ? { docId: id, requestId: -(++manualLocalDocSeq.current) } : null)
+          }
           settings={settings}
           savedUrlSet={savedUrlSet}
           webViewSuppressed={webViewSuppressed}

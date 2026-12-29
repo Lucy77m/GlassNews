@@ -1,3 +1,5 @@
+import type { LocalDocPassageTarget } from '@/lib/library-passage-jump'
+
 export type WatchlistSavedView = 'saved' | 'local' | 'history'
 
 const WATCHLIST_SAVED_VIEW_EVENT = 'gn-watchlist-saved-view'
@@ -12,9 +14,14 @@ export interface OpenHighlightPayload {
   articleUrl?: string
 }
 
+export interface OpenLocalDocOptions {
+  findTerm?: string
+}
+
 let pendingView: WatchlistSavedView | null = null
-let pendingLocalDocId: string | null = null
+let pendingLocalDocTarget: LocalDocPassageTarget | null = null
 let pendingDossierId: string | null = null
+let localDocRequestSeq = 0
 
 /** 指令台 / 外部入口请求打开「关注与收藏」的指定子视图（收藏文章 / 本地文档 / 最近阅读）。 */
 export function requestWatchlistSavedView(view: WatchlistSavedView): void {
@@ -29,7 +36,8 @@ export function requestWatchlistSavedView(view: WatchlistSavedView): void {
  * 初始化里若直接取走，重跑时就只剩默认页。挂载完成或事件送达后再 consume。
  */
 export const peekWatchlistSavedView = (): WatchlistSavedView | null => pendingView
-export const peekPendingLocalDocId = (): string | null => pendingLocalDocId
+export const peekPendingLocalDocId = (): string | null => pendingLocalDocTarget?.docId ?? null
+export const peekPendingLocalDocTarget = (): LocalDocPassageTarget | null => pendingLocalDocTarget
 export const peekPendingDossierId = (): string | null => pendingDossierId
 
 export function consumeWatchlistSavedView(): WatchlistSavedView | null {
@@ -50,28 +58,48 @@ export function subscribeWatchlistSavedView(
   return () => window.removeEventListener(WATCHLIST_SAVED_VIEW_EVENT, handler)
 }
 
-/** 请求在「关注与收藏 → 本地文档」中以完整精读舱打开指定本地文档。 */
-export function requestOpenLocalDoc(docId: string): void {
+/** 请求在「关注与收藏 → 本地文档」中以完整精读舱打开指定本地文档，正文命中时附带查找词。 */
+export function requestOpenLocalDoc(docId: string, options?: OpenLocalDocOptions): void {
   const cleanId = String(docId ?? '').trim().replace(/^local-doc:\/\//i, '')
   if (!cleanId) return
+  const cleanTerm = options?.findTerm?.trim()
+  const target: LocalDocPassageTarget = {
+    docId: cleanId,
+    ...(cleanTerm ? { findTerm: cleanTerm } : {}),
+    requestId: ++localDocRequestSeq,
+  }
   pendingView = 'local'
-  pendingLocalDocId = cleanId
+  pendingLocalDocTarget = target
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent<string>(OPEN_LOCAL_DOC_EVENT, { detail: cleanId }))
+    window.dispatchEvent(new CustomEvent<LocalDocPassageTarget>(OPEN_LOCAL_DOC_EVENT, { detail: target }))
   }
 }
 
 export function consumePendingLocalDocId(): string | null {
-  const id = pendingLocalDocId
-  pendingLocalDocId = null
+  const id = pendingLocalDocTarget?.docId ?? null
+  pendingLocalDocTarget = null
   return id
 }
 
-export function subscribeOpenLocalDoc(listener: (docId: string) => void): () => void {
+export function consumePendingLocalDocTarget(): LocalDocPassageTarget | null {
+  const target = pendingLocalDocTarget
+  pendingLocalDocTarget = null
+  return target
+}
+
+export function subscribeOpenLocalDoc(
+  listener: (docId: string, target: LocalDocPassageTarget) => void,
+): () => void {
   if (typeof window === 'undefined') return () => {}
   const handler = (event: Event) => {
-    const id = String((event as CustomEvent<string>).detail ?? '').trim()
-    if (id) listener(id)
+    const detail = (event as CustomEvent<LocalDocPassageTarget | string>).detail
+    if (typeof detail === 'string') {
+      const id = detail.trim()
+      if (id) listener(id, { docId: id, requestId: ++localDocRequestSeq })
+      return
+    }
+    const id = String(detail?.docId ?? '').trim()
+    if (id) listener(id, { ...detail, docId: id })
   }
   window.addEventListener(OPEN_LOCAL_DOC_EVENT, handler)
   return () => window.removeEventListener(OPEN_LOCAL_DOC_EVENT, handler)

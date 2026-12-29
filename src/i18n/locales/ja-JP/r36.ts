@@ -25,4 +25,10 @@ export const r36 = {
   'r36.evidence.none': 'マイライブラリに一致する根拠がありません。別のキーワードを試すか、関連資料を追加してください。',
   'r36.evidence.published': '公開日 {date}',
   'r36.evidence.recorded': '端末での記録日 {date}',
+  'r36.localDoc.missingTitle': 'このローカル文書が見つかりません',
+  'r36.localDoc.missingHint': '削除されたか、参照元の記録が古くなっている可能性があります。',
+  'r36.localDoc.loadFailedTitle': 'ローカル文書を読み込めませんでした',
+  'r36.localDoc.loadFailedHint': '再試行するか、ローカル文書一覧に戻って別の資料を開いてください。',
+  'r36.localDoc.listFailedTitle': 'ローカル文書一覧を読み込めませんでした',
+  'r36.localDoc.backToList': 'ローカル文書に戻る',
 } as const

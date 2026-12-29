@@ -333,8 +333,8 @@ function PaletteLayer(props: WorkspaceModalsProps) {
         }
       }}
       onSelectDossier={requestOpenDossier}
-      onSelectLocalDoc={(id) => {
-        requestOpenLocalDoc(id)
+      onSelectLocalDoc={(id, _url, findTerm) => {
+        requestOpenLocalDoc(id, { findTerm })
       }}
       onOpenHelp={() => props.setHelpOpen(true)}
       onClose={() => props.setCommandPaletteOpen(false)}

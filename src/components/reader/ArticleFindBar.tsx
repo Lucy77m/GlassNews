@@ -8,6 +8,7 @@ export interface ArticleFindBarProps {
   query: string
   matchCount: number
   activeIndex: number
+  focusNonce?: number
   onQueryChange: (next: string) => void
   onNext: () => void
   onPrev: () => void
@@ -18,25 +19,29 @@ export function ArticleFindBar({
   query,
   matchCount,
   activeIndex,
+  focusNonce = 0,
   onQueryChange,
   onNext,
   onPrev,
   onClose,
 }: ArticleFindBarProps) {
   const { t } = useI18n()
-  
-  const inputRef = useRef<HTMLInputElement>(null)
 
-  // Matches are marked on the page itself, so the original page keeps showing under the bar.
-  useLayer(true, () => {
-    const article = inputRef.current?.closest<HTMLElement>(READING_FLOW_ROOT)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const closeAndReturnFocus = () => {
+    const article =
+      inputRef.current?.closest<HTMLElement>(READING_FLOW_ROOT) ??
+      inputRef.current?.closest<HTMLElement>('article')
     onClose()
     article?.focus({ preventScroll: true })
-  }, { kind: 'inline', covers: false })
+  }
+
+  // Matches are marked on the page itself, so the original page keeps showing under the bar.
+  useLayer(true, closeAndReturnFocus, { kind: 'inline', covers: false })
   useEffect(() => {
     inputRef.current?.focus()
     inputRef.current?.select()
-  }, [])
+  }, [focusNonce])
 
   return (
     <search
@@ -94,7 +99,7 @@ export function ArticleFindBar({
         className="gn-reader-mini-btn"
         aria-label={t('common.closeSearch')}
         title={t('common.closeEsc')}
-        onClick={onClose}
+        onClick={closeAndReturnFocus}
       >
         <X size={14} aria-hidden />
       </button>
