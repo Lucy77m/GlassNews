@@ -7,7 +7,7 @@ const edges = (item: Locator) => item.evaluate(el => {
   return { left: Math.round(left), right: Math.round(right) }
 })
 
-test('R39 heat page keeps both ranges on one toolbar and explains empty hours', async () => {
+test('R39 heat page keeps all three ranges on one toolbar and explains empty hours', async () => {
   await withR39Window({}, async ({ page }) => {
     const toolbar = page.locator('[data-pulse-views]')
     await toolbar.getByRole('radio', { name: '热力与趋势', exact: true }).click()
@@ -15,10 +15,10 @@ test('R39 heat page keeps both ranges on one toolbar and explains empty hours', 
     await strip.waitFor()
     await expect(page.getByRole('button', { name: '热力与趋势', exact: true })).toHaveCount(0)
     const day = toolbar.getByRole('radio', { name: '24 小时', exact: true })
-    const trend = toolbar.getByRole('radio', { name: '7 / 30 天趋势', exact: true })
+    const trend = toolbar.getByRole('radio', { name: '7 天', exact: true })
     await expect(day).toHaveAttribute('aria-checked', 'true')
 
-    const bars = await strip.locator('li > div').evaluateAll(nodes => nodes.map(el => ({
+    const bars = await strip.locator('li .gn-bar').evaluateAll(nodes => nodes.map(el => ({
       bottom: Math.round(el.getBoundingClientRect().bottom), drawn: Math.round(el.getBoundingClientRect().height), wanted: parseFloat((el as HTMLElement).style.height),
     })))
     expect(bars).toHaveLength(24)
@@ -29,17 +29,15 @@ test('R39 heat page keeps both ranges on one toolbar and explains empty hours', 
     await day.focus()
     await page.keyboard.press('ArrowRight')
     await expect(trend).toHaveAttribute('aria-checked', 'true')
-    const week = page.getByRole('button', { name: '7 天', exact: true })
-    const month = page.getByRole('button', { name: '30 天', exact: true })
-    const colour = (item: Locator) => item.evaluate(el => getComputedStyle(el).backgroundColor)
-    await expect(page.locator('meter').first()).toHaveCSS('appearance', 'none')
-    await expect(week).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(async () => await colour(week) !== await colour(month)).toBe(true)
-    const picked = await colour(week)
+    const month = toolbar.getByRole('radio', { name: '30 天', exact: true })
+    const days = page.locator('.gn-chart button[aria-pressed]')
+    await expect(days).toHaveCount(7)
+    await expect(page.locator('.gn-chart button[aria-pressed="true"]')).toHaveCount(1)
+    await days.first().click()
+    await expect(days.first()).toHaveAttribute('aria-pressed', 'true')
     await month.click()
-    await page.mouse.move(2, 2)
-    await expect(month).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(() => colour(month)).toBe(picked)
+    await expect(month).toHaveAttribute('aria-checked', 'true')
+    await expect(days).toHaveCount(30)
     await day.click()
     await expect(strip).toBeVisible()
   })

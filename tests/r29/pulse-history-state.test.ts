@@ -87,8 +87,8 @@ describe('R29 history views keep honest cold-start boundaries after decompositio
     const unobserved = bucket({ start: '2026-12-20T00:00:00Z' })
     const observed = bucket({ observed: true, active: 5, sources: 2, failed: 1 })
     const view = ui(createElement(ProgressTrendPicker, {
-      trend: { buckets: [unobserved, observed] }, selectedDay: observed.start, days: 7,
-      dateLabel: date => date, onDaysChange: noOp, onDayChange: noOp,
+      trend: { buckets: [unobserved, observed] }, selectedDay: observed.start, compact: true,
+      dateLabel: date => date, onDayChange: noOp,
     }))
     expect(view.querySelectorAll('meter')).toHaveLength(1)
     expect(view.querySelector('meter')?.getAttribute('value')).toBe('5')
@@ -99,7 +99,7 @@ describe('R29 history views keep honest cold-start boundaries after decompositio
     fixtureSystemUiLocale('en-US')
     const view = ui(createElement(ProgressTrendPicker, {
       trend: { buckets: [bucket({ active: 170 }), bucket({ start: '2026-12-22T00:00:00Z', observed: true, active: 57 })] },
-      selectedDay: '', days: 7, dateLabel: date => date, onDaysChange: noOp, onDayChange: noOp,
+      selectedDay: '', compact: true, dateLabel: date => date, onDayChange: noOp,
     }))
     expect(view.querySelector('meter')?.getAttribute('max')).toBe('57')
   })

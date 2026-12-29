@@ -1,25 +1,36 @@
+import { HeatChartCard } from './HeatChartCard'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { TrendSeries } from '@/contracts/progress'
 import { useI18n } from '@/i18n/useI18n'
 
-export function ProgressTrendPicker({ trend, selectedDay: day, days, dateLabel, onDaysChange, onDayChange }: {
+export function ProgressTrendPicker({ trend, selectedDay: day, compact = true, dateLabel, onDayChange }: {
   trend?: TrendSeries
   selectedDay: string
-  days: 7 | 30
+  compact?: boolean
   dateLabel: (time: string) => string
-  onDaysChange: (days: 7 | 30) => void
   onDayChange: (day: string) => void
 }) {
   const { t, locale } = useI18n()
   const trendMax = Math.max(1, ...(trend?.buckets.map(({ observed, active }) => observed ? active : 0) ?? []))
+  if (!compact && trend) {
+    const peak = trend.buckets.filter(b => b.observed && b.active > 0).sort((a, b) => b.active - a.active)[0]
+    const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' })
+    const note = trend.historyStart ? t('pulse.r16.history', { time: dateLabel(trend.historyStart) }) : ''
+    return <HeatChartCard peak={peak?.start} selected={day} onSelect={onDayChange} note={note}
+      label={t('r40.trend')} heading={peak ? t('r40.daily', {
+        date: date.format(new Date(peak.start)), n: peak.active,
+      }) : t('r40.trend')}
+      bars={trend.buckets.map((b, index) => ({
+        id: b.start, missing: !b.observed, value: b.observed ? b.active : 0,
+        tick: trend.buckets.length <= 7 ? date.format(new Date(b.start))
+          : index % 3 === 0 ? String(new Date(b.start).getDate()) : '',
+        label: dateLabel(b.start) + ' · ' + (b.observed
+          ? t('pulse.r16.daily', { active: b.active, sources: b.sources, ok: b.successful, failed: b.failed })
+          : t('pulse.r16.noCoverage')),
+      }))} />
+  }
   return (
     <>
-      <div className="mb-3 flex gap-1">
-        {([7, 30] as const).map((count) => <EditorialButton size="sm" key={count} aria-pressed={count === days} onClick={() => onDaysChange(count)}
-          className="aria-pressed:border-[var(--accent-border)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)]">
-          {t('pulse.r16.days', { days: count })}
-        </EditorialButton>)}
-      </div>
       {trend?.historyStart && <p className="gn-meta">{t('pulse.r16.history', { time: dateLabel(trend.historyStart) })}</p>}
       <div className="my-3 grid grid-cols-2 gap-1">
         {trend?.buckets.map((bucket) => {

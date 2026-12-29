@@ -14,17 +14,19 @@ type Props = Omit<ComponentProps<typeof ProgressWorkspace>, 'mode'> & {
 
 export function RadarWorkspace({ model, onSelectTopic, ...props }: Props) {
   const { t } = useI18n()
-  const [range, setRange] = useState<'day' | 'trend'>('day')
+  const [range, setRange] = useState<'day' | 'week' | 'month'>('day')
   return (
     <>
       <PulseViewToggle model={model}>
         {getProgressBridge() && <SegmentedControl compact ariaLabel={t('pulse.r39.range')} value={range} onChange={setRange}
           options={[
             { value: 'day', label: t('pulse.r39.rangeDay') },
-            { value: 'trend', label: t('pulse.r39.rangeTrend') },
+            { value: 'week', label: t('pulse.r16.days', { days: 7 }) },
+            { value: 'month', label: t('pulse.r16.days', { days: 30 }) },
           ]} />}
       </PulseViewToggle>
-      {range === 'trend' ? <ProgressWorkspace {...props} mode="trend" /> : <BurstRadarView category={props.category}
+      {range !== 'day' ? <ProgressWorkspace {...props} key={range + props.category}
+        days={range === 'week' ? 7 : 30} mode="trend" /> : <BurstRadarView category={props.category}
         revision={props.revision} onExplore={props.onExplore} onSelectTopic={onSelectTopic} />}
     </>
   )

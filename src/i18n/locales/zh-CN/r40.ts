@@ -18,4 +18,10 @@ export const r40 = {
   'r40.minutes': '+{n} 分',
   'r40.expand': '展开全部 {n} 家',
   'r40.collapse': '收起',
+  'r40.peak': '{time}最热闹，新上榜 {n} 件',
+  'r40.hourHint': '每格 1 小时，按本机看到的时间统计',
+  'r40.daily': '{date}最多，{n} 件有新动静',
+  'r40.noDay': '当天没有记录',
+  'r40.trend': '每日趋势',
+  'r40.back': '返回趋势',
 } as const

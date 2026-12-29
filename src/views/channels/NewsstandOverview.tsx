@@ -1,3 +1,4 @@
+import { SourceMark } from '@/components/common/SourceMark'
 import { memo, useMemo, useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { LayoutGrid, RefreshCw, Star } from 'lucide-react'
@@ -194,7 +195,7 @@ export function NewsstandOverview({
         )}
         <div role="tablist" aria-label={t('channels.newsstandClassification')} onKeyDown={onRovingKeyDown} className="flex min-w-0 gap-1 overflow-x-auto whitespace-nowrap">
           {filters.map((item, index) => (
-            <FilterChip key={item}  role="tab" aria-selected={filter === item} tabIndex={rovingTabIndex(index, filters.indexOf(filter))}
+            <FilterChip key={item} data-cat={['pinned', 'all', 'mine'].includes(item) ? undefined : item} role="tab" aria-selected={filter === item} tabIndex={rovingTabIndex(index, filters.indexOf(filter))}
               onClick={() => onFilterChange(item)}
               >
               {filterLabel(item)}
@@ -234,13 +235,14 @@ function NewsstandCardItems({ entry, items, error, settings, syncing, onRefresh,
       <ol className="min-h-0">
         {items.map((item, index) => (
           <li key={item.id}>
-            <button type="button" onClick={() => onOpenChannel(entry, item.url)}
+            <button type="button" title={item.title} onClick={() => onOpenChannel(entry, item.url)}
               className="group flex w-full cursor-pointer items-start gap-1.5 text-left">
-              <span className="gn-meta shrink-0 pt-0.5 tabular-nums text-[var(--ink-subtle)]">
+              <span className="gn-meta shrink-0 pt-0.5 tabular-nums text-[var(--gn-k)]">
                 {String(item.sourceRank && item.sourceRank > 0 ? item.sourceRank : index + 1).padStart(2, '0')}
               </span>
               <span className="gn-ui min-w-0 flex-1 text-[var(--ink)] group-hover:underline">
-                <ListTitleText text={item.title} settings={settings} />
+                <ListTitleText text={item.title} settings={settings}
+                  className={index === 0 ? 'font-editorial gn-lead font-semibold leading-[1.4]' : 'gn-ui'} />
               </span>
             </button>
           </li>
@@ -296,11 +298,11 @@ const NewsstandCard = memo(function NewsstandCard({
   const items: SourceItem[] = preview?.items ?? []
   const error = cardError(entry, preview)
   return (
-    <article className="gn-newsstand-card min-h-[11rem] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
+    <article data-cat={entry.category} className="gn-newsstand-card min-h-[11rem] rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-3">
       <header className="flex items-start gap-2">
         <button type="button" onClick={() => onOpenChannel(entry)}
-          className="gn-badge flex size-7 shrink-0 cursor-pointer items-center justify-center" aria-hidden tabIndex={-1}>
-          {entry.badgeText}
+          className="shrink-0 cursor-pointer" aria-hidden tabIndex={-1}>
+          <SourceMark size="lg" platform={entry.id} label={entry.label} category={entry.category} />
         </button>
         <NewsstandCardSource entry={entry} updatedAt={newsstandUpdatedAt(entry, preview)} onOpenChannel={onOpenChannel} />
         <EditorialButton type="button" aria-pressed={pinned}

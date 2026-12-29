@@ -1,0 +1,72 @@
+@layer gn-components {
+  .gn-chart {
+    margin-top: 12px;
+    border-radius: var(--r-lg);
+    padding: 18px 22px 12px;
+  }
+
+  .gn-chart ul {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin: 12px 0;
+  }
+
+  .gn-chart li > :is(button, div) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: end;
+    height: 178px;
+    width: 100%;
+    border-radius: var(--r-sm);
+  }
+
+  .gn-chart li > :is(button, div):hover,
+  .gn-chart li > button[aria-pressed='true'] { background: var(--accent-selection); }
+  .gn-chart li > button[aria-pressed='true'] { box-shadow: inset 0 -2px var(--accent); }
+  .gn-chart li > button { cursor: pointer; }
+
+  .gn-bar {
+    position: relative;
+    width: min(100%, 44px);
+    background: linear-gradient(color-mix(in srgb, var(--accent) 78%, var(--sheet)), var(--accent));
+    border-radius: var(--r-sm) var(--r-sm) 0 0;
+  }
+
+  .gn-bar strong {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--gn-accent-2);
+  }
+
+  .gn-chart [data-peak] .gn-bar { background: var(--gn-accent-2); }
+  .gn-chart [data-missing] .gn-bar { background: var(--ink-subtle); }
+  .gn-chart .gn-tick {
+    height: 24px;
+    padding-top: 3px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  .gn-ranking:nth-child(-n+3) button > :first-child { color: var(--gn-accent-2); }
+
+  .gn-heat-track {
+    align-self: flex-start;
+    width: 12%;
+    margin-top: 10px;
+    height: 6px;
+    background: var(--track-well);
+    border-radius: var(--r-sm);
+  }
+
+  .gn-heat-track span {
+    display: block;
+    border-radius: inherit;
+    height: 100%;
+    background: var(--gn-k);
+  }
+}

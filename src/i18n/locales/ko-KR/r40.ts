@@ -18,4 +18,10 @@ export const r40 = {
   'r40.minutes': '+{n}분',
   'r40.expand': '출처 {n}곳 모두 보기',
   'r40.collapse': '접기',
+  'r40.peak': '{time}에 가장 활발 · 신규 진입 {n}건',
+  'r40.hourHint': '이 기기에서 관측한 시각 기준, 한 칸에 1시간',
+  'r40.daily': '{date}에 가장 많은 주제 {n}건이 업데이트됨',
+  'r40.noDay': '이날 기록 없음',
+  'r40.trend': '일별 추이',
+  'r40.back': '추이로 돌아가기',
 } as const

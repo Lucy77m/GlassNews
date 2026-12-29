@@ -31,6 +31,10 @@ await withR39Window({ size, paperTheme: paper }, async fixture => {
       await page.locator('#topic-spread-timeline').waitFor()
     },
     heat: () => views.first().getByRole('radio').nth(1).click(),
+    async month() {
+      await actions.heat()
+      await views.nth(1).getByRole('radio').nth(2).click()
+    },
     async trend() {
       await actions.heat()
       await views.nth(1).getByRole('radio').nth(1).click()

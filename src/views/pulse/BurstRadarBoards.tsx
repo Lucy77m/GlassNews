@@ -1,3 +1,6 @@
+import { HeatChartCard } from './HeatChartCard'
+import { peakHour } from './pulse-heat-summary'
+import { CATEGORY_THEMES } from '@/lib/cluster-metrics'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BurstRadarHourBucket, BurstRadarItem, BurstRadarSnapshot } from '@/contracts/lifecycle'
 import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
@@ -50,7 +53,7 @@ export function BurstRadarContent({ loading, error, snapshot, board, onChangeBoa
   )
   return (
     <>
-      <BurstRadarHeatStrip buckets={snapshot.hourlyMatrix} maxIntensity={maxIntensity} />
+      <BurstRadarHeatStrip buckets={snapshot.hourlyMatrix} />
       <BurstRadarBoard board={board} items={snapshot[SNAPSHOT_BY_BOARD[board]]}
         onChangeBoard={onChangeBoard} onSelectTopic={onSelectTopic} />
     </>
@@ -64,53 +67,19 @@ const BOARDS: ReadonlyArray<{ key: RadarBoardKey; label: string; hint: string }>
   { key: 'lag', get label() { return tr('pulse.firstTimeDifferenceBetweenChina') }, get hint() { return tr('pulse.issuesWithSignificantTimeDifferences') } },
 ]
 
-export function BurstRadarHeatStrip({ buckets, maxIntensity }: {
-  buckets: BurstRadarHourBucket[]
-  maxIntensity: number
-}) {
-  const { t } = useI18n()
-  return (
-    <section aria-label={t('pulse.24HourThermalStrip')} className="mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('pulse.outbreakDistributionByTimePeriod')}</h2>
-        <span className="gn-meta text-[var(--ink-subtle)]">
-          {t('pulse.1HourPerGridColor')}
-          {buckets.some(bucket => bucket.intensity === 0) && <> · {t('pulse.r39.emptyHour')}</>}
-        </span>
-      </div>
-      <ul
-        className="mt-2 grid list-none gap-1.5 pl-0"
-        style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}
-      >
-        {buckets.map((bucket, index) => {
-          const ratio = maxIntensity > 0 ? bucket.intensity / maxIntensity : 0
-          const emphasized = index % 6 === 0 || bucket.intensity === maxIntensity && maxIntensity > 0
-          const title = t('pulse.newSurgingCrossPlatform', { hourLabel: bucket.hourLabel, newCount: bucket.newCount, surgingCount: bucket.surgingCount, crossPlatformCount: bucket.crossPlatformCount })
-          return (
-            <li
-              key={bucket.hourIso}
-              title={title}
-              className="flex flex-col items-center justify-end rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-0.5 py-1"
-            >
-              <div
-                className="w-full shrink-0 rounded-[3px]"
-                style={{
-                  height: `${Math.max(6, Math.round(ratio * 34))}px`,
-                  backgroundColor: bucket.intensity > 0
-                    ? `color-mix(in srgb, var(--accent) ${Math.max(14, Math.min(90, bucket.intensity))}%, var(--surface))`
-                    : 'var(--rule)',
-                }}
-                aria-hidden
-              />
-              <span className="gn-meta mt-1 min-h-[1lh] tabular-nums text-[var(--ink-subtle)]">
-                {emphasized ? bucket.hourLabel.slice(0, 2) : ''}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
+export function BurstRadarHeatStrip({ buckets }: { buckets: BurstRadarHourBucket[] }) {
+  const { t, locale } = useI18n()
+  const peak = peakHour(buckets)
+  if (!peak) return <p className="gn-ui mt-3">{t('pulse.r39.emptyHour')}</p>
+  const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true }).format(new Date(peak.hourIso))
+  const note = [t('r40.hourHint'), buckets.some(b => !b.intensity) && t('pulse.r39.emptyHour')].filter(Boolean).join(' · ')
+  return <HeatChartCard label={t('pulse.24HourThermalStrip')} note={note} peak={peak.hourIso}
+    heading={t('r40.peak', { time, n: peak.newCount })}
+    bars={buckets.map((b, i) => ({
+      id: b.hourIso, tick: i % 3 ? '' : b.hourLabel.slice(0, 2), value: b.intensity, missing: !b.intensity,
+      label: t('pulse.newSurgingCrossPlatform', { hourLabel: b.hourLabel, newCount: b.newCount,
+        surgingCount: b.surgingCount, crossPlatformCount: b.crossPlatformCount }),
+    }))} />
 }
 
 export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: {
@@ -120,11 +89,12 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
   onSelectTopic: (id: string) => void
 }) {
   const { t } = useI18n()
+  const maxHeat = Math.max(1, ...items.map(item => item.heatIndex))
   const activeBoard = BOARDS.find((entry) => entry.key === board) ?? BOARDS[0]
   return (
     <section aria-label={t('pulse.outbreakPerspectiveList')} className="mt-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1 rounded-[var(--r-md)] bg-[var(--segment-track)] p-1">
           {BOARDS.map((entry) => (
             <EditorialButton
               key={entry.key}
@@ -150,22 +120,23 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
       ) : (
         <ol className="mt-2 divide-y divide-[var(--rule)]">
           {items.map((item, index) => (
-            <li key={item.topicId}>
+            <li key={item.topicId} className="gn-ranking" data-cat={item.category ?? 'hot'}>
               <EditorialButton
                 type="button"
                 onClick={() => onSelectTopic(item.topicId)}
                 variant="link" className="flex w-full items-start gap-3 py-2.5 text-left hover:text-[var(--accent)]"
               >
-                <span className="gn-meta mt-0.5 w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">
+                <span className="gn-lead font-editorial w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">
                   {index + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="font-editorial gn-lead block truncate font-semibold text-[var(--ink)]">
-                    {item.headline}
+                  <span className="flex items-baseline gap-2">
+                    <span className="gn-meta shrink-0 text-[var(--gn-k)]">{CATEGORY_THEMES[item.category ?? 'hot'].label}</span>
+                    <span className="font-editorial gn-lead block truncate font-semibold text-[var(--ink)]" title={item.headline}>
+                      {item.headline}
+                    </span>
                   </span>
                   <span className="gn-meta mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--ink-subtle)]">
-                    <span>{t('modals.heat')}{' '}{Math.round(item.heatIndex)}</span>
-                    <span>· {item.platformCount}{' '}{t('pulse.platform')}{' '}{item.sourceCount}{' '}{t('channels.source')}</span>
                     {item.originLabel && <span>{t('pulse.firstRelease')}{' '}{item.originLabel}</span>}
                     {item.lifecycleBadges.includes('new') && <span className="text-[var(--accent)]">{t('r29.pulse.newListing')}</span>}
                     {item.maxRankDelta > 0 && (
@@ -179,6 +150,9 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
                     )}
                   </span>
                 </span>
+                <span className="gn-meta mt-1 shrink-0">{item.platformCount} {t('pulse.platform')} · {item.sourceCount} {t('channels.source')}</span>
+                <span className="gn-heat-track" aria-hidden><span style={{ width: (item.heatIndex / maxHeat * 100) + '%' }} /></span>
+                <span className="gn-ui w-8 text-right tabular-nums"><span className="sr-only">{t('modals.heat')}</span>{Math.round(item.heatIndex)}</span>
               </EditorialButton>
             </li>
           ))}

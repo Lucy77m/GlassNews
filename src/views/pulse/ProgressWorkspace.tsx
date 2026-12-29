@@ -1,3 +1,4 @@
+import { trendDay } from './pulse-heat-summary'
 import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { getProgressBridge } from '@/platform/progress-bridge'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -17,6 +18,7 @@ import type { ContinueReadingEntry } from '@/lib/continue-reading'
 import { ContinueReadingPanel } from './ContinueReadingPanel'
 
 type Props = {
+  days?: 7 | 30
   settings: DesktopSettingsV1
   mode: 'catch-up' | 'trend'
   category?: TopicCategory
@@ -28,7 +30,7 @@ type Props = {
   onExplore?: () => void
 }
 
-export function ProgressWorkspace({ settings, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onExplore }: Props) {
+export function ProgressWorkspace({ settings, days = 7, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onExplore }: Props) {
   const { t, locale } = useI18n()
   const leftScrollRef = useRef<HTMLDivElement | null>(null)
   const rightScrollRef = useRef<HTMLDivElement | null>(null)
@@ -37,8 +39,9 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
   const [loadedTopics, setTopics] = useState<TopicProgress[]>([])
   const acknowledged = useAcknowledgedProgress()
   const [trend, setTrend] = useState<TrendSeries>()
-  const [days, setDays] = useState<7 | 30>(7)
-  const [day, setDay] = useState('')
+  const [manual, setDay] = useState('')
+  const day = trendDay(trend?.buckets ?? [], manual)
+  const bucket = trend?.buckets.find(item => item.start === day)
   const [selected, setSelected] = useState<TopicProgress>()
   const [evidence, setEvidence] = useState<ProgressEvidence[]>([])
   const [article, setArticle] = useState<SourceItem>()
@@ -87,7 +90,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
   const comparable = evidence.filter((item) => !item.excluded)
   const leadPair = [...new Map(comparable.slice().reverse().map((item) => [item.label, item])).values()].slice(-2).reverse()
   const excluded = [...new Map(evidence.filter((item) => item.excluded).map((item) => [item.sourceId, item])).values()]
-  const visible = mode === 'catch-up' ? topics : (trend?.buckets.find((bucket) => bucket.start === day)?.topics ?? [])
+  const visible = mode === 'catch-up' ? topics : (bucket?.topics ?? [])
   const dateLabel = (value: string) => Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : value
   const reload = () => setRefresh((value) => value + 1)
   const closeResume = (restoreFocus: boolean) => {
@@ -180,6 +183,7 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
           onToggleSave={(source) => onSave(source, selectedId)} />
       ) : selected ? (
         <>
+          {mode === 'trend' && <EditorialButton variant="link" onClick={() => setSelected(undefined)}>{t('r40.back')}</EditorialButton>}
           <h2 className="gn-headline mb-4">{selected.headline}</h2>
           {mode === 'catch-up' && !excludedOnly && <EditorialButton disabled={busy || !topics.some((row) => row.topicId === selectedId)} onClick={() => acknowledge([selected])}>{t('pulse.r16.ack')}</EditorialButton>}
           {!comparable.length && <p>{t('pulse.r16.missing')}</p>}
@@ -205,10 +209,17 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
 
   const renderProgressList = () => (
     <div className="relative flex min-h-0 min-w-0 flex-col">
-    <aside ref={rightScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto border-l border-[var(--rule)] px-4 py-4" aria-busy={loading}>
+    <aside ref={rightScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-4" style={{ borderInlineStart: mode === 'catch-up' || selected ? '1px solid var(--rule)' : undefined }} aria-busy={loading}>
       {mode === 'trend' ? (
-        <ProgressTrendPicker trend={trend} selectedDay={day} days={days} dateLabel={dateLabel}
-          onDaysChange={count => { setDays(count); setDay('') }} onDayChange={setDay} />
+        <>
+          {failed && !selected && <p role="alert">{t('pulse.r16.failure')} <EditorialButton onClick={reload}>{t('common.retry')}</EditorialButton></p>}
+          <ProgressTrendPicker trend={trend} selectedDay={day} compact={!!selected} dateLabel={dateLabel}
+            onDayChange={value => { setDay(value); setSelected(undefined); setArticle(undefined) }} />
+          {bucket && <h2 className="gn-lead my-3 font-semibold">
+            {new Date(day).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}
+            {!bucket.observed && ' · ' + t('r40.noDay')}
+          </h2>}
+        </>
       ) : (
         renderProgressState()
       )}
@@ -238,10 +249,12 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {continuation}
-      <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
+      {mode === 'trend' && !selected ? (
+        <div className="mx-auto grid min-h-0 w-full max-w-[940px] flex-1">{renderProgressList()}</div>
+      ) : <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
         {renderEvidencePanel()}
         {renderProgressList()}
-      </div>
+      </div>}
     </div>
   )
 }

@@ -53,8 +53,9 @@
 | --- | --- | --- |
 | tests/design-tokens.test.ts | 增加桌面色表和 CSS 两个色值入口 | 共享五套保持字节不变 |
 | tests/r15-charcoal-theme.test.ts | 核对窗口返回的 isDark | 不再用底色判断明暗 |
-
 | e2e/r39-topic.spec.ts | 核对新首发文案和报道标题可见性，原像素值记录为参考 | 竖排时间线和新增字标 |
+| tests/r29/pulse-history-state.test.ts | 紧凑日期栏改用 compact 参数 | 天数已提升至工具栏 |
+| e2e/r39-workspaces.spec.ts | 核对三档切换、柱形和日期选择 | 7/30 天改为单栏大图 |
 
 ## 已知并接受
 

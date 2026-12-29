@@ -47,12 +47,37 @@
     row-gap: 8px;
   }
 
-  .gn-newsstand-card li:first-child .gn-meta {
-    color: var(--accent);
+  /* ListTitleText also carries the shared two-line utility. */
+  .gn-newsstand-card li:not(:first-child) [data-list-title] {
+    -webkit-line-clamp: 1 !important;
   }
 
-  .gn-newsstand-card li:first-child .gn-ui {
-    font-weight: 600;
+  .gn-newsstand-card > header {
+    margin: -12px -12px 0;
+    padding: 12px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--gn-k) 12%, var(--sheet)), transparent);
+    border-radius: var(--r-md) var(--r-md) 0 0;
+  }
+
+  .gn-newsstand-card {
+    transition: translate var(--gn-dur-1) var(--gn-ease), box-shadow var(--gn-dur-1) var(--gn-ease);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion='off']) .gn-newsstand-card:hover {
+      translate: 0 -1px;
+      box-shadow: var(--shadow-sheet);
+    }
+  }
+
+  .gn-chip[role='tab'][data-cat] {
+    color: var(--gn-k);
+    background: color-mix(in srgb, var(--gn-k) 10%, var(--sheet));
+  }
+
+  .gn-chip[role='tab'][data-cat][aria-selected='true'] {
+    color: var(--sheet);
+    background: var(--gn-k);
   }
 
   @media (hover: hover) {

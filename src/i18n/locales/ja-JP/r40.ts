@@ -18,4 +18,10 @@ export const r40 = {
   'r40.minutes': '+{n} 分',
   'r40.expand': '全{n}件を表示',
   'r40.collapse': '折りたたむ',
+  'r40.peak': '{time}がピーク、新規ランクインは{n}件',
+  'r40.hourHint': 'この端末で観測した時刻を1時間単位で集計',
+  'r40.daily': '{date}が最多、{n}件に動き',
+  'r40.noDay': 'この日の記録はありません',
+  'r40.trend': '日別の動き',
+  'r40.back': '推移に戻る',
 } as const
