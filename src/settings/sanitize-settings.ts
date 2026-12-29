@@ -210,6 +210,7 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
           : DEFAULT_SETTINGS.vault.includeTranslationInExport,
     },
     reading: {
+      preferEditorialOverHotboard: reading.preferEditorialOverHotboard === true,
       defaultLens: pickOne(
         reading.defaultLens,
         ['dual', 'cn', 'en', 'facts'] as const,

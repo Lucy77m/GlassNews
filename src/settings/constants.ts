@@ -134,6 +134,7 @@ export const DEFAULT_SETTINGS: SettingsV1 = {
     includeTranslationInExport: true,
   },
   reading: {
+    preferEditorialOverHotboard: false,
     defaultLens: 'dual',
     liveWireSort: 'heat',
     defaultDomain: 'all',

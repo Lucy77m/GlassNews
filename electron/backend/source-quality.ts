@@ -1,9 +1,32 @@
+import { resolvePaywallHint, resolveSourceContentProfile } from './source-hygiene'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
   SourceQualityMetric,
   SourceQualityReport,
   SuggestedPrimaryDomain,
 } from '../../src/contracts/provenance'
+
+export function computeSourceQualityGrade(metric: Partial<SourceQualityMetric>) {
+  const reasons: string[] = []
+  let score = 100
+  const deduct = (name: string, points: number) => {
+    if (Math.round(points) > 0) {
+      reasons.push(name)
+      score -= Math.round(points)
+    }
+  }
+  deduct('failures', Math.min(20, Math.max((metric.failureRate ?? 0) * 20, (metric.consecutiveFailures ?? 0) * 5)))
+  deduct('latency', (metric.avgLatencyMs ?? 0) > 4000 ? 5 : 0)
+  deduct('stale', metric.stale || (metric.newestItemAgeDays ?? 0) > 30 ? 20 : (metric.newestItemAgeDays ?? 0) > 7 ? 8 : 0)
+  deduct('reprints', (metric.reprintRatio ?? 0) * 20)
+  deduct('time', 10 * (metric.missingTimeCount ?? 0) / Math.max(1, metric.totalItems ?? 0))
+  if ((metric.readabilitySamples ?? 0) >= 3) {
+    deduct('readability', 15 * (1 - (metric.readabilityRate ?? 1)))
+    deduct('walls', 10 * (metric.wallRate ?? 0))
+  }
+  const qualityGrade = score >= 80 ? 'A' : score >= 55 ? 'B' : 'C'
+  return { qualityScore: Math.min(100, Math.max(0, score)), qualityGrade, qualityReasons: reasons } as const
+}
 
 const DAY_MS = 24 * 3_600_000
 const STALE_AGE_DAYS = 30
@@ -103,13 +126,14 @@ export function buildSourceQualityReport(
     // older schema without time_basis
   }
 
-  const healthMap = new Map<string, { consecutiveFailures: number; lastErrorKind?: string }>()
+  const healthMap = new Map<string, { board?: string; avgLatencyMs?: number; consecutiveFailures: number; lastErrorKind?: string }>()
   try {
     const adapterHealth = db.prepare(`
-      SELECT adapter_id, consecutive_failures, error_kind FROM source_adapters_state
+      SELECT adapter_id, avg_latency_ms, consecutive_failures, error_kind FROM source_adapters_state
     `).all() as Array<Record<string, unknown>>
     for (const row of adapterHealth) {
       healthMap.set(String(row.adapter_id), {
+        avgLatencyMs: Number(row.avg_latency_ms) || undefined,
         consecutiveFailures: Number(row.consecutive_failures ?? 0),
         lastErrorKind: row.error_kind ? String(row.error_kind) : undefined,
       })
@@ -119,10 +143,11 @@ export function buildSourceQualityReport(
   }
   try {
     const feedHealth = db.prepare(`
-      SELECT COALESCE(NULLIF(title, ''), url) AS key, consecutive_failures, error_kind FROM feeds
+      SELECT id, avg_latency_ms, COALESCE(NULLIF(title, ''), url) AS key, consecutive_failures, error_kind FROM feeds
     `).all() as Array<Record<string, unknown>>
     for (const row of feedHealth) {
       healthMap.set(String(row.key), {
+        board: 'feed:' + row.id, avgLatencyMs: Number(row.avg_latency_ms) || undefined,
         consecutiveFailures: Number(row.consecutive_failures ?? 0),
         lastErrorKind: row.error_kind ? String(row.error_kind) : undefined,
       })
@@ -150,6 +175,25 @@ export function buildSourceQualityReport(
     // ignore
   }
 
+  const samples = new Map<string, Partial<SourceQualityMetric>>()
+  try {
+    const rows = db.prepare(`
+      SELECT s.platform, COALESCE(NULLIF(s.source_label,''),s.platform) AS label, MIN(s.url) AS url,
+        COUNT(ac.url) AS n, SUM(CASE WHEN ac.status='ok' AND length(trim(ac.plain_text))>0 THEN 1 ELSE 0 END) AS readable,
+        SUM(CASE WHEN ac.status IN ('login_wall','paywall') THEN 1 ELSE 0 END) AS walls
+      FROM sources s LEFT JOIN article_cache ac ON ac.url = s.url
+      WHERE COALESCE(s.captured_at,s.published_at) >= ? GROUP BY s.platform, label
+    `).all(cutoffIso)
+    for (const row of rows) {
+      const n = Number(row.n)
+      samples.set(String(row.platform) + '|' + row.label, {
+        contentProfile: resolveSourceContentProfile(String(row.platform), String(row.url), String(row.label)),
+        paywallHint: resolvePaywallHint(String(row.url)), readabilitySamples: n,
+        ...(n ? { readabilityRate: Number(row.readable) / n, wallRate: Number(row.walls) / n } : {}),
+      })
+    }
+  } catch { /* Older test databases have no article cache. */ }
+
   const nowMs = now.getTime()
   const sources: SourceQualityMetric[] = sourceRows.map((row) => {
     const platform = String(row.platform)
@@ -172,7 +216,9 @@ export function buildSourceQualityReport(
       rumorItems: Number(row.rumor_items ?? 0),
       confirmedCount: Number(row.confirmed_count ?? 0),
       debunkedCount: Number(row.debunked_count ?? 0),
-      failureRate: runFailureRateMap.get(platform) ?? 0,
+      ...samples.get(platform + '|' + sourceLabel),
+      avgLatencyMs: health?.avgLatencyMs,
+      failureRate: runFailureRateMap.get(health?.board ?? platform) ?? 0,
       consecutiveFailures: health?.consecutiveFailures ?? 0,
       lastErrorKind: health?.lastErrorKind,
       ...(newestAgeDays !== undefined ? {
@@ -182,6 +228,13 @@ export function buildSourceQualityReport(
       ...(missingTimeCount !== undefined ? { missingTimeCount } : {}),
     }
   })
+
+  const summary = { A: 0, B: 0, C: 0 }
+  for (const metric of sources) {
+    const grade = computeSourceQualityGrade(metric)
+    Object.assign(metric, grade)
+    summary[grade.qualityGrade]++
+  }
 
   const suggestedPrimaryDomains: SuggestedPrimaryDomain[] = []
   try {
@@ -219,6 +272,7 @@ export function buildSourceQualityReport(
   }
 
   return {
+    summary,
     generatedAt: now.toISOString(),
     windowDays: days,
     sources,

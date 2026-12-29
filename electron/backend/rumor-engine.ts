@@ -1,3 +1,6 @@
+import { selectRepresentativeSource } from './source-ranking'
+import { stripWireBoilerplate } from './clustering-ontology'
+import { sourceFromRow } from './source-utils'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TimeBasis } from '../../src/contracts/glassnews'
 import type {
@@ -41,8 +44,7 @@ export function computeAndStoreTopicProvenanceAndRumor(
   if (!topicRow) return null
 
   const sourceRows = db.prepare(`
-    SELECT s.id, s.url, s.platform, s.source_label, s.title, s.excerpt,
-           s.published_at, s.captured_at, s.time_basis, s.article_cached
+    SELECT s.*
     FROM topic_sources ts
     JOIN sources s ON s.id = ts.source_id
     WHERE ts.topic_id = ?
@@ -64,6 +66,15 @@ export function computeAndStoreTopicProvenanceAndRumor(
 
   const provRecords = computeTopicProvenanceRecords(topicId, sources, classifySourceRumorSignal, nowIso)
   saveSourceProvenanceRecords(db, provRecords)
+
+  if (sources.length > 1) {
+    const reprints = new Set(provRecords.filter(item => item.isReprint).map(item => item.sourceId))
+    const lead = selectRepresentativeSource(sourceRows.map(row => ({
+      ...sourceFromRow(row), isReprint: reprints.has(String(row.id)),
+    })))
+    if (lead) db.prepare('UPDATE topics SET headline=?, neutral_summary=? WHERE id=?')
+      .run(stripWireBoilerplate(lead.title) || lead.title, lead.excerpt || lead.title, topicId)
+  }
 
   const excludedRows = db.prepare(
     'SELECT source_id FROM evidence_exclusions WHERE topic_id = ?',

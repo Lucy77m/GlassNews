@@ -1,3 +1,4 @@
+import { isSingleHotboard } from '@/contracts/editorial-weight'
 import type { AutomationRule } from '@/contracts/automation'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { InterestRule } from '@/contracts/r35'
@@ -39,6 +40,7 @@ export type BoostReason =
   | { kind: 'keywords'; words: string[] }
   | { kind: 'rules'; rules: NamedRule[] }
   | { kind: 'interest'; tier: 'more' | 'less' | 'offset'; more: InterestRule[]; less: InterestRule[] }
+  | { kind: 'hotboard'; prefer: boolean }
   | { kind: 'demoted'; sources: NamedSource[] }
   | { kind: 'partial'; sources: NamedSource[]; hidden: number; total: number }
 
@@ -148,7 +150,7 @@ export function explainBlocked(cluster: TopicCluster, rules: VisibilityRules, sc
 
 /** 列出影响这个可见话题位置或内容的规则。`original` 是过滤前的话题。 */
 export function explainVisible(
-  original: TopicCluster, rules: VisibilityRules, context: { pinned?: boolean; demotedSources?: readonly string[]; interests?: readonly InterestRule[] } = {},
+  original: TopicCluster, rules: VisibilityRules, context: { pinned?: boolean; preferEditorial?: boolean; demotedSources?: readonly string[]; interests?: readonly InterestRule[] } = {},
 ): BoostReason[] {
   const reasons: BoostReason[] = []
   if (context.pinned) reasons.push({ kind: 'pinned' })
@@ -165,6 +167,7 @@ export function explainVisible(
     const tier = interestTier(hits)
     if (tier !== 'normal') reasons.push({ kind: 'interest', tier, ...hits })
   }
+  if (isSingleHotboard(seen.sources)) reasons.push({ kind: 'hotboard', prefer: !!context.preferEditorial })
   const demoted = new Set(context.demotedSources)
   if (!context.pinned && areCurationSourcesDemoted(seen.sources, demoted, new Set(active.mutedSources))) {
     reasons.push({ kind: 'demoted', sources: namedSources(seen, demoted) })

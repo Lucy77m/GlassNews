@@ -6,6 +6,7 @@ import { classifyAiCircle, normalizeAiCircleTier, resolveTopicAiCircle } from '.
 import { CandidateIndex, categoryToDomainTheme, computeClusterHeat, computeSparkline, inferTopicCategory, type ClusterMatchCandidate, type ClusterMatchSource } from './clustering'
 import { resolveEmbeddingRerankRuntime, type EmbeddingRerankRuntimeOptions, type EmbeddingRerankQuota } from './embedding-rerank-runtime'
 import { computeEmbeddingRerank } from './embedding-reranker'
+import { selectRepresentativeSource, sortTopicSourcesByQuality } from './source-ranking'
 import { stripWireBoilerplate } from './clustering-ontology'
 import { loadLocalTranslationIndex } from '../translation-service'
 import { type DbRow } from './database'
@@ -443,23 +444,7 @@ export function saveSource(
   return { inserted: !existingId, changed, topicId, sourceId: effectiveSourceId, priorTitle: existing ? String(existing.title) : undefined }
 }
 
-const SHORT_HEADLINE_PLATFORMS = new Set(['weibo', 'douyin', 'baidu', 'googletrends'])
-
-export function selectRepresentativeSource(sources: SourceItem[]): SourceItem | undefined {
-  const chinese = sources.filter((source) => source.region === 'cn')
-  const candidates = chinese.length && chinese.length < sources.length ? chinese : sources
-  const quality = (source: SourceItem) => {
-    const cleaned = stripWireBoilerplate(source.title)
-    const chinese = /[\u3400-\u9fff]/.test(cleaned)
-    const inRange = chinese ? cleaned.length >= 12 && cleaned.length <= 48 : cleaned.length >= 28 && cleaned.length <= 110
-    const fullText = source.articleCached || source.platform === 'rss' || getAdapterById(source.platform)?.hasFullText
-    return (inRange ? 5 : 0) + (fullText ? 3 : 0) -
-      (SHORT_HEADLINE_PLATFORMS.has(source.platform) ? 4 : 0) - (cleaned !== source.title.trim() ? 4 : 0)
-  }
-  return [...candidates].sort((a, b) => quality(b) - quality(a) ||
-    (a.sourceRank ?? 999) - (b.sourceRank ?? 999) ||
-    Date.parse(b.publishedAt) - Date.parse(a.publishedAt) || a.id.localeCompare(b.id))[0]
-}
+export { selectRepresentativeSource } from './source-ranking'
 
 const WRITE_TOPIC_METRICS = `UPDATE topics
   SET headline = ?, neutral_summary = ?, domain_theme = ?, culture_tags_json = ?, category = ?, is_ai_related = ?, ai_circle_tier = ?, ai_tags_json = ?, heat_index = ?, temperature_gap_score = ?, temperature_gap_label = ?, sparkline_json = ?, updated_at = ?
@@ -661,7 +646,7 @@ function clusterFromRow(row: DbRow, sources: SourceItem[]): TopicCluster {
     sparkline24h: JSON.parse(String(row.sparkline_json)) as number[],
     cnStances: buildPlatformStances(cn),
     enStances: buildPlatformStances(en),
-    sources,
+    sources: sortTopicSourcesByQuality(sources),
     hasDebate: Boolean(row.has_debate),
     hasSwarm: Boolean(row.has_swarm),
     firstSeenAt,
@@ -703,14 +688,14 @@ export function listBackendClusters(page?:{offset:number;limit:number}, database
     WHERE EXISTS (SELECT 1 FROM topic_sources ts WHERE ts.topic_id=t.id)
       AND (?1 = '' OR julianday(t.updated_at) >= julianday(?1))
     ORDER BY t.heat_index DESC,t.updated_at DESC,t.id LIMIT ?2 OFFSET ?3`).all(since,page?.limit??-1,page?.offset??0)
-  const sourceRows = database.prepare(`SELECT ts.topic_id,s.* FROM topic_sources ts JOIN sources s ON s.id=ts.source_id
+  const sourceRows = database.prepare(`SELECT ts.topic_id,s.*,sp.is_reprint FROM topic_sources ts JOIN sources s ON s.id=ts.source_id LEFT JOIN source_provenance sp ON sp.source_id=s.id
       WHERE ts.topic_id IN (SELECT value FROM json_each(?)) ORDER BY s.published_at DESC,s.id`).all(JSON.stringify(rows.map(r=>r.id)))
   const members = loadRssCurationSourceKeys(database, sourceRows.map(({ id, platform }) => ({ id: String(id), platform: String(platform) })))
   const grouped = new Map<string, SourceItem[]>()
   for (const row of sourceRows) {
     const key = String(row.topic_id)
     const items = grouped.get(key) ?? []
-    items.push(withRssCurationSourceKeys(sourceFromRow(row), members))
+    items.push({ ...withRssCurationSourceKeys(sourceFromRow(row), members), ...{ isReprint: Boolean(row.is_reprint) } })
     grouped.set(key, items)
   }
   return rows.map(row=>clusterFromRow(row,grouped.get(String(row.id))??[]))

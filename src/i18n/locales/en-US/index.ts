@@ -1,3 +1,4 @@
+import { r41 } from './r41'
 import { r24 } from './r24'
 import { r25 } from './r25'
 import { r29 } from './r29'
@@ -77,4 +78,5 @@ export const enUS: Messages = {
   ...r36,
   ...r37,
   ...r40,
+  ...r41,
 }

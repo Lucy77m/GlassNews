@@ -201,6 +201,15 @@ export interface FeedDiscoveryResult {
 }
 
 export interface SourceQualityMetric {
+  qualityScore?: number
+  qualityGrade?: 'A' | 'B' | 'C'
+  qualityReasons?: string[]
+  readabilityRate?: number
+  readabilitySamples?: number
+  wallRate?: number
+  avgLatencyMs?: number
+  contentProfile?: 'editorial' | 'wire' | 'community' | 'hotboard'
+  paywallHint?: 'free' | 'metered' | 'hard'
   platform: string
   sourceLabel: string
   totalItems: number
@@ -230,6 +239,7 @@ export interface SuggestedPrimaryDomain {
 }
 
 export interface SourceQualityReport {
+  summary?: Record<'A' | 'B' | 'C', number>
   generatedAt: string
   windowDays: number
   sources: SourceQualityMetric[]

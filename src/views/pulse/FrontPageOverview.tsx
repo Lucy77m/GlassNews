@@ -64,8 +64,8 @@ export function FrontPageOverview({
   const { categoryExclusions, hiddenTopicIds } = settings.reading
   const automation = settings.automation
   const curationKey = useMemo(() => personalCuration ? JSON.stringify({
-    mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, customScope: currentCustomScope,
-  }) : '', [personalCuration, mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, currentCustomScope])
+    preferEditorial: settings.reading.preferEditorialOverHotboard, mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, customScope: currentCustomScope,
+  }) : '', [settings.reading.preferEditorialOverHotboard, personalCuration, mutedSources, demotedSources, mutedKeywords, boostKeywords, categoryExclusions, hiddenTopicIds, currentCustomScope])
   const loaded = response?.key === curationKey ? response.overview : undefined
   const acknowledged = useAcknowledgedProgress()
   const overview = useMemo(() => {

@@ -139,7 +139,7 @@ describe('R35 为什么在这里', () => {
       { kind: 'pinned' }, { kind: 'keywords', words: ['芯片'] }, { kind: 'rules', rules: [{ id: 'r3', name: '规则 r3' }] },
       { kind: 'partial', sources: [{ key: keyOf('weibo'), label: '来源 weibo' }], hidden: 1, total: 2 },
     ])
-    expect(explainVisible(topics[1]!, { ...rules, restoredTopicIds: ['b'] })).toEqual([{ kind: 'restored' }])
+    expect(explainVisible(topics[1]!, { ...rules, restoredTopicIds: ['b'] })).toEqual([{ kind: 'restored' }, { kind: 'hotboard', prefer: false }])
   })
 
   it('全部来源降权才说降权，置顶时不说', () => {

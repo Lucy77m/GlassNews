@@ -128,9 +128,9 @@ describe('R35 偏好的保存与解释', () => {
   it('解释列出命中的偏好与抵消；置顶话题不提偏好', () => {
     const rules = { mutedKeywords: [], boostKeywords: [], automation: [] }
     const interests = [rule('keyword', '电池', 'more'), rule('keyword', '球赛', 'less')]
-    expect(explainVisible(topics[1]!, rules, { interests })).toEqual([{ kind: 'interest', tier: 'more', more: [interests[0]], less: [] }])
+    expect(explainVisible(topics[1]!, rules, { interests })).toEqual([{ kind: 'interest', tier: 'more', more: [interests[0]], less: [] }, { kind: 'hotboard', prefer: false }])
     expect(explainVisible(topics[3]!, rules, { interests })).toEqual([{ kind: 'interest', tier: 'offset', more: [interests[0]], less: [interests[1]] }])
-    expect(explainVisible(topics[1]!, rules, { interests, pinned: true })).toEqual([{ kind: 'pinned' }])
+    expect(explainVisible(topics[1]!, rules, { interests, pinned: true })).toEqual([{ kind: 'pinned' }, { kind: 'hotboard', prefer: false }])
     expect(explainVisible(topics[0]!, rules, { interests })).toEqual([])
   })
 

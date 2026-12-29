@@ -181,6 +181,7 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     includeTranslationInExport: boolean
   }
   reading: {
+    preferEditorialOverHotboard?: boolean
     defaultLens: 'dual' | 'cn' | 'en' | 'facts'
     liveWireSort: Sort
     defaultDomain: CategoryFilter | 'last'

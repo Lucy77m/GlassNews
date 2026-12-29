@@ -79,6 +79,7 @@ function boostText(reason: BoostReason, t: Translate): string {
       if (reason.tier === 'offset') return t('r35.why.interestOffset', { more, less })
       return reason.tier === 'more' ? t('r35.why.interestMore', { words: more }) : t('r35.why.interestLess', { words: less })
     }
+    case 'hotboard': return reason.prefer ? t('r41.depthWhy') : t('r41.noise')
     case 'demoted': return t('r35.why.demoted', { names: names(reason.sources) })
     case 'partial': return t('r35.why.partial', { hidden: reason.hidden, total: reason.total, names: names(reason.sources) })
   }
@@ -182,7 +183,7 @@ function TopicWhyDialog({ topicId, visibility, settings, pinned, sortMode, onClo
   const cluster = visibility.scoped.find(({ id }) => id === topicId)
   if (!cluster) return null
   const reasons = explainVisible(cluster, visibility.rules, {
-    pinned, demotedSources: settings.sources.demotedSources,
+    pinned, preferEditorial: settings.reading.preferEditorialOverHotboard, demotedSources: settings.sources.demotedSources,
     interests: settings.reading.interestsPaused ? undefined : settings.reading.interests,
   })
   const platforms = new Set(cluster.sources.map(({ platform }) => platform)).size
