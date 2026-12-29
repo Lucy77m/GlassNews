@@ -54,7 +54,7 @@ export function LedgerView(props: LedgerViewProps) {
   return (
     <SplitWorkspace railPosition="right" collapsed={props.rightRailCollapsed ?? false} rail={null}
       main={
-        <section aria-label={t('common.forecastReview')} className="gn-sheet h-full">
+        <section aria-label={t('common.forecastReview')} className="gn-sheet gn-desk-column h-full">
           <PaneState kind="empty" title={t('r31.ledger.emptyTitle')}
             action={<EditorialButton variant="primary" onClick={props.onGoRealtime}>{t('aiDesk.goToLiveHotspots')}</EditorialButton>}>
             {t('r31.ledger.emptyHint')}

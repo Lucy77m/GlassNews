@@ -209,4 +209,8 @@ export const pulse: Record<keyof typeof zhPulse, string> = {
   'pulse.syncFailUnknown': "알 수 없는 오류",
   'pulse.checkNetworkAndProxy': "네트워크 및 프록시 확인",
   'pulse.switchBackToDomesticDirect': "국내 직결로 전환",
+  'pulse.r39.range': '활동 기간',
+  'pulse.r39.rangeDay': '24시간',
+  'pulse.r39.rangeTrend': '7·30일 추세',
+  'pulse.r39.emptyHour': '짧은 회색 막대는 해당 시간에 새 기록이 없다는 뜻입니다',
 }

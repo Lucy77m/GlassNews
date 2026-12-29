@@ -2,7 +2,7 @@ import { Badge } from '@/components/common/Badge'
 import { SectionSummaryCard } from './SectionSummaryCard'
 import { summaryTitles, type SummarySection } from './section-summary-titles'
 import { formatShare } from '@/lib/cluster-metrics'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CheckCircle2, KeyRound, Keyboard, Lock, RefreshCw, ShieldCheck } from 'lucide-react'
 import { MODEL_SLOT_KEYS, resolveModelSlotReadiness, summariseModelSlots } from '@/core/model-slot-pure'
 import { hasBilingualTopic } from '@/core/state-honesty-pure'
@@ -134,7 +134,11 @@ function inspectorMode(section: SettingsSectionId, requestedProof: SettingsSecti
   return { body: 'proof' as const, contextToggle: false, showProof: true, title: 'settings.layoutRealTimePreview' as const }
 }
 
-function InspectorBody({ mode, settings, previewAppearance, cluster, credentials, storageBackend, shortcutStatus, probe, adapterStatuses = [], onRefreshProbe, onOpenContrast }: SettingsInspectorProps & { mode: ReturnType<typeof inspectorMode>['body'] }) {
+function InspectorBody({ mode, sample, sampleToggle, settings, previewAppearance, cluster, credentials, storageBackend, shortcutStatus, probe, adapterStatuses = [], onRefreshProbe, onOpenContrast }: SettingsInspectorProps & {
+  mode: ReturnType<typeof inspectorMode>['body']
+  sample: boolean
+  sampleToggle?: ReactNode
+}) {
   switch (mode) {
     case 'reading':
     case 'agent':
@@ -143,7 +147,7 @@ function InspectorBody({ mode, settings, previewAppearance, cluster, credentials
     case 'sources': return <SourcesCoverageCard settings={settings} adapterStatuses={adapterStatuses} />
     case 'shortcuts': return <ShortcutsOverviewCard settings={settings} shortcutStatus={shortcutStatus} storageBackend={storageBackend} />
     case 'diagnostics': return <OpticsLoadCard probe={probe} settings={settings} onRefreshProbe={onRefreshProbe} />
-    case 'proof': return <BroadsheetProofCard settings={settings} previewAppearance={previewAppearance} liveCluster={cluster} onOpenContrast={onOpenContrast} />
+    case 'proof': return <BroadsheetProofCard sample={sample} toolbar={sampleToggle} settings={settings} previewAppearance={previewAppearance} liveCluster={cluster} onOpenContrast={onOpenContrast} />
   }
 }
 
@@ -151,6 +155,8 @@ export function SettingsInspector(props: SettingsInspectorProps) {
   const { section, previewAppearance } = props
   const { t } = useI18n()
   const [proofSection, setProofSection] = useState<SettingsSectionId | null>(null)
+  const [sampleSection, setSampleSection] = useState<SettingsSectionId | null>(null)
+  const sample = sampleSection === section
   const { body, contextToggle, showProof, title } = inspectorMode(section, proofSection)
   const renderProofToggle = () => (
     contextToggle && (
@@ -169,6 +175,12 @@ export function SettingsInspector(props: SettingsInspectorProps) {
     )
   )
 
+  const sampleToggle = showProof && (
+    <EditorialButton size="sm" className="text-[var(--accent)]" onClick={() => setSampleSection(sample ? null : section)}>
+      {t(sample ? 'settings.previewWithCurrentIssue' : 'settings.cutToSampleEssay')}
+    </EditorialButton>
+  )
+
   return (
     <RailColumn
       ariaLabel={t('settings.previewAndStatusBarOn')}
@@ -181,21 +193,26 @@ export function SettingsInspector(props: SettingsInspectorProps) {
             )}
           </div>
 
-          {renderProofToggle()}
+          {contextToggle ? renderProofToggle() : sampleToggle}
         </>
       }
     >
-      <InspectorBody {...props} mode={body} />
+      <InspectorBody {...props} mode={body} sample={sample} sampleToggle={contextToggle && sampleToggle} />
     </RailColumn>
   )
 }
 
 function BroadsheetProofCard({
+  sample,
+  toolbar,
   settings,
   previewAppearance,
   liveCluster,
   onOpenContrast,
 }: {
+  sample: boolean
+  /** Only when the heading row already holds the overview tabs. */
+  toolbar?: ReactNode
   settings: SettingsV1
   previewAppearance: Partial<SettingsV1['appearance']> | null
   liveCluster: TopicCluster | null
@@ -203,26 +220,16 @@ function BroadsheetProofCard({
 }) {
   const { t } = useI18n()
 
-  const [sourceMode, setSourceMode] = useState<'live' | 'sample'>('live')
   const effective = { ...settings.appearance, ...previewAppearance }
   const activePaper = getPaperTheme(effective.paperTheme)
-  const targetCluster = sourceMode === 'live' && liveCluster ? liveCluster : SAMPLE_CLUSTER
+  const targetCluster = !sample && liveCluster ? liveCluster : SAMPLE_CLUSTER
   const theme = getClusterCategoryTheme(targetCluster)
   const metrics = computeRegionMetrics(targetCluster)
   const minFont = computeEffectiveMinFontPx(effective.fontScale)
 
   return (
     <div className="space-y-4">
-      <div className="gn-meta flex items-center justify-end text-[var(--ink-subtle)]">
-        <EditorialButton
-          variant="secondary"
-          size="sm"
-          onClick={() => setSourceMode((m) => (m === 'live' ? 'sample' : 'live'))}
-          className="text-[var(--accent)]"
-        >
-          {sourceMode === 'live' ? t('settings.cutToSampleEssay') : t('settings.previewWithCurrentIssue')}
-        </EditorialButton>
-      </div>
+      {toolbar && <div className="flex justify-end">{toolbar}</div>}
 
       <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--sheet)] p-5 shadow-[var(--shadow-card)]">
         <div className="gn-meta flex items-center justify-between border-b border-[var(--rule)] pb-2 text-[var(--ink-subtle)] tabular-nums">

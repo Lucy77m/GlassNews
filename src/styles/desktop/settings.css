@@ -7,6 +7,29 @@
     background: white;
   }
 
+  /* Search, content and footer share both edges. The content keeps room for its 10px scrollbar,
+     so the right edge stays put between short and long categories. */
+  [data-settings-scroll] {
+    scrollbar-gutter: stable;
+  }
+
+  .gn-settings-bar {
+    --edge: var(--gn-pane-x);
+    padding-inline: var(--edge) calc(var(--edge) + 10px);
+  }
+
+  .gn-settings-bar[data-centered] {
+    --edge: max(var(--gn-pane-x), calc((100% - 830px) / 2));
+  }
+
+  [data-settings-anchor^='section-'] > div > section:first-child > .gn-settings-row:first-child {
+    padding-top: 0 !important;
+  }
+
+  [data-settings-scroll] .gn-state-list > .gn-content-state {
+    padding-inline: 0;
+  }
+
   .gn-settings-top {
     bottom: calc(3.5rem + var(--gn-audio-dock-offset, 0px)) !important;
   }

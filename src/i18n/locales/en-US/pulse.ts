@@ -209,4 +209,8 @@ export const pulse: Record<keyof typeof zhPulse, string> = {
   'pulse.syncFailUnknown': "Unknown error",
   'pulse.checkNetworkAndProxy': "Check network & proxy",
   'pulse.switchBackToDomesticDirect': "Back to domestic direct",
+  'pulse.r39.range': 'Activity time range',
+  'pulse.r39.rangeDay': '24 hours',
+  'pulse.r39.rangeTrend': '7 / 30-day trends',
+  'pulse.r39.emptyHour': 'a short grey bar means nothing new that hour',
 }

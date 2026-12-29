@@ -209,4 +209,8 @@ export const pulse: Record<keyof typeof zhPulse, string> = {
   'pulse.syncFailUnknown': "不明なエラー",
   'pulse.checkNetworkAndProxy': "ネットワークとプロキシを確認",
   'pulse.switchBackToDomesticDirect': "国内直結に戻す",
+  'pulse.r39.range': '熱度の期間',
+  'pulse.r39.rangeDay': '24時間',
+  'pulse.r39.rangeTrend': '7・30日の傾向',
+  'pulse.r39.emptyHour': '灰色の短い線は、その時間に新しい記録がないことを示します',
 }

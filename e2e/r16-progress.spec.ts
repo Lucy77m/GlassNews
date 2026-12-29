@@ -64,7 +64,7 @@ test('desktop catch-up, evidence, reversible exclusion and acknowledgment surviv
         await page.getByRole('button', { name: '已看完本批' }).click()
         await expect(event).toHaveCount(0)
         await page.getByRole('radio', { name: '热力与趋势', exact: true }).click()
-        await page.getByRole('button', { name: '热力与趋势', exact: true }).last().click()
+        await page.getByRole('radio', { name: '7 / 30 天趋势', exact: true }).click()
         await page.getByRole('button', { name: '30 天', exact: true }).click()
         await expect(page.getByRole('button', { name: /源成功/ }).first()).toBeVisible()
         await page.getByRole('navigation', { name: '核心视图' }).getByText('关注与收藏', { exact: true }).click()

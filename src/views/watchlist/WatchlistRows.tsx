@@ -8,7 +8,7 @@ import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
 import { savedToSourceItem } from './watchlist-rows-model'
 import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
-import { displaySourceName, formatRelativeTimeZh } from '@/lib/format'
+import { displaySourceName, formatRelativeTimeZh, PLATFORM_META } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -36,8 +36,8 @@ export const TrackedRow = memo(function TrackedRow({
       aria-current={active ? 'true' : undefined}
       onClick={() => onSelect(cluster.id)}
     >
-      <ListTitleText text={cluster.headline} settings={settings} className="gn-lead leading-[1.35]" />
-      <span className="gn-meta mt-1 block truncate text-[var(--ink-subtle)]">
+      <ListTitleText text={cluster.headline} settings={settings} className="gn-wire-title" />
+      <span className="gn-meta mt-1 block truncate font-normal text-[var(--ink-subtle)]">
         {getClusterCategoryTheme(cluster).label} · {pinned ? t('watchlist.highlights') : ''}
         {unread ? unread + t('watchlist.unreadItems') : formatRelativeTimeZh(cluster.updatedAt)}
       </span>
@@ -76,6 +76,7 @@ export const SavedRow = memo(function SavedRow({
   const offlineHint = item.offlineStatus === 'ready' ? t('r31.watchlist.offlineReady')
     : item.offlineStatus === 'saving' ? t('r31.watchlist.offlineSaving')
       : item.offlineStatus === 'failed' && t('r31.watchlist.offlineFailed')
+  const dot = PLATFORM_META[item.platform]?.dotVar
   // One line, so a two-line title still fits the fixed row height.
   const details = [
     displaySourceName(item), t('r31.watchlist.savedAt', { time: formatRelativeTimeZh(item.savedAt) }),
@@ -91,8 +92,11 @@ export const SavedRow = memo(function SavedRow({
         className={cn( isRead && 'gn-feed-row-read')}
         onClick={() => onSelect(item.url)}
       >
-        <ListTitleText text={item.title} settings={settings} className="gn-lead leading-[1.35]" />
-        <span className="gn-meta mt-1 block truncate text-[var(--ink-muted)]" title={details}>{details}</span>
+        <ListTitleText text={item.title} settings={settings} className="gn-wire-title" />
+        <span className="gn-meta mt-1 flex items-center gap-1.5 font-normal text-[var(--ink-muted)]" title={details}>
+          {dot && <span data-source-dot="" aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
+          <span className="truncate">{details}</span>
+        </span>
       </ListRow>
       <ListRowActions title={item.title} read={isRead} getEditorialSubject={getSubject} />
     </div>

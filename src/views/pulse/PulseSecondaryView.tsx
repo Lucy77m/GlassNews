@@ -49,8 +49,7 @@ export function PulseSecondaryView({ model, rail }: PulseWorkspaceParts) {
   if (viewMode === 'radar') {
     return (
       <section aria-label={t('pulse.24HourHotList')} className="gn-sheet flex h-full flex-col overflow-hidden">
-        {viewToggle}
-        <RadarWorkspace settings={settings} onExplore={() => setViewMode('front')} category={category ?? 'all'} revision={revision}
+        <RadarWorkspace model={model} settings={settings} onExplore={() => setViewMode('front')} category={category ?? 'all'} revision={revision}
           savedUrls={savedUrls} onSave={onToggleSaveArticle} onSelectTopic={handleSelectFromRadar}
           webViewSuppressed={webViewSuppressed} />
       </section>

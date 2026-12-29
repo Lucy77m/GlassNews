@@ -11,6 +11,32 @@
     padding-block: 8px;
   }
 
+  /* The browser's own meter is green on every paper. */
+  @media (forced-colors: none) {
+    .gn-trend-meter {
+      height: 4px;
+      margin-top: 4px;
+      appearance: none;
+    }
+
+    .gn-trend-meter::-webkit-meter-inner-element {
+      display: block;
+      height: 100%;
+    }
+
+    .gn-trend-meter::-webkit-meter-bar {
+      height: 100%;
+      border: 0;
+      border-radius: 2px;
+      background: var(--rule);
+    }
+
+    .gn-trend-meter::-webkit-meter-optimum-value {
+      border-radius: 2px;
+      background: var(--accent);
+    }
+  }
+
   .gn-wire-title {
     overflow-wrap: anywhere;
     font-size: var(--text-wire-title);

@@ -1,4 +1,37 @@
 @layer gn-components {
+  /* Before the first result, the three desk tabs share one centred column and its left edge. */
+  .gn-desk-column,
+  .gn-desk-column > .gn-state-fill {
+    scrollbar-gutter: stable;
+  }
+
+  .gn-desk-column > .gn-state-fill {
+    place-items: start center;
+  }
+
+  .gn-desk-column > .gn-state-fill > .gn-content-state,
+  .gn-desk-column > #unavailable-topic-panel {
+    width: min(760px, 100%);
+    margin-inline: auto;
+  }
+
+  #unavailable-topic-panel :is(.gn-body, .gn-lead) {
+    max-width: none;
+  }
+
+  #unavailable-topic-panel .gn-state-line > .gn-content-state {
+    flex-wrap: nowrap;
+  }
+
+  #unavailable-topic-panel .gn-state-line > .gn-content-state > :is(h2, div:last-child:not(:nth-child(2))) {
+    flex: none;
+    margin-top: 0 !important;
+  }
+
+  #unavailable-topic-panel .gn-state-list > .gn-content-state {
+    padding-inline: 0;
+  }
+
   /* One entry of a list to pick from: light fill and the 2px accent line that every current item uses. */
   .gn-pick-row {
     display: block;

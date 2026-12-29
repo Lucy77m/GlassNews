@@ -90,7 +90,7 @@ export function SettingsOverlayNavigation({
       </div>
   )
   return (
-    <div className="shrink-0 border-b border-[var(--rule)] px-[var(--gn-pane-x-compact)] py-2">
+    <div data-centered={(settingsNav && rightRailCollapsed) || undefined} className="gn-settings-bar shrink-0 border-b border-[var(--rule)] py-2">
       {settingsNav ? createPortal(tabs, settingsNav) : tabs}
       <div className={settingsNav ? undefined : 'mt-2'}>
         <SettingsSearchBar settings={settings} onSelect={onSearchSelect} />

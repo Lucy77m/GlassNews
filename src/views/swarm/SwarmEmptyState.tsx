@@ -38,7 +38,7 @@ export function SwarmEmptyState({ cluster, topicCount, running, modelReady, erro
           </StateLine>
         </div>
       )}
-      <div className="min-h-0 flex-1">
+      <div className="gn-desk-column min-h-0 flex-1">
         <PaneState kind={running ? 'loading' : 'empty'}
           title={running ? t('common.groupBaseIsBeingEstablished') : onReload ? cluster.headline : t('aiDesk.thereIsNoDerivationRecord')}
           action={!running && <>

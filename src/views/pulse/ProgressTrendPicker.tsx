@@ -15,7 +15,8 @@ export function ProgressTrendPicker({ trend, selectedDay: day, days, dateLabel, 
   return (
     <>
       <div className="mb-3 flex gap-1">
-        {([7, 30] as const).map((count) => <EditorialButton size="sm" key={count} aria-pressed={count === days} onClick={() => onDaysChange(count)}>
+        {([7, 30] as const).map((count) => <EditorialButton size="sm" key={count} aria-pressed={count === days} onClick={() => onDaysChange(count)}
+          className="aria-pressed:border-[var(--accent-border)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:font-semibold aria-pressed:text-[var(--accent)]">
           {t('pulse.r16.days', { days: count })}
         </EditorialButton>)}
       </div>
@@ -30,7 +31,7 @@ export function ProgressTrendPicker({ trend, selectedDay: day, days, dateLabel, 
             variant="plain" className="min-w-0 border border-[var(--rule)] px-1 py-1 text-start aria-pressed:border-[var(--accent)]">
             <span className="gn-meta block">{new Date(bucket.start).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}</span>
             <span className="gn-meta">{bucket.observed ? bucket.active : '—'}</span>
-            {bucket.observed && <meter className="block w-full" aria-label={label} min={0} max={trendMax} value={bucket.active} />}
+            {bucket.observed && <meter className="gn-trend-meter block w-full" aria-label={label} min={0} max={trendMax} value={bucket.active} />}
           </EditorialButton>
         })}
       </div>

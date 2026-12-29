@@ -91,7 +91,7 @@ export function AnalysisUnavailable({
   )
 
   return (
-    <div className="gn-sheet h-full overflow-y-auto p-6">
+    <div className="gn-sheet gn-desk-column h-full overflow-y-auto p-6">
       {kind === 'swarm' && <TopicTabStrip
         clusters={clusters}
         selectedId={cluster.id}
@@ -113,9 +113,9 @@ export function AnalysisUnavailable({
         <div className="divide-y divide-[var(--rule)]">
           {cluster.sources.map((source) => (
             <div key={source.id} className="gn-row-py flex items-start justify-between gap-4">
-              <div className="min-w-0">
+              <div className="min-w-0 space-y-2">
                 {source.title !== cluster.headline && <p className="gn-ui font-semibold">{source.title}</p>}
-                {source.excerpt && source.excerpt !== cluster.headline && <p className="gn-body mt-2 text-[var(--ink-muted)]">{source.excerpt}</p>}
+                {source.excerpt && source.excerpt !== cluster.headline && <p className="gn-body text-[var(--ink-muted)]">{source.excerpt}</p>}
               </div>
               {/^https?:\/\//i.test(source.url) && (
                 <EditorialButton onClick={() => void openExternalUrl(source.url)}>{t('common.viewSource')}</EditorialButton>

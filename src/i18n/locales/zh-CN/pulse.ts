@@ -208,4 +208,8 @@ export const pulse = {
   'pulse.syncFailUnknown': "未知错误",
   'pulse.checkNetworkAndProxy': "检查网络与代理",
   'pulse.switchBackToDomesticDirect': "切回国内直连",
+  'pulse.r39.range': '热力时间范围',
+  'pulse.r39.rangeDay': '24 小时',
+  'pulse.r39.rangeTrend': '7 / 30 天趋势',
+  'pulse.r39.emptyHour': '灰色短条表示该小时没有新记录',
 } as const

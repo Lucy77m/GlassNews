@@ -1,4 +1,14 @@
 @layer gn-components {
+  /* Saved rows use the hotspot title. The open article stays strong although opening it marks it read. */
+  .gn-virtual-list:not([data-measured-list]) .gn-feed-row-read > .gn-wire-title {
+    opacity: 1;
+  }
+
+  .gn-virtual-list:not([data-measured-list]) .gn-feed-row[aria-current='true'] > .gn-wire-title {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
   /* Reading statistics take one line of the list; the chart waits behind it. */
   .gn-stats-line {
     display: flex;

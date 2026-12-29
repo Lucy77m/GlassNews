@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
@@ -12,7 +13,11 @@ const SUB_VIEW_LABELS = {
   'catch-up': 'pulse.r16.catchUp',
 } as const
 
-export function PulseViewToggle({ model }: { model: PulseWorkspaceModel }) {
+export function PulseViewToggle({ model, children }: {
+  model: PulseWorkspaceModel
+  /** Extra switch of the current view, shown at the end of the bar. */
+  children?: ReactNode
+}) {
   const { setViewMode, t, viewMode } = model
   const subView = viewMode === 'front' || viewMode === 'radar' ? null : viewMode
   const active = subView && t(SUB_VIEW_LABELS[subView])
@@ -31,6 +36,7 @@ export function PulseViewToggle({ model }: { model: PulseWorkspaceModel }) {
         ]}
       /></div>
       {active && <EditorialButton variant="ghost" onClick={() => setViewMode('front')}>{active} · {t('common.return')}</EditorialButton>}
+      {children && <div className="ml-auto shrink-0">{children}</div>}
       <PulseViewMenu model={model} />
     </div>
   )

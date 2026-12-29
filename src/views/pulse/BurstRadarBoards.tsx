@@ -71,9 +71,12 @@ export function BurstRadarHeatStrip({ buckets, maxIntensity }: {
   const { t } = useI18n()
   return (
     <section aria-label={t('pulse.24HourThermalStrip')} className="mt-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('pulse.outbreakDistributionByTimePeriod')}</h2>
-        <span className="gn-meta text-[var(--ink-subtle)]">{t('pulse.1HourPerGridColor')}</span>
+        <span className="gn-meta text-[var(--ink-subtle)]">
+          {t('pulse.1HourPerGridColor')}
+          {buckets.some(bucket => bucket.intensity === 0) && <> · {t('pulse.r39.emptyHour')}</>}
+        </span>
       </div>
       <ul
         className="mt-2 grid list-none gap-1.5 pl-0"
@@ -87,10 +90,10 @@ export function BurstRadarHeatStrip({ buckets, maxIntensity }: {
             <li
               key={bucket.hourIso}
               title={title}
-              className="flex h-14 flex-col items-center justify-end rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-0.5 py-1"
+              className="flex flex-col items-center justify-end rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-0.5 py-1"
             >
               <div
-                className="w-full rounded-[3px]"
+                className="w-full shrink-0 rounded-[3px]"
                 style={{
                   height: `${Math.max(6, Math.round(ratio * 34))}px`,
                   backgroundColor: bucket.intensity > 0
@@ -99,7 +102,7 @@ export function BurstRadarHeatStrip({ buckets, maxIntensity }: {
                 }}
                 aria-hidden
               />
-              <span className="gn-meta mt-1 tabular-nums text-[var(--ink-subtle)]">
+              <span className="gn-meta mt-1 min-h-[1lh] tabular-nums text-[var(--ink-subtle)]">
                 {emphasized ? bucket.hourLabel.slice(0, 2) : ''}
               </span>
             </li>

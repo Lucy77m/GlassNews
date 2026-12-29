@@ -131,7 +131,7 @@ export function SettingsOverlay({
 
   const renderSettingsContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
-    <div ref={settingsScrollRef} data-settings-scroll="" className="@container/settings min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[var(--gn-pane-x)] py-6 pb-[var(--gn-pane-b)]">
+    <div ref={settingsScrollRef} data-settings-scroll="" className="@container/settings min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[var(--gn-pane-x)] pt-5 pb-[var(--gn-pane-b)]">
       <ErrorBoundary key={section}>
       <div data-settings-anchor={`section-${section}`} className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
         {section === 'appearance' && (
@@ -229,6 +229,7 @@ export function SettingsOverlay({
 
             <SettingsOverlayFooter
               section={section}
+              centered={rightRailCollapsed}
               confirmReset={confirmReset}
               onConfirmResetChange={setConfirmReset}
               onReset={resetCurrentSection}
