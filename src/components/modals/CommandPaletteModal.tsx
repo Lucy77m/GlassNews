@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type { SearchHit, SearchScope, SearchTimeRange } from '@/contracts/r8'
+import { asLibraryKind, type LibraryFiltersInput } from '@/contracts/library-match'
 import type { SavedSearch } from '@/contracts/r23'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
@@ -109,14 +110,20 @@ export function CommandPaletteModal({
   const [scope, setScope] = useState<SearchScope>('all')
   const [timeRange, setTimeRange] = useState<SearchTimeRange>('all')
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
-  const { searchResult, searchingLocal, searchFailed, retry } = usePaletteSearch(query, scope, timeRange)
+  const [library, setLibrary] = useState<LibraryFiltersInput>({ includeAliases: true })
+  const { searchResult, searchingLocal, searchFailed, retry, tooLong } = usePaletteSearch(query, scope, timeRange, library)
+  const inLibrary = scope === 'library'
   const filteredSearch = scope !== 'all' || timeRange !== 'all'
 
-  const saved = usePaletteSavedSearches({ query, scope, timeRange, inputRef })
+  const savableQuery = tooLong || (inLibrary && (searchingLocal || searchFailed || searchResult?.invalidLibraryFilters)) ? '' : query
+  const saved = usePaletteSavedSearches({ query: savableQuery, scope, timeRange, inputRef, library })
   const applySavedSearch = (search: SavedSearch) => {
     setHighlightedId(null)
     setQuery(search.query)
     setScope(search.scope)
+    if (search.scope === 'library') {
+      setLibrary({ includeAliases: search.filters?.includeAliases !== false, libraryKind: asLibraryKind(search.filters?.libraryKind) })
+    }
     setTimeRange(asTimeRange(search.filters?.timeRange))
     window.requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }))
   }
@@ -192,9 +199,10 @@ export function CommandPaletteModal({
     return GROUP_ORDER.map((groupId) => {
       const items = filteredItems.filter((item) => item.group === groupId)
       const indexed = items.map((item) => ({ item, index: cursor++ }))
-      return { groupId, label: GROUP_LABELS[groupId], entries: indexed }
+      const label = inLibrary && groupId === 'search' ? t('r34.copilot.scopeLibrary') : GROUP_LABELS[groupId]
+      return { groupId, label, entries: indexed }
     }).filter((section) => section.entries.length > 0)
-  }, [filteredItems])
+  }, [filteredItems, inLibrary, t])
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
@@ -220,13 +228,16 @@ export function CommandPaletteModal({
 
   const results = !preview && (
     <>
-        <PaletteInput {...{ filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, searchingLocal, searchFailed, retry }} />
+        <PaletteInput {...{ inLibrary, filteredItems, highlightedIdx, inputRef, query, handleKeyDown, setHighlightedId, setQuery, searchingLocal, searchFailed, retry }} />
 
-        <PaletteScopes {...{ scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange }} />
+        <PaletteScopes {...{ library, setLibrary, scope, setHighlightedId, setScope, inputRef, timeRange, setTimeRange }} />
 
-        <PaletteSavedSearches saved={saved} query={query} onApply={applySavedSearch} />
+        <PaletteSavedSearches saved={saved} query={savableQuery} onApply={applySavedSearch} />
 
         <PaletteResultsList
+          inLibrary={inLibrary}
+          tooLong={tooLong}
+          invalidFilters={searchResult?.invalidLibraryFilters}
           groupedSections={groupedSections}
           highlightedIdx={highlightedIdx}
           itemRefs={itemRefs}

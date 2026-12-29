@@ -17,7 +17,7 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
   return (
     <div
       aria-label={t('r23.palette.savedSearches')}
-      className="space-y-1.5 border-b border-[var(--rule)] px-4 py-2"
+      className="max-h-[min(22vh,144px)] shrink-0 space-y-1.5 overflow-y-auto border-b border-[var(--rule)] px-4 py-2"
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('r23.palette.savedSearches')}</span>

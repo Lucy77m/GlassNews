@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { LibraryMatchLabel, MatchText } from '@/components/common/LibraryMatchText'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
 import type { CommandGroupId, CommandItem } from './usePaletteCommandItems'
@@ -11,6 +12,9 @@ export type PaletteGroupedSection = {
 
 export function PaletteResultsList({
   groupedSections,
+  inLibrary,
+  tooLong,
+  invalidFilters,
   highlightedIdx,
   itemRefs,
   searchingLocal,
@@ -20,6 +24,9 @@ export function PaletteResultsList({
   setHighlightedId,
 }: {
   groupedSections: PaletteGroupedSection[]
+  inLibrary: boolean
+  tooLong: boolean
+  invalidFilters?: boolean
   highlightedIdx: number
   itemRefs: { current: Array<HTMLButtonElement | null> }
   searchingLocal: boolean
@@ -37,100 +44,122 @@ export function PaletteResultsList({
       aria-label={t('modals.searchAndCommandResultLists')}
       className="min-h-0 flex-1 overflow-y-auto px-2 py-2 pb-4"
     >
-          {groupedSections.length === 0 ? (
-            <div className="gn-caption px-4 py-10 text-center text-[var(--ink-subtle)]">
-              {searchingLocal ? t('modals.retrievingLocalContent')
-                : searchFailed ? t('modals.unableToRetrieveLocalContent')
-                : !query.trim() ? t('modals.enterKeywordsToSearchWithin')
-                : filteredSearch ? t('modals.thereAreNoMatchingResults')
-                : t('modals.noLocalNewsBodyCache', { query })}
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {groupedSections.map((section) => (
-                <div key={section.groupId}>
-                  <div className="gn-meta px-2.5 pb-1 font-medium text-[var(--ink-subtle)]">
-                    {section.label}
-                  </div>
-                  <div className="space-y-0.5">
-                    {section.entries.map(({ item, index }) => {
-                      const highlighted = index === highlightedIdx
-                      const Icon = item.icon
-                      return (
-                        <button
-                          key={item.id}
-                          ref={(el) => {
-                            itemRefs.current[index] = el
-                          }}
-                          type="button"
-                          role="option"
-                          id={`command-${item.id}`}
-                          tabIndex={-1}
-                          aria-selected={highlighted}
-                          onMouseMove={() => setHighlightedId(item.id)}
-                          onClick={item.run}
-                          className={cn(
-                            'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--r-sm)] px-2.5 py-2 text-left transition-colors duration-100',
-                            highlighted
-                              ? 'bg-[var(--accent-soft)] text-[var(--ink)]'
-                              : 'text-[var(--ink)] hover:bg-[var(--surface-tint)]',
-                          )}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {item.themeSwatch ? (
-                              <span
-                                aria-hidden
-                                className="flex size-5 shrink-0 items-center justify-center rounded-[5px] border border-[var(--rule-strong)]"
-                                style={{ backgroundColor: item.themeSwatch.sheet }}
-                              >
-                                <span
-                                  className="size-2.5 rounded-full"
-                                  style={{ backgroundColor: item.themeSwatch.accent }}
-                                />
-                              </span>
-                            ) : Icon ? (
-                              <Icon
-                                size={14}
-                                className={cn(
-                                  'shrink-0',
-                                  highlighted || item.active
-                                    ? 'text-[var(--accent)]'
-                                    : 'text-[var(--ink-muted)]',
-                                )}
-                                aria-hidden
-                              />
-                            ) : null}
+      {groupedSections.length === 0 ? (
+        <div role="status" className="gn-caption px-4 py-10 text-center text-[var(--ink-subtle)]">
+          {tooLong ? t('r36.search.long')
+            : invalidFilters ? t('r36.search.invalid')
+            : searchingLocal ? t('modals.retrievingLocalContent')
+            : searchFailed ? t('modals.unableToRetrieveLocalContent')
+            : inLibrary ? t(query.trim() ? 'r36.search.none' : 'r36.search.empty')
+            : !query.trim() ? t('modals.enterKeywordsToSearchWithin')
+            : filteredSearch ? t('modals.thereAreNoMatchingResults')
+            : t('modals.noLocalNewsBodyCache', { query })}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {groupedSections.map((section) => (
+            <div key={section.groupId}>
+              <div className="gn-meta px-2.5 pb-1 font-medium text-[var(--ink-subtle)]">
+                {section.label}
+              </div>
+              <div className="space-y-0.5">
+                {section.entries.map(({ item, index }) => {
+                  const highlighted = index === highlightedIdx
+                  const Icon = item.icon
+                  return (
+                    <button
+                      key={item.id}
+                      ref={(el) => {
+                        itemRefs.current[index] = el
+                      }}
+                      type="button"
+                      role="option"
+                      id={`command-${item.id}`}
+                      tabIndex={-1}
+                      aria-selected={highlighted}
+                      onMouseMove={() => setHighlightedId(item.id)}
+                      onClick={item.run}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--r-sm)] px-2.5 py-2 text-left transition-colors duration-100',
+                        highlighted
+                          ? 'bg-[var(--accent-soft)] text-[var(--ink)]'
+                          : 'text-[var(--ink)] hover:bg-[var(--surface-tint)]',
+                      )}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {item.themeSwatch ? (
+                          <span
+                            aria-hidden
+                            className="flex size-5 shrink-0 items-center justify-center rounded-[5px] border border-[var(--rule-strong)]"
+                            style={{ backgroundColor: item.themeSwatch.sheet }}
+                          >
+                            <span
+                              className="size-2.5 rounded-full"
+                              style={{ backgroundColor: item.themeSwatch.accent }}
+                            />
+                          </span>
+                        ) : Icon ? (
+                          <Icon
+                            size={14}
+                            className={cn(
+                              'shrink-0',
+                              highlighted || item.active
+                                ? 'text-[var(--accent)]'
+                                : 'text-[var(--ink-muted)]',
+                            )}
+                            aria-hidden
+                          />
+                        ) : null}
 
-                            <div className="min-w-0">
-                              <div className="gn-ui flex items-center gap-2 truncate font-medium">
-                                <span className="truncate">{item.label}</span>
-                                {item.active && (
-                                  <Check
-                                    size={14}
-                                    className="shrink-0 text-[var(--accent)]"
-                                    aria-label={t('modals.currentItem')}
-                                  />
-                                )}
-                              </div>
-                              {item.subtitle && (
-                                <div className="gn-meta truncate text-[var(--ink-subtle)]">
-                                  {item.subtitle}
-                                </div>
+                        {item.library ? <LibraryResult title={item.label} entry={item.library} /> : (
+                          <div className="min-w-0">
+                            <div className="gn-ui flex items-center gap-2 truncate font-medium">
+                              <span className="truncate">{item.label}</span>
+                              {item.active && (
+                                <Check
+                                  size={14}
+                                  className="shrink-0 text-[var(--accent)]"
+                                  aria-label={t('modals.currentItem')}
+                                />
                               )}
                             </div>
+                            {item.subtitle && (
+                              <div className="gn-meta truncate text-[var(--ink-subtle)]">
+                                {item.subtitle}
+                              </div>
+                            )}
                           </div>
+                        )}
+                      </div>
 
-                          {item.shortcut && (
-                            <kbd className="gn-kbd shrink-0 tabular-nums">{item.shortcut}</kbd>
-                          )}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
+                      {item.shortcut && (
+                        <kbd className="gn-kbd shrink-0 tabular-nums">{item.shortcut}</kbd>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          )}
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LibraryResult({ title, entry }: { title: string; entry: NonNullable<CommandItem['library']> }) {
+  const { matches, kind, snippet } = entry
+  return (
+    <div className="gn-library-result" data-library-result={kind}>
+      <span className="gn-ui truncate font-medium" title={title}>
+        <MatchText text={title} matches={matches} />
+      </span>
+      <LibraryMatchLabel matches={matches} kind={kind} />
+      {snippet && snippet !== title && (
+        <span className="gn-library-snippet gn-caption line-clamp-2">
+          <MatchText text={snippet} matches={matches} />
+        </span>
+      )}
     </div>
   )
 }

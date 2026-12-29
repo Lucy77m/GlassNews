@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { SearchDocKind, SearchIndexStats, SearchScope } from '../../src/contracts/r8'
 import { getDatabase, type DbRow } from './database'
 
-export const SCOPE_TO_KIND: Record<Exclude<SearchScope, 'all'>, SearchDocKind> = {
+export const SCOPE_TO_KIND: Record<Exclude<SearchScope, 'all' | 'library'>, SearchDocKind> = {
   topics: 'topic',
   sources: 'source',
   articles: 'article',

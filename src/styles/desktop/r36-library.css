@@ -1,0 +1,44 @@
+@layer gn-components {
+  .gn-library-match-label {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 10px;
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .gn-library-match-label [data-library-alias] {
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .gn-library-mark {
+    background: var(--amber-soft);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .gn-library-result {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+
+  .gn-library-result .gn-library-match-label {
+    line-height: 1.45;
+  }
+
+  .gn-library-snippet {
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  @media (forced-colors: active) {
+    .gn-library-mark {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+  }
+}

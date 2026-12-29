@@ -1,3 +1,4 @@
+import { libraryLiteralPattern as literalPattern } from '../../src/contracts/library-match'
 import { BILINGUAL_ENTITIES, type BilingualEntity } from './data/bilingual-entities'
 
 // The clustering lexicon deliberately groups related names. Only reviewed
@@ -56,13 +57,6 @@ let names: Map<string, string[]> | undefined
 export function namesFor(term: string) {
   names ??= buildNames()
   return names.get(term.toLowerCase())
-}
-
-export function literalPattern(text: string) {
-  const pattern = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const start = /^[a-z0-9_]/i.test(text) ? '\\b' : ''
-  const end = /[a-z0-9_]$/i.test(text) ? '\\b' : ''
-  return start + pattern + end
 }
 
 let mentions: RegExp | undefined

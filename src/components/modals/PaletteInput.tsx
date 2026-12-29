@@ -6,6 +6,7 @@ import { usePaletteSearch } from './usePaletteSearch'
 
 export function PaletteInput({
   filteredItems,
+  inLibrary,
   highlightedIdx,
   inputRef,
   query,
@@ -16,6 +17,7 @@ export function PaletteInput({
   searchFailed,
   retry,
 }: {
+  inLibrary: boolean
   filteredItems: CommandItem[]
   highlightedIdx: number
   inputRef: React.RefObject<HTMLInputElement | null>
@@ -48,8 +50,8 @@ export function PaletteInput({
           setHighlightedId(null)
           setQuery(event.target.value)
         }}
-        placeholder={t('modals.searchLocalNewsTitlesText')}
-        aria-label={t('modals.searchForNewsOrOrders')}
+        placeholder={inLibrary ? t('r36.search.placeholder') : t('modals.searchLocalNewsTitlesText')}
+        aria-label={t(inLibrary ? 'r36.search.placeholder' : 'modals.searchForNewsOrOrders')}
         className="gn-ui min-w-0 w-full bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
       />
       {searchingLocal && (
@@ -89,7 +91,9 @@ export function PaletteFooter({ searchResult, searchingLocal, searchFailed, coun
       </div>
       <span role="status" className="tabular-nums" title={searchResult && !searchingLocal
         ? `${searchResult.mode.toUpperCase()} · ${searchResult.tookMs}ms` : undefined}>
-        {searchingLocal ? t('modals.searching') : searchFailed ? t('modals.localSearchFailed') : t('modals.results', { length: count })}
+        {searchingLocal ? t('modals.searching') : searchFailed ? t('modals.localSearchFailed') : searchResult?.totalMatched && searchResult.totalMatched > count
+          ? t('r36.search.count', { shown: count, total: searchResult.totalMatched })
+          : t('modals.results', { length: count })}
       </span>
     </div>
   )

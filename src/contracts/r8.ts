@@ -1,3 +1,4 @@
+import type { LibraryFiltersInput, LibraryMatch } from './library-match'
 import type { TopicCategory } from './glassnews'
 import type { HighlightCategory } from './r23'
 
@@ -246,19 +247,14 @@ export type SearchDocKind =
   | 'local_doc'
   | 'reading_history'
 
-export type SearchScope =
-  | 'all'
-  | 'topics'
-  | 'sources'
-  | 'articles'
-  | 'saved'
-  | 'highlights'
-  | 'github'
-  | 'debates'
+export const SEARCH_SCOPES = [
+  'all', 'library', 'topics', 'sources', 'articles', 'saved', 'highlights', 'github', 'debates',
+] as const
+export type SearchScope = typeof SEARCH_SCOPES[number]
 
 export type SearchTimeRange = 'all' | '24h' | '7d' | '30d'
 
-export interface SearchQueryInput {
+export interface SearchQueryInput extends LibraryFiltersInput {
   query: string
   scope?: SearchScope
   timeRange?: SearchTimeRange
@@ -274,6 +270,7 @@ export interface SearchHit {
   title: string
   snippet: string
   matchedTranslation?: boolean
+  libraryMatches?: LibraryMatch[]
   platform?: string
   sourceLabel?: string
   url?: string
@@ -283,7 +280,10 @@ export interface SearchHit {
 
 export interface SearchQueryResult {
   query: string
-  mode: 'fts5' | 'like' | 'empty'
+  mode: 'fts5' | 'like' | 'empty' | 'library'
+  /** Number meeting all active library filters, before the page limit. */
+  totalMatched?: number
+  invalidLibraryFilters?: boolean
   hits: SearchHit[]
   totalIndexed: number
   tookMs: number

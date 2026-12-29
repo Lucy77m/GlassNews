@@ -2,7 +2,7 @@ import { app, dialog, ipcMain, safeStorage } from 'electron'
 import { writeAtomicFile } from '../../atomic-file'
 import { buildDiagnosticBundle } from '../../diagnostic-bundle'
 import { runDbDiagnostics } from '../../backend/db-diagnostics'
-import type { SearchScope, SearchTimeRange } from '../../../src/contracts/r8'
+import { SEARCH_SCOPES, type SearchScope, type SearchTimeRange } from '../../../src/contracts/r8'
 import type {
   LocalDocImportInput,
   ReadingHistoryQuery,
@@ -54,16 +54,6 @@ import { updateMetrics } from '../../backend/topic-store'
 import { readStoredSettings, writeStoredSettings } from '../../settings-service'
 import type { MainIpcContext } from '../types'
 
-const SCOPES: readonly SearchScope[] = [
-  'all',
-  'topics',
-  'sources',
-  'articles',
-  'saved',
-  'highlights',
-  'github',
-  'debates',
-]
 const TIME_RANGES: readonly SearchTimeRange[] = ['all', '24h', '7d', '30d']
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -104,7 +94,7 @@ export function parseR23SavedSearchInput(input: unknown): SavedSearchInput {
   const rec = asRecord(input)
   const id = bounded(rec.id, 64)
   const scopeRaw = bounded(rec.scope, 24)
-  const scope = (SCOPES as readonly string[]).includes(scopeRaw)
+  const scope = (SEARCH_SCOPES as readonly string[]).includes(scopeRaw)
     ? (scopeRaw as SearchScope)
     : 'all'
   return {

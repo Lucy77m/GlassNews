@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { SearchScope } from '../../src/contracts/r8'
+import { SEARCH_SCOPES, type SearchScope } from '../../src/contracts/r8'
 import type {
   SavedSearch,
   SavedSearchFilters,
@@ -9,19 +9,8 @@ import type {
 } from '../../src/contracts/r23'
 import { getDatabase, type DbRow } from './database'
 
-const VALID_SCOPES: readonly SearchScope[] = [
-  'all',
-  'topics',
-  'sources',
-  'articles',
-  'saved',
-  'highlights',
-  'github',
-  'debates',
-]
-
 function asScope(raw: unknown): SearchScope {
-  return typeof raw === 'string' && (VALID_SCOPES as readonly string[]).includes(raw)
+  return typeof raw === 'string' && (SEARCH_SCOPES as readonly string[]).includes(raw)
     ? (raw as SearchScope)
     : 'all'
 }

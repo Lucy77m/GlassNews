@@ -106,6 +106,24 @@ export function parseSearchOperators(raw: string): ParsedSearchQuery {
   return { raw: input, text, tokens, operators, operatorCount }
 }
 
+/** The global parser predates the private scope. It tolerates invalid or
+ * repeated modifiers and shortens long values. Refuse lossy plans here so
+ * a saved library query never silently widens its filters. */
+export function parseLibraryOperators(raw: string): ParsedSearchQuery | null {
+  const parsed = parseSearchOperators(raw)
+  let filters = 0
+  for (const token of raw.trim().split(/\s+/)) {
+    const separator = token.indexOf(':')
+    if (separator <= 0) continue
+    const key = token.slice(0, separator).toLowerCase()
+    if (!OPERATOR_KEYS.has(key)) continue
+    filters++
+    const length = token.length - separator - 1
+    if ((key === 'tag' && length > 40) || (key === 'entity' && length > 80)) return null
+  }
+  return parsed.operatorCount === filters ? parsed : null
+}
+
 export function serializeSearchQuery(
   keywords: string,
   operators: SearchOperators,

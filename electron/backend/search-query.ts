@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { SearchDocKind, SearchHit, SearchQueryInput, SearchQueryResult } from '../../src/contracts/r8'
 import { getDatabase, type DbRow } from './database'
+import { libraryQueryResult, planLibraryQuery } from './library-query'
+import { searchLibrary } from './library-search'
 import { parseSearchOperators, resolveOperatorCutoff } from './search-operators'
 import { refreshPendingIndex, rebuildSearchIndex } from './search-rebuild'
 import { SCOPE_TO_KIND, getSearchIndexStats } from './search-stats'
@@ -12,6 +14,10 @@ export function querySearchIndex(
   now: Date = new Date(),
 ): SearchQueryResult {
   const startMs = Date.now()
+  if (input.scope === 'library') {
+    const plan = planLibraryQuery(input, now)
+    return libraryQueryResult(input.query, plan && searchLibrary(db, plan), startMs)
+  }
   const rawQuery = String(input.query ?? '').trim()
   const limit = Math.min(60, Math.max(1, Math.floor(input.limit ?? 24)))
 

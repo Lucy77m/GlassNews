@@ -1,5 +1,6 @@
 import { FileSearch } from 'lucide-react'
 import type { Platform } from '@/contracts/glassnews'
+import { asLibraryKind } from '@/contracts/library-match'
 import type { SearchDocKind } from '@/contracts/r8'
 import { platformName } from '@/lib/format'
 import { requestPulseViewMode, requestWeeklyReview } from '@/lib/pulse-view-intent'
@@ -46,6 +47,7 @@ export function paletteSearch(options: PaletteCommandItemOptions, t: ReturnType<
   const hits = searchResult?.hits ?? []
   const searchItems: CommandItem[] = trimmedQuery
     ? hits.map((hit) => {
+        const libraryKind = hit.libraryMatches && asLibraryKind(hit.kind)
         const kindLabel = KIND_LABELS[hit.kind]
         const sourceText =
           hit.sourceLabel ||
@@ -62,6 +64,9 @@ export function paletteSearch(options: PaletteCommandItemOptions, t: ReturnType<
             ? { kind: hit.kind, topicId: hit.kind === 'topic' ? hit.entityId : hit.topicId, url: hit.url }
             : undefined,
           label: hit.title,
+          ...(libraryKind && hit.libraryMatches ? {
+            library: { kind: libraryKind, matches: hit.libraryMatches, snippet: hit.snippet },
+          } : {}),
           subtitle: hit.snippet ? `${prefix} · ${hit.snippet}` : prefix,
           keywords: `${trimmedQuery} ${hit.title} ${hit.snippet}`,
           icon: FileSearch,

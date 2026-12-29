@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { LibraryFiltersInput } from '@/contracts/library-match'
 import type { SearchHit, SearchQueryResult, SearchScope, SearchTimeRange } from '@/contracts/r8'
 import { getPlatformAdapter } from '@/platform'
 
-type Request = { query: string; scope: SearchScope; timeRange: SearchTimeRange }
+type Request = LibraryFiltersInput & { query: string; scope: SearchScope; timeRange: SearchTimeRange }
 type Response = { request: Request; result: SearchQueryResult | null }
 
 async function search(request: Request, signal: AbortSignal): Promise<SearchQueryResult> {
@@ -29,12 +30,16 @@ async function search(request: Request, signal: AbortSignal): Promise<SearchQuer
   return { ...result, mode: hits.length ? 'like' : 'empty', hits, totalIndexed: hits.length }
 }
 
-export function usePaletteSearch(query: string, scope: SearchScope, timeRange: SearchTimeRange) {
+export function usePaletteSearch(query: string, scope: SearchScope, timeRange: SearchTimeRange, library: LibraryFiltersInput = {}) {
   const trimmed = query.trim()
   const [attempt, setAttempt] = useState(0)
   const [response, setResponse] = useState<Response | null>(null)
-  const request = useMemo(() => trimmed ? { query: trimmed, scope, timeRange } : null,
-    [trimmed, scope, timeRange, attempt])
+  const { includeAliases, libraryKind } = library
+  const tooLong = scope === 'library' && (trimmed.length > 2000 || trimmed.split(/\s+/).length > 24)
+  const request = useMemo(() => trimmed && !tooLong ? {
+    query: trimmed, scope, timeRange,
+    ...(scope === 'library' ? { includeAliases, libraryKind } : {}),
+  } : null, [trimmed, scope, timeRange, includeAliases, libraryKind, tooLong, attempt])
 
   useEffect(() => {
     if (!request) return
@@ -53,6 +58,7 @@ export function usePaletteSearch(query: string, scope: SearchScope, timeRange: S
   const current = response?.request === request ? response : null
   return {
     searchResult: current?.result ?? null,
+    tooLong,
     searchingLocal: request !== null && !current,
     searchFailed: current?.result === null,
     retry: () => setAttempt((previous) => previous + 1),

@@ -1,3 +1,4 @@
+import type { LibraryFiltersInput } from './library-match'
 import type { ArticleBlock } from './backend'
 import type { AudioPlaybackState } from './r21'
 import type { SearchScope, SearchTimeRange } from './r8'
@@ -79,7 +80,7 @@ export interface ReadingHistoryListResult {
 /* Saved searches (Backup v4 data.r23)                                 */
 /* ------------------------------------------------------------------ */
 
-export interface SavedSearchFilters {
+export interface SavedSearchFilters extends LibraryFiltersInput {
   timeRange?: SearchTimeRange
   [key: string]: unknown
 }

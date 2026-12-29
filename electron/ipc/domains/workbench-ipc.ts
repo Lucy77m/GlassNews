@@ -15,7 +15,8 @@ import { exportMarkdownToVault, pickVaultDirectoryWithDialog, saveMarkdownWithDi
 import { isExportDeepLinkEnabled } from '../../deep-link-format'
 import { generateDailyBriefing, getDailyBriefing, listDailyBriefings } from '../../backend/briefing'
 import { clearAllAlerts, dismissAlertItem, listRecentAlerts } from '../../backend/alerts'
-import { getSearchIndexStats, querySearchIndex, rebuildSearchIndex } from '../../backend/search-index'
+import { queryPalette } from './palette-search'
+import { getSearchIndexStats, rebuildSearchIndex } from '../../backend/search-index'
 import { exportBackupWithDialog, importBackupWithDialog } from '../../backup-service'
 import { applyUpdaterProxyConfig } from '../../updater-service'
 import { runtime } from '../../stability/runtime'
@@ -178,15 +179,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
     return true
   })
 
-  ipcMain.handle('search:query', (_event, input: unknown) => {
-    const payload = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
-    return querySearchIndex({
-      query: typeof payload.query === 'string' ? payload.query : '',
-      scope: typeof payload.scope === 'string' ? (payload.scope as Parameters<typeof querySearchIndex>[0]['scope']) : undefined,
-      timeRange: typeof payload.timeRange === 'string' ? (payload.timeRange as Parameters<typeof querySearchIndex>[0]['timeRange']) : undefined,
-      limit: typeof payload.limit === 'number' ? payload.limit : undefined,
-    })
-  })
+  ipcMain.handle('search:query', (event, input: unknown) => queryPalette(event.sender, input, shouldCancel))
 
   ipcMain.handle('search:stats', () => getSearchIndexStats())
 

@@ -1,4 +1,5 @@
 import { Flame } from 'lucide-react'
+import type { LibraryKind, LibraryMatch } from '@/contracts/library-match'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type { SearchHit, SearchQueryResult } from '@/contracts/r8'
 import type { ViewId } from '@/lib/workspace-filters'
@@ -14,6 +15,7 @@ export type CommandItem = {
   group: CommandGroupId
   label: string
   subtitle?: string
+  library?: { kind: LibraryKind; matches: LibraryMatch[]; snippet: string }
   keywords: string
   jump?: { kind: 'topic' | 'source'; topicId?: string; url?: string }
   alternateIds?: readonly string[]

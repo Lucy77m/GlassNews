@@ -1,5 +1,5 @@
-import type { LibraryField, LibraryMatch } from '../../src/contracts/library-match'
-import { findLibraryNames, literalPattern, namesFor } from './library-names'
+import { libraryLiteralPattern as literalPattern, type LibraryField, type LibraryMatch } from '../../src/contracts/library-match'
+import { findLibraryNames, namesFor } from './library-names'
 
 export { findLibraryNames }
 export type TextField = [LibraryField, string]

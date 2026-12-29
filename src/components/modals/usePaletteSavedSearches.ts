@@ -1,3 +1,4 @@
+import type { LibraryFiltersInput } from '@/contracts/library-match'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { SearchScope, SearchTimeRange } from '@/contracts/r8'
 import type { SavedSearch } from '@/contracts/r23'
@@ -14,7 +15,8 @@ function sortSavedSearches(list: SavedSearch[]): SavedSearch[] {
 }
 
 /** Saved searches of the palette, including the short in-place edit that names a new one. */
-export function usePaletteSavedSearches({ query, scope, timeRange, inputRef }: {
+export function usePaletteSavedSearches({ query, scope, timeRange, inputRef, library }: {
+  library: LibraryFiltersInput
   query: string
   scope: SearchScope
   timeRange: SearchTimeRange
@@ -72,7 +74,7 @@ export function usePaletteSavedSearches({ query, scope, timeRange, inputRef }: {
         name,
         query: trimmed,
         scope,
-        filters: { timeRange },
+        filters: { timeRange, ...(scope === 'library' ? library : {}) },
       })
       if (!res.ok || !res.item) {
         showToast(res.error ?? t('r23.palette.savedFailed'), 'error')
@@ -80,7 +82,7 @@ export function usePaletteSavedSearches({ query, scope, timeRange, inputRef }: {
       }
       const savedItem = res.item
       setSavedSearches((prev) => sortSavedSearches([...prev.filter((item) => item.id !== savedItem.id), savedItem]))
-      setNamingSaved(false)
+      cancelNaming()
       setSavedName('')
       showToast(t('r23.palette.savedToast', { name }), 'success')
     } catch {
