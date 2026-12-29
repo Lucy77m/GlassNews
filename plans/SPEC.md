@@ -1,6 +1,6 @@
 # 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R40）
 
-**R40 有颜色，有手感 · 规划完成，未开工。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](../docs/design/r40/brief.md) · [设计交接](../docs/design/r40/spec-handoff.md) · [实施计划](../docs/design/r40/implementation-plan.md) · [验收表](../docs/design/r40/acceptance.md) · [ADR](../docs/adr/r40-desktop-papers-and-texture.md)。 **用户要求测试与验收从简**：每波只跑类型检查、设计变量检查和相关单测，再截图自看；全量与双构建只在收口跑一次。本轮口径以 R40 验收表为准，优先于下文“每波必跑”和 R38、R39 的像素门槛。
+**R40 有颜色，有手感 · W1 进行中。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](../docs/design/r40/brief.md) · [设计交接](../docs/design/r40/spec-handoff.md) · [实施计划](../docs/design/r40/implementation-plan.md) · [验收表](../docs/design/r40/acceptance.md) · [ADR](../docs/adr/r40-desktop-papers-and-texture.md)。 **用户要求测试与验收从简**：每波只跑类型检查、设计变量检查和相关单测，再截图自看；全量与双构建只在收口跑一次。本轮口径以 R40 验收表为准，优先于下文“每波必跑”和 R38、R39 的像素门槛。
 
 **上一阶段 R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](../docs/design/r39/brief.md) · [设计交接](../docs/design/r39/spec-handoff.md) · [实施计划](../docs/design/r39/implementation-plan.md) · [验收表](../docs/design/r39/acceptance.md)。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
 
@@ -31,7 +31,7 @@
 - Android 精确 7 项权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止；清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP（default/script/connect 仅 self，object/frame none，禁内联/eval）；LAN 直传核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入普通备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。详见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
 
-## Stage R40 门槛（从 `f5e27d4` 接续，未开工）
+## Stage R40 门槛（从 `f5e27d4` 接续，W1 进行中）
 
 - **范围**：仅桌面界面，零发布。移动端、`src/core/`、玻璃库、`palette.ts`、`themes.css`、依赖、SQLite v25、Backup v4、MCP 51/9/7、IPC 名不变。
 - **允许的例外**：`src/settings/` 加三个可选字段；主进程只改窗口底色与明暗判断两处。

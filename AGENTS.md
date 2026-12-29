@@ -1,6 +1,6 @@
 # GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R40 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R40 有颜色，有手感 · 规划完成，未开工。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](docs/design/r40/brief.md) · [设计交接](docs/design/r40/spec-handoff.md) · [实施计划](docs/design/r40/implementation-plan.md) · [验收表](docs/design/r40/acceptance.md) · [ADR](docs/adr/r40-desktop-papers-and-texture.md)。 **用户要求测试与验收从简**：每波只跑类型检查、设计变量检查和相关单测，再截图自看；全量与双构建只在收口跑一次。本轮口径以 R40 验收表为准，优先于下文“每波必跑”和 R38、R39 的像素门槛。
+**R40 有颜色，有手感 · W1 进行中。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](docs/design/r40/brief.md) · [设计交接](docs/design/r40/spec-handoff.md) · [实施计划](docs/design/r40/implementation-plan.md) · [验收表](docs/design/r40/acceptance.md) · [ADR](docs/adr/r40-desktop-papers-and-texture.md)。 **用户要求测试与验收从简**：每波只跑类型检查、设计变量检查和相关单测，再截图自看；全量与双构建只在收口跑一次。本轮口径以 R40 验收表为准，优先于下文“每波必跑”和 R38、R39 的像素门槛。
 
 **上一阶段 R39 新闻优先 · W0–W6 已完成并本地收口（零发布），G1–G4 均已确认。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。[简报](docs/design/r39/brief.md) · [设计交接](docs/design/r39/spec-handoff.md) · [实施计划](docs/design/r39/implementation-plan.md) · [验收表](docs/design/r39/acceptance.md)。取舍见 [ADR](docs/adr/r39-news-first-desktop.md)。 默认保留已有功能与视觉特色，想删、藏或挪清单外的内容先问用户；R38 的冻结范围、预算与玻璃上限继续有效。
 
