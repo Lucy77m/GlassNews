@@ -1,10 +1,10 @@
-# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R36 · 移动 A1–A5 沿用 v0.1.1 冻结）
+# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R37 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
 ## 1. 冷启动最小读入
 
 先读本页、[规范](plans/SPEC.md)、[当前进度](plans/CURRENT.md)。
 
-**R36（纯桌面，找回资料，读到原句）** 从 `main@0d36011` 接续。R35 已本地收口，R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`。[简报](docs/design/r36/brief.md) · [交接](docs/design/r36/spec-handoff.md) · [计划](docs/design/r36/implementation-plan.md) · [验收](docs/design/r36/acceptance.md) · [ADR](docs/adr/r36-local-library-search.md) · [R35 验收](docs/design/r35/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/`、`src/core/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）。**严格零发布**（禁 push/tag/Release/上游 PR，`signpath-release.yml` 保持 `.example`）。SQLite v25 / Backup v4 / MCP 51·9·7 与既有 IPC 名保持不变，不加依赖，不改聚类词典。先核对 CURRENT 进度。
+**R37（纯桌面，收得进）** 从 `main@ff70999` 接续，R36 已本地收口，R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`。[简报](docs/design/r37/brief.md) · [交接](docs/design/r37/spec-handoff.md) · [计划](docs/design/r37/implementation-plan.md) · [验收](docs/design/r37/acceptance.md) · [ADR](docs/adr/r37-browser-clipper-and-batch-capture.md) · [R36 验收](docs/design/r36/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/`、`src/core/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）。**严格零发布**（禁 push/tag/Release/上游 PR，`signpath-release.yml` 保持 `.example`）。SQLite v25 / Backup v4 / MCP 51·9·7 与既有 IPC 名保持不变，仅新增 `r37:clipper-bridge` 与 `r37:local-docs-query`，不加依赖，不改聚类词典。外部传入只预填确认面板，回环桥默认关闭且口令仅存 `safeStorage`。先核对 CURRENT 进度。
 
 ## 2. 项目硬红线（不可违背）
 
