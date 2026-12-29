@@ -36,7 +36,9 @@ test('desktop catch-up, evidence, reversible exclusion and acknowledgment surviv
             db.prepare("INSERT INTO observation_runs VALUES ('fixture', ?, 'success', 'cn-direct')").run(new Date().toISOString())
           } finally { db.close() }
         }
-        await page.getByRole('button', { name: '上次看完之后', exact: true }).click()
+        await expect(page.locator('[data-pulse-key-row]').first()).toBeVisible()
+        await page.locator('[data-pulse-views] [aria-haspopup="menu"]').click()
+        await page.getByRole('menuitemradio', { name: '上次看完之后', exact: true }).click()
         if (!seed) {
           await expect(page.getByRole('region', { name: '本地记录还在积累' })).toContainText('目前没有待回顾的新进展')
           await expect(page.getByRole('button', { name: '已看完本批' })).toBeDisabled()

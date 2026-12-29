@@ -1,7 +1,7 @@
+import { GlassCapsule } from '@/components/common/GlassCapsule'
 import { memo, type ReactNode } from 'react'
 import { ArrowLeft, ArrowLeftRight, Minimize2, PanelLeft, PanelRight, RefreshCw, X } from 'lucide-react'
 import {
-  GlassButtonGroup,
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
 } from '@/components/liquid-glass'
@@ -139,7 +139,7 @@ function UtilityRailControl({ leftRail, rightRailCollapsed, onToggleRightRail, t
 }) {
   const RailIcon = leftRail ? PanelLeft : PanelRight
   return (
-    <GlassButtonGroup aria-label={t('shell.railControl')} tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
+    <GlassCapsule aria-label={t('shell.railControl')} tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
       <GlassButtonGroupItem
         onClick={onToggleRightRail}
         aria-expanded={!rightRailCollapsed}
@@ -154,7 +154,7 @@ function UtilityRailControl({ leftRail, rightRailCollapsed, onToggleRightRail, t
       >
         <RailIcon size={14} aria-hidden />
       </GlassButtonGroupItem>
-    </GlassButtonGroup>
+    </GlassCapsule>
   )
 }
 
@@ -176,16 +176,13 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
       {settingsOpen ? (
         <>
           <span className="shrink-0 font-semibold text-[var(--ink)]">{t('shell.settings')}</span>
-          <span aria-hidden className="text-[var(--rule-strong)]">
-            /
-          </span>
-          <span className="truncate text-[var(--ink-muted)]">{settingsSectionLabel}</span>
+          <span className="sr-only">{settingsSectionLabel}</span>
         </>
       ) : (
         <>
-          <span className="shrink-0 font-semibold text-[var(--ink)]">{t(VIEW_I18N_KEYS[view])}</span>
+          <span className="sr-only">{t(VIEW_I18N_KEYS[view])}</span>
           {railControl}
-          {contextLabel ? <span className="truncate">/ {contextLabel}</span> : null}
+          {contextLabel ? <span className="truncate">{contextLabel}</span> : null}
           {view === 'realtime' && domainFilter !== 'all' && (
             <button
               type="button"
@@ -236,7 +233,7 @@ function UtilityRefresh({ onSyncAll, syncing, syncHint, t }: Pick<UtilityActions
   return (
     <GlassButtonGroupItem onClick={onSyncAll} disabled={syncing} title={syncHint} aria-label={t('shell.refreshHint')}>
       <RefreshCw size={14} className={syncing ? 'animate-spin' : undefined} />
-      <span className="max-[940px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
+      <span className="max-[1280px]:sr-only">{syncing ? '…' : t('shell.refreshHint')}</span>
     </GlassButtonGroupItem>
   )
 }
@@ -246,7 +243,7 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
   toggleActionLabel, toggleShortcutHint, syncing, syncHint, comparable, refreshable, contrastOpen, railControl }: UtilityActionsProps) {
   return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
-      <GlassButtonGroup aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
+      <GlassCapsule aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
         {settingsOpen && onCloseSettings && (
           <>
             <GlassButtonGroupItem onClick={onCloseSettings}>
@@ -276,17 +273,17 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
             {refreshable && <GlassButtonGroupSeparator />}
             <GlassButtonGroupItem aria-pressed={contrastOpen} onClick={onOpenContrast} aria-label={t('reader.bilingual')} title={t('reader.bilingual')}>
               <ArrowLeftRight size={14} />
-              <span className="max-[940px]:hidden">{t('reader.bilingual')}</span>
+              <span className="max-[1280px]:hidden">{t('reader.bilingual')}</span>
             </GlassButtonGroupItem>
           </>
         )}
         {(refreshable || comparable) && <GlassButtonGroupSeparator />}
-        <MoreActions label={t('common.topBarMore')} triggerVariant="glass-group-item">
+        <MoreActions label={t('common.topBarMore')} triggerVariant={refreshable || comparable || settingsOpen ? 'glass-group-item' : 'icon'}>
           {onOpenQuickSetup && <MenuItem data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</MenuItem>}
           <MenuItem onClick={onOpenCapture}>{t('modals.importMaterial')}</MenuItem>
           {cluster && <MenuItem onClick={onOpenExport}>{t('common.exportReport')}</MenuItem>}
         </MoreActions>
-      </GlassButtonGroup>
+      </GlassCapsule>
       {railControl}
     </div>
   )

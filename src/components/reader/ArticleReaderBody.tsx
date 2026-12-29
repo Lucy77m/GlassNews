@@ -83,7 +83,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
       ref={bodyScrollRef}
       style={readerTypography.style}
       onMouseUp={handleBodyMouseUp}
-      className="min-h-0 flex-1 overflow-y-auto px-8 py-7 pb-12 lg:px-10"
+      className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-12 lg:px-7"
     >
       <div className="mx-auto w-full max-w-[var(--measure-body)]">
         {canResume && (
@@ -115,7 +115,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
             decodeDisplayEntities(displayTitle)
           )}
         </h1>
-        <p className="gn-meta mt-3 text-[var(--ink-subtle)]">{articleByline}</p>
+        <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{articleByline}</p>
         <ContextRecallStrip
           articleUrl={activeSource.url}
           headline={displayTitle}

@@ -77,7 +77,7 @@ function ReaderArticleBlocks({ doc, model }: { doc: ArticleDocument; model: Arti
     onToast, spotlightKeywords, activeReadBlockIndex,
   } = model
   return (
-    <div className="mt-5 border-t border-[var(--rule)] pt-4">
+    <div className="mt-2 border-t border-[var(--rule)] pt-1">
       {withContentKeys(doc.blocks, articleBlockIdentity).map(({ item: block, key }, index) => (
         <ArticleBlockRenderer
           key={key}

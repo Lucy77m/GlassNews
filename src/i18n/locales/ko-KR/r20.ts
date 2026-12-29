@@ -56,6 +56,7 @@ export const r20 = {
   'r20.copilot.errorGeneric': '코파일럿 요청에 실패했습니다. 잠시 후 다시 시도하세요',
   'r20.copilot.thinking': '증거를 정리하는 중…',
   'r20.coverage.title': '출처 커버리지와 사각지대',
+  'r20.coverage.badge': '범위 {covered}/5 · {sources}개',
   'r20.coverage.covered': '커버됨',
   'r20.coverage.missing': '부족',
   'r20.coverage.independentSources': '독립 출처 {count}개',

@@ -11,3 +11,14 @@
 ## W1
 
 每波门禁通过，单测 2269 通过、22 跳过。首轮推演色板硬编码触发设计测试，改以原色混合 48% 暗纸墨色，五色在 #242320 上计算最低 5.83:1。平台朱红在徽章底上由 4.45 调至约 4.80，亮纸保留原色。分段按钮采用独立类，补齐 DossierWorkspaceIntro 图标。实窗对比度待 W5。
+
+## W2
+
+每波门禁通过，2269 单测通过、22 跳过。artifacts/r38-preview 的 28 场景预检中，热点主/中栏 2/2，首段均 248.59px，2 宿主，单项 0。收藏中栏仍为 4 行。
+
+- e2e/r16-progress.spec.ts 等首条热点再打开视图菜单，按 menuitemradio 进入回访。初次因重建超时，复测通过。
+- e2e/r18-rumor-and-provenance.spec.ts 先开视图菜单再点原 testid，通过。
+- e2e/helpers/r30-curation-reading.ts 从菜单进入，显式返回键退出。键盘旅程通过。
+- e2e/r29-ux-honesty-and-ja-layout.spec.ts 展开覆盖摘要后核实独立来源，追加 Escape 关闭断言。P18 通过。
+- tests/linux-renderer-parity.test.ts 从两组顶栏玻璃收紧为一组，另保留无关宿主。就绪后命中 0，撤销就绪后恢复 1，Windows 仍为 0。
+- tests/window-controls.test.ts 报摊要求 0，设置恰好 1 且至少两动作，保留展开与收起断言。

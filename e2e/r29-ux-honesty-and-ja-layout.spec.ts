@@ -197,7 +197,11 @@ test('R29 P18: a covered topic has a single real coverage strip while it is open
     const assertMeaningful = async () => {
       await expect(strip).toHaveCount(1)
       await expect(strip).toBeVisible()
+      await strip.getByRole('button').click()
+      await expect(strip.getByRole('dialog')).toBeVisible()
       await expect(strip).toContainText('1 个独立来源')
+      await page.keyboard.press('Escape')
+      await expect(strip.getByRole('dialog')).toHaveCount(0)
     }
     await expect(page.getByRole('heading', { name: '今天要闻', exact: true })).toBeVisible()
     await expect(topicRow(page, FIXTURE_TITLES[0])).toBeVisible()

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { usePopoverLayer } from '@/lib/use-popover-layer'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CoverageLensDimension, CoverageLensResult } from '@/contracts/r20'
 import type { I18nKey } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
@@ -8,6 +9,7 @@ import { cn } from '@/lib/utils'
 type CoverageBlindspotStripProps = {
   topicId: string | null | undefined
   className?: string
+  variant?: 'badge' | 'strip'
   compact?: boolean
 }
 
@@ -26,7 +28,7 @@ function dimensionLabelKey(dimension: CoverageLensDimension): I18nKey {
 /**
  * 信源覆盖盲点条：按需读取本地确定性五维覆盖结果，零轮询、零玻璃宿主、零政治立场标签。
  */
-export function CoverageBlindspotStrip({ topicId, className, compact = false }: CoverageBlindspotStripProps) {
+export function CoverageBlindspotStrip({ topicId, className, variant, compact = false }: CoverageBlindspotStripProps) {
   const { t } = useI18n()
   const bridge = useMemo(() => getR20Bridge(), [])
   const [result, setResult] = useState<CoverageLensResult | null>(null)
@@ -50,12 +52,16 @@ export function CoverageBlindspotStrip({ topicId, className, compact = false }: 
     }
   }, [bridge, topicId])
 
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  usePopoverLayer({ open, root, trigger, onClose: () => setOpen(false) })
   if (!result) return null
   const missing = new Set(result.missingDimensions)
-  return (
+  const details = (
     <section
       aria-label={t('r20.coverage.title')}
-      data-coverage-blindspot-strip=""
+      data-coverage-blindspot-strip={variant === 'badge' ? undefined : ''}
       className={cn('gn-meta', className)}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -101,5 +107,18 @@ export function CoverageBlindspotStrip({ topicId, className, compact = false }: 
         <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{t('r20.coverage.neutrality')}</p>
       )}
     </section>
+  )
+  if (variant !== 'badge') return details
+  return (
+    <div ref={root} data-coverage-blindspot-strip="" className="relative shrink-0">
+      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open}
+        className="gn-meta cursor-pointer whitespace-nowrap text-[var(--accent)]" onClick={() => setOpen(!open)}>
+        {t('r20.coverage.badge', { covered: 5 - missing.size, sources: result.independentSourceCount })}
+      </button>
+      {open && <div role="dialog" aria-label={t('r20.coverage.title')}
+        className="absolute top-full left-0 z-30 mt-2 w-80 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--sheet)] p-3 shadow-[var(--shadow-card)]">
+        {details}
+      </div>}
+    </div>
   )
 }

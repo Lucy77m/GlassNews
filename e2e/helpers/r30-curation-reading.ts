@@ -214,7 +214,8 @@ async function exerciseResume(page: Page, evidence: Movement[]) {
   expect(earlier.toDateString()).not.toBe(new Date().toDateString())
   expect(earlier.valueOf()).toBeLessThan(Date.now())
 
-  const catchUp = page.getByRole('button', { name: '上次看完之后', exact: true })
+  const catchUp = page.getByRole('menuitemradio', { name: '上次看完之后', exact: true })
+  await page.locator('[data-pulse-views] [aria-haspopup="menu"]').click()
   await catchUp.click()
   const continuation = page.getByRole('region', { name: '继续上次阅读', exact: true })
   await expect(continuation).toHaveAttribute('aria-busy', 'false')
@@ -261,7 +262,7 @@ async function exerciseResume(page: Page, evidence: Movement[]) {
   await expect(resume).toBeFocused()
   evidence.push({ name: '跨日真实缓存续读，按段落而非旧像素恢复，实际滚轮写回 SQLite，Esc 还焦',
     detail: { before, restored, after } })
-  await catchUp.click()
+  await page.getByRole('button', { name: '上次看完之后 · 返回' }).click()
   await expect(pulseRow(page, orbital)).toBeVisible()
 }
 

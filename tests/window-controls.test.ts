@@ -66,7 +66,7 @@ describe('Electron sandboxed preload & window controls invariants', () => {
 })
 
 describe('compact desktop toolbar', () => {
-  it('provides the preview toggle even when settings were opened from the newsstand, without another glass host', async () => {
+  it('provides the preview toggle even when settings were opened from the newsstand, with only one multi-action glass host', async () => {
     fixtureSystemUiLocale('zh-CN')
     const { createElement } = await import('react')
     const { renderToStaticMarkup } = await import('react-dom/server')
@@ -85,7 +85,9 @@ describe('compact desktop toolbar', () => {
     expect(newsstand.querySelector('[aria-label="收起设置预览栏"]')).toBeNull()
     const settings = render(true, false)
     expect(settings.querySelector('[aria-label="收起设置预览栏"]')?.getAttribute('aria-expanded')).toBe('true')
-    expect(settings.querySelectorAll('[data-glass-host]')).toHaveLength(newsstand.querySelectorAll('[data-glass-host]').length)
+    expect(newsstand.querySelectorAll('[data-glass-host]')).toHaveLength(0)
+    expect(settings.querySelectorAll('[data-glass-host]')).toHaveLength(1)
+    expect(settings.querySelectorAll('[data-glass-host] button').length).toBeGreaterThanOrEqual(2)
     expect(render(true, true).querySelector('[aria-label="展开设置预览栏"]')?.getAttribute('aria-expanded')).toBe('false')
   })
 })

@@ -3,7 +3,6 @@ import type { ToastFn } from '@/lib/toast-store'
 import {FilterChip} from '@/components/common/FilterChip'
 import {useUnsavedDraft} from '@/lib/unsaved-drafts'
 import {EditorialButton} from '@/components/common/EditorialButton'
-import {AddToDossierButton} from '@/components/dossier/AddToDossierButton'
 import {useState} from 'react'
 import type {SavedArticleItem} from '@/contracts/workspace'
 import { useI18n } from '@/i18n/useI18n'
@@ -171,14 +170,6 @@ export function SavedArticleMetaBar({
         {renderArticleTags()}
 
         <div className="flex items-center gap-1.5">
-          <AddToDossierButton
-            itemKind="saved"
-            entityId={item.url}
-            title={item.title}
-            url={item.url}
-            excerpt={item.excerpt}
-            compact
-          />
           {onUpdateMeta && (
             <FilterChip pressed={noteOpen} aria-expanded={noteOpen} onClick={() => setNoteOpen((prev) => !prev)}
               icon={<StickyNote size={14} aria-hidden="true" />}>

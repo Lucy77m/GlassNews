@@ -1,5 +1,6 @@
+import { GlassCapsule } from '@/components/common/GlassCapsule'
 import { memo } from 'react'
-import { GlassButtonGroup, GlassButtonGroupItem } from '@/components/liquid-glass'
+import { GlassButtonGroupItem } from '@/components/liquid-glass'
 import { useI18n } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
 import { GlassNewsMark } from './GlassNewsMark'
@@ -94,7 +95,7 @@ function SidebarHeader({ collapsed, onToggleCollapse, isMac }: {
         <GlassNewsWordmark />
       </div>
 
-      <GlassButtonGroup className="app-no-drag gn-tinted-capsule" material="tinted" size="sm" tint={0.48} tempo="quick"
+      <GlassCapsule className="app-no-drag gn-tinted-capsule" material="tinted" size="sm" tint={0.48} tempo="quick"
         aria-label={t('common.navigationSidebarControl')}>
         <GlassButtonGroupItem
           type="button"
@@ -106,7 +107,7 @@ function SidebarHeader({ collapsed, onToggleCollapse, isMac }: {
         >
           <SidebarPaneIcon collapsed={collapsed} />
         </GlassButtonGroupItem>
-      </GlassButtonGroup>
+      </GlassCapsule>
     </div>
   )
 }

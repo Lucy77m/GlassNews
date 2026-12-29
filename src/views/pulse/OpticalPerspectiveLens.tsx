@@ -1,5 +1,5 @@
 import type { ToastFn } from '@/lib/toast-store'
-import { GlassTabs } from '@/components/liquid-glass'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { useEffect, useState } from 'react'
 import { Bookmark, BookmarkCheck, ExternalLink } from 'lucide-react'
 import { BilingualText } from '@/components/common/BilingualText'
@@ -254,7 +254,7 @@ export function OpticalPerspectiveLens({
     <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="pt-6">
       <h2 className="sr-only">{hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')}</h2>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <GlassTabs size="xs" aria-label={t('pulse.perspectiveSwitch')} value={mode} onValueChange={setMode} options={options} />
+        <SegmentedControl compact ariaLabel={t('pulse.perspectiveSwitch')} value={mode} onChange={setMode} options={options} />
 
         {hasForeignContent && (
           <div className="flex flex-wrap items-center gap-2">

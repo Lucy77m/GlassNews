@@ -1,3 +1,4 @@
+import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
 import { MenuItem } from '@/components/common/MoreActions'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
@@ -54,6 +55,7 @@ function PulseArticleReader({ model, rail, leadCluster, article }: PulseTopicBod
   const toggleWatch = () => onSetTrackingStatus(leadCluster.id, watching ? 'untracked' : 'watching')
   return (
     <ReaderTabDeck
+      coverage={<CoverageBlindspotStrip key={leadCluster.id} topicId={leadCluster.id} variant="badge" />}
       topicMetrics={{ heatIndex: leadCluster.heatIndex, sourceUrls: leadCluster.sources.map((item) => item.url) }}
       source={article}
       startInPureMode={leadCluster.sources.length === 1}

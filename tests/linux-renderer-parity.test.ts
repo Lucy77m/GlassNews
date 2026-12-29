@@ -23,9 +23,12 @@ describe('Linux renderer parity', () => {
     expect(style?.[2]).not.toMatch(/\b(?:border|padding|margin|width|height):/)
     const selector = style![1]
     const hosts = Array.from(document.querySelectorAll('[data-glass-host]'))
-    expect(hosts.length).toBe(3) // two existing toolbar hosts plus the fixture survivor
-    expect(document.querySelectorAll(selector)).toHaveLength(2)
+    expect(hosts.length).toBe(2) // one grouped toolbar and the unrelated fixture host
+    expect(document.querySelectorAll(selector)).toHaveLength(1)
+    expect(hosts[0].querySelectorAll('button').length).toBeGreaterThanOrEqual(2)
     hosts[0].setAttribute('data-glass-ready', '')
+    expect(document.querySelectorAll(selector)).toHaveLength(0)
+    hosts[0].removeAttribute('data-glass-ready')
     expect(document.querySelectorAll(selector)).toHaveLength(1)
     document.documentElement.setAttribute('data-desktop-os', 'win32')
     expect(document.querySelectorAll(selector)).toHaveLength(0)

@@ -56,6 +56,7 @@ export const r20 = {
   'r20.copilot.errorGeneric': 'Copilot request failed; please try again later',
   'r20.copilot.thinking': 'Gathering evidence...',
   'r20.coverage.title': 'Source coverage and blindspots',
+  'r20.coverage.badge': 'Coverage {covered}/5 · {sources} src',
   'r20.coverage.covered': 'Covered',
   'r20.coverage.missing': 'Missing',
   'r20.coverage.independentSources': '{count} independent sources',

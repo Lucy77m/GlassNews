@@ -1,5 +1,5 @@
 import type { ToastFn } from '@/lib/toast-store'
-import { GlassButtonGroup, GlassButtonGroupItem, GlassButtonGroupSeparator, GlassTabs } from '@/components/liquid-glass'
+import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search } from 'lucide-react'
 import { MenuItem, MoreActions } from '@/components/common/MoreActions'
 import type { ArticleDocument } from '@/contracts/backend'
@@ -66,6 +66,7 @@ export interface ArticleToolbarProps {
   savedTags: ArticleReaderPaneProps['savedTags']
   onToast: ArticleReaderPaneProps['onToast']
   extraActions: ArticleReaderPaneProps['extraActions']
+  coverage?: ArticleReaderPaneProps['coverage']
   dossierAction?: ArticleReaderPaneProps['extraActions']
 }
 
@@ -76,7 +77,8 @@ export function ArticleToolbar(props: ArticleToolbarProps) {
   const { contextMenu, inWebMode, readerWebApi, webState, onToast, clearingWebSession, dossierAction } = props
   return (
     <div role="toolbar" aria-label={t('common.textReadingTools')} {...contextMenu} tabIndex={contextMenu ? 0 : undefined}
-      className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
+      className="relative z-10 flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
+      {props.coverage}
       <ReaderToolbarMeta {...props} t={t} />
       <div className="flex shrink-0 items-center gap-1">
         <ReaderToolbarNavigation {...props} t={t} />
@@ -128,8 +130,8 @@ function ReaderToolbarNavigation({ inWebMode, imageRetries, tocItems, tocOpen, s
         </button>
       )}
       {hasValidExternalUrl && readerWebApi && (
-        <GlassTabs size="xs" aria-label={t('reader.modeSwitch')} value={inWebMode ? 'web' : 'pure'}
-          onValueChange={switchToMode} options={[
+        <SegmentedControl compact ariaLabel={t('reader.modeSwitch')} value={inWebMode ? 'web' : 'pure'}
+          onChange={switchToMode} options={[
             { value: 'pure', label: t('reader.pureMode') }, { value: 'web', label: t('reader.webMode') },
           ]} />
       )}
@@ -149,24 +151,23 @@ function ReaderQuickActions({
   highlights, savedNote, savedTags, onToast, extraActions, t,
 }: ArticleToolbarProps & { t: ToolbarTranslate }) {
   return (
-    <GlassButtonGroup material="tinted" size="sm" tint={0.48} tempo="quick" aria-label={t('common.articleOperation')} className="gn-tinted-capsule">
+    <div role="group" aria-label={t('common.articleOperation')} className="flex items-center gap-1">
       {!inWebMode && isForeignArticle && settings && (
-        <GlassButtonGroupItem data-r30-reader-bilingual="" aria-label={t('common.translate2')} title={bilingualActive ? t('common.showOriginalText') : t('common.translate2')}
-          aria-pressed={bilingualActive} className="!px-0 w-7"
+        <button data-r30-reader-bilingual="" aria-label={t('common.translate2')} title={bilingualActive ? t('common.showOriginalText') : t('common.translate2')}
+          aria-pressed={bilingualActive} className="gn-icon-btn size-7"
           disabled={translatingArticle || loading} onClick={() => {
             if (bilingualActive) setSessionDisplayMode('original')
             else if (showOriginal && titleTranslation) setSessionDisplayMode('bilingual')
             else void handleTranslateArticle()
           }}>
           <Languages size={14} className={bilingualActive ? 'text-[var(--accent)]' : undefined} />
-        </GlassButtonGroupItem>
+        </button>
       )}
-      <GlassButtonGroupItem aria-label={activeSaved ? t('common.cancelFavorites') : t('modals.collect')} title={activeSaved ? t('common.cancelFavorites') : t('modals.collect')}
-        aria-pressed={activeSaved} className="!px-0 w-7" onClick={() => onToggleSave(activeSource)}>
+      <button aria-label={activeSaved ? t('common.cancelFavorites') : t('modals.collect')} title={activeSaved ? t('common.cancelFavorites') : t('modals.collect')}
+        aria-pressed={activeSaved} className="gn-icon-btn size-7" onClick={() => onToggleSave(activeSource)}>
         {activeSaved ? <BookmarkCheck size={14} className="text-[var(--accent)]" /> : <Bookmark size={14} />}
-      </GlassButtonGroupItem>
-      <GlassButtonGroupSeparator />
-      <MoreActions label={t('common.readMore')} triggerVariant="glass-group-item" readerFlow>
+      </button>
+      <MoreActions label={t('common.readMore')} readerFlow>
         <ArticleToolbarMenu
           inWebMode={inWebMode} doc={doc} isForeignArticle={isForeignArticle} onOpenAiDesk={onOpenAiDesk}
           activeSource={activeSource} hasFreeOrSampleInArticle={hasFreeOrSampleInArticle}
@@ -177,7 +178,7 @@ function ReaderQuickActions({
           copyMarkdown={renderHighlightTools({ activeSource, doc, highlights, savedNote, savedTags, settings, onToast, t })}
         />
       </MoreActions>
-    </GlassButtonGroup>
+    </div>
   )
 }
 

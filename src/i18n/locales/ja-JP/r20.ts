@@ -56,6 +56,7 @@ export const r20 = {
   'r20.copilot.errorGeneric': 'コパイロットのリクエストに失敗しました。後で再試行してください',
   'r20.copilot.thinking': '証拠を整理しています…',
   'r20.coverage.title': '情報源カバレッジと盲点',
+  'r20.coverage.badge': '網羅 {covered}/5 · {sources} 件',
   'r20.coverage.covered': 'カバー済み',
   'r20.coverage.missing': '不足',
   'r20.coverage.independentSources': '独立情報源 {count} 件',

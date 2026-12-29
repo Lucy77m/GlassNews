@@ -1,4 +1,4 @@
-import { GlassButtonGroupItem } from '@/components/liquid-glass/glass-button-group'
+import { GlassButtonGroupItem } from '@/components/liquid-glass'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Ellipsis } from 'lucide-react'
 import { onRovingKeyDown } from '@/lib/roving-keys'

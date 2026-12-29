@@ -70,6 +70,7 @@ test('R18 rumor desk filters, evidence quotes, manual override persistence and r
       }
 
       // Open Rumor Desk from Pulse topbar button
+      await page.locator('[data-pulse-views] [aria-haspopup="menu"]').click()
       await page.getByTestId('open-rumor-desk-btn').click()
       await expect(page.getByTestId('rumor-desk-workspace')).toBeVisible({ timeout: 15000 })
       await expect(page.getByText('R18 芯片出货传闻已获官方辟谣').first()).toBeVisible({ timeout: 15000 })

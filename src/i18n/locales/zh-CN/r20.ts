@@ -56,6 +56,7 @@ export const r20 = {
   'r20.copilot.errorGeneric': '副驾驶请求失败，请稍后重试',
   'r20.copilot.thinking': '正在整理证据…',
   'r20.coverage.title': '信源覆盖与盲点',
+  'r20.coverage.badge': '覆盖 {covered}/5 · {sources} 源',
   'r20.coverage.covered': '已覆盖',
   'r20.coverage.missing': '暂缺',
   'r20.coverage.independentSources': '{count} 个独立来源',

@@ -11,7 +11,8 @@ const hook = registerHooks({
 const { withR30Window, openR30View, openR30FixtureArticle, resizeR30 } =
   await import('../e2e/helpers/r30-windows-fixture.ts')
 hook.deregister()
-const output = process.argv.includes('--after') ? 'artifacts/r38-after' : 'artifacts/r38-baseline'
+const output = process.argv.includes('--preview') ? 'artifacts/r38-preview'
+  : process.argv.includes('--after') ? 'artifacts/r38-after' : 'artifacts/r38-baseline'
 mkdirSync(output, { recursive: true })
 const samples = []
 

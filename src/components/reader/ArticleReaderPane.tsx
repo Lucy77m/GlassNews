@@ -40,6 +40,7 @@ export type ArticleReaderPaneProps = {
   topicMetrics?: {heatIndex: number; sourceUrls: readonly string[]}
   settings?: SettingsV1
   webViewSuppressed?: boolean
+  coverage?: ReactNode
   extraActions?: ReactNode
   startInPureMode?: boolean
   onBack?: () => void
@@ -68,7 +69,7 @@ export function ArticleReaderPane(props: ArticleReaderPaneProps) {
 function ArticleReaderSession({
   source, settings, topicMetrics, onEditorialOpenTab,
   webViewSuppressed = false,
-  extraActions,
+  coverage, extraActions,
   startInPureMode = false,
   onBack,
   onKeyboardExit,
@@ -184,7 +185,7 @@ function ArticleReaderSession({
     >
       {editingSite && editingSite === site && <SiteSelectorModal host={site} initial={rules[site]}
         full={!rules[site] && Object.keys(rules).length >= 100} onClose={() => setEditingSite('')} onSave={saveRule} />}
-      <ArticleToolbar contextMenu={editorialTriggerProps('toolbar', contextSubject)}
+      <ArticleToolbar coverage={coverage} contextMenu={editorialTriggerProps('toolbar', contextSubject)}
         imageRetries={imageRetries}
         onBack={onBack}
         backLabel={backLabel}
