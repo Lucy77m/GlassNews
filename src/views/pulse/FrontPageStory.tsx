@@ -1,3 +1,4 @@
+import { SourceMark } from '@/components/common/SourceMark'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import { useI18n } from '@/i18n/useI18n'
@@ -5,7 +6,6 @@ import { getProgressBridge } from '@/platform/progress-bridge'
 import { frontPageDeck } from './front-page-deck'
 import type { FrontPageEntry, ReportDifference } from '@/contracts/front-page'
 import type { TopicCluster } from '@/contracts/glassnews'
-import { PLATFORM_META } from '@/lib/format'
 import { acknowledgeWithUndo } from '@/lib/progress-acknowledge'
 
 function differenceKindKey(kind: ReportDifference['kind']): 'pulse.r17.diffNumber' | 'pulse.r17.diffDate' | 'pulse.r17.diffStatus' {
@@ -54,8 +54,7 @@ export function FrontPageStory({ entry, index, topic, dateLabel, openEntry }: {
       <p className="gn-meta mt-auto pt-2 text-[var(--ink-muted)]">
         <span className="mr-2 font-semibold text-[var(--accent)] tabular-nums">{String(index + 1).padStart(2, '0')}</span>
         {platforms.map(platform => (
-          <span key={platform} aria-hidden className="mr-1 inline-block size-1.5 rounded-full align-middle"
-            style={{ backgroundColor: PLATFORM_META[platform].dotVar }} />
+          <SourceMark key={platform} platform={platform} label={topic?.sources.find(s => s.platform === platform)?.sourceLabel} />
         ))}{' '}
         {reasonLabel(entry)}{' · '}{dateLabel(entry.latestObservedAt)}
       </p>

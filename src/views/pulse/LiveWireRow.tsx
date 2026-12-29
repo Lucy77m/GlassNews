@@ -1,3 +1,4 @@
+import { SourceMark } from '@/components/common/SourceMark'
 import { ListRow } from '@/components/common/ListRow'
 import { memo } from 'react'
 import { ListTitleText } from '@/components/common/BilingualText'
@@ -8,7 +9,7 @@ import { useEditorialWorkspace } from '@/lib/editorial-workspace'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking } from '@/contracts/workspace'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
-import { formatRelativeTimeZh, displaySourceName, PLATFORM_META } from '@/lib/format'
+import { formatRelativeTimeZh, displaySourceName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
 import { isWireUnverifiedRumor } from './pulse-wire-visibility'
@@ -140,7 +141,7 @@ function LiveWireTopicButton({
       <span className="min-w-0 flex-1">
         <ListTitleText text={cluster.headline} settings={settings} className="gn-wire-title" />
         <span className="gn-meta mt-1 flex items-center gap-1.5 text-[var(--ink-subtle)]" title={[rank, metadata, cluster.sources.length + t('pulse.source')].filter(Boolean).join(' · ')}>
-          {platform && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: PLATFORM_META[platform].dotVar }} />}
+          {platform && <SourceMark platform={platform} label={cluster.sources[0]?.sourceLabel} size="sm" />}
           <span className="truncate">{metadata}</span>
           {active && !calm && <WireTrend values={cluster.sparkline24h} />}
           <span className="ml-auto shrink-0 tabular-nums">{cluster.sources.length}{t('pulse.source')}</span>

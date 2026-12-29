@@ -36,7 +36,7 @@ export function useWorkspaceOverlayState(input: OverlayInput) {
 
   const settingsPresence = useAnimatedPresence(settingsOpen, 170)
   const drawerPresence = useAnimatedPresence(drawer !== null, 170)
-  const commandPalettePresence = useAnimatedPresence(commandPaletteOpen, 160)
+  const commandPalettePresence = { mounted: commandPaletteOpen, exiting: false }
   const capturePresence = useAnimatedPresence(quickCaptureOpen, 160)
   const exportPresence = useAnimatedPresence(exportOpen, 160)
   const helpPresence = useAnimatedPresence(helpOpen, 160)

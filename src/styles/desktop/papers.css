@@ -187,4 +187,25 @@
   html:is([data-desk-paper='amethyst-dusk'], [data-desk-paper='peach-teal'], [data-desk-paper='navy-ivory']) .gn-sidebar button:is(:hover, [aria-current], [aria-pressed='true'], [aria-selected='true'], .gn-sidebar-highlight) :is(span, kbd) {
     color: var(--ink) !important;
   }
+
+  :root {
+    --gn-cat-ai: #5B4BB7;
+    --gn-cat-hot: #4F5871;
+    --gn-cat-tech: #195F7E;
+    --gn-cat-finance: #7A4F00;
+    --gn-cat-society: #9C3126;
+    --gn-cat-culture: #9A3069;
+    --gn-cat-sports: #266339;
+  }
+
+  html.dark,
+  html:is([data-desk-paper='amethyst-dusk'], [data-desk-paper='peach-teal'], [data-desk-paper='navy-ivory']) .gn-sidebar {
+    --gn-cat-ai: #B9AEF5;
+    --gn-cat-hot: #C3C9DA;
+    --gn-cat-tech: #86C8E6;
+    --gn-cat-finance: #E6BE6A;
+    --gn-cat-society: #F2A196;
+    --gn-cat-culture: #EFA3CB;
+    --gn-cat-sports: #8FD0A2;
+  }
 }

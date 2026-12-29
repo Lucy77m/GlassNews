@@ -56,7 +56,10 @@ await withR39Window({ size, paperTheme: paper }, async fixture => {
     appearance: { language, deskPaper: paper, paperTheme: DESK_PAPER_FALLBACK[paper] ?? paper },
   })
   for (const [i, key] of pages.entries()) {
-    if (i) await page.reload({ waitUntil: 'domcontentloaded' })
+    if (i) {
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await openR30View(fixture, 'realtime')
+    }
     await actions.front()
     await actions[key]()
     await page.mouse.move(2, 2)

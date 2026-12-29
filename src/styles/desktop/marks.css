@@ -1,0 +1,45 @@
+@layer gn-components {
+  [data-cat='ai'] { --gn-k: var(--gn-cat-ai); }
+  [data-cat='hot'] { --gn-k: var(--gn-cat-hot); }
+  [data-cat='tech'] { --gn-k: var(--gn-cat-tech); }
+  [data-cat='finance'] { --gn-k: var(--gn-cat-finance); }
+  [data-cat='society'] { --gn-k: var(--gn-cat-society); }
+  [data-cat='culture'] { --gn-k: var(--gn-cat-culture); }
+  [data-cat='sports'] { --gn-k: var(--gn-cat-sports); }
+
+  .gn-category-dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gn-k);
+  }
+
+  .gn-source-mark {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    vertical-align: middle;
+    font: 600 var(--text-caption)/1 var(--font-sans);
+    color: var(--gn-k);
+    background: color-mix(in srgb, var(--gn-k) 13%, var(--sheet));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gn-k) 30%, transparent);
+    border-radius: var(--r-sm);
+  }
+
+  .gn-source-mark[data-size='sm'] {
+    width: 18px;
+    height: 18px;
+    margin-block: -1px;
+  }
+
+  .gn-source-mark[data-size='lg'] {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--r-md);
+  }
+
+  .gn-source-mark + .gn-source-mark { margin-inline-start: 3px; }
+}

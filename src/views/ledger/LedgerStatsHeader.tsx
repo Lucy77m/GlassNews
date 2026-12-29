@@ -99,7 +99,7 @@ export function LedgerStatsRight({ modelStats }: { modelStats: ReturnType<typeof
                     </div>
                     <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[var(--r-sm)] bg-[var(--track-well)]">
                       <div
-                        className="h-full rounded-[var(--r-sm)] bg-[var(--accent)] transition-[width] duration-300"
+                        className="h-full rounded-[var(--r-sm)] bg-[var(--accent)] transition-[width] duration-200"
                         style={{ width: `${row.hitRatePct ?? 0}%` }}
                       />
                     </div>

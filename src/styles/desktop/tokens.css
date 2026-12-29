@@ -4,6 +4,11 @@
    --text-body stays untouched: it belongs to the reading size the user picks. */
 @layer gn-components {
   :root {
+    --gn-dur-1: 150ms;
+    --gn-dur-2: 200ms;
+    --gn-dur-3: 240ms;
+    --gn-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --gn-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
     --text-caption: max(12px, calc(12px * var(--font-scale)));
     --text-ui: max(12px, calc(14px * var(--font-scale)));
     --text-wire-title: max(12px, calc(15px * var(--font-scale)));

@@ -137,7 +137,7 @@ export function NewsstandOverview({
       {enabledPackEntryCount > 0 && (
         <span className="gn-meta text-[var(--ink-muted)]">{t('channels.professionalSourcePackage')}{' '}{enabledPackEntryCount}{' '}{t('channels.source')}</span>
       )}
-      <span className="ml-auto flex items-center gap-2">
+      <span className="gn-pill-actions ml-auto flex items-center gap-2">
         {showRegionSwitch && (
           <SegmentedControl compact ariaLabel={t('channels.filterSourcesByRegion')} value={region} onChange={onRegionChange}
             options={[

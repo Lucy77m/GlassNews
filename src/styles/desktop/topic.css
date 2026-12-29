@@ -77,14 +77,6 @@
     pointer-events: none;
   }
 
-  .gn-spread-dot {
-    position: relative;
-    width: 7px;
-    height: 7px;
-    margin: 2px 0 4px;
-    border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--surface-tint);
-  }
 
   .gn-topic-spread[data-multiple="false"] li > button {
     flex-direction: row;

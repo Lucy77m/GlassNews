@@ -197,4 +197,44 @@
   .gn-wordmark[data-size="display"] {
     font-size: clamp(28px, var(--text-headline), 33px);
   }
+
+  [data-editorial-variant='secondary'] {
+    --inset-highlight-strong: inset 0 1px 0 color-mix(in srgb, var(--ink) 12%, var(--sheet));
+    --shadow-card: 0 3px 8px -4px color-mix(in srgb, var(--ink) 24%, transparent);
+    background-image: linear-gradient(
+      light-dark(color-mix(in srgb, white 86%, transparent), color-mix(in srgb, var(--ink) 14%, transparent)),
+      light-dark(color-mix(in srgb, var(--canvas) 36%, transparent), color-mix(in srgb, var(--ink) 8%, transparent))
+    );
+  }
+
+  [data-editorial-variant='primary']:not(:disabled, [aria-disabled='true']) {
+    --inset-highlight-soft: inset 0 1px 0 color-mix(in srgb, var(--sheet) 45%, transparent);
+    --shadow-card: 0 10px 20px -8px var(--accent-border);
+    background-image: linear-gradient(color-mix(in srgb, var(--accent) 90%, white), transparent);
+  }
+
+  .gn-pill-actions [data-editorial-variant]:is([data-editorial-variant='primary'], [data-editorial-variant='secondary'], [data-editorial-variant='ghost']) {
+    border-radius: 100vmax !important;
+  }
+
+  [data-editorial-variant]:is([data-editorial-variant='secondary'], [data-editorial-variant='primary'], [data-editorial-variant='ghost'], [data-editorial-variant='danger']) {
+    transition-property: background-color, border-color, color, box-shadow, transform, scale !important;
+    transition-duration: var(--gn-dur-2) !important;
+    transition-timing-function: var(--gn-ease), var(--gn-ease), var(--gn-ease), var(--gn-ease), var(--gn-ease), var(--gn-spring) !important;
+  }
+
+  [data-editorial-variant]:not([data-editorial-variant='plain'], [data-editorial-variant='link'], :disabled, [aria-disabled='true']):active {
+    scale: 0.97 !important;
+    transition-duration: var(--gn-dur-1) !important;
+    transition-timing-function: var(--gn-ease) !important;
+  }
+
+  .animate-drawer-in { animation-duration: var(--gn-dur-3); }
+  .animate-modal-in { animation-duration: var(--gn-dur-2); }
+  .animate-drawer-out, .animate-modal-out { animation-duration: var(--gn-dur-1); }
+
+  html[data-motion='off'] [data-editorial-variant]:active { scale: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    html:not([data-motion='full']) [data-editorial-variant]:active { scale: none !important; }
+  }
 }

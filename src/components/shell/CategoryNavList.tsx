@@ -82,6 +82,7 @@ export function CategoryNavList({ calmMode, navigation, active, counts, onSelect
  : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
           <span className="flex min-w-0 flex-1 items-center gap-1">
             {group && <GripVertical data-category-grip="" size={14} className="gn-category-grip" aria-hidden />}
+            {builtIn && id !== 'all' && <span className="gn-category-dot" data-cat={id} aria-hidden />}
             <span data-r29-category-label={builtIn ? id : undefined} className="min-w-0 truncate whitespace-nowrap">{visibleLabel}</span>
             {isPinned && <Pin size={14} className="shrink-0" aria-hidden />}
           </span>

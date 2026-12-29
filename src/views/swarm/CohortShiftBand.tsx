@@ -42,7 +42,7 @@ export function CohortShiftBand({
               width: `${cohort.sharePercent}%`,
               backgroundColor: cohortColors[idx % cohortColors.length],
             }}
-            className="h-full border-r border-[var(--sheet)] transition-[width] duration-300 last:border-r-0"
+            className="h-full border-r border-[var(--sheet)] transition-[width] duration-200 last:border-r-0"
           />
         ))}
       </div>

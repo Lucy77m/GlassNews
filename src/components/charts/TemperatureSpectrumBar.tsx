@@ -62,11 +62,11 @@ export function TemperatureSpectrumBar({
         )}
       >
         <span
-          className="block h-full bg-[var(--accent)] transition-[width,background-color] duration-300"
+          className="block h-full bg-[var(--accent)] transition-[width,background-color] duration-200"
           style={{ width: `${metrics.cnSharePct ?? 0}%` }}
         />
         <span
-          className="block h-full bg-[var(--ink-subtle)] transition-[width,background-color] duration-300"
+          className="block h-full bg-[var(--ink-subtle)] transition-[width,background-color] duration-200"
           style={{ width: `${metrics.enSharePct ?? 0}%` }}
         />
       </div>

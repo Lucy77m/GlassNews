@@ -79,7 +79,7 @@
   .gn-local-dropzone {
     border-color: var(--rule-strong);
     background: var(--surface-subtle);
-    transition: border-color 120ms ease, background-color 120ms ease;
+    transition: border-color var(--gn-dur-1) var(--gn-ease), background-color var(--gn-dur-1) var(--gn-ease);
   }
 
   .gn-local-dropzone[data-drop-active='true'] {

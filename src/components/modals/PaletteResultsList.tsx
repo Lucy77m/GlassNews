@@ -87,7 +87,7 @@ function PaletteOptionRow({
       onMouseMove={() => setHighlightedId(item.id)}
       onClick={item.run}
       className={cn(
-        'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--r-sm)] px-2.5 py-2 text-left transition-colors duration-100',
+        'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--r-sm)] px-2.5 py-2 text-left transition-colors duration-150',
         highlighted
           ? 'bg-[var(--accent-soft)] text-[var(--ink)]'
           : 'text-[var(--ink)] hover:bg-[var(--surface-tint)]',

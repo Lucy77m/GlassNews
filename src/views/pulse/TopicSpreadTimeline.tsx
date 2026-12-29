@@ -1,9 +1,9 @@
+import { SourceMark } from '@/components/common/SourceMark'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useState } from 'react'
 import type { TopicTimelineResult } from '@/contracts/lifecycle'
 import { getPlatformAdapter } from '@/platform'
 import type { TopicCluster } from '@/contracts/glassnews'
-import { PLATFORM_META } from '@/lib/format'
 import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
 import type { PulseViewProps } from './pulse-types'
 import { spreadNodes } from './spread-nodes'
@@ -74,7 +74,7 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
               <EditorialButton variant="plain" title={details}
                 aria-expanded={node.platformKey === active?.platformKey}
                 onClick={() => setExpandedPlatform(active?.platformKey === node.platformKey ? null : node.platformKey)}>
-                {multiple && <span aria-hidden className="gn-spread-dot" style={{ backgroundColor: PLATFORM_META[node.platform].dotVar }} />}
+                <SourceMark platform={node.platform} label={node.label} />
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-semibold text-[var(--ink)]">{node.label}</span>
                   {!calmMode && node.bestRank != null && node.bestRank > 0 && <span className="tabular-nums">#{node.bestRank}</span>}

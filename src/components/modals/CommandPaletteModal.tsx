@@ -256,7 +256,6 @@ export function CommandPaletteModal({
     <dialog open
       className={cn(
         'fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-start justify-center border-0 bg-[var(--scrim)] px-4 pt-[max(60px,11vh)] pb-6 backdrop-blur-[3px]',
-        exiting ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in',
       )}
       aria-modal="true"
       aria-label={t('modals.siteWideSearchAndQuick')}
@@ -266,7 +265,6 @@ export function CommandPaletteModal({
         ref={cardRef}
         className={cn(
           'relative flex max-h-[min(72vh,calc(100vh-92px))] w-[min(620px,92vw)] flex-col overflow-hidden rounded-[var(--r-lg)] border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-popover)]',
-          exiting ? 'animate-modal-out' : 'animate-modal-in',
         )}
       >
         {preview ? (

@@ -1,3 +1,4 @@
+import { SourceMark } from '@/components/common/SourceMark'
 import { ListRow } from '@/components/common/ListRow'
 import { memo } from 'react'
 import { ListTitleText } from '@/components/common/BilingualText'
@@ -8,7 +9,7 @@ import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
 import { savedToSourceItem } from './watchlist-rows-model'
 import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
-import { displaySourceName, formatRelativeTimeZh, PLATFORM_META } from '@/lib/format'
+import { displaySourceName, formatRelativeTimeZh } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -76,7 +77,6 @@ export const SavedRow = memo(function SavedRow({
   const offlineHint = item.offlineStatus === 'ready' ? t('r31.watchlist.offlineReady')
     : item.offlineStatus === 'saving' ? t('r31.watchlist.offlineSaving')
       : item.offlineStatus === 'failed' && t('r31.watchlist.offlineFailed')
-  const dot = PLATFORM_META[item.platform]?.dotVar
   // One line, so a two-line title still fits the fixed row height.
   const details = [
     displaySourceName(item), t('r31.watchlist.savedAt', { time: formatRelativeTimeZh(item.savedAt) }),
@@ -94,7 +94,7 @@ export const SavedRow = memo(function SavedRow({
       >
         <ListTitleText text={item.title} settings={settings} className="gn-wire-title" />
         <span className="gn-meta mt-1 flex items-center gap-1.5 font-normal text-[var(--ink-muted)]" title={details}>
-          {dot && <span data-source-dot="" aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: dot }} />}
+          <SourceMark platform={item.platform} label={displaySourceName(item)} size="sm" />
           <span className="truncate">{details}</span>
         </span>
       </ListRow>
