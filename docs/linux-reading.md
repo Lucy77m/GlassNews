@@ -17,7 +17,7 @@
 
 ```bash
 # 实网：有外网的测试桌面。首次启动及手动刷新使用应用默认来源，会产生真实网络访问。
-GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews node scripts/verify-linux-reading.mjs
+GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews node scripts/archive/verify-linux-reading.mjs
 
 # 录制与回放：仅当测试机不联网时选用。先在联网机器取得真实公开 XML。
 mkdir -p artifacts/reading
@@ -26,7 +26,7 @@ sha256sum artifacts/reading/ithome.xml
 
 # 将 XML 放入断网测试机。仅向后端分区回放此源，其余请求返回 404；二次启动不回放。
 GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews \
-  node scripts/verify-linux-reading.mjs --replay artifacts/reading/ithome.xml --screenshots
+  node scripts/archive/verify-linux-reading.mjs --replay artifacts/reading/ithome.xml --screenshots
 ```
 
 - `--slow-host` 扩大模拟机的等待时间，不改断言。`--screenshots` 才保存截图。报告在 `artifacts/reports/linux-reading-<可执行文件名>-<live或replay>.json`，检查 `passed` 及进程退出码。不同包若可执行文件同名，先另存报告再测。

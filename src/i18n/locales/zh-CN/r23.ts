@@ -13,12 +13,6 @@ export const r23 = {
 
   'r23.sources.groupDiscovery': '信源发现与专业包',
   'r23.sources.groupDiscoveryDesc': '11 套可选专业源包、99 条精选报刊目录与站内 Feed 嗅探',
-  'r23.sources.groupPlatforms': '平台热榜与官方订阅',
-  'r23.sources.groupPlatformsDesc': '平台热榜适配器、国内与全球官方 RSS 预设、自定义源与 RSSHub',
-  'r23.sources.groupSync': '第三方同步与监测源',
-  'r23.sources.groupSyncDesc': 'FreshRSS / Miniflux / OPML、网页监测源、主题搜索源与 GitHub 凭证',
-  'r23.sources.groupHealth': '信源体检与排障',
-  'r23.sources.groupHealthDesc': '信噪比体检、连通性检测、死链停用与本地重算',
   'r23.sources.expandGroup': '展开分组',
   'r23.sources.collapseGroup': '收起分组',
 

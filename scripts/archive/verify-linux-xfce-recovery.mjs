@@ -2,7 +2,7 @@
  * Two native XFCE parity gates. ONLY run inside a throwaway X11/XFCE session:
  * the test intentionally stops that session's panel. Requires the default
  * StatusNotifier panel and an installed .deb, with Chromium sandbox enabled.
- * GLASSNEWS_DISPOSABLE_DESKTOP=1 node scripts/verify-linux-xfce-recovery.mjs
+ * GLASSNEWS_DISPOSABLE_DESKTOP=1 node scripts/archive/verify-linux-xfce-recovery.mjs
  */
 import { _electron as electron, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'

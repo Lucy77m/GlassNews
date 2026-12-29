@@ -2,7 +2,7 @@
  * Packaged-settings gate; no publishing/installing binaries or contacting the
  * Internet from this launch. Fetch the public metadata separately first:
  * curl -fsSL 'https://api.github.com/repos/Lucy77m/GlassNews/releases?per_page=20' -o releases.json
- * GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews xvfb-run -a node scripts/verify-linux-updates.mjs releases.json
+ * GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews xvfb-run -a node scripts/archive/verify-linux-updates.mjs releases.json
  * This gate expects the current v0.1.0 Windows-only snapshot as its real sample.
  * Positive Linux and failure paths are expressly simulated metadata, not releases.
  */

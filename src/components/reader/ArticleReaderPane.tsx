@@ -1,4 +1,3 @@
-import { SiteSelectorModal } from './SiteSelectorModal'
 import { saveSiteRule } from './site-selector-rule'
 import { validSite } from '@/settings/site-selectors'
 import { MenuItem } from '@/components/common/MoreActions'
@@ -6,7 +5,7 @@ import type { ToastFn } from '@/lib/toast-store'
 import { editorialTriggerProps, isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
 import { editorialArticleSubject, useEditorialWorkspace } from '@/lib/editorial-workspace'
 import { readerTopicHeat } from '@/core/r29-source-metrics'
-import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { ArticleDocument } from '@/contracts/backend'
 import { displaySourceName, formatDateZh } from '@/lib/format'
@@ -33,6 +32,8 @@ import { useI18n, type UseI18nResult } from '@/i18n/useI18n'
 import { tr } from '@/i18n/runtime'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { collectSpotlightKeywords } from '@/lib/spotlight-match'
+
+const SiteSelectorModal = lazy(() => import('./SiteSelectorModal').then((m) => ({ default: m.SiteSelectorModal })))
 
 export type ArticleReaderPaneProps = {
   source: SourceItem
@@ -183,8 +184,8 @@ function ArticleReaderSession({
       aria-label={t('common.localTextReader')}
       className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[var(--sheet)]"
     >
-      {editingSite && editingSite === site && <SiteSelectorModal host={site} initial={rules[site]}
-        full={!rules[site] && Object.keys(rules).length >= 100} onClose={() => setEditingSite('')} onSave={saveRule} />}
+      {editingSite && editingSite === site && <Suspense fallback={null}><SiteSelectorModal host={site} initial={rules[site]}
+        full={!rules[site] && Object.keys(rules).length >= 100} onClose={() => setEditingSite('')} onSave={saveRule} /></Suspense>}
       <ArticleToolbar coverage={coverage} contextMenu={editorialTriggerProps('toolbar', contextSubject)}
         imageRetries={imageRetries}
         onBack={onBack}

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { Activity } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -20,14 +20,13 @@ import { SourceRefreshTools } from './sources/SourceRefreshTools'
 import { SourceRssHubSettings } from './sources/SourceRssHubSettings'
 import { RssPresetPanel } from './sources/RssPresetPanel'
 import { SourceHealthCheckupPanel, useSourceHealth } from './sources/SourceHealthCheckupPanel'
-import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
 import { SourcePacksPanel } from './sources/SourcePacksPanel'
 import { SourceDirectoryPanel } from './sources/SourceDirectoryPanel'
 import { FeedDiscoveryPanel } from './sources/FeedDiscoveryPanel'
 import { SourceQualityPanel } from './sources/SourceQualityPanel'
 import { FeedSyncOpmlPanel } from './r21/R21SourcesPanels'
 import { SearchWatchPanel } from './sources/SearchWatchPanel'
-import { WebWatchPickerModal } from './sources/WebWatchPickerModal'
+import { LazyWebWatchPicker } from './sources/LazyWebWatchPicker'
 import type { SourceQualityMetric } from '@/contracts/provenance'
 import { SettingsCollapsibleGroup } from '../controls/SettingsCollapsibleGroup'
 import { useSettingsFocusAnchor, type SettingsFocusAnchor } from '../useSettingsFocusAnchor'
@@ -38,6 +37,8 @@ import { PersonalCurationRulesPanel } from './sources/PersonalCurationRulesPanel
 
 type PresetTargetField = 'cnRssPresets' | 'globalRssPresets'
 const EMPTY_ADAPTERS: SourceAdapterStatus[] = []
+const SourceConnectivityDialog = lazy(() => import('./sources/SourceConnectivityDialog').then((m) => ({ default: m.SourceConnectivityDialog })))
+
 export function SourcesSection({
   settings,
   adapterStatuses = EMPTY_ADAPTERS,
@@ -295,9 +296,9 @@ export function SourcesSection({
       </SettingsCollapsibleGroup>
 
       {connectivityOpen && (
-        <SourceConnectivityDialog settings={settings} onClose={() => setConnectivityOpen(false)} onToast={onToast} />
+        <Suspense fallback={null}><SourceConnectivityDialog settings={settings} onClose={() => setConnectivityOpen(false)} onToast={onToast} /></Suspense>
       )}
-      <WebWatchPickerModal open={webWatchOpen} onClose={() => setWebWatchOpen(false)} onToast={onToast} />
+      <LazyWebWatchPicker open={webWatchOpen} onClose={() => setWebWatchOpen(false)} onToast={onToast} />
     </div>
   )
 }

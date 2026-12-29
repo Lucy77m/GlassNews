@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import {
   bounded, cleanupProfile, closeApp, exec, launchApp, launchNativeRecovery, makeProfile, nativeProbe,
   readDbSample, root, safeError, saveReport, setProfileSettings, until, withReadOnlyDatabase,
-} from './r25-drill-runtime.mjs'
+} from '../r25-drill-runtime.mjs'
 
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const asset = 'R25 synthetic read-and-restore dossier'

@@ -12,7 +12,7 @@ import type {
   TranslationErrorCode,
   TranslationUnitInput,
 } from '@/contracts/translation'
-import { lookupSampleTranslation } from '@/data/mock/translations'
+import type { lookupSampleTranslation as SampleLookupFn } from '@/data/mock/translations'
 import { MODEL_LABEL_VERSION, normalizeRecordModelLabel } from './model-label-compat'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
@@ -162,6 +162,13 @@ let observedCache = state.cache
 let cacheRevision = 0
 let hydrationPromise: Promise<void> | null = null
 let generation = 0
+type SampleLookup = typeof SampleLookupFn
+let sampleLookup: SampleLookup | null = null
+
+/** Sample translations exist only in the browser preview of a development build; packaged builds never carry them. */
+export function setSampleTranslations(lookup: SampleLookup | null): void {
+  sampleLookup = lookup
+}
 let lowCooldownUntil = 0
 const keyListeners = new Map<string, Set<() => void>>()
 const modeListeners = new Set<() => void>()
@@ -246,6 +253,7 @@ function scheduleSave(): void { cacheSaver.schedule(state.cache) }
 export function retryTranslationSave(): void { cacheSaver.retry() }
 
 export function resetTranslationStoreForTests(): void {
+  sampleLookup = null
   generation += 1
   lowCooldownUntil = 0
   void cacheSaver.discardPending()
@@ -270,6 +278,13 @@ export async function hydrateTranslationStore(): Promise<void> {
   const hydrationGeneration = generation
   hydrationPromise = (async () => {
     try {
+      if (import.meta.env.DEV && import.meta.env.MODE !== 'test' && getPlatformAdapter().runtime === 'browser') {
+        void import('@/data/mock/translations').then((samples) => {
+          setSampleTranslations(samples.lookupSampleTranslation)
+          emitKeys(keyListeners.keys())
+          emit()
+        })
+      }
       const raw = await getPlatformAdapter().translation.loadCache()
       if (hydrationGeneration !== generation) return
       const shouldWriteback = needsTranslationLabelWriteback(raw)
@@ -356,7 +371,7 @@ export function resolveTranslationEntry(
   }
 
   if (opts?.allowSample !== false) {
-    const sample = lookupSampleTranslation(text, settings.translation.targetLang)
+    const sample = sampleLookup?.(text, settings.translation.targetLang)
     if (sample) {
       return {
         translatedText: sample.translatedText,
@@ -542,7 +557,7 @@ export async function translateUnits(units: TranslationUnitInput[], settings: Se
     const stop = await enqueueBatch(priority, async () => {
       if (aborted() || (low && Date.now() < lowCooldownUntil)) return true
       const active = batch.filter(({ cacheKey, unit }) => opts?.force ||
-        (!state.cache.entries[cacheKey] && (low || opts?.cacheScope || !lookupSampleTranslation(unit.text, request.targetLang))))
+        (!state.cache.entries[cacheKey] && (low || opts?.cacheScope || !sampleLookup?.(unit.text, request.targetLang))))
       if (!active.length) return false
       result.skippedCount -= active.length
 

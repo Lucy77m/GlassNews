@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { showToast } from '@/lib/toast-store'
-import { type CaptureSubmitPayload } from '@/components/modals/QuickCaptureModal'
+import type { CaptureSubmitPayload } from '@/components/modals/capture-types'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { isReaderShortcutView, readReaderShortcutMenuCommand, resolveReaderShortcut, type ReaderShortcut } from '@/core/reader-shortcuts-pure'
 import { hasOpenLayer } from '@/lib/layer-stack'

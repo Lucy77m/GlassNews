@@ -9,7 +9,10 @@ describe('channel directory', () => {
     const cn = buildGroupedChannelDirectory(DEFAULT_SETTINGS, [], [])
     expect(cn.find(({ category }) => category === 'culture')?.channels.map(({ label }) => label)).toContain('B站热门')
     expect(buildGroupedChannelDirectory(DEFAULT_SETTINGS, [], [], 'Pitchfork')).toEqual([])
-    const global = { ...DEFAULT_SETTINGS, sources: { ...DEFAULT_SETTINGS.sources, networkMode: 'global' as const } }
+    const global = { ...DEFAULT_SETTINGS, sources: { ...DEFAULT_SETTINGS.sources, networkMode: 'global' as const,
+      // Off by default since R41 W2; readers can still turn it on.
+      globalRssPresets: DEFAULT_SETTINGS.sources.globalRssPresets.map((preset) =>
+        preset.id === 'pitchfork' ? { ...preset, enabled: true } : preset) } }
     const pitchfork = buildGroupedChannelDirectory(global, [], [], '  pItChFoRk ')
     expect(pitchfork).toHaveLength(1)
     expect(pitchfork[0]).toMatchObject({ category: 'culture', channels: [{ id: 'rss', label: 'Pitchfork' }] })

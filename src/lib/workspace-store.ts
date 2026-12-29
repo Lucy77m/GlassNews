@@ -3,8 +3,6 @@ import { useSyncExternalStore } from 'react'
 import { createSerializedSave, type SaveStatus } from './serialized-save'
 import type { PredictionCapsule, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem, TopicTracking, WorkspaceV1 } from '@/contracts/workspace'
-import { clusters as defaultClusters } from '@/data/mock/clusters'
-import { capsules as defaultCapsules } from '@/data/mock/capsules'
 import { getPlatformAdapter } from '@/platform'
 import { MODEL_LABEL_VERSION, normalizeRecordModelLabel } from './model-label-compat'
 import { createSeedBaselines } from './topic-diff'
@@ -142,24 +140,6 @@ function sanitizeSavedArticle(value: unknown): SavedArticleItem | null {
   }
 }
 
-function emptyWorkspace(now: Date): WorkspaceV1 {
-  const seed = createSeedBaselines(defaultClusters, now)
-  return {
-    version: 1,
-    updatedAt: now.toISOString(),
-    trackings: seed.trackings,
-    snapshots: seed.snapshots,
-    changes: seed.changes,
-    capsules: defaultCapsules.map((capsule) => ({ ...capsule })),
-    customClusters: [],
-    appendedSourcesByCluster: {},
-    clusterOverrides: {},
-    demoRefreshStepByCluster: {},
-    savedArticles: [],
-    labelVersion: MODEL_LABEL_VERSION,
-  }
-}
-
 export function createWorkspaceFromSeeds(seedClusters: TopicCluster[], seedCapsules: PredictionCapsule[], now = new Date()): WorkspaceV1 {
   const seed = createSeedBaselines(seedClusters, now)
   return {
@@ -178,7 +158,7 @@ export function createWorkspaceFromSeeds(seedClusters: TopicCluster[], seedCapsu
   }
 }
 
-export function sanitizeWorkspace(raw: unknown, seedClusters: TopicCluster[] = defaultClusters, seedCapsules: PredictionCapsule[] = defaultCapsules, now = new Date()): WorkspaceV1 {
+export function sanitizeWorkspace(raw: unknown, seedClusters: TopicCluster[] = [], seedCapsules: PredictionCapsule[] = [], now = new Date()): WorkspaceV1 {
   if (raw === null || raw === undefined) return createWorkspaceFromSeeds(seedClusters, seedCapsules, now)
   validateWorkspaceStructure(raw)
   if (!isRecord(raw)) throw new Error(tr('common.invalidWorkbenchFormat'))
@@ -367,7 +347,7 @@ export function getDueReviewCapsules(workspace: WorkspaceV1, settings?: Pick<Set
 }
 
 type WorkspaceListener = () => void
-let workspaceState: WorkspaceV1 = emptyWorkspace(new Date())
+let workspaceState: WorkspaceV1 = createWorkspaceFromSeeds([], [])
 let workspaceHydrated = false
 let workspaceRevision = 0
 let hydrationPromise: Promise<void> | undefined
@@ -394,7 +374,7 @@ export const flushWorkspace = () => saver.flush()
 function scheduleSave(): void { saver.schedule(workspaceState) }
 export function retryWorkspaceSave(): void { if (!persistence.recovery) saver.retry() }
 
-export async function hydrateWorkspaceStore(seedClusters = defaultClusters, seedCapsules = defaultCapsules): Promise<void> {
+export async function hydrateWorkspaceStore(seedClusters: TopicCluster[] = [], seedCapsules: PredictionCapsule[] = []): Promise<void> {
   if (workspaceHydrated) return
   if (hydrationPromise) return hydrationPromise
   hydrationPromise = (async () => {
@@ -424,7 +404,7 @@ export function updateWorkspace(updater: (current: WorkspaceV1) => WorkspaceV1):
   emit()
   scheduleSave()
 }
-export async function resetWorkspaceStore(seedClusters = defaultClusters, seedCapsules = defaultCapsules): Promise<void> {
+export async function resetWorkspaceStore(seedClusters: TopicCluster[] = [], seedCapsules: PredictionCapsule[] = []): Promise<void> {
   workspaceHydrated = false
   await saver.discardPending()
   try {

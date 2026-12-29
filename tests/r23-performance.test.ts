@@ -180,7 +180,7 @@ describe('R23 Performance Benchmark · EntityProfile / Operators / ReadingHistor
           expect(r22.passed).toBe(true)
         } else {
           zeroRegression19 = { source: 'missing', budgets: {}, metrics: {}, passed: false }
-          throw new Error('缺少 artifacts/r22/benchmark-r22.json：请先运行 R22 基准（benchmark:r23 会自动串行执行）')
+          throw new Error('缺少 artifacts/r22/benchmark-r22.json：请先运行 R22 基准（scripts/archive/benchmark-r23.mjs 会自动串行执行）')
         }
 
         const passed =

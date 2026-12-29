@@ -13,12 +13,6 @@ export const r23 = {
 
   'r23.sources.groupDiscovery': 'ソースの発見と専門パック',
   'r23.sources.groupDiscoveryDesc': '11 セットの任意専門ソースパック、99 件の厳選ディレクトリ、ページ内 Feed 発見',
-  'r23.sources.groupPlatforms': 'プラットフォーム人気ランキングと公式購読',
-  'r23.sources.groupPlatformsDesc': 'プラットフォーム人気ランキングアダプター、国内外の公式 RSS プリセット、カスタムソースと RSSHub',
-  'r23.sources.groupSync': '外部同期と監視ソース',
-  'r23.sources.groupSyncDesc': 'FreshRSS / Miniflux / OPML、Web 監視ソース、トピック検索ソース、GitHub 認証',
-  'r23.sources.groupHealth': 'ソースの健全性と障害調査',
-  'r23.sources.groupHealthDesc': 'ノイズ比チェック、接続診断、リンク切れの一括無効化、ローカル再計算',
   'r23.sources.expandGroup': 'グループを展開',
   'r23.sources.collapseGroup': 'グループを折りたたむ',
 

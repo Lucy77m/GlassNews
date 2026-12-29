@@ -11,7 +11,7 @@ vi.mock('electron', () => ({
 }))
 
 import { migrateDatabase } from '../electron/backend/database'
-import { SOURCE_DIRECTORY } from '../src/contracts/source-directory'
+import { SOURCE_DIRECTORY } from '../src/contracts/desktop-source-directory'
 import {
   deleteSearchDoc,
   getSearchIndexStats,

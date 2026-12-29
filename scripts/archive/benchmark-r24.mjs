@@ -22,8 +22,8 @@ const budget=3662*1.1
 console.log({p95,budget,samples})
 writeFileSync('artifacts/r24/cold.json',JSON.stringify({p95,budget,samples}))
 if(p95>budget) process.exitCode=1
-const runner=fileURLToPath(new URL('../node_modules/vitest/vitest.mjs',import.meta.url))
-for(const args of [[runner,'run','tests/r24-performance.test.ts'],['scripts/benchmark-r23.mjs']]){
+const runner=fileURLToPath(new URL('../../node_modules/vitest/vitest.mjs',import.meta.url))
+for(const args of [[runner,'run','tests/r24-performance.test.ts'],['scripts/archive/benchmark-r23.mjs']]){
   const result=spawnSync(process.execPath,args,{stdio:'inherit',env:{...process.env,GLASSNEWS_R24_BENCHMARK:'1'}})
   if(result.status!==0) process.exitCode=1
 }

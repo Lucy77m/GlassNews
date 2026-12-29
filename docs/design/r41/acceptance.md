@@ -74,3 +74,19 @@ W3 由 Codex 起稿，额度停止后由 Claude 接手收尾。`front-page.ts` 8
 - e2e/r38-chrome-budget 选题单入口补上 W4 遗漏的一处；e2e/r39-workspaces 右缘对齐改为在无预览的栏之间比较，外观栏仍逐项核对自身对齐
 
 W5 改动涉及的 10 个实窗用例文件共 33 条，首轮 24 过 9 败，9 条均为用例侧原因，修后单独重跑全过，产品代码未因此改动。tests/r31/layer-stack 命令面板一条在并行时失败过一次，单独重跑两次通过，留待 W7 全量核对。
+
+## W6 包体、代码与仓库
+
+- 样例数据移出生产包。工作台初始状态改为空，译文样例只在开发构建的浏览器预览里加载，生产构建整段剔除。`format.ts` 两个写死样例话题名的无用函数一并删除。
+- 站点选取、规则编辑、推送渠道、连通性检查、网页监测五个弹窗改为首次打开时加载。Vite 未分块告警由 10 条降到 0。
+- 入口脚本 659.55 kB 降到 567.01 kB，主进程 4,041.99 kB 变为 4,048.11 kB，入口样式 448.50 kB 变为 448.21 kB。
+- 十个一行 schema 壳删除，引用改指 `migrations/`。与共享核心相关的兼容桥保留。
+- 25 个零引用脚本移入 `scripts/archive/` 并建索引，移除 11 条对应命令。benchmark-r16、r17 由 CI 经 pnpm 命令调用，verify-r6-desktop、verify-linux-resources、report-r11-resources、soak-r25、r25-drill-runtime、R17 与 R25 语料脚本仍有引用，均留原处。归档脚本只做语法检查，未实际运行，记 NOT_RUN。
+- 删除本轮后无人使用的 73 个文案键（四语同步）和无引用的 EditorialCurationTrigger。
+- 类型、设计变量、行数、四语、巡检、链接、双构建通过。实窗 r41 两条（1440）与 r35 规则试跑一条通过，站点选取、推送渠道、连通性、网页监测弹窗未单独实窗验证。单测全量首轮 2296 过 3 败，修后三个文件重跑全过，未再跑全量，留 W7。
+
+旧测试改动。
+
+- tests/translation.test.ts，样例译文改为显式注册，新增未注册时按未翻译计数的断言
+- tests/r8-fts-search.test.ts 目录计数改对桌面目录，tests/ui-declutter-helpers.test.ts 的 Pitchfork 改为手动开启，均承接 W2
+- tests/r19 至 r23 迁移测试改导入路径，tests/r23-performance.test.ts 改提示里的脚本路径

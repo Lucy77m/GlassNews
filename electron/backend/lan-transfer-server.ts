@@ -27,6 +27,14 @@ import {
 } from '../../src/core/lan-transfer-protocol-pure'
 import { mergeManyLocalSyncEnvelopes } from '../../src/core/local-sync-merge-pure'
 import { selectGnxferBackup } from '../../src/core/gnxfer-backup-shape'
+import { buildFullWorkspaceBackup } from '../backup-export'
+import { restoreFullWorkspaceBackupPayload } from '../backup-import'
+import { importMobileBackupSubset } from '../backup-mobile-subset'
+import * as settingsService from '../settings-service'
+import { getDatabase } from './database'
+import { listFeedSyncAccounts } from './feed-sync-engine'
+import { applyLocalSyncEnvelope, buildLocalSyncEnvelope } from './local-sync-merge'
+import * as interop from './mobile-workspace-interop'
 
 export const LAN_TRANSFER_DEFAULT_TTL_MS = 5 * 60 * 1000
 export const LAN_TRANSFER_DEFAULT_MAX_BODY_BYTES = 4 * 1024 * 1024
@@ -268,12 +276,6 @@ export function findPrivateLanIpv4(): string | null {
 }
 
 async function loadDefaultDesktopProvider(): Promise<LanTransferDataProvider> {
-  const [{ getDatabase }, { buildLocalSyncEnvelope, applyLocalSyncEnvelope }, interop] =
-    await Promise.all([
-      import('./database'),
-      import('./local-sync-merge'),
-      import('./mobile-workspace-interop'),
-    ])
   return {
     buildEnvelope(nowIso: string): LocalSyncEnvelope {
       const db = getDatabase()
@@ -598,7 +600,6 @@ export interface DesktopGnxferExportResult {
 
 async function collectDefaultDesktopCredentials(): Promise<GnxferCredentialSnapshot | undefined> {
   try {
-    const settingsService = await import('../settings-service')
     const root = settingsService.readStoredSettings() as Record<string, unknown> | null
     const sync = root && typeof root.sync === 'object' && root.sync && !Array.isArray(root.sync)
       ? (root.sync as Record<string, unknown>)
@@ -620,8 +621,6 @@ async function collectDefaultDesktopCredentials(): Promise<GnxferCredentialSnaps
       }
     }
     try {
-      const { getDatabase } = await import('./database')
-      const { listFeedSyncAccounts } = await import('./feed-sync-engine')
       const db = getDatabase()
       const accounts = listFeedSyncAccounts(db, { hasSecret: (id: string) => Boolean(settingsService.readFeedSyncSecret(id)) })
       const feedSync: NonNullable<GnxferCredentialSnapshot['feedSync']> = []
@@ -671,7 +670,6 @@ export async function exportDesktopGnxferPackage(
       settings = stripForbiddenKeysDeep(options.settings) as Record<string, unknown>
     } else {
       try {
-        const settingsService = await import('../settings-service')
         const raw = settingsService.readStoredSettings()
         settings = stripForbiddenKeysDeep(raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}) as Record<string, unknown>
       } catch {
@@ -682,8 +680,6 @@ export async function exportDesktopGnxferPackage(
       data = stripForbiddenKeysDeep(options.data) as Record<string, unknown>
     } else {
       try {
-        const { getDatabase } = await import('./database')
-        const { buildFullWorkspaceBackup } = await import('../backup-export')
         const backup = buildFullWorkspaceBackup(getDatabase())
         data = stripForbiddenKeysDeep({ backup }) as Record<string, unknown>
       } catch {
@@ -740,7 +736,6 @@ async function applyDefaultDesktopCredentials(
   creds: GnxferCredentialSnapshot,
 ): Promise<{ webdav: boolean; feedSync: number; byok: number }> {
   const applied = { webdav: false, feedSync: 0, byok: 0 }
-  const settingsService = await import('../settings-service')
   if (creds.webdav && creds.webdav.url && creds.webdav.password) {
     const saved = settingsService.saveWebdavSyncSecret(creds.webdav.password)
     if (saved.ok) applied.webdav = true
@@ -792,7 +787,6 @@ export async function importDesktopGnxferPackage(
       throw new Error('No supported backup data in migration package')
     }
     if (selected?.kind === 'mobile') {
-      const { importMobileBackupSubset } = await import('../backup-mobile-subset')
       const res = importMobileBackupSubset(selected.backup)
       if (!res.ok) throw new Error(res.error || 'Mobile backup import failed')
       importedRecordCount = res.mobileSubsetRecords
@@ -813,7 +807,6 @@ export async function importDesktopGnxferPackage(
         }
         backupImported = true
       } else {
-        const { restoreFullWorkspaceBackupPayload } = await import('../backup-import')
         const res = await restoreFullWorkspaceBackupPayload(backup, {})
         if (!res.ok) {
           return {

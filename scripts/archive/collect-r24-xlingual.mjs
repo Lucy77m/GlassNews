@@ -10,7 +10,7 @@
  *   - 采集产物先落 artifacts/r24/xlingual-raw/（原始池 + 候选对），
  *     人工标注后才进入 tests/fixtures/r24-xlingual/ 并以 SHA256SUMS 锁定。
  *
- * 运行：node scripts/collect-r24-xlingual.mjs [--out=artifacts/r24/xlingual-raw]
+ * 运行：node scripts/archive/collect-r24-xlingual.mjs [--out=artifacts/r24/xlingual-raw]
  */
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'

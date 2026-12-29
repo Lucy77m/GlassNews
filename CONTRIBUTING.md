@@ -36,7 +36,7 @@ pnpm dev
 | `pnpm probe:sources` | 信源实网只读探针（`--json` 输出） |
 | `pnpm package:win` | 生成 Windows NSIS 安装包与 Portable 便携版到 `release/` |
 | `pnpm package:linux` / `pnpm package:mac` / `pnpm package:skill` | 对应宿主的构建与打包，不等于公开发布；macOS 成品架构须另行核查 |
-| `pnpm verify:r11:portable` | 便携版隔离验收（需先打包） |
+| `pwsh.exe -NoProfile -File scripts/archive/verify-r11-portable.ps1` | 便携版隔离验收（需先打包） |
 | `pnpm mobile:sync` / `pnpm verify:mobile:a1` 至 `pnpm verify:mobile:a5` / `pnpm test:e2e:mobile` | 同步 Android Web 资源，运行共享核心、移动功能和浏览器测试 |
 | `pwsh.exe -NoProfile -File scripts/build-android-debug.ps1 -RunTests` | Windows 构建 Debug APK 并跑本地 JVM 用例；不需要发行签名，不代表真机/正式 APK 验收 |
 | `pnpm verify:i18n` / `pnpm verify:skill-sync` | 四语键及 Skill/MCP 契约校验 |

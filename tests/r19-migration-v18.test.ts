@@ -16,7 +16,7 @@ import {
   listDossiers,
   reorderDossierItems,
 } from '../electron/backend/dossier-store'
-import { healInterruptedDossierDrafts, migrateDossiers } from '../electron/backend/r19-schema'
+import { healInterruptedDossierDrafts, migrateDossiers } from '../electron/backend/migrations/r19-schema'
 import { collectProtectedEntities } from '../electron/backend/storage-maintenance'
 import { BACKUP_SCHEMA_VERSION, stripSecretsDeep } from '../electron/backup-service'
 

@@ -1,5 +1,5 @@
 import { readModuleSource } from './module-source'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { clusters } from '@/data/mock/clusters'
 import { getDebate } from '@/data/mock'
 import { lookupSampleTranslation } from '@/data/mock/translations'
@@ -29,6 +29,7 @@ import {
   hydrateTranslationStore,
   resetTranslationStoreForTests,
   resolveTranslationEntry,
+  setSampleTranslations,
   translateUnits,
 } from '@/lib/translation-store'
 import {
@@ -174,7 +175,11 @@ describe('Translation language detection, glossary, DeepL/LLM helpers & store', 
     expect(Object.keys(pruned).sort()).toEqual(['k7', 'k8', 'k9'])
   })
 
-  it('ships built-in sample translations for all English quotes and sources in mock clusters', () => {
+  it('covers the mock clusters with sample translations only once the browser preview provides them', () => {
+    const [first] = collectClusterTranslatableUnits(clusters[0], 'zh-CN')
+    expect(countUntranslatedUnits([first], cloneDefaultSettings(), { treatSampleAsTranslated: true })).toBe(1)
+    setSampleTranslations(lookupSampleTranslation)
+    onTestFinished(() => setSampleTranslations(null))
     const settings = cloneDefaultSettings()
     for (const cluster of clusters) {
       const units = collectClusterTranslatableUnits(cluster, 'zh-CN')
@@ -192,6 +197,8 @@ describe('Translation language detection, glossary, DeepL/LLM helpers & store', 
   })
 
   it('renders bilingual reference sources in Markdown export when includeTranslations is enabled', () => {
+    setSampleTranslations(lookupSampleTranslation)
+    onTestFinished(() => setSampleTranslations(null))
     const settings = cloneDefaultSettings()
     const cluster = clusters[0]
     const debate = getDebate(cluster.id)

@@ -2,7 +2,7 @@ import { statSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { getHealthTableCounts } from './health-counts'
-import { trimDiagnostics } from './r24-schema'
+import { trimDiagnostics } from './migrations/r24-schema'
 
 const statements = new WeakMap<DatabaseSync, Map<string, ReturnType<DatabaseSync['prepare']>>>()
 function statement(db:DatabaseSync,sql:string) {

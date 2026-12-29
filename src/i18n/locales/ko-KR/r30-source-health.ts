@@ -9,8 +9,6 @@ export const r30SourceHealth = {
   'r30.sourceHealth.noneFailed': "활성 출처에서 기록된 실패가 없습니다",
   'r30.sourceHealth.unknownFailure': "분류되지 않은 실패",
   'r30.sourceHealth.retryAll': "실패한 출처 모두 다시 시도",
-  'r30.sourceHealth.disableRss': "연속 실패한 RSS 끄기 ({count})",
-  'r30.sourceHealth.disableRssHelp': "3회 이상 연속 실패한 활성 RSS만 끕니다. 어댑터, 연결 경로, 기존 기사는 그대로입니다. 원래 설정에서 다시 켤 수 있습니다.",
   'r30.sourceHealth.disabledRss': "RSS 출처 {count}개를 껐습니다. 원래 설정에서 다시 켤 수 있습니다.",
   'r30.sourceHealth.skipped': "대기 중 건너뜀",
   'r30.sourceHealth.allSkipped': "아직 대기 중이므로 요청을 보내지 않았습니다.",

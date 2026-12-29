@@ -19,7 +19,7 @@ vi.mock('electron', () => ({
 }))
 
 import { migrateDatabase } from '../electron/backend/database'
-import { healInterruptedCopilotMessages, migrateR20Experience } from '../electron/backend/r20-schema'
+import { healInterruptedCopilotMessages, migrateR20Experience } from '../electron/backend/migrations/r20-schema'
 import {
   clearAllCredentialsVault,
   deleteSearchApiKey,

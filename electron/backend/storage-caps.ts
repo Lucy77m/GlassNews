@@ -1,4 +1,4 @@
-import { trimDiagnostics } from './r24-schema'
+import { trimDiagnostics } from './migrations/r24-schema'
 import type { DatabaseSync } from 'node:sqlite'
 import { type DbRow } from './database'
 

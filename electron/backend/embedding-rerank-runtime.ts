@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { EmbeddingRerankResult, EmbeddingRerankSettings } from '../../src/contracts/r21'
 import type { FetchLike } from './net-client'
 import { computeEmbeddingRerank } from './embedding-reranker'
+import * as settingsService from '../settings-service'
 
 /**
  * R26 运行时装配：把 R21 的边界灰区 Embedding 重排接入同步/重算路径。
@@ -88,10 +89,9 @@ export async function resolveEmbeddingRerankRuntime(
     const settings = options.settings ? sanitizeRuntimeEmbeddingRerankSettings(options.settings) : null
     return { settings, apiKey: options.apiKey ?? null, quota }
   }
-  const service = await import('../settings-service')
-  const settings = extractRuntimeEmbeddingRerankSettings(service.readStoredSettings())
+  const settings = extractRuntimeEmbeddingRerankSettings(settingsService.readStoredSettings())
   if (!settings?.enabled) return { settings, apiKey: null, quota }
-  const apiKey = options.apiKey !== undefined ? options.apiKey : service.readEmbeddingRerankApiKey()
+  const apiKey = options.apiKey !== undefined ? options.apiKey : settingsService.readEmbeddingRerankApiKey()
   return { settings, apiKey, quota }
 }
 

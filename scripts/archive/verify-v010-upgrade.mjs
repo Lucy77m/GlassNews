@@ -20,7 +20,7 @@ import { rolldown } from 'rolldown'
  * legacy data written is this synthetic scenario. No source-profile argument,
  * account, old executable, or network is required for generating the fixture.
  */
-const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
+const root = realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
 const oldCommit = '57e1bcc36114ccfcfae3ef803a47f17d5de4eb89'
 const legacyPaths = {
   database: ['electron/backend/database.ts', '78b71ceb266a3f4cf3c04ac9198a660b6f55ecf8'],
@@ -325,7 +325,7 @@ async function verifyPackagedApp(profile, seeded) {
 }
 
 const args = process.argv.slice(2)
-assert.ok(args.length === 0 || (args.length === 1 && args[0] === '--fixture-only'), 'Usage: node scripts/verify-v010-upgrade.mjs [--fixture-only]')
+assert.ok(args.length === 0 || (args.length === 1 && args[0] === '--fixture-only'), 'Usage: node scripts/archive/verify-v010-upgrade.mjs [--fixture-only]')
 const fixtureOnly = args.length === 1
 const tmp = realpathSync(tmpdir())
 const profile = mkdtempSync(join(tmp, 'gn-r28-upgrade-'))

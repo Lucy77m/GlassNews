@@ -13,12 +13,6 @@ export const r23 = {
 
   'r23.sources.groupDiscovery': 'Source Discovery and Packs',
   'r23.sources.groupDiscoveryDesc': '11 optional pro source packs, 99 curated outlets and on-page feed discovery',
-  'r23.sources.groupPlatforms': 'Platform Boards and Official Feeds',
-  'r23.sources.groupPlatformsDesc': 'Platform board adapters, China and global official RSS presets, custom feeds and RSSHub',
-  'r23.sources.groupSync': 'Third-Party Sync and Watch Sources',
-  'r23.sources.groupSyncDesc': 'FreshRSS, Miniflux, OPML, web watch sources, topic search sources and GitHub token',
-  'r23.sources.groupHealth': 'Source Health and Troubleshooting',
-  'r23.sources.groupHealthDesc': 'Signal-to-noise checkup, connectivity probe, dead source cleanup and local recluster',
   'r23.sources.expandGroup': 'Expand group',
   'r23.sources.collapseGroup': 'Collapse group',
 

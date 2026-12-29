@@ -13,12 +13,6 @@ export const r23 = {
 
   'r23.sources.groupDiscovery': '소스 발견과 전문 팩',
   'r23.sources.groupDiscoveryDesc': '선택형 전문 소스 팩 11세트, 엄선한 지면 디렉터리 99개, 페이지 내 Feed 발견',
-  'r23.sources.groupPlatforms': '플랫폼 인기 순위와 공식 구독',
-  'r23.sources.groupPlatformsDesc': '플랫폼 인기 순위 어댑터, 국내외 공식 RSS 프리셋, 사용자 정의 소스와 RSSHub',
-  'r23.sources.groupSync': '외부 동기화와 감시 소스',
-  'r23.sources.groupSyncDesc': 'FreshRSS / Miniflux / OPML, 웹 감시 소스, 토픽 검색 소스, GitHub 인증',
-  'r23.sources.groupHealth': '소스 건강과 문제 해결',
-  'r23.sources.groupHealthDesc': '신호 대 잡음 검사, 연결 진단, 깨진 링크 일괄 비활성화, 로컬 재계산',
   'r23.sources.expandGroup': '그룹 펼치기',
   'r23.sources.collapseGroup': '그룹 접기',
 

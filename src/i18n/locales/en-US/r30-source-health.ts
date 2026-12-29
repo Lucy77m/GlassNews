@@ -9,8 +9,6 @@ export const r30SourceHealth = {
   'r30.sourceHealth.noneFailed': "No recorded failures among enabled sources",
   'r30.sourceHealth.unknownFailure': "Unclassified failure",
   'r30.sourceHealth.retryAll': "Retry all failing sources",
-  'r30.sourceHealth.disableRss': "Disable repeatedly failing RSS feeds ({count})",
-  'r30.sourceHealth.disableRssHelp': "Only disables enabled RSS feeds that failed at least three times in a row. Adapters, routing, and articles stay unchanged. Re-enable each feed where you set it up.",
   'r30.sourceHealth.disabledRss': "Disabled {count} RSS feeds. Re-enable them where you set them up.",
   'r30.sourceHealth.skipped': "Skipped during cooldown",
   'r30.sourceHealth.allSkipped': "These sources are still cooling down. No probe was sent.",

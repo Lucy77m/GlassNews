@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { showToast } from '@/lib/toast-store'
-import { type CaptureSubmitPayload } from '@/components/modals/QuickCaptureModal'
+import type { CaptureSubmitPayload } from '@/components/modals/capture-types'
 import type { Platform, PredictionCapsule, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
 import { formatLocalDateKey, isReminderMuted } from '@/lib/review-queue'

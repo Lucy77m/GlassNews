@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $env:ELECTRON_RUN_AS_NODE = $null
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $results = [System.Collections.Generic.List[object]]::new()
 
 function Invoke-ManualCheck {
@@ -35,7 +35,7 @@ try {
         Write-Output 'r11-portable : NOT_RUN (requested by -SkipPortable)'
     } elseif (Test-Path -LiteralPath $Package) {
         Write-Output '=== r11-portable ==='
-        & pwsh.exe -NoProfile -File 'scripts/verify-r11-portable.ps1' -Package $Package
+        & pwsh.exe -NoProfile -File 'scripts/archive/verify-r11-portable.ps1' -Package $Package
         $code = $LASTEXITCODE
         $status = if ($code -eq 0) { 'PASS' } else { 'FAIL' }
         $results.Add([pscustomobject]@{ name = 'r11-portable'; status = $status; exitCode = $code })

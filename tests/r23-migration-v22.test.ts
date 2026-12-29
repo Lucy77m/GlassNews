@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
 }))
 
 import { closeDatabase, getDatabase, migrateDatabase } from '../electron/backend/database'
-import { migrateR23PolishAndCuration } from '../electron/backend/r23-schema'
+import { migrateR23PolishAndCuration } from '../electron/backend/migrations/r23-schema'
 import { collectProtectedEntities, pruneExpiredData } from '../electron/backend/storage-maintenance'
 import { runDbDiagnostics } from '../electron/backend/db-diagnostics'
 import { BACKUP_SCHEMA_VERSION, buildFullWorkspaceBackup, validateBackupPayload } from '../electron/backup-service'

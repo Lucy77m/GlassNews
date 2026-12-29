@@ -7,7 +7,7 @@ import type {
   TtsTestRequest,
   TtsTestResult,
 } from '../../src/contracts/r20'
-import type { FetchLike } from './net-client'
+import { getBackendFetch, type FetchLike } from './net-client'
 import { assertSafeHttpsPublicUrl, isPrivateOrReservedHost } from './watch-net'
 
 export const TTS_TIMEOUT_MS = 15_000
@@ -197,10 +197,7 @@ async function synthesizeHttp(
     (mode === 'local' ? String(settings.localVoice ?? '').trim() || 'af_heart' : String(settings.cloudVoice ?? '').trim() || 'alloy')
 
   let fetchImpl = options.fetchImpl
-  if (!fetchImpl) {
-    const net = await import('./net-client')
-    fetchImpl = net.getBackendFetch(endpoint)
-  }
+  if (!fetchImpl) fetchImpl = getBackendFetch(endpoint)
   const headers: Record<string, string> = { 'Content-Type': 'application/json', accept: 'audio/mpeg, audio/*' }
   if (apiKey?.trim()) headers.Authorization = `Bearer ${apiKey.trim()}`
 

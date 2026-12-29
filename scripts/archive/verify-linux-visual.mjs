@@ -1,9 +1,9 @@
 /**
  * Optional offline Linux viewport gate, separate from the live-source and backup tests.
  * After pnpm test + package:linux: xvfb-run -a -s '-screen 0 1600x1000x24' \
- *   node scripts/verify-linux-visual.mjs [--slow-host] [--screenshots] [--compact]
+ *   node scripts/archive/verify-linux-visual.mjs [--slow-host] [--screenshots] [--compact]
  * For --compact use a separate Xvfb screen:
- *   xvfb-run -a -s '-screen 0 1024x640x24' node scripts/verify-linux-visual.mjs --compact
+ *   xvfb-run -a -s '-screen 0 1024x640x24' node scripts/archive/verify-linux-visual.mjs --compact
  * GLASSNEWS_TEST_EXE selects the packaged launcher. Does not run AI or weaken the sandbox.
  */
 import { _electron as electron, expect } from '@playwright/test'

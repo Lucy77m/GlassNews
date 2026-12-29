@@ -335,26 +335,6 @@ export function capsuleTone(status: CapsuleStatus): string {
   )
 }
 
-export function formatTopicTabTitle(clusterId: string, fallbackHeadline: string): string {
-  const shortTitles: Record<string, string> = {
-    'cluster-open-model': 'AI · 开源模型降本',
-    'cluster-supply-chain': '财经 · 供应链拐点',
-    'cluster-defaults': '治理 · 默认权限边界',
-    'cluster-creator-tools': '创作 · 本地工作流',
-  }
-  return shortTitles[clusterId] ?? fallbackHeadline
-}
-
-export function formatTopicTabShortTitle(clusterId: string, fallbackHeadline: string): string {
-  const compactTitles: Record<string, string> = {
-    'cluster-open-model': 'AI · 开源降本',
-    'cluster-supply-chain': '财经 · 供应链',
-    'cluster-defaults': '治理 · 权限边界',
-    'cluster-creator-tools': '创作 · 本地流',
-  }
-  return compactTitles[clusterId] ?? fallbackHeadline
-}
-
 export function formatShortcutBadgeCompact(displayLabel: string): string {
   return displayLabel.replace(/\s*\+\s*/g, '').replace('Ctrl', 'Ctrl ')
 }

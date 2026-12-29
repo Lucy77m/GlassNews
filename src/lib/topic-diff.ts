@@ -198,8 +198,8 @@ export function createSeedBaselines(clusters: TopicCluster[], now = new Date()):
     changes.push(...computeTopicDiff(baseline, current, cluster.sources))
     trackings[cluster.id] = {
       topicId: cluster.id,
-      status: cluster.id === 'cluster-open-model' || cluster.id === 'cluster-supply-chain' ? 'watching' : 'untracked',
-      pinned: cluster.id === 'cluster-open-model',
+      status: index < 2 ? 'watching' : 'untracked',
+      pinned: index === 0,
       createdAt,
       lastChangedAt: changes.some((change) => change.topicId === cluster.id) ? createdAt : undefined,
     }

@@ -40,7 +40,7 @@
 GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews \
   xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-desktop.mjs --offline --verify-shortcuts
 GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews \
-  xvfb-run -a -s '-screen 0 1024x640x24' node scripts/verify-linux-visual.mjs --compact --screenshots
+  xvfb-run -a -s '-screen 0 1024x640x24' node scripts/archive/verify-linux-visual.mjs --compact --screenshots
 ```
 
 用 AppImage 文件的实际路径替换 `GLASSNEWS_TEST_EXE` 可复验单文件运行，不需要关闭沙箱；测试受限时不要把解包模拟当作原生 FUSE 启动。阅读主流程的公网响应回放和缺图路径见 [Linux 阅读回归](linux-reading.md)。`--packaged-linux` 的趋势推演检测使用本机回环返回的合成模型回复，不使用真实模型或真实用量。

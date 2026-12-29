@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const runner = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url))
+const runner = fileURLToPath(new URL('../../node_modules/vitest/vitest.mjs', import.meta.url))
 
 function run(files) {
   const result = spawnSync(process.execPath, [runner, 'run', ...files], {

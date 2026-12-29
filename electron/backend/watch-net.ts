@@ -8,6 +8,7 @@ import {
   type SafeFetchTextOptions,
   type SafeFetchTextResult,
 } from '../../src/core/watch-net-pure'
+import { getBackendFetch } from './net-client'
 
 export {
   assertSafeHttpsPublicUrl,
@@ -28,9 +29,8 @@ export async function fetchWatchText(
   }
   const validator = options.validateUrl ?? (options.requireHttps ? assertSafeHttpsPublicUrl : assertSafeWatchUrl)
   const initial = validator(rawUrl)
-  const net = await import('./net-client')
   return fetchWatchTextPure(initial.toString(), {
     ...options,
-    fetchImpl: net.getBackendFetch(initial.toString()),
+    fetchImpl: getBackendFetch(initial.toString()),
   })
 }

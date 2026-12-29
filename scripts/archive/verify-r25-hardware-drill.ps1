@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $env:ELECTRON_RUN_AS_NODE = $null
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 if ($Metrics) {
     $ids = $ProcessIdsCsv.Split(',') | ForEach-Object { [int]$_ } | Sort-Object -Unique
@@ -156,7 +156,7 @@ public static class R25NativeRecovery {
 
 Push-Location -LiteralPath $root
 try {
-    $nodeArgs = @('scripts/verify-r25-hardware-drill.mjs')
+    $nodeArgs = @('scripts/archive/verify-r25-hardware-drill.mjs')
     if ($Interactive) { $nodeArgs += '--interactive' }
     & node @nodeArgs
     exit $LASTEXITCODE

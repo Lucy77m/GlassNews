@@ -67,7 +67,7 @@ xvfb-run -a -s '-screen 0 1600x1000x24' pnpm verify:linux --offline --quick-clos
 xvfb-run -a -s '-screen 0 1600x1000x24' pnpm verify:linux
 ```
 
-双尺寸可选门禁：`xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/verify-linux-visual.mjs --screenshots`。Linux .deb 安装目录在 1440×900、1180×760 的实时热点、频道、GitHub、收藏与 AI 研判首屏（未运行模型）共 10 次检查均通过，整页横向溢出为 0，活跃玻璃宿主最多 6 个；WebGL2 在本虚拟机不可用，回退界面正常，未把它记作硬件性能通过。
+双尺寸可选门禁：`xvfb-run -a -s '-screen 0 1600x1000x24' node scripts/archive/verify-linux-visual.mjs --screenshots`。Linux .deb 安装目录在 1440×900、1180×760 的实时热点、频道、GitHub、收藏与 AI 研判首屏（未运行模型）共 10 次检查均通过，整页横向溢出为 0，活跃玻璃宿主最多 6 个；WebGL2 在本虚拟机不可用，回退界面正常，未把它记作硬件性能通过。
 
 AppImage 还通过了无 FUSE 环境变量模式的解包启动，应用发起重启后实际观察到新 AppImage 进程和窗口；重启后调试连接未建立，未计为完整交互验收。
 

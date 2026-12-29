@@ -1,7 +1,7 @@
 /**
  * Real multi-perspective debate UI with an isolated profile and a localhost-only
  * synthetic Ollama response. Run under X11/Wayland as an ordinary user:
- * GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews xvfb-run -a node scripts/verify-linux-debate.mjs
+ * GLASSNEWS_TEST_EXE=/opt/GlassNews/glassnews xvfb-run -a node scripts/archive/verify-linux-debate.mjs
  */
 import { _electron as electron, expect as testExpect } from '@playwright/test'
 import { createServer } from 'node:http'

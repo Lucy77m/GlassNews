@@ -6,7 +6,7 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import type { TranslationTargetLang } from '@/contracts/translation'
 import { cn } from '@/lib/utils'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
-import { WebWatchPickerModal } from '@/components/settings/sections/sources/WebWatchPickerModal'
+import { LazyWebWatchPicker } from '@/components/settings/sections/sources/LazyWebWatchPicker'
 import { deskOptics } from '@/styles/desk-papers'
 import type { PaperThemeId } from '@/styles/palette'
 import { useI18n } from '@/i18n/useI18n'
@@ -238,7 +238,7 @@ function CapturePanel(props: CapturePanelProps) {
         {renderCaptureActions()}
 
         {renderAiActions()}
-        <WebWatchPickerModal open={webWatchOpen} initialUrl={value.trim()} onClose={() => setWebWatchOpen(false)} />
+        <LazyWebWatchPicker open={webWatchOpen} initialUrl={value.trim()} onClose={() => setWebWatchOpen(false)} />
       </GlassCard>
     </div>
   )

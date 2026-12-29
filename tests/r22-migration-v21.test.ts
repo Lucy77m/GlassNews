@@ -21,8 +21,8 @@ vi.mock('electron', () => ({
 }))
 
 import { closeDatabase, getDatabase, migrateDatabase } from '../electron/backend/database'
-import { migrateR22Discussions } from '../electron/backend/r22-schema'
-import { migrateR23PolishAndCuration } from '../electron/backend/r23-schema'
+import { migrateR22Discussions } from '../electron/backend/migrations/r22-schema'
+import { migrateR23PolishAndCuration } from '../electron/backend/migrations/r23-schema'
 import { isSafePublicCommentRssUrl } from '../electron/backend/url-safety'
 import { parseFeedXml } from '../electron/backend/feed-parser'
 import { dongqiudiAdapter } from '../electron/backend/sources/cn/dongqiudi'

@@ -15,7 +15,7 @@
 | 责任 | 入口 |
 |---|---|
 | 采集与时间语义 | [同步引擎](../../../electron/backend/sync-engine.ts) 与 [观测写入](../../../electron/backend/observation-history.ts)。观测时间使用 UTC，展示采用本地时区。成功、未修改和失败分开记录。 |
-| 数据库及保留期 | [v15 迁移](../../../electron/backend/r16-schema.ts) 与 [存储维护](../../../electron/backend/storage-maintenance.ts)。增量历史随现有留存策略清理，汇总受原始观测和排除变化驱动失效。 |
+| 数据库及保留期 | [v15 迁移](../../../electron/backend/migrations/r16-schema.ts) 与 [存储维护](../../../electron/backend/storage-maintenance.ts)。增量历史随现有留存策略清理，汇总受原始观测和排除变化驱动失效。 |
 | 查询与 IPC | [进展服务](../../../electron/backend/progress.ts) 与 [IPC](../../../electron/ipc/progress-ipc.ts)。筛选应用网络模式、关键词、规则和排除关系。 |
 | 桌面体验 | [回访与趋势](../../../src/views/pulse/ProgressWorkspace.tsx) 与 [个人主线](../../../src/views/watchlist/PersonalTracks.tsx)。继续使用现有文章阅读器。 |
 | 工程验收 | [阶段门禁](../../../package.json) 与 [实窗验收](../../../e2e/r16-progress.spec.ts)。 |

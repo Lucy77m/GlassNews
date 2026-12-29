@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 const exec = promisify(execFile)
-const root = realpathSync(fileURLToPath(new URL('..', import.meta.url)))
+const root = realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
 const release = resolve(root, process.env.GLASSNEWS_RELEASE_DIR || 'release')
 const unpacked = join(release, 'win-unpacked')
 const portable = join(release, 'GlassNews-Portable-0.1.2-x64.exe')

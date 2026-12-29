@@ -19,9 +19,9 @@ vi.mock('electron', () => ({
 }))
 
 import { migrateDatabase } from '../electron/backend/database'
-import { healInterruptedR21Jobs } from '../electron/backend/r21-schema'
-import { migrateR22Discussions } from '../electron/backend/r22-schema'
-import { migrateR23PolishAndCuration } from '../electron/backend/r23-schema'
+import { healInterruptedR21Jobs } from '../electron/backend/migrations/r21-schema'
+import { migrateR22Discussions } from '../electron/backend/migrations/r22-schema'
+import { migrateR23PolishAndCuration } from '../electron/backend/migrations/r23-schema'
 import {
   clearAllCredentialsVault,
   deleteFeedSyncSecret,

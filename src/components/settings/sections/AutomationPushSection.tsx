@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Plus, RotateCw, Send } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -16,8 +16,6 @@ import { BUILTIN_RULE_TEMPLATES, createRuleFromTemplate } from '@/contracts/auto
 import { updateSettings } from '@/settings/store'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { getPlatformAdapter } from '@/platform'
-import { RuleEditorModal } from './RuleEditorModal'
-import { WebhookChannelModal } from './WebhookChannelModal'
 import { ScheduleTimelineEditor, SmtpDeliveryCard } from './r21/R21AutomationPanels'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
@@ -88,6 +86,9 @@ function newChannel(): WebhookChannelMeta {
     updatedAt: now,
   }
 }
+
+const RuleEditorModal = lazy(() => import('./RuleEditorModal').then((m) => ({ default: m.RuleEditorModal })))
+const WebhookChannelModal = lazy(() => import('./WebhookChannelModal').then((m) => ({ default: m.WebhookChannelModal })))
 
 export function AutomationPushSection({
   settings,
@@ -338,23 +339,25 @@ export function AutomationPushSection({
       <ScheduleTimelineEditor />
       <SmtpDeliveryCard />
 
-      {ruleModal && (
-        <RuleEditorModal
-          rule={ruleModal.rule}
-          isNew={ruleModal.isNew}
-          channels={automation.webhooks}
-          onClose={() => setRuleModal(null)}
-          onSave={saveRule}
-        />
-      )}
-      {channelModal && (
-        <WebhookChannelModal
-          channel={channelModal.channel}
-          isNew={channelModal.isNew}
-          onClose={() => setChannelModal(null)}
-          onSave={saveChannel}
-        />
-      )}
+      <Suspense fallback={null}>
+        {ruleModal && (
+          <RuleEditorModal
+            rule={ruleModal.rule}
+            isNew={ruleModal.isNew}
+            channels={automation.webhooks}
+            onClose={() => setRuleModal(null)}
+            onSave={saveRule}
+          />
+        )}
+        {channelModal && (
+          <WebhookChannelModal
+            channel={channelModal.channel}
+            isNew={channelModal.isNew}
+            onClose={() => setChannelModal(null)}
+            onSave={saveChannel}
+          />
+        )}
+      </Suspense>
     </div>
   )
 }
