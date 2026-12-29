@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | W0 | 核对基线、冻结清单与文档账本，静态与移动基线通过 | `PASS` |
 | W1 | 协议校验、回环桥安全边界、凭据脱敏/剥离、本地文档分页与筛选 | `PASS`（16/16 定向单测） |
-| W2 | 双浏览器 MV3 扩展权限白名单、四语等价、提取/构建审计 | 待实施 |
+| W2 | 双浏览器 MV3 扩展权限白名单、四语等价、提取/构建审计 | `PASS`（17/17 定向单测） |
 | W3 | 确认前零写库零外发，确认后稍后读/选题单/本地快照闭环与设置引导 | 待实施 |
 | W4 | 顺序批量导入与取消、左侧栏检索/筛选/超 200 篇分页/入选题单与性能 | 待实施 |
 | W5 | 真实 Chromium 扩展实跑、全量串行终检、冻结 0 差异与账本收口 | 待实施 |
@@ -31,3 +31,13 @@
 - 配对 Token `clipper-bridge-token:default` 仅存 `safeStorage`（`gnc_` 前缀随机值），加入 `isProtectedVaultKey`、MCP 文本/载荷脱敏、Backup v4 `stripSecretsDeep` 强制 `enabled:false` / `hasTokenConfigured:false` 并剥离一切 token；`desktop.clipperBridge` 以可选字段接入设置模式/清洗（旧设置精确形状与旧单测不变，缺失时由 `resolveClipperBridgeSettings` 回落默认 `{ enabled: false, port: 47621 }`）。
 - 本地文档导入器保留 `listLocalDocs()` 原 200 条接口，新增 `queryLocalDocsPage()` 支持 5 格式真实计数、标题/文件名/作者多词检索与任意偏移分页；`LocalDocImportInput` 新增 `sourceUrl`/`author`/`publishedAt`/`clipOrigin`，公网 URL、来源标签严格校验，出版时间仅接受明确 ISO 日期/时间，缺失或无效时不伪造 `published_at`，只在 `sourceMeta` 写 `capturedAt` 与 `sourceUrl`。
 - 定向单测 `tests/r37/clipper-bridge-security.test.ts` 9/9 + `tests/r37/deep-link-and-local-docs-query.test.ts` 7/7 共 16/16 通过（错 Token 401、错 Host 403、网页/null/file Origin 403、扩展 Origin CORS/预检、错 Content-Type 415、非法载荷 400、超 2 MB 413、15/min 429、20 条队列上限、Token 轮换即时吊销、仅 127.0.0.1、Backup v4 零 token、MCP 脱敏、受保护保险箱键、230 篇文档超 200 条分页与筛选）。类型、四语、Skill 同步、设计变量、核心行数、红线、链接、桌面构建与移动构建通过；移动入口 `assets/index-3SDhg-9j.js` 521,884 B（≤ 819,200 B）；冻结 372 项 0 差异。
+
+### W2
+
+- 新增 MIT 扩展源码 `extensions/glassnews-clipper/`（`LICENSE`、`README.md`、`src/manifest.chromium.json`、`src/manifest.firefox.json`、`src/extract.js`、`src/clip-builder.js`、`src/background.js`、`src/popup.{html,css,js}`、`src/_locales/{zh_CN,en,ja,ko}/messages.json`），零外部运行时依赖。
+- 双 Manifest 均为 MV3，`permissions` 精确 `activeTab`/`scripting`/`contextMenus`/`storage` 四项，无 `host_permissions`、`content_scripts`、`<all_urls>`、`tabs`、`cookies`、`webRequest`、`nativeMessaging`；Chromium 用 `service_worker=background.js`，Firefox 用 `scripts=[clip-builder.js, background.js]` 与 `browser_specific_settings.gecko`；声明 4 条意图命令（`clip-read` 默认 `Ctrl+Shift+Y`）与 4 项右键子菜单（干净精读/稍后读/选题单/订阅 RSS），均由用户主动触发后打开扩展弹窗并预填选中文字与意图。
+- `extract.js`（仅用户主动触发注入当前页）：公网 `http/https` 校验（`chrome://`/`about:`/`file://` 归 `unsupported_scheme`，本机/私网/保留地址归 `private_host`，均诚实提示不支持）；规范标题、划词摘录（空白折叠、控制字符清除、≤1,200 标记截断）、`author` 与仅显式有效日期的 `publishedAt`（缺失/非法不伪造）、`<link rel="alternate" type="application/rss+xml|atom+xml">` 公网候选（去重、≤10）；按需纯净主体快照剥离 `script`/`style`/`iframe`/`form`/`svg`/`on*`/`javascript:`/追踪像素，超 1.5 MB 自动裁剪并标记截断，零 Cookie 读取、零网络调用。
+- `clip-builder.js` 纯函数：与 `src/contracts/r37.ts` 常量对齐；`buildClipProtocolUrl` 有界 `glassnews://clip`（≤4,096、`quote`≤1,200 标记截断、超限依次收窄摘录/标题/丢弃 RSS 或诚实返回 `link_too_long`，经桌面 `parseGlassNewsDeepLink` 互通验证）；`buildBridgeClipPayload` 校验 `url`/`feeds` 公网合法性、去重上限、标题/摘录截断标记与快照 1.5 MB/NUL/`<script` 边界；便携零协议输出本地化纯文本剪藏包与转义、带 CSP 且无脚本的离线干净 `.html` 及安全文件名。
+- `popup` 采用亮色编辑大报克制纸面风格：可编辑标题/摘录与计数、RSS 候选单选、4 种意图动作、可选「经已配对本机回环桥附带纯净快照」（`127.0.0.1` 仅回环、`X-GlassNews-Clipper-Token` 头部、诚实区分 401/403/413/429 与队列满/网络失败）、零协议兜底（复制链接与摘录 / 下载 `.html`）、折叠式配对配置（端口 1024–65535 校验、口令本地保存/清除与 `/v1/ping` 连通测试）。`background.js` 承载右键菜单与快捷键，仅通过 `storage.session` 传递待处理选中文字/意图，不做后台访问。
+- 新增 `scripts/build-clipper.mjs`（纯 Node 内置模块，零新依赖）一键输出 `out/extensions/chromium/` 与 `out/extensions/firefox/`，构建末尾强制审计：双 Manifest 权限白名单与禁项扫描、四语键集/占位符引用与 `content` 等价、弹出页无内联脚本/远程资源、JS 语法与零 Cookie/零额外网络 API/零 `eval`/零 `innerHTML` 赋值；已用负例验证审计会拒绝增权、host 通配、缺键与占位符漂移。
+- 定向单测 `tests/r37/clipper-extension.test.ts` 17/17 通过（含 4,096 字符预算、1,200 摘录截断、桌面协议解析互通、回环载荷、便携包、离线 HTML 转义与 CSP、元信息诚实、快照清洗/1.5 MB 裁剪、非公网页面矩阵与四语键集）；R37 三文件合计 33/33 通过；`pnpm typecheck`、`pnpm verify:i18n`、设计变量、核心行数、红线覆盖、Markdown 链接通过；`pnpm build:mobile` 首屏 `assets/index-3SDhg-9j.js` 521,884 B（≤ 819,200 B），冻结资产 0 diff；Firefox 真浏览器与日韩母语校对留待 W5 记为 `NOT_RUN`。

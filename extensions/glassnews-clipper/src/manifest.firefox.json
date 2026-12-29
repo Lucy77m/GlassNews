@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "short_name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
+  "version": "0.1.2",
+  "default_locale": "zh_CN",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "storage"
+  ],
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "scripts": [
+      "clip-builder.js",
+      "background.js"
+    ]
+  },
+  "commands": {
+    "clip-read": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
+      "description": "Clip the current page to GlassNews for clean reading"
+    },
+    "clip-later": {
+      "description": "Clip the current page to GlassNews Later"
+    },
+    "clip-dossier": {
+      "description": "Clip the current page to a GlassNews dossier"
+    },
+    "clip-feed": {
+      "description": "Clip the current page and discovered RSS feeds to GlassNews"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "glassnews-clipper@glassnews.local",
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GlassNews</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="gn-popup">
+    <header class="gn-header">
+      <p class="gn-kicker" data-i18n="popupKicker"></p>
+      <h1 class="gn-title" data-i18n="popupTitle"></h1>
+      <p class="gn-subtitle" id="page-host" dir="auto"></p>
+    </header>
+
+    <section id="notice-loading" class="gn-notice">
+      <p data-i18n="loading"></p>
+    </section>
+
+    <section id="notice-unsupported" class="gn-notice gn-notice-warn" hidden>
+      <strong data-i18n="unsupportedTitle"></strong>
+      <p id="unsupported-reason"></p>
+      <p data-i18n="unsupportedHint"></p>
+    </section>
+
+    <div id="clip-content" hidden>
+      <section class="gn-card">
+        <label class="gn-label" for="clip-title" data-i18n="pageTitleLabel"></label>
+        <input id="clip-title" class="gn-input" type="text" maxlength="200" autocomplete="off">
+        <p class="gn-meta-line" id="page-meta" hidden></p>
+        <p class="gn-url" id="clip-url" dir="ltr"></p>
+      </section>
+
+      <section class="gn-card">
+        <div class="gn-label-row">
+          <label class="gn-label" for="clip-quote" data-i18n="quoteLabel"></label>
+          <span class="gn-counter" id="quote-counter"></span>
+        </div>
+        <textarea id="clip-quote" class="gn-textarea" rows="4" maxlength="1200" data-i18n-placeholder="quotePlaceholder"></textarea>
+        <p class="gn-hint gn-hint-warn" id="quote-truncated" hidden></p>
+      </section>
+
+      <section class="gn-card">
+        <h2 class="gn-section-title" data-i18n="feedsTitle"></h2>
+        <p class="gn-hint" id="feeds-none" data-i18n="feedsNone" hidden></p>
+        <ul class="gn-feed-list" id="feeds-list" hidden></ul>
+      </section>
+
+      <section class="gn-card">
+        <h2 class="gn-section-title" data-i18n="intentSectionTitle"></h2>
+        <div class="gn-intent-grid">
+          <button type="button" class="gn-intent-btn" data-intent="read">
+            <span class="gn-intent-name" data-i18n="intentRead"></span>
+            <span class="gn-intent-hint" data-i18n="intentReadHint"></span>
+          </button>
+          <button type="button" class="gn-intent-btn" data-intent="later">
+            <span class="gn-intent-name" data-i18n="intentLater"></span>
+            <span class="gn-intent-hint" data-i18n="intentLaterHint"></span>
+          </button>
+          <button type="button" class="gn-intent-btn" data-intent="dossier">
+            <span class="gn-intent-name" data-i18n="intentDossier"></span>
+            <span class="gn-intent-hint" data-i18n="intentDossierHint"></span>
+          </button>
+          <button type="button" class="gn-intent-btn" data-intent="feed">
+            <span class="gn-intent-name" data-i18n="intentFeed"></span>
+            <span class="gn-intent-hint" data-i18n="intentFeedHint"></span>
+          </button>
+        </div>
+        <label class="gn-check">
+          <input type="checkbox" id="attach-snapshot">
+          <span data-i18n="attachSnapshotLabel"></span>
+        </label>
+        <p class="gn-hint" id="bridge-attach-hint" hidden></p>
+        <p class="gn-status" id="action-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="gn-card">
+        <h2 class="gn-section-title" data-i18n="fallbackTitle"></h2>
+        <p class="gn-hint" data-i18n="fallbackHint"></p>
+        <div class="gn-button-row">
+          <button type="button" class="gn-btn gn-btn-ghost" id="copy-package" data-i18n="fallbackCopyPackage"></button>
+          <button type="button" class="gn-btn gn-btn-ghost" id="download-html" data-i18n="fallbackDownloadHtml"></button>
+        </div>
+        <p class="gn-status" id="fallback-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <details class="gn-bridge" id="bridge-config">
+        <summary class="gn-bridge-summary">
+          <span data-i18n="bridgeSectionTitle"></span>
+          <span class="gn-badge" id="bridge-badge"></span>
+        </summary>
+        <div class="gn-bridge-body">
+          <p class="gn-hint" data-i18n="bridgeConfigHint"></p>
+          <label class="gn-label" for="bridge-port" data-i18n="bridgePortLabel"></label>
+          <input id="bridge-port" class="gn-input" type="number" min="1024" max="65535" step="1" inputmode="numeric">
+          <label class="gn-label" for="bridge-token" data-i18n="bridgeTokenLabel"></label>
+          <input id="bridge-token" class="gn-input" type="password" autocomplete="off" spellcheck="false" data-i18n-placeholder="bridgeTokenPlaceholder">
+          <div class="gn-button-row">
+            <button type="button" class="gn-btn" id="bridge-save" data-i18n="bridgeSaveButton"></button>
+            <button type="button" class="gn-btn gn-btn-ghost" id="bridge-test" data-i18n="bridgeTestButton"></button>
+            <button type="button" class="gn-btn gn-btn-ghost" id="bridge-clear" data-i18n="bridgeClearButton"></button>
+          </div>
+          <p class="gn-status" id="bridge-status" role="status" aria-live="polite"></p>
+        </div>
+      </details>
+    </div>
+
+    <footer class="gn-footer">
+      <p data-i18n="footerNote"></p>
+    </footer>
+  </main>
+  <script src="clip-builder.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
