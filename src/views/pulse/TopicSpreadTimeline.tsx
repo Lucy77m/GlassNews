@@ -20,6 +20,7 @@ type TopicSpreadTimelineProps = {
 /** 头版专题内嵌的跨平台扩散路径时间线 + 可展开单源排名微折线（纯 CSS/SVG）。 */
 export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revision }: TopicSpreadTimelineProps) {
   const { t } = useI18n()
+  const [showAll, setShowAll] = useState(false)
   const topicId = cluster.id
   const requestKey = `${topicId}:${revision ?? 0}`
   const [timelineState, setTimelineState] = useState<{ key: string; timeline: TopicTimelineResult | null }>({
@@ -56,16 +57,19 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
   return (
     <section id="topic-spread-timeline" aria-label={t('pulse.crossPlatformDiffusionPath')}
       className="gn-topic-spread gn-meta" data-multiple={multiple} data-observed={Boolean(timeline?.hops.length)}>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('r40.spread')}</h2>
       {!calmMode && (
         <div className="gn-spread-heat">
           <span className="tabular-nums"><strong className="gn-lead text-[var(--ink)]">{cluster.heatIndex}</strong>/100</span>
           {cluster.sparkline24h.length > 0 && (
             <RankSparklinePopover className="gn-topic-trend" points={cluster.sparkline24h.map(heat => ({ heat }))} />
           )}
-          <span className="basis-full">{t('pulse.heatLabel')}</span>
+          <span className="sr-only">{t('pulse.heatLabel')}</span>
         </div>
       )}
-      <ol aria-label={nodes.length + ' ' + t('pulse.platformNodes')}>
+      </div>
+      <ol data-expanded={showAll} aria-label={nodes.length + ' ' + t('pulse.platformNodes')}>
         {nodes.map((node, index) => {
           const first = index === 0 && node.offsetMinutes !== undefined
           const details = [node.label, node.title, first && t('pulse.starterHint')].filter(Boolean).join(' · ')
@@ -74,18 +78,24 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
               <EditorialButton variant="plain" title={details}
                 aria-expanded={node.platformKey === active?.platformKey}
                 onClick={() => setExpandedPlatform(active?.platformKey === node.platformKey ? null : node.platformKey)}>
+                <span className="text-[var(--gn-accent-2)]">
+                  {first ? t('r40.first') : node.offsetMinutes != null && node.offsetMinutes > 0
+                    ? t('r40.minutes', { n: node.offsetMinutes }) : null}
+                </span>
                 <SourceMark platform={node.platform} label={node.label} />
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-semibold text-[var(--ink)]">{node.label}</span>
                   {!calmMode && node.bestRank != null && node.bestRank > 0 && <span className="tabular-nums">#{node.bestRank}</span>}
                 </span>
-                {first ? <span>{t('pulse.starter')}</span>
-                  : node.offsetMinutes != null && node.offsetMinutes > 0 && <span>+{node.offsetMinutes}m</span>}
               </EditorialButton>
             </li>
           )
         })}
       </ol>
+      {nodes.length > 3 && <EditorialButton variant="link" className="gn-spread-expand"
+        aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+        {showAll ? t('r40.collapse') : t('r40.expand', { n: nodes.length })}
+      </EditorialButton>}
       {active && (
         <div className="gn-spread-detail">
           {series?.length ? <SourceRankSparkline points={series} /> : <span className="min-w-0 truncate">{active.title}</span>}

@@ -1,3 +1,4 @@
+import { SourceMark } from '@/components/common/SourceMark'
 import type { ToastFn } from '@/lib/toast-store'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { useEffect, useState } from 'react'
@@ -9,7 +10,7 @@ import { TranslationToolbar } from '@/components/common/TranslationToolbar'
 import { formatCitationLabel, resolveDistinctSummary } from '@/lib/editorial-display'
 import type { PlatformStance, SourceItem, TopicCluster } from '@/contracts/glassnews'
 import { computeRegionMetrics, formatShare, formatSentiment } from '@/lib/cluster-metrics'
-import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
+import { displaySourceName, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import { shouldAutoTranslate, collectClusterTranslatableUnits, translateClusterForeignItems } from '@/lib/translation-store'
 import { cn } from '@/lib/utils'
 import type { PlatformCredentialSummary } from '@/platform'
@@ -145,16 +146,19 @@ export function OpticalPerspectiveLens({
             <div key={source.id} className="group relative">
               <button type="button" data-report-source-id={source.id}
                 className="gn-feed-row pr-20" onClick={() => onReadSource(source)}>
-                <span className="gn-ui block font-semibold leading-[1.45]">
+                <SourceMark platform={source.platform} label={source.sourceLabel} size="lg" />
+                <span className="block min-w-0">
+                  <span className="gn-meta mb-1 flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
+                    <strong>{displaySourceName(source)}</strong>
+                  <ProvenanceBadge kind={provEntry?.provenanceKind} />
+                  {formatRelativeTimeZh(source.publishedAt)}
+                  </span>
+                  <span className="gn-ui block font-semibold leading-[1.45]">
                   <BilingualText inline text={source.title} settings={settings} unitId={'title:' + source.id} fieldKind="title" />
                 </span>
                 {excerpt && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">
                   <BilingualText inline text={excerpt} settings={settings} unitId={'excerpt:' + source.id} fieldKind="excerpt" />
                 </span>}
-                <span className="gn-meta mt-1 flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-                  <PlatformBadge platform={source.platform} label={source.sourceLabel} size="sm" />
-                  <ProvenanceBadge kind={provEntry?.provenanceKind} />
-                  {formatRelativeTimeZh(source.publishedAt)}
                 </span>
               </button>
               <div className="absolute top-2 right-1 flex">
@@ -251,7 +255,7 @@ export function OpticalPerspectiveLens({
   )
 
   return (
-    <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="gn-topic-lenses pt-6">
+    <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="gn-topic-lenses pt-1">
       <h2 className="sr-only">{hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')}</h2>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <SegmentedControl compact ariaLabel={t('pulse.perspectiveSwitch')} value={mode} onChange={setMode} options={options} />

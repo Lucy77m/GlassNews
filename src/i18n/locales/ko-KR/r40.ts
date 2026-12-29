@@ -11,4 +11,11 @@ export const r40 = {
   'r40.navy-ivory.ink': '남색 잉크',
   'r40.fuji-dawn.ink': '쪽빛 잉크',
   'r40.aubergine-butter.ink': '버터색 잉크',
+  'r40.read': '특집 읽기',
+  'r40.digest': '분야별 주요 기사',
+  'r40.spread': '보도 흐름',
+  'r40.first': '최초 관측',
+  'r40.minutes': '+{n}분',
+  'r40.expand': '출처 {n}곳 모두 보기',
+  'r40.collapse': '접기',
 } as const

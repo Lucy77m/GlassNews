@@ -38,6 +38,7 @@ export type PulseViewProps = {
   /** 列表过滤前后的数据，供「为什么看到 / 为什么没看到」使用。 */
   topicVisibility?: TopicVisibility
   onOpenRuleSettings?: (target: RuleSettingsTarget) => void
+  onSelectCategory?: (category: import('@/contracts/glassnews').TopicCategory) => void
   onResetDomain: () => void
   selectedClusterId: string
   onSelectCluster: (id: string) => void

@@ -11,4 +11,11 @@ export const r40 = {
   'r40.navy-ivory.ink': '藏青墨',
   'r40.fuji-dawn.ink': '靛青墨',
   'r40.aubergine-butter.ink': '黄油墨',
+  'r40.read': '阅读专题',
+  'r40.digest': '分类速览',
+  'r40.spread': '传播路线',
+  'r40.first': '最早看到',
+  'r40.minutes': '+{n} 分',
+  'r40.expand': '展开全部 {n} 家',
+  'r40.collapse': '收起',
 } as const

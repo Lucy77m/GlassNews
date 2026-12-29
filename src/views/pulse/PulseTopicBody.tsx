@@ -4,7 +4,8 @@ import { MenuItem } from '@/components/common/MoreActions'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import { ReaderTabDeck } from '@/components/reader/ReaderTabDeck'
 import { DifferenceEvidence } from './DifferenceEvidence'
-import { PulseTopicSummary, PulseTrackingActions } from './PulseTopicSummary'
+import { PulseTrackingActions } from './PulseTopicMasthead'
+import { PulseTopicSummary } from './PulseTopicSummary'
 import type { PulseWorkspaceParts } from './pulse-workspace-model'
 
 type PulseTopicBodyProps = PulseWorkspaceParts & { leadCluster: TopicCluster }

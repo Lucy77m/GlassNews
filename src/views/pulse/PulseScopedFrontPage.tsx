@@ -32,6 +32,9 @@ export function PulseScopedFrontPage({ model, rail }: PulseWorkspaceParts) {
       <div className={frontMode === 'overview' ? 'flex min-h-0 flex-1 flex-col overflow-hidden' : 'hidden'}>
         <FrontPageOverview
           settings={settings}
+          digest={domainFilter === 'all' && lifecycleFilter === 'all' && regionFilter === 'all'
+            && !unreadOnly && subfilter === 'all' ? allClusters : undefined}
+          onSelectCategory={model.onSelectCategory}
           category={category ?? undefined}
           customScope={customScope}
           lifecycleFilter={lifecycleFilter}

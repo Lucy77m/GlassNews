@@ -168,6 +168,7 @@ export function ActiveViewRouter(props: ActiveViewRouterProps) {
 function RealtimeRoute(props: ActiveViewRouterProps) {
   return (
     <PulseView
+      onSelectCategory={props.handleDomainSelect}
       revision={props.clustersRevision}
       onEnsureTopic={props.ensureBackendCluster}
       clusters={props.filteredClusters}

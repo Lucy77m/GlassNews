@@ -11,4 +11,11 @@ export const r40 = {
   'r40.navy-ivory.ink': 'Navy ink',
   'r40.fuji-dawn.ink': 'Indigo ink',
   'r40.aubergine-butter.ink': 'Butter ink',
+  'r40.read': 'Read story',
+  'r40.digest': 'By category',
+  'r40.spread': 'Coverage timeline',
+  'r40.first': 'First seen',
+  'r40.minutes': '+{n} min',
+  'r40.expand': 'Show all {n} sources',
+  'r40.collapse': 'Show less',
 } as const

@@ -1,3 +1,4 @@
+import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import { SourceMark } from '@/components/common/SourceMark'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
@@ -22,6 +23,7 @@ export function FrontPageStory({ entry, index, topic, dateLabel, openEntry }: {
   const { t } = useI18n()
   const progress = getProgressBridge()
   const lead = entry.kind === 'headline' && index === 0
+  const category = topic && getClusterCategoryTheme(topic)
   const deck = lead ? frontPageDeck(entry.headline, topic?.neutralSummary) : null
   const platforms = [...new Set(topic?.sources.map(source => source.platform))].slice(0, 3)
   const reasonLabel = (entry: FrontPageEntry) => entry.reasons.slice(0, 2).map((reason) => {
@@ -38,7 +40,8 @@ export function FrontPageStory({ entry, index, topic, dateLabel, openEntry }: {
   }).join(' · ')
 
   return (
-    <li className="gn-front-story" data-front-page-lead={lead || undefined}>
+    <li className={lead ? 'gn-front-story gn-front-lead gn-feature' : 'gn-front-story'} data-front-page-lead={lead || undefined}>
+      {category && <span className="gn-meta mb-1 font-semibold text-[var(--gn-k)]" data-cat={category.id}>{category.label}</span>}
       <EditorialButton type="button" onClick={() => openEntry(entry)}
         variant="link" className={'font-editorial block w-full break-words text-start text-[var(--ink)] hover:underline ' +
         (lead ? 'gn-headline font-semibold' : 'gn-lead font-medium')}>
@@ -58,9 +61,10 @@ export function FrontPageStory({ entry, index, topic, dateLabel, openEntry }: {
         ))}{' '}
         {reasonLabel(entry)}{' · '}{dateLabel(entry.latestObservedAt)}
       </p>
-      <div className="gn-front-actions">
-        <AddToDossierButton itemKind="topic" entityId={entry.topicId} title={entry.headline} compact />
-        <EditorialButton size="sm" variant="ghost" disabled={!progress}
+      <div className={lead ? 'gn-front-actions gn-pill-actions' : 'gn-front-actions'}>
+        {lead && <EditorialButton variant="primary" onClick={() => openEntry(entry)}>{t('r40.read')}</EditorialButton>}
+        <AddToDossierButton itemKind="topic" entityId={entry.topicId} title={entry.headline} compact={!lead} />
+        <EditorialButton size="sm" variant={lead ? 'secondary' : 'ghost'} disabled={!progress}
           onClick={() => { if (progress) acknowledgeWithUndo(progress, [entry]) }}>{t('pulse.r17.ack')}</EditorialButton>
       </div>
       {entry.kind === 'change' && (

@@ -1,3 +1,4 @@
+import { FrontPageDigest } from './FrontPageDigest'
 import { StateLine } from '@/components/common/PaneState'
 import { Badge } from '@/components/common/Badge'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
@@ -18,6 +19,8 @@ import type { DesktopSettingsV1 } from '@/settings/schema'
 import { FrontPageStory } from './FrontPageStory'
 
 type Props = {
+  digest?: TopicCluster[]
+  onSelectCategory?: (category: TopicCategory) => void
   settings: DesktopSettingsV1
   category?: TopicCategory
   track?: PersonalTrack
@@ -41,7 +44,7 @@ type Props = {
 }
 
 export function FrontPageOverview({
-  settings, category, track, customScope, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
+  settings, digest, onSelectCategory, category, track, customScope, lifecycleFilter = 'all', regionFilter = 'all', unreadOnly = false,
   subfilter = 'all', includeBroadAi = false, readTopicIds, onClearFilters,
   revision, refreshToken, scrollRef, topicOf, onContentShown, onOpenTopic, onOpenDifference, onToast,
 }: Props) {
@@ -122,11 +125,14 @@ export function FrontPageOverview({
   const renderFrontPageContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={bodyScrollRef} data-front-page-scroll
-      className="min-h-0 flex-1 overflow-y-auto px-6 py-5 lg:px-10"
+      className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
       aria-busy={loading} aria-label={t('pulse.r17.headlines')}>
       <div className="mx-auto max-w-[760px]">
-        <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--ink)] pb-2">
+        <div className="gn-front-heading flex flex-wrap items-center justify-between gap-2 pb-2">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.r17.headlines')}</h2>
+          {overview && <span className="gn-meta mr-auto text-[var(--ink-muted)]">{new Intl.DateTimeFormat(locale, {
+            month: 'short', day: 'numeric', weekday: 'short',
+          }).format(new Date(overview.generatedAt))}</span>}
           <div className="flex shrink-0 items-center gap-1">
             <EditorialButton
               size="sm"
@@ -218,6 +224,9 @@ export function FrontPageOverview({
                     </ul>
                   </>
                 )}
+                {digest && onSelectCategory && <FrontPageDigest clusters={digest}
+                  exclude={[...overview.headlines, ...overview.changes].map(entry => entry.topicId)}
+                  navigation={settings.navigation} onSelectCategory={onSelectCategory} onOpenTopic={onOpenTopic} />}
               </>
             )}
 

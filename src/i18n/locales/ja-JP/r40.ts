@@ -11,4 +11,11 @@ export const r40 = {
   'r40.navy-ivory.ink': '紺のインク',
   'r40.fuji-dawn.ink': '藍のインク',
   'r40.aubergine-butter.ink': 'バター色のインク',
+  'r40.read': '特集を読む',
+  'r40.digest': '分野別の注目記事',
+  'r40.spread': '報道の広がり',
+  'r40.first': '初回観測',
+  'r40.minutes': '+{n} 分',
+  'r40.expand': '全{n}件を表示',
+  'r40.collapse': '折りたたむ',
 } as const
