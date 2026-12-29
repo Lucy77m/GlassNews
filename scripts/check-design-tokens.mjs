@@ -10,12 +10,15 @@
  *
  * Usage: node scripts/check-design-tokens.mjs [--json] [--root <dir>]
  */
+import { parse } from '@babel/parser'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, posix, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
 const root = args.includes('--root') ? resolve(args[args.indexOf('--root') + 1]) : process.cwd()
-const BUDGETS = { nativeDialogs: 0, fixedBlackWhite: 0, iconSizes: 0, fixedFontSizes: 0 }
+const BUDGETS = { nativeDialogs: 0, fixedBlackWhite: 0, iconSizes: 0, fixedFontSizes: 0,
+  layerOrder: 0, radiusTokens: 0, tailwindFixedSizes: 0, fixedCssFontSizes: 0, iconSizeClasses: 0,
+  unusedClasses: 0, singleItemGlassCapsule: 0, desktopBreakpoints: 0, longNativeButtons: 40 }
 const DESKTOP_DIR = 'src/styles/desktop/'
 const GLASS_DIR = 'src/components/liquid-glass/'
 const MOBILE_ENTRY = 'src/mobile/main.tsx'
@@ -120,7 +123,62 @@ for (const file of files) {
 
 const desktopCode = files.filter((file) => /\.tsx?$/.test(file) && !file.startsWith('src/mobile/') && !file.startsWith(GLASS_DIR))
 const count = (pattern) => desktopCode.reduce((total, file) => total + (source.get(file).match(pattern)?.length ?? 0), 0)
+const order = 'properties,theme,base,components,gn-components,utilities'
+const invalidLayers = []
+const hasShell = existsSync(join(root, 'index.html')) || known.has('src/app/App.tsx')
+for (const file of ['index.html', 'src/styles/globals.css', 'out/renderer/index.html']) {
+  if (!hasShell && file !== 'out/renderer/index.html') continue
+  if (file.startsWith('out/') && !existsSync(join(root, 'out/renderer'))) continue
+  const raw = existsSync(join(root, file)) ? read(file).replace(/\/\*[\s\S]*?\*\//g, '') : ''
+  const first = raw.match(/@layer\s+([^;{]+);/)
+  if (first?.[1].replace(/\s/g, '') !== order ||
+      (file.endsWith('.css') && !/^@import\s+['"]tailwindcss['"];\s*@layer\s+/.test(raw.trim())) ||
+      (file.endsWith('.html') && /<link[^>]*stylesheet/i.test(raw.slice(0, first?.index)))) invalidLayers.push(file)
+}
+const styles = files.filter(f => f.startsWith(DESKTOP_DIR) && f.endsWith('.css')).map(f => source.get(f)).join('\n')
+const queries = styles.match(/@(?:media|container)\s+[^{;]*\bwidth\s*(?:[:<>=]|\))/g) ?? []
+const references = new Set(files.filter(f => /\.tsx?$/.test(f)).flatMap(f =>
+  source.get(f).match(/(?<![\w-])gn-[\w-]+/g) ?? []))
+// Frozen mobile-only selectors have no bearing on desktop class usage.
+const desktopClasses = new Set(files.filter(f => f.endsWith('.css') && !f.startsWith('src/mobile/'))
+  .flatMap(f => [...source.get(f).matchAll(/\.(gn-[\w-]+)/g)].map(m => m[1])))
+const unused = [...desktopClasses].filter(name => !references.has(name) &&
+  !['gn-hl-dot-', 'gn-hl-rail-card-', 'gn-hl-quote-card-'].some(prefix =>
+    name.startsWith(prefix) && references.has(prefix) && /^(amber|pine|vermilion)$/.test(name.slice(prefix.length))))
+const longButtons = []
+const singleGroups = []
+function inspectJsx(node, file) {
+  if (!node || typeof node !== 'object') return
+  if (node.type === 'JSXElement') {
+    const { name, attributes } = node.openingElement
+    const value = attributes.find(a => a.name?.name === 'className')?.value
+    if (name.name === 'button' && value && value.end - value.start - 2 > 80) longButtons.push(file + ':' + node.loc.start.line)
+    if (name.name === 'GlassButtonGroup') {
+      const countItems = children => children.reduce((sum, child) => {
+        if (child.type === 'JSXFragment') return sum + countItems(child.children)
+        if (child.type === 'JSXExpressionContainer') return sum + (child.expression.type === 'JSXEmptyExpression' ? 0 : 1)
+        return sum + Number(child.type === 'JSXElement' && child.openingElement.name.name !== 'GlassButtonGroupSeparator')
+      }, 0)
+      const forwarded = file === 'src/components/common/GlassCapsule.tsx' && /items\.length >= 2/.test(source.get(file)) && node.children.some(child => child.type === 'JSXExpressionContainer' && child.expression.name === 'children')
+      if (!forwarded && countItems(node.children) === 1) singleGroups.push(file + ':' + node.loc.start.line)
+    }
+  }
+  for (const [key, child] of Object.entries(node)) if (key !== 'loc' && typeof child === 'object') inspectJsx(child, file)
+}
+for (const file of desktopCode.filter(f => f.endsWith('.tsx'))) {
+  inspectJsx(parse(read(file), { sourceType: 'module', plugins: ['typescript', 'jsx'] }).program, file)
+}
+const details = { invalidLayers, unused, longButtons, singleGroups, desktopBreakpoints: queries.length }
 const debts = {
+  layerOrder: invalidLayers.length,
+  radiusTokens: count(/var\(--radius-[\w-]+\)/g),
+  tailwindFixedSizes: count(/\btext-(xs|sm|base|lg|xl|2xl)\b/g),
+  fixedCssFontSizes: (styles.match(/font-size:\s*[\d.]+px\b/g) ?? []).length,
+  iconSizeClasses: count(/\b(?:h-(3(?:\.5)?|4|5|6)\s+w-\1|w-(3(?:\.5)?|4|5|6)\s+h-\2)\b(?![/.])/g),
+  unusedClasses: unused.length,
+  singleItemGlassCapsule: singleGroups.length,
+  desktopBreakpoints: hasShell ? Math.max(0, 2 - queries.length) : 0,
+  longNativeButtons: longButtons.length,
   nativeDialogs: count(/window\.(?:confirm|alert|prompt)\(/g),
   fixedBlackWhite: count(/(?<![\w-])(?:text-white|bg-black|bg-white)(?![\w-])/g),
   iconSizes: count(/\bsize=\{(?!(?:14|16|20)\})\d+(?:\.\d+)?\}/g),
@@ -131,8 +189,9 @@ const overBudget = Object.entries(debts).filter(([key, value]) => value > BUDGET
 
 const ok = !undefinedVariables.length && !undefinedClasses.length && !isolation.length && !overBudget.length
 if (args.includes('--json')) {
-  console.log(JSON.stringify({ ok, undefinedVariables, undefinedClasses, isolation, debts, budgets: BUDGETS }, null, 2))
+  console.log(JSON.stringify({ ok, undefinedVariables, undefinedClasses, isolation, debts, details, budgets: BUDGETS }, null, 2))
 } else {
+  if (overBudget.length) console.error(details)
   const where = ({ file, line, name, bundle }) => `  ${file}:${line} ${name}${bundle ? ` (${bundle})` : ''}`
   const distinct = (rows) => new Set(rows.map((row) => row.file)).size
   console.log(`[design-tokens] undefined variables: ${undefinedVariables.length} in ${distinct(undefinedVariables)} file(s)`)

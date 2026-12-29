@@ -74,7 +74,7 @@ async function restoreGroup(panel: Locator, kind: string, titleMatch: RegExp) {
   await expect(restore).toHaveAccessibleName(titleMatch)
   await restore.click()
   await expect(restore).toHaveCount(0)
-  await expect(group.getByRole('heading')).toBeFocused()
+  await expect(group.getByRole('heading', { level: 3 })).toBeFocused()
 }
 
 export async function exerciseR30Curation({ page }: R30Fixture, info: TestInfo) {

@@ -113,13 +113,15 @@ async function prepareView(fixture: R30Fixture, view: View): Promise<Measure[]> 
       await expect(selector).toHaveValue(R30_ARTICLES[0].topicId)
       await expect(selector.locator('option:checked')).toHaveText(title)
       const unresolved = discussion.locator('#unavailable-topic-panel')
+      const headline = unresolved.getByRole('status').locator('strong').filter({ hasText: title })
+      await expect(headline).toHaveText(title)
       await expect(unresolved.getByRole('button', {
         name: localized(fixture, 'aiDesk.startRealResearchAndJudgment'), exact: true,
       })).toBeDisabled()
       return [
         { locator: unresolved.getByRole('heading', { name: localized(fixture, 'common.thereIsCurrentlyNoResearch'), exact: true }),
           label: 'actual AI Desk honest no-results headline (no model run)' },
-        { locator: unresolved.getByRole('status').getByText(title, { exact: true }), label: 'selected fixture debate topic' },
+        { locator: headline, label: 'selected fixture debate topic' },
         { locator: unresolved.getByText(r30OrbitalParagraph(0), { exact: true }), label: 'real fixture source excerpt in AI Desk' },
       ]
     }
@@ -446,7 +448,7 @@ export async function verifyR30DpiOptics(fixture: R30Fixture, info: TestInfo) {
           ...(layout.overflowX !== 0 ? ['root horizontal overflow'] : []),
           ...(!layout.paneOverflows.some(pane => pane.role === 'main') ? ['real main pane absent'] : []),
           ...layout.paneOverflows.filter(pane => pane.overflowX !== 0).map(pane => pane.role + ' horizontal overflow'),
-          ...(layout.glassHosts > 8 || layout.glassReady === 0 ? ['glass host budget or real readiness'] : []),
+          ...(layout.glassHosts > 5 || layout.glassReady === 0 ? ['glass host budget or real readiness'] : []),
           ...(!optics.settled || optics.idleDraws !== 0 || optics.mouseDraws !== 0 || !optics.matchingTrustedSequence ? ['WebGL did not settle to zero during idle and real non-glass pointer movement'] : []),
           ...(pngDimensions.width <= layout.viewport.width || pngDimensions.height <= layout.viewport.height ||
               Math.abs(pngDimensions.width - layout.viewport.width * dpi) > 1 ||

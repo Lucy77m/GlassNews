@@ -60,6 +60,7 @@ export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProp
     return (
       <button
         ref={ref}
+        data-editorial-variant={variant}
         type={type}
         disabled={disabled}
         className={cn(

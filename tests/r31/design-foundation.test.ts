@@ -54,6 +54,23 @@ describe('R31 W2 design variable gate', () => {
     expect(report.exit).toBe(0)
   })
 
+  it('R38 reports concrete desktop debts and ignores frozen mobile markup', () => {
+    const markup = '<button className="' + 'x'.repeat(81) + '" />'
+    const report = runGate(fixture({
+      'index.html': '<style>@layer base, utilities;</style>',
+      'src/styles/globals.css': "@import 'tailwindcss';",
+      'src/styles/desktop/debt.css': '@layer gn-components { .gn-unused { font-size: 13px; } }',
+      'src/mobile/View.tsx': 'const mobile = <p className="text-lg" />',
+      'src/View.tsx': 'const view = <><GlassButtonGroup><Button /></GlassButtonGroup>' +
+        '<Icon className="h-3.5 w-3.5 text-sm rounded-[var(--radius-md)]" />' + markup.repeat(41) + '</>',
+    }))
+    expect(report.exit).toBe(1)
+    expect(report.debts).toMatchObject({
+      layerOrder: 2, radiusTokens: 1, tailwindFixedSizes: 1, fixedCssFontSizes: 1, iconSizeClasses: 1,
+      unusedClasses: 1, singleItemGlassCapsule: 1, desktopBreakpoints: 2, longNativeButtons: 41,
+    })
+  })
+
   it('reports unknown names, even behind a fallback, and ignores comments and ids', () => {
     const report = runGate(fixture({
       'src/styles/global/themes.css': '@layer gn-components { :root { --ink: red; } .gn-known { color: var(--ink); } }',

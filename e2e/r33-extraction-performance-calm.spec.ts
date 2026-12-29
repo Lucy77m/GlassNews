@@ -508,14 +508,14 @@ test('R33 W4 · extraction recipes, custom selector, webview reclaim, low-load a
     await expect(settingsRegion).toBeVisible({ timeout: 10_000 })
 
     // Reading section -> calm mode toggle
-    await settingsRegion.getByRole('tab', { name: /阅读/ }).or(settingsRegion.getByRole('button', { name: /阅读/ })).first().click()
+    await page.getByRole('tab', { name: /阅读/ }).click()
     const calmToggle = settingsRegion.getByRole('switch', { name: '冷静阅读模式' })
     await expect(calmToggle).toBeVisible({ timeout: 10_000 })
     await calmToggle.click()
     await expect(calmToggle).toHaveAttribute('aria-checked', 'true')
 
     // Diagnostics section -> low load mode toggle
-    await settingsRegion.getByRole('tab', { name: /诊断/ }).or(settingsRegion.getByRole('button', { name: /诊断/ })).first().click()
+    await page.getByRole('tab', { name: /诊断/ }).click()
     const lowLoadToggle = settingsRegion.getByRole('switch', { name: '轻负载模式' })
     await expect(lowLoadToggle).toBeVisible({ timeout: 10_000 })
     await lowLoadToggle.click()

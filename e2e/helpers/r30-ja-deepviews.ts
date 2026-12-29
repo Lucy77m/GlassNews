@@ -78,7 +78,9 @@ async function installReadRecovery(fixture: R30Fixture, kind: RecoveryKind, data
     faults[spec.kind] = state
     const channel = spec.kind === 'dossier' ? 'dossier:list' : 'r20:copilot-sessions'
     ipcMain.removeHandler(channel)
-    ipcMain.handle(channel, () => {
+    ipcMain.handle(channel, (_event, input) => {
+      // A tab change also refreshes the sidebar total, independently of the workspace.
+      if (spec.kind === 'dossier' && input?.limit === 200) return spec.data
       state.calls += 1
       if (state.calls === 1) return new Promise((_resolve, reject) => {
         state.release = () => reject(new Error('R30 simulated temporary local read error'))
@@ -241,7 +243,7 @@ async function verifyGitHub(fixture: R30Fixture) {
     await measureVisibleText(row.locator('strong'), 'GitHub result repository name'),
     await measureVisibleText(title, 'GitHub repo title', 2),
     await measureVisibleText(readme, 'GitHub Japanese README heading', 2),
-    await measureVisibleText(article.getByRole('button', { name: ja('github.readmeIntensiveReading'), exact: true }), 'GitHub Japanese README tab'),
+    await measureVisibleText(article.getByRole('radio', { name: ja('github.readmeIntensiveReading'), exact: true }), 'GitHub Japanese README tab'),
   ]
 }
 
@@ -261,9 +263,12 @@ async function seedDossier(fixture: R30Fixture) {
 
 async function verifyDossier(fixture: R30Fixture) {
   const { page } = fixture
-  await installReadRecovery(fixture, 'dossier', await seedDossier(fixture))
+  const rows = await seedDossier(fixture)
   await openR30View(fixture, 'watchlist')
-  await page.getByRole('tab', { name: ja('dossier.tabLabel'), exact: true }).click()
+  // Let the sidebar count finish before injecting the workspace read failure.
+  await expect(page.getByRole('tab', { name: ja('dossier.tabLabel') + ' 1', exact: true })).toContainText('1')
+  await installReadRecovery(fixture, 'dossier', rows)
+  await page.getByRole('tab', { name: ja('dossier.tabLabel') + ' 1', exact: true }).click()
   const rail = page.getByRole('complementary', { name: ja('dossier.title'), exact: true })
   const workspace = page.getByTestId('dossier-workspace')
   await expect(rail.getByRole('status')).toHaveText(ja('common.loading'))

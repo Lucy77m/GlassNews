@@ -17,7 +17,7 @@ export function PlatformBadge({ platform, label, size = 'sm', className }: Platf
     ? 'color-mix(in srgb, var(--vermilion) 92%, var(--ink))'
     : meta.dotVar
   return (
-    <Badge size={size} className={cn('gap-1.5', size === 'sm' && 'px-2', meta.badgeClass, className)}>
+    <Badge data-platform-badge={platform} size={size} className={cn('gap-1.5', size === 'sm' && 'px-2', meta.badgeClass, className)}>
       <span
         aria-hidden
         className="size-1.5 shrink-0 rounded-full"

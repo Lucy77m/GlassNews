@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string | number>({
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={onRovingKeyDown}
-      className="relative inline-grid rounded-[var(--r-md)] bg-[var(--segment-track)] p-1 select-none"
+      className="gn-segment relative inline-grid gap-0 rounded-[var(--r-md)] bg-[var(--segment-track)] p-1 select-none"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {activeIdx >= 0 && <span

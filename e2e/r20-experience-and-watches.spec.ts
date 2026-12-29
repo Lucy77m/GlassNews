@@ -200,10 +200,14 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
 
       // 5) Coverage blindspot strip on coverage topic (4 independent + 1 folded reprint, tech_dev missing).
       await page.getByRole('button', { name: /R20 E2E 覆盖盲点议题/ }).first().click()
+      await page.locator('[data-coverage-blindspot-strip]').getByRole('button').click()
+      await expect(page.getByRole('dialog', { name: '信源覆盖与盲点' })).toBeVisible()
       await expect(page.getByText('4 个独立来源').first()).toBeVisible({ timeout: 15000 })
       await expect(page.getByText('已折叠 1 条转载').first()).toBeVisible({ timeout: 10000 })
       await expect(page.getByText('科技 / 开发社区 · 0').first()).toBeVisible({ timeout: 10000 })
       await expect(page.getByLabel('信源覆盖与盲点').first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog', { name: '信源覆盖与盲点' })).toHaveCount(0)
 
       // 6) Settings: visual web watch wizard (SSRF guard + recipe import + save) and search watch creation persist.
       await page.keyboard.press('Control+,')

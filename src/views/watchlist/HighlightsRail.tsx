@@ -52,7 +52,7 @@ export function HighlightsRail({
                   state.setSelectedId(item.id)
                   state.setReadingHighlight(null)
                 }}
-                className="gn-feed-row"
+                className={cn('gn-feed-row gn-hl-rail-card', `gn-hl-rail-card-${item.color}`)}
               >
                 <p className="gn-caption line-clamp-2 text-[var(--ink)]">{item.quoteText}</p>
                 {item.note && (

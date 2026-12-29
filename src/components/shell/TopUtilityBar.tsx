@@ -1,6 +1,6 @@
 import { GlassCapsule } from '@/components/common/GlassCapsule'
 import { memo, type ReactNode } from 'react'
-import { ArrowLeft, ArrowLeftRight, Minimize2, PanelLeft, PanelRight, RefreshCw, X } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, Minimize2, PanelLeft, PanelRight, Plus, RefreshCw, X } from 'lucide-react'
 import {
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
@@ -241,6 +241,7 @@ function UtilityRefresh({ onSyncAll, syncing, syncHint, t }: Pick<UtilityActions
 function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
   onOpenQuickSetup, onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
   toggleActionLabel, toggleShortcutHint, syncing, syncHint, comparable, refreshable, contrastOpen, railControl }: UtilityActionsProps) {
+  const showCapture = !settingsOpen && !comparable && !refreshable && Boolean(onOpenQuickSetup || cluster)
   return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
       <GlassCapsule aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
@@ -277,10 +278,15 @@ function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll
             </GlassButtonGroupItem>
           </>
         )}
-        {(refreshable || comparable) && <GlassButtonGroupSeparator />}
-        <MoreActions label={t('common.topBarMore')} triggerVariant={refreshable || comparable || settingsOpen ? 'glass-group-item' : 'icon'}>
+        {showCapture && (
+          <GlassButtonGroupItem onClick={onOpenCapture} title={t('modals.importMaterial')} aria-label={t('modals.importMaterial')}>
+            <Plus size={14} aria-hidden />
+          </GlassButtonGroupItem>
+        )}
+        {(refreshable || comparable || showCapture) && <GlassButtonGroupSeparator />}
+        <MoreActions label={t('common.topBarMore')} triggerVariant={refreshable || comparable || settingsOpen || showCapture ? 'glass-group-item' : 'icon'}>
           {onOpenQuickSetup && <MenuItem data-reopen-quick-setup="" onClick={onOpenQuickSetup}>{t('r23.setup.title')}</MenuItem>}
-          <MenuItem onClick={onOpenCapture}>{t('modals.importMaterial')}</MenuItem>
+          {!showCapture && <MenuItem onClick={onOpenCapture}>{t('modals.importMaterial')}</MenuItem>}
           {cluster && <MenuItem onClick={onOpenExport}>{t('common.exportReport')}</MenuItem>}
         </MoreActions>
       </GlassCapsule>

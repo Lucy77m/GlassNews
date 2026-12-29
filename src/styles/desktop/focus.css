@@ -1,7 +1,7 @@
 /* Desktop-only styles. Loaded by src/main.tsx; the mobile bundle does not import this folder. */
 @layer gn-components {
   /* A borderless field hands its focus ring to the frame that visually is the field. */
-  .gn-focus-frame:has(:is(input, textarea):focus-visible) {
+  .gn-focus-frame:has(:is(input, textarea, select):focus-visible) {
     outline: 2px solid var(--focus-ring);
     outline-offset: -1px;
   }
@@ -13,7 +13,7 @@
   }
 
   @media (forced-colors: active) {
-    .gn-focus-frame:has(:is(input, textarea):focus-visible) {
+    .gn-focus-frame:has(:is(input, textarea, select):focus-visible) {
       outline-color: Highlight;
     }
   }

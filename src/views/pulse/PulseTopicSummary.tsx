@@ -1,3 +1,4 @@
+import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
 import { useLayoutEffect } from 'react'
 import { AI_TAG_LABELS } from '@/lib/ai-circle'
 import { BilingualText } from '@/components/common/BilingualText'
@@ -52,6 +53,7 @@ function PulseTopicHeader({ model, leadCluster }: PulseTopicProps) {
   const toggleWatch = () => onSetTrackingStatus(leadCluster.id, watching ? 'untracked' : 'watching')
   return (
     <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
+      <CoverageBlindspotStrip key={leadCluster.id} topicId={leadCluster.id} variant="badge" />
       <div className="gn-meta truncate text-[var(--ink-muted)] tabular-nums">
         {getClusterCategoryTheme(leadCluster).label} · {leadCluster.sources.length}{' '}{t('pulse.articleSource')}{' '}{formatRelativeTimeZh(leadCluster.updatedAt)}{t('github.renew')}{resolveClusterAiTags(leadCluster).slice(0, 2).map((tag) => ' · ' + AI_TAG_LABELS[tag])}
       </div>

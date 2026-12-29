@@ -85,6 +85,7 @@ export function AnalysisUnavailable({
         </EditorialButton>
         </>
       )}>
+      {kind === 'debate' && <TopicSelect headline clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />}
       {score !== undefined && <p className="gn-meta">{t('r29.heat.topic', { score })}</p>}
       {!onReloadDebateRuns && <p>{t('common.theCollectedMaterialsCanBe')}</p>}
     </ListState>
@@ -92,7 +93,7 @@ export function AnalysisUnavailable({
 
   return (
     <div className="gn-sheet h-full overflow-y-auto p-6">
-      {kind === 'debate' ? <TopicSelect clusters={clusters} cluster={cluster} onSelect={onSelectCluster} /> : <TopicTabStrip
+      {kind === 'swarm' && <TopicTabStrip
         clusters={clusters}
         selectedId={cluster.id}
         onSelect={onSelectCluster}
