@@ -76,7 +76,7 @@ function SidebarNetworkMode({
           : t('common.currentlyDomesticDirectConnectionClick')
       }
       variant="plain" className={cn(
- 'gn-meta shrink-0 border px-1.5 py-0.5 font-medium whitespace-nowrap disabled:opacity-60',
+ 'gn-meta min-h-7 max-w-full border px-1 py-0.5 font-medium whitespace-normal disabled:opacity-60',
  networkMode === 'global'
  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent-soft-hover)]'
  : 'border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]',
@@ -101,7 +101,7 @@ export function SidebarSourceStatus({
       onClick={onOpenSourcesSettings}
       aria-label={t('common.sourceAndNetworkStatusClick', { modeLabel, sourceHealthSummary })}
       title={t('common.clickToManageSources', { modeLabel, sourceHealthSummary }) + ' · ' + sourceDetail}
-      variant="plain" className="gn-meta flex w-full justify-center border-t border-[var(--rule)] px-2 py-2.5 hover:bg-[var(--surface)]/55"
+      variant="plain" className="gn-meta flex w-full justify-center px-2 py-2.5 hover:bg-[var(--surface)]/55"
     >
       <span
         className={cn(
@@ -112,13 +112,13 @@ export function SidebarSourceStatus({
     </EditorialButton>
   )
   return (
-    <div className="gn-meta flex w-full items-center justify-between gap-2 border-t border-[var(--rule)] px-3 py-2 text-[var(--ink-muted)]">
+    <div className="gn-meta flex max-w-full flex-wrap items-center gap-1 text-[var(--ink-muted)]">
       <EditorialButton
         type="button"
         onClick={onOpenSourcesSettings}
         aria-label={t('common.sourceHealthStatusClickTo', { modeLabel, sourceHealthSummary })}
         title={t('common.clickToManageSourcesAnd') + ' · ' + sourceDetail}
-        variant="plain" className="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-0.5 text-left hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
+        variant="plain" className="flex min-h-7 max-w-full items-center gap-1 px-0.5 py-0.5 text-left hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
       >
         <span
           aria-hidden
@@ -127,7 +127,7 @@ export function SidebarSourceStatus({
             HEALTH_DOT_COLOR[healthTone],
           )}
         />
-        <span className="truncate tabular-nums">{sourceHealthSummary}</span>
+        <span className="break-words tabular-nums">{sourceHealthSummary}</span>
       </EditorialButton>
       <SidebarNetworkMode {...{ networkMode, modeLabel, onToggleNetworkMode, syncing }} />
     </div>

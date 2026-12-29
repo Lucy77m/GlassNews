@@ -112,7 +112,7 @@ export function CategoryNavList({ calmMode, navigation, active, counts, onSelect
       }}>
       {row('all')}
       <div data-category-zone="pinned" aria-label={t('common.pinnedCategory')}
-        className={cn(pinned.length ? 'space-y-0.5 border-b border-[var(--rule)] pb-0.5' : 'relative h-2',
+        className={cn(pinned.length ? 'space-y-0.5 pb-2' : 'relative h-2',
           drag.dragging && !pinned.length && 'rounded bg-[var(--accent-soft)]',
           drag.target?.group === 'pinned' && !drag.target.target && 'ring-1 ring-[var(--accent)]')}>
         {pinned.map((id) => row(id, 'pinned'))}

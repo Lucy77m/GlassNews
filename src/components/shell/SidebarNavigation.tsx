@@ -70,13 +70,14 @@ function SidebarViewButton({
   label: string
   onSelect: () => void
 }) {
+  const { t } = useI18n()
   const aiDesk = id === 'ai_desk'
   return (
     <EditorialButton
       type="button"
       aria-current={active ? 'page' : undefined}
       aria-label={badgeAria}
-      title={collapsed || compactLabel ? badgeAria : undefined}
+      title={aiDesk ? badgeAria + ' · ' + t('common.aiDeskHint') : collapsed || compactLabel ? badgeAria : undefined}
       onClick={onSelect}
       variant="plain" className={cn(
  'group gn-ui relative flex h-[34px] w-full items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]',
@@ -104,7 +105,7 @@ function SidebarViewButton({
       {!collapsed && (
         <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
           <SidebarViewBadge count={badgeCount} aiDesk={aiDesk} />
-          <kbd className="gn-meta rounded-[4px] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-subtle)] hidden group-hover:inline group-focus-visible:inline">
+          <kbd className="gn-meta border-b border-[var(--rule-strong)] px-1 font-mono font-normal leading-none text-[var(--ink-subtle)] hidden group-hover:inline group-focus-visible:inline">
             {shortcut}
           </kbd>
         </span>
@@ -199,7 +200,7 @@ function SidebarCategoryNavigation({
   )
   return (
     <>
-      <div className="my-3.5 border-t border-[var(--rule)]" />
+      <div className="h-5" />
       <CategoryNavList calmMode={calmMode} navigation={navigation} motionOff={motionOff} compactLabels={compactCategories}
         active={domainFilter} counts={domainCounts} onSelect={onDomainFilterChange}
         onCreate={onCreateTopic} getTopicActions={getTopicActions} />
@@ -254,12 +255,11 @@ export function SidebarNavigation({
 
       <nav aria-label={t('common.coreView')} className="space-y-0.5">
         {PRIMARY_NAV_ITEMS.filter((item) => item.id !== 'github' || desktop?.github).map(viewButton)}
-        <div className="my-2 border-t border-[var(--rule)]" />
+        <div className="h-3" />
         {!collapsed && (
           <div className="gn-meta px-2.5 pt-0.5 pb-1 font-medium text-[var(--ink-subtle)]">{t('common.optionalEnhancements')}</div>
         )}
         <div className="text-[var(--ink-muted)]">{viewButton(AI_DESK_ITEM)}</div>
-        {!collapsed && <p className="gn-meta px-2.5 text-[var(--ink-subtle)]">{t('common.aiDeskHint')}</p>}
       </nav>
 
       {!settingsOpen && view === 'realtime' && (
@@ -268,7 +268,7 @@ export function SidebarNavigation({
       )}
 
       {!collapsed && contextNavigation && (
-        <div className="mt-3 border-t border-[var(--rule)] pt-3">{contextNavigation}</div>
+        <div className="mt-5">{contextNavigation}</div>
       )}
     </div>
   )

@@ -173,6 +173,6 @@
 
 主栏工具 ≤2 行，中栏 ≤3 行。常规玻璃宿主 ≤4，硬上限 5，单动作使用扁平按钮。精读正文无玻璃。筛选统一 FilterChip，徽章 Badge，列表 ListRow，按钮 EditorialButton，分段 SegmentedControl，空态 PaneState / ListState / StateLine，多项玻璃入口 GlassCapsule。
 
-紧凑 1180–1279、标准 1280–1599、宽松 ≥1600。中栏宽 320–460px，宽屏纸面最大 1680px。主区使用 --gn-pane-x、--gn-pane-x-compact、--gn-pane-b。
+紧凑 1180–1279、标准 1280–1599、宽松 ≥1600。中栏宽 320–460px，宽屏外壳铺满窗口，正文保持居中和可读行长。主区使用 --gn-pane-x、--gn-pane-x-compact、--gn-pane-b。
 
 设计检查的 --json 输出另列层序、桌面半径与字号、图标尺寸、未引用类、单子项玻璃组、宽度查询缺口与长类名原生按钮。前八项欠账为 0，长按钮上限 40。实窗预算由 e2e/r38-chrome-budget.spec.ts 验证。

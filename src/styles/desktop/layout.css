@@ -15,14 +15,24 @@
 
   @media (width >= 1600px) {
     :root {
+      --gn-shell-max-w: 100vw;
       --gn-pane-x: 36px;
       --gn-pane-x-compact: 24px;
       --gn-pane-b: 48px;
     }
+  }
 
-    .gn-desktop-shell {
-      border-inline: 1px solid var(--rule);
-    }
+  .gn-desktop-shell {
+    text-autospace: normal;
+  }
+
+  .gn-desktop-shell :is(h1, h2, h3, h4, [data-list-title], .gn-headline) {
+    text-spacing-trim: trim-start;
+  }
+
+  .gn-desktop-shell :is(code, pre, kbd, samp, input, textarea, [contenteditable], [data-clip-source-url], [data-version], [data-url], a[href^="http"]) {
+    text-autospace: no-autospace;
+    text-spacing-trim: space-all;
   }
 
   .gn-sidebar-scroll[data-more-below] {

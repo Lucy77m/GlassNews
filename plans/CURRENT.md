@@ -1,12 +1,12 @@
-# GlassNews 当前开发状态 · Stage R39 · 新闻优先（仅桌面，W1 已完成）
+# GlassNews 当前开发状态 · Stage R39 · 新闻优先（仅桌面，W2 已完成）
 
-**R39 新闻优先 · W0 已完成，W1 已完成，W2 未开始。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。先读[简报](../docs/design/r39/brief.md)与[设计交接](../docs/design/r39/spec-handoff.md)，按[实施计划](../docs/design/r39/implementation-plan.md)从 W2 接续，结果填入[验收表](../docs/design/r39/acceptance.md)。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
+**R39 新闻优先 · W0 已完成，W1 已完成，W2 已完成，W3 未开始。** 起点 `main@f18904b`，仅桌面前端，零发布。方针是留特色、去重复、排主次。先读[简报](../docs/design/r39/brief.md)与[设计交接](../docs/design/r39/spec-handoff.md)，按[实施计划](../docs/design/r39/implementation-plan.md)从 W3 接续，结果填入[验收表](../docs/design/r39/acceptance.md)。取舍见 [ADR](../docs/adr/r39-news-first-desktop.md)。
 
 | 波次 | 交付 | 状态 |
 | --- | --- | --- |
 | W0 | 贴近真实的夹具、度量脚本和现状基线 | 已完成 |
 | W1 | 修坏的地方，不改布局 | 已完成 |
-| W2 | 侧栏、宽屏和中英文间距 | 未开始 |
+| W2 | 侧栏、宽屏和中英文间距 | 已完成 |
 | W3 | 可变行高、热点列表、头版 | 未开始，完成后看图 G1 |
 | W4 | 专题页与传播轨迹 | 未开始，完成后看图 G2 |
 | W5 | 报摊、GitHub、热力、收藏、研判台、设置 | 未开始，W5c 动手前看图 G3 |

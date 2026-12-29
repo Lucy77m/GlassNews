@@ -19,7 +19,7 @@ const AI_TITLES = {
 
 export function desktopContextLabel(workspace: Workspace, t: Translate) {
   const { view, channelMode, activeChannel, setNewsstandFilter, setChannelMode, activeAiTab } = workspace
-  if (view === 'ai_desk') return t(AI_TITLES[activeAiTab])
+  if (view === 'ai_desk') return t(AI_TITLES[activeAiTab]) + ' · ' + t('common.aiDeskHint')
   if (view !== 'channels') return undefined
   if (channelMode === 'overview') return t('common.newsstandOverview')
   return (

@@ -17,42 +17,21 @@ export function SidebarFooter({
   const { hasUpdateBadge } = useAppUpdater()
 
   return (
-    <div className={cn('flex gap-1 border-t border-[var(--rule)] px-2.5 py-2', collapsed && 'flex-col items-center')}>
+    <div className={cn('flex items-center', collapsed && 'flex-col items-center')}>
       <EditorialButton
         type="button"
         aria-current={settingsOpen ? 'page' : undefined}
-        title={collapsed ? t('common.settings', { v0: isMac ? '⌘,' : 'Ctrl+,' }) : undefined}
+        title={t('common.settings', { v0: isMac ? '⌘,' : 'Ctrl+,' })}
+        aria-label={t('shell.settings')}
         onClick={onToggleSettings}
         variant="plain" className={cn(
- 'gn-caption relative flex h-[34px] w-full items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150',
- collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+ 'gn-caption relative flex size-8 items-center justify-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150',
  settingsOpen
  ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
  : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
  )}
       >
-        <span className="flex min-w-0 items-center gap-2">
-          <Settings
-            size={14}
-            className={cn(
-              'shrink-0',
-              settingsOpen ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]',
-            )}
-          />
-          <span
-            className={cn(
-              'overflow-hidden whitespace-nowrap',
-              collapsed ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100',
-            )}
-          >
-            {t('shell.settings')}
-          </span>
-        </span>
-        {!collapsed && (
-          <span className="gn-meta shrink-0 font-normal text-[var(--ink-subtle)] tabular-nums">
-            {isMac ? '⌘,' : 'Ctrl+,'}
-          </span>
-        )}
+        <Settings size={14} aria-hidden className={settingsOpen ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'} />
         {hasUpdateBadge && (
           <span
             data-update-badge="true"
