@@ -9,7 +9,7 @@
 | W2 | 双浏览器 MV3 扩展权限白名单、四语等价、提取/构建审计 | `PASS`（17/17 定向单测） |
 | W3 | 确认前零写库零外发，确认后稍后读/选题单/本地快照闭环与设置引导 | `PASS`（7/7 定向单测 + 100% 缩放隔离实窗 e2e 1/1） |
 | W4 | 顺序批量导入与取消、左侧栏检索/筛选/超 200 篇分页/入选题单与性能 | `PASS`（6/6 定向单测 + 100% 缩放隔离实窗 e2e 1/1） |
-| W5 | 真实 Chromium 扩展实跑、全量串行终检、冻结 0 差异与账本收口 | 待实施 |
+| W5 | 真实 Chromium 扩展实跑、全量串行终检、冻结 0 差异与账本收口 | `PASS`（真实扩展实窗 1/1、100% 全量实窗 66/66、全量单测 347 文件 / 2,269 项、性能 9 项、R9 8/8、R10 14/14、R21 40/40、R7 8/8；原生 150% DPI 仅扩展用例通过，W3/W4 实窗 `WARN_NOT_MET`） |
 
 ## 已知基线
 
@@ -60,3 +60,23 @@
 - 定向单测 `tests/r37/local-docs-batch-and-perf.test.ts` 6/6 通过：规划阶段零字节读取、超 20 文件截断并计数、严格串行与导入/更新/扫描件/读后膨胀超限/空文件/失败映射、取消后未开始条目全为已取消且未读未写、3,000 篇本地文档分页与筛选 36 次采样 p50 1.75ms / p95 2.54ms（≤ 40ms）、逐页取完 3,000 条无重复。R37 全部 5 文件 46/46；关联回归 `r23-deeplink-and-local-doc`、`r34/local-doc-pdf-eml`、`r30/windows-native-and-drop` 共 37/37 通过。
 - 实窗 `e2e/r37-batch-and-library.spec.ts` 在 100% 缩放隔离用户目录通过（1/1，14.9s）：混合 6 文件批量导入如实呈现已导入 / 已更新 / 扫描件 PDF / 已导入 / 不支持格式 / 超限且失败项不落库；点击成功条目直达本地阅读器并校验阅读头部加入选题单入口；专属拖放区一次拖入 2 个文件成功（全窗规则不变）；大 PDF 导入中取消后 7 条未开始文件全为已取消且零落库、在飞文件如实记录；注入 240 篇历史归档后共 246 篇；左侧栏搜索 `alice` 24 篇、多词精确到 1 篇、5 格式芯片计数与数据库全库计数一致（PDF 26 篇）、5 次“加载更多”翻完全部 246 篇并打开最旧 `seed-0001` 显示唯一正文；列表条目加入选题单写入 `dossier_items`（`item_kind=saved`、`entity_id=url=local-doc://…`）；`studio-white` / `charcoal-ink` × 1440×900 / 1180×760 均 0 横向溢出、玻璃宿主 ≤ 8。回归实窗 `r37-clipper-confirm` 1/1 与 `r36-passage-jump` 2/2 通过。
 - 静态与构建：`pnpm typecheck`、`pnpm verify:i18n`、`pnpm verify:skill-sync`（51/9/7）、`check-design-tokens`、`check-core-line-limits`、`check-markdown-links`（219/882）、`check-redline-coverage`、`check-licenses` 通过；`pnpm build`、`pnpm build:mobile` 首屏 `assets/index-CxpGE0Rm.js` 521,884 B（≤ 819,200 B）；React Doctor 本地受跟踪源码 0 errors/security/a11y，可维护性告警桌面 8/10、总 15/17（另有 1 条来自被忽略的旧生成物 `artifacts/r37/w1/out-prev/`，官方分 `NOT_RUN`）；移动端/共享核心/玻璃/主题/源表/依赖/旧测试/`electron/main.ts` 均 0 diff。
+
+### W5
+
+- `node scripts/build-clipper.mjs` 重新构建 `out/extensions/chromium/` 与 `out/extensions/firefox/`，构建末尾审计 PASS（2 目标 · 权限白名单 `activeTab/contextMenus/scripting/storage` · 四语 `en/ja/ko/zh_CN`）。
+- 新增 `e2e/r37-browser-extension.spec.ts` 并实跑通过（独立 2/2：17.5s / 18.8s；100% 全量实窗内 17.7s；原生 150% DPI 1/1 通过）：Playwright `chromium.launchPersistentContext` + `--load-extension=out/extensions/chromium` 加载**未改动的构建产物**（Chromium 161；`GLASSNEWS_CHROMIUM_EXE` 可覆盖，缺省自动回退到已安装的 `ms-playwright/chromium-*`），以 `--host-resolver-rules` 把 `r37-e2e.example` 映射到本地回环测试页（URL 为公网形态，扩展的私网拒绝规则不被绕过）；通过系统级 `Ctrl+Shift+Y` 真实触发 MV3 命令（授予 activeTab）打开真实扩展弹窗窗口。实测覆盖：运行时 Manifest 精确 4 项权限且无 `host_permissions`/`content_scripts`/可选权限；标题/作者/出版时间/划词摘录提取；RSS 候选只保留 2 条公网源（`127.0.0.1` 与 `192.168.1.20` 被过滤）；生成两条有界 `glassnews://clip` 协议链（read 与改标题/摘录后的 later，均 ≤4,096、无控制字符、字段与公网 URL 校验一致）；离线干净 `.html` 兜底下载（`default-src 'none'` CSP、无 `<script>/<iframe>/<form>/<input>/<button>`、追踪像素与私网图片被剥离、公网图片保留、无 `__gnEvil`/`127.0.0.1`）；真实 `ClipperBridgeServer` 连通（错口令界面 401 报错 → 正确口令 ping 200 → 附带快照的 dossier 剪藏 202 入待确认队列 1 条，快照 ≤1.5 MB 且无脚本/样式/表单/追踪像素/私网资源、保留正文与公网图片）；原始 HTTP 硬拒（非法 Host 403、DNS 重绑定 Host 403、网页 Origin 403 且无 `Access-Control-Allow-Origin`、`null` Origin 403、错口令 401 且无 ACAO 与 `Connection: close`、缺口令 401；合法扩展 Origin 200 并回显 ACAO + `Vary: Origin`；扩展预检 OPTIONS 204 / 网页预检 403）；网页内 `fetch` 探测被浏览器拒绝；打开 `http://127.0.0.1:<port>/local` 后弹窗诚实显示不支持且不展示剪藏表单。
+- 静态与治理门禁（串行，全部退出 0，日志在 `artifacts/r37/w5/logs/`）：`pnpm typecheck`；`pnpm verify:i18n`（0 硬编码中文 / 685 文件）；`pnpm verify:skill-sync`（51/9/7）；`check-design-tokens`（全 0）；`check-core-line-limits`（`electron/main.ts` 314/350、`QuickCaptureModal.tsx` 333/340、`DossierWorkspace.tsx` 108/380，全部在限内）；`check-markdown-links`（219 份 / 884 链接 / 0 死链，文档收口后复跑）；`check-redline-coverage`（10 阶段 / 58 条 / 60 句）；`check-licenses`（424 包 / unknown=0 / forbidden=0）；`sweep-workbench`（0 告警）；`pnpm audit:prod`（0/0/0/0/0）。
+- React Doctor 0.9.23 离线（`--no-telemetry --no-supply-chain --no-score --no-cache`）：清理 W1 遗留的被忽略旧生成物 `artifacts/r37/w1/out-prev/`（其历史 bundle 曾触发 1 条安全告警）后扫描 1,371 个文件，剩 **15 项（全部为可维护性告警）**：11 条高控制流复杂度 + 4 条超大组件，桌面 8 / 移动 7（≤10 / ≤17），**0 errors / 0 security / 0 a11y / 0 bugs / 0 perf**；R37 新增源码未引入告警；官方在线评分 `NOT_RUN`。
+- 双构建与冻结边界：`pnpm build`、`pnpm build:mobile` 均通过；移动入口 `dist-mobile/assets/index-CxpGE0Rm.js` **521,884 B**（≤ 819,200 B）；`artifacts/r37/w0/frozen.txt` 372 项（368 实文件全部哈希一致 + 4 项预期缺席）**0 差异**；`git diff ff70999 -- src/mobile android src/core src/components/liquid-glass package.json pnpm-lock.yaml` 为空（0 文件差异）。
+- 全量单测（`pnpm exec vitest run --maxWorkers=1`）：首轮 346 通过 / 1 失败文件（`tests/r31/layer-stack.test.ts` 命令面板用例冷加载 `CommandPaletteModal` 超 10s，与 R36 W5 记录的同一现象一致），该文件单独重跑 **7/7 通过**（约 2s）；随后全量重跑 **347 文件通过 / 4 跳过（351），2,269 项通过 / 22 跳过 / 0 失败**，耗时 299.02s（`artifacts/r37/w5/logs/vitest-all.log`）。
+- 独立性能（`pnpm test:perf`）：**5/5 文件、9 通过 / 1 跳过 / 0 失败**（9.94s）；R36 3,000 条中位 **44.1ms** / 最大 48.4ms（≤100ms）；4,000 万字文档回查 1,503.4ms / 136 检查点 / 最长 20.7ms / 堆增量约 7.96 MB；R35 偏好重排 5.7ms；R9 Golden F1 = 1.0。
+- 100% 缩放全量实窗（`pnpm test:e2e:100`）：首轮 64 通过 / 2 失败（旧用例 `e2e/r16-progress.spec.ts:63`「已看完本批」竞态与 `e2e/r35-explainable-signal.spec.ts` 的 `resizeR29` 等待超时，均为既有长跑偶发）；两文件单独重跑 **7/7 通过**（1.1m）；随后整套重跑 **66/66 通过**（9.6m），R37 三条实窗用例（`r37-batch-and-library` 9.3s、`r37-browser-extension` 17.7s、`r37-clipper-confirm` 13.7s）一次通过。
+- 光学与核心实窗（100% 缩放口径，`node --import ./scripts/qa/force-scale-100.mjs <脚本>` 严格串行）：**R9 8/8 通过**、**R10 14/14 通过**、**R21 40 组视觉矩阵 40/40 通过**（5 纸面 × 4 语 × 双尺寸全部 `hosts=4 overflow=0 idle=0 move=0 css=0/0`）、**R7 8/8 通过**（R7.1–R7.8 全部 PASS，本轮无 `WARN_NOT_MET`）。直接执行不带缩放参数的 `pnpm verify:r9` 会因本机原生 150% DPI 出现 1180×760→761 的既有 1px 舍入，已如实记录并按 100% 标准口径重跑。
+- 原生 150% DPI 抽测 R37 新增实窗：`e2e/r37-browser-extension.spec.ts` **1/1 通过**；`r37-clipper-confirm.spec.ts` 与 `r37-batch-and-library.spec.ts` 在开头的 `devicePixelRatio === 1` 隔离断言处即失败（100% 缩放专项前置条件，未实际检视 150% 布局）→ 记 `WARN_NOT_MET`；其余旧套件未在 150% 重跑 → `NOT_RUN`。
+
+## 未实测项（`NOT_RUN`）
+
+- 安装包内的 PDF 独立进程与 CMap 路径（严格零发布、未打包，发布前须实测）。
+- Firefox 真浏览器加载与运行（仅通过构建审计、静态/单测与 Manifest 审计）。
+- 日语、韩语文案的母语校对；macOS / Linux 实窗；React Doctor 官方在线评分。
+- 非 R37 旧 E2E 套件在原生 150% DPI 下的完整复跑（沿用 R35/R36 口径）。
