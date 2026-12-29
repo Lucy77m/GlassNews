@@ -15,6 +15,7 @@ import type { TopicCluster } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
 import { useI18n } from '@/i18n/useI18n'
 import { HighlightsRail } from './HighlightsRail'
+import { LocalDocsRail } from './LocalDocsRail'
 import { TrackedRow, SavedRow } from './WatchlistRows'
 import type { SavedFilter, TopicFilter, WatchlistRailProps } from './watchlist-rail-types'
 
@@ -22,6 +23,12 @@ export type { SavedFilter, TopicFilter } from './watchlist-rail-types'
 
 const getTopicKey = (item: TopicCluster) => item.id
 const getSavedKey = (item: SavedArticleItem) => item.id
+
+function LocalDocsRailSlot({ model }: { model?: import('./LocalDocsRail').LocalDocsRailModel }) {
+  const { t } = useI18n()
+  if (model) return <LocalDocsRail {...model} />
+  return <p className="gn-ui px-2.5 py-3 text-[var(--ink-muted)]">{t('r34.localDocs.railHint')}</p>
+}
 
 export function WatchlistRail({
   scrollRef,
@@ -48,6 +55,7 @@ export function WatchlistRail({
   setSavedFilter,
   savedSubView = 'saved',
   setSavedSubView,
+  localDocsRail,
   onOpenTracks,
   allSavedTags,
   selectedTag,
@@ -204,7 +212,7 @@ export function WatchlistRail({
               {savedSubView === 'history' ? (
                 <p className="gn-ui px-2.5 py-3 text-[var(--ink-muted)]">{t('r23.history.railHint')}</p>
               ) : savedSubView === 'local' ? (
-                <p className="gn-ui px-2.5 py-3 text-[var(--ink-muted)]">{t('r34.localDocs.railHint')}</p>
+                <LocalDocsRailSlot model={localDocsRail} />
               ) : (
                 <>
               <ReadingStatsCard />

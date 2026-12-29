@@ -75,4 +75,120 @@
       transition: none;
     }
   }
+
+  .gn-local-dropzone {
+    border-color: var(--rule-strong);
+    background: var(--surface-subtle);
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .gn-local-dropzone[data-drop-active='true'] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .gn-local-rail-row {
+    min-width: 0;
+  }
+
+  .gn-local-rail-row[data-active='true'] {
+    background: var(--accent-soft);
+    border-radius: var(--r-xs);
+  }
+
+  .gn-local-rail-open {
+    min-width: 0;
+    color: var(--ink);
+  }
+
+  .gn-local-rail-open:hover {
+    color: var(--accent);
+  }
+
+  .gn-local-rail-row[data-active='true'] .gn-local-rail-open {
+    color: var(--accent);
+  }
+
+  .gn-local-rail-count {
+    margin-left: 4px;
+    color: var(--ink-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .gn-batch-panel {
+    min-width: 0;
+    color: var(--ink);
+  }
+
+  .gn-batch-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .gn-batch-entry {
+    min-width: 0;
+    background: var(--paper);
+  }
+
+  .gn-batch-entry[data-batch-status='imported'],
+  .gn-batch-entry[data-batch-status='updated'] {
+    border-color: var(--accent-border);
+  }
+
+  .gn-batch-entry[data-batch-status='importing'] {
+    border-color: var(--accent);
+  }
+
+  .gn-batch-entry[data-batch-status='failed'],
+  .gn-batch-entry[data-batch-status='too_large'],
+  .gn-batch-entry[data-batch-status='unsupported'],
+  .gn-batch-entry[data-batch-status='scanned_pdf'] {
+    border-color: var(--vermilion-border);
+  }
+
+  .gn-batch-entry[data-batch-status='cancelled'] {
+    opacity: 0.72;
+  }
+
+  .gn-batch-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+
+  .gn-batch-entry[data-batch-status='imported'] .gn-batch-status,
+  .gn-batch-entry[data-batch-status='updated'] .gn-batch-status {
+    color: var(--accent);
+  }
+
+  .gn-batch-entry[data-batch-status='failed'] .gn-batch-status,
+  .gn-batch-entry[data-batch-status='too_large'] .gn-batch-status,
+  .gn-batch-entry[data-batch-status='unsupported'] .gn-batch-status,
+  .gn-batch-entry[data-batch-status='scanned_pdf'] .gn-batch-status {
+    color: var(--vermilion);
+  }
+
+  .gn-batch-open {
+    color: inherit;
+  }
+
+  .gn-batch-open:hover .gn-batch-status {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  @media (forced-colors: active) {
+    .gn-local-dropzone[data-drop-active='true'] {
+      border-width: 2px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gn-local-dropzone {
+      transition: none;
+    }
+  }
 }

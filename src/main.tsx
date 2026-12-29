@@ -31,6 +31,7 @@ import App from './app/App'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 
 import { flushAcknowledgedProgress } from './lib/progress-acknowledge'
+import { installLocalDocDropZoneListener } from './lib/local-doc-drop-zone'
 import { flushSettings } from './settings/store'
 import { flushTranslations } from './lib/translation-store'
 import { flushWorkspace } from './lib/workspace-store'
@@ -38,6 +39,8 @@ import { flushWorkspace } from './lib/workspace-store'
 import { getPlatformAdapter } from './platform'
 import { useI18n } from './i18n/useI18n'
 
+// R37 W4：在 React 副作用注册全窗拖拽监听之前，先装好本地文档专属批量拖放区的捕获接管。
+installLocalDocDropZoneListener()
 const desktop = getPlatformAdapter().desktop
 if (desktop?.platform === 'linux') document.documentElement.dataset.desktopOs = 'linux'
 

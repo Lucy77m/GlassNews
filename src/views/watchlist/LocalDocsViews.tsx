@@ -1,6 +1,7 @@
 import { FileText, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PaneState } from '@/components/common/PaneState'
+import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
 import type { LocalImportedDocMeta } from '@/contracts/r23'
 import { useI18n } from '@/i18n/useI18n'
 import { formatDateZh } from '@/lib/format'
@@ -79,12 +80,22 @@ export function LocalDocStatusView({
 export function LocalDocsListContent({
   docs,
   listStatus,
+  hasMore = false,
+  loadingMore = false,
+  filtered = false,
+  onLoadMore,
+  onClearFilters,
   onRetryList,
   onOpen,
   onRemove,
 }: {
   docs: LocalImportedDocMeta[]
   listStatus: 'loading' | 'ready' | 'error'
+  hasMore?: boolean
+  loadingMore?: boolean
+  filtered?: boolean
+  onLoadMore?: () => void
+  onClearFilters?: () => void
   onRetryList: () => void
   onOpen: (doc: LocalImportedDocMeta) => void
   onRemove: (doc: LocalImportedDocMeta) => void
@@ -112,12 +123,19 @@ export function LocalDocsListContent({
   }
   if (docs.length === 0) {
     return (
-      <PaneState kind="empty" title={t('r34.localDocs.emptyTitle')}>
-        {t('r34.localDocs.emptyHint')}
+      <PaneState
+        kind="empty"
+        title={t(filtered ? 'r37.localDocs.railEmptyTitle' : 'r34.localDocs.emptyTitle')}
+        action={filtered && onClearFilters
+          ? <EditorialButton size="sm" onClick={onClearFilters} data-local-docs-clear-filters="">{t('r37.localDocs.clearFilters')}</EditorialButton>
+          : undefined}
+      >
+        {t(filtered ? 'r37.localDocs.railEmptyHint' : 'r34.localDocs.emptyHint')}
       </PaneState>
     )
   }
   return (
+    <div data-local-doc-list="">
     <ul className="divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
       {docs.map((doc) => (
         <li key={doc.id} className="group flex items-start justify-between gap-3 py-3">
@@ -144,16 +162,34 @@ export function LocalDocsListContent({
               <span>· {localDocDate(doc, t)}</span>
             </div>
           </button>
-          <button
-            type="button"
-            aria-label={t('r34.localDocs.removeAria', { title: doc.title })}
-            onClick={() => onRemove(doc)}
-            className="gn-icon-btn size-7 shrink-0 text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
-          >
-            <Trash2 size={14} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <AddToDossierButton
+              itemKind="saved"
+              entityId={doc.docUrl}
+              url={doc.docUrl}
+              title={doc.title}
+              excerpt={doc.fileName}
+              compact
+            />
+            <button
+              type="button"
+              aria-label={t('r34.localDocs.removeAria', { title: doc.title })}
+              onClick={() => onRemove(doc)}
+              className="gn-icon-btn size-7 shrink-0 text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
         </li>
       ))}
     </ul>
+    {hasMore && onLoadMore && (
+      <div className="flex justify-center border-t border-[var(--rule)] pt-3">
+        <EditorialButton size="sm" disabled={loadingMore} onClick={onLoadMore} data-local-docs-pane-load-more="">
+          {loadingMore ? t('r37.localDocs.loadingMore') : t('r37.localDocs.loadMore')}
+        </EditorialButton>
+      </div>
+    )}
+    </div>
   )
 }

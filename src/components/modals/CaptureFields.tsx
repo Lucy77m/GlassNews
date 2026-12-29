@@ -4,6 +4,7 @@ import { formatDetectedLanguageLabel } from '@/lib/translation-lang'
 
 import type { useCapturePanel } from './useCapturePanel'
 import { CaptureClipPreview } from './CaptureClipPreview'
+import { LocalDocsBatchPanel } from '@/views/watchlist/LocalDocsBatchPanel'
 
 export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePanel> }) {
   const {
@@ -25,7 +26,13 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
     detectedForeignLang,
     selectedDossierId,
     handlePasteClipboard,
-    importLocalFile,
+    importLocalFiles,
+    batchEntries,
+    batchRunning,
+    batchTruncated,
+    cancelBatch,
+    dismissBatch,
+    handleBatchOpenDoc,
   } = model
   return (
     <>
@@ -68,13 +75,15 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
         <input
           ref={fileInputRef}
           type="file"
+          multiple
           accept=".md,.markdown,.html,.htm,.txt,.pdf,.eml,application/pdf,message/rfc822,text/markdown,text/html,text/plain"
           aria-label={t('r23.capture.importLocalDoc')}
+          data-capture-file-input=""
           className="hidden"
           onChange={(event) => {
-            const file = event.target.files?.[0]
+            const files = Array.from(event.target.files ?? [])
             event.target.value = ''
-            if (file) void importLocalFile(file)
+            if (files.length > 0) void importLocalFiles(files)
           }}
         />
         <EditorialButton
@@ -85,6 +94,18 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
         >{t('r23.capture.importLocalDoc')}</EditorialButton>
         <span className="gn-meta text-[var(--ink-muted)]">{t('r23.capture.importLocalDocHint')}</span>
       </div>
+
+      {batchEntries.length > 0 && (
+        <LocalDocsBatchPanel
+          entries={batchEntries}
+          running={batchRunning}
+          truncated={batchTruncated}
+          compact
+          onCancel={cancelBatch}
+          onDismiss={dismissBatch}
+          onOpenDoc={handleBatchOpenDoc}
+        />
+      )}
 
       {localDocNotice && (
         <p role="status" className="gn-caption mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2 text-[var(--ink-muted)]">

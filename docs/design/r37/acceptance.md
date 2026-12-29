@@ -8,7 +8,7 @@
 | W1 | 协议校验、回环桥安全边界、凭据脱敏/剥离、本地文档分页与筛选 | `PASS`（16/16 定向单测） |
 | W2 | 双浏览器 MV3 扩展权限白名单、四语等价、提取/构建审计 | `PASS`（17/17 定向单测） |
 | W3 | 确认前零写库零外发，确认后稍后读/选题单/本地快照闭环与设置引导 | `PASS`（7/7 定向单测 + 100% 缩放隔离实窗 e2e 1/1） |
-| W4 | 顺序批量导入与取消、左侧栏检索/筛选/超 200 篇分页/入选题单与性能 | 待实施 |
+| W4 | 顺序批量导入与取消、左侧栏检索/筛选/超 200 篇分页/入选题单与性能 | `PASS`（6/6 定向单测 + 100% 缩放隔离实窗 e2e 1/1） |
 | W5 | 真实 Chromium 扩展实跑、全量串行终检、冻结 0 差异与账本收口 | 待实施 |
 
 ## 已知基线
@@ -51,3 +51,12 @@
 - 定向单测 `tests/r37/capture-confirm.test.ts` 7/7 通过；R37 全部 4 文件 40/40 通过；关联回归 `r12-phase3-capture-ipc`、`r23-deeplink-and-local-doc`、`r23-settings-and-search`、`r23-cross-module`、`r29-settings-focus` 合计 94 passed / 4 skipped。
 - 实窗 `e2e/r37-clipper-confirm.spec.ts` 在 100% 缩放隔离用户数据目录通过（1/1）：`glassnews://clip` 预填与回环桥推送均校验字段/意图/RSS/快照，数据库快照与请求监视确认确认前零写库零外发；确认后校验稍后读 `note`、选题单 `excerpt` 且不误入稍后读、快照入 `local-doc://` 并在正文阅读器显示原文、Ctrl+K 我的知识库检索 `QCP-9371` 直跳与命中 `1 / 1` 高亮；校验回环桥默认关闭、端口应用、开关、口令复制、`/v1/ping` 200、设置 JSON 无口令、重置后旧口令 401 新口令 200、关闭后连接拒绝与设置持久化；无横向溢出、玻璃宿主 ≤8、错误日志为空，截图 `artifacts/playwright-scale-100/` 下 `r37-clipper-confirm.png`。
 - 静态与构建：`pnpm typecheck`、`pnpm verify:i18n`、`pnpm verify:skill-sync`（51/9/7）、设计变量、核心行数、Markdown 链接（219/882）、红线覆盖通过；`pnpm build` 通过；`pnpm build:mobile` 首屏 `assets/index-zQkpNGfk.js` 521,884 B（≤ 819,200 B）；React Doctor 本地受跟踪源码 0 errors/security/a11y，可维护性告警桌面 7/10、总计 15/17（另有 1 条来自被忽略的旧生成物 `artifacts/r37/w1/out-prev/`，官方分 `NOT_RUN`）；移动端/共享核心/玻璃/主题/源表/依赖/旧测试/`electron/main.ts` 均 0 diff。
+
+### W4
+
+- 新增 `src/lib/local-doc-batch-import.ts`（单批 ≤ 20、读字节前先验格式与单文件上限、严格顺序递归推进、可随时取消、逐条如实结果：已导入 / 已更新 / 超限 / 扫描件 PDF / 不支持格式 / 失败 / 已取消）、`src/lib/local-doc-drop-zone.ts`（入口同步注册的 window 捕获监听仅接管已注册批量拖放区，全窗拖拽单文件规则与 `useWindowDropImport.ts` / `window-drop-input.ts` 零改动）、`src/views/watchlist/LocalDocsBatchPanel.tsx`、`src/views/watchlist/LocalDocsRail.tsx`。
+- `useLocalDocsData.ts` 升级为分页检索状态机（每页 50 条、标题/文件名/作者多词检索、5 格式真实计数、`useRequestScope` 防过期响应、批量队列与取消）；`LocalDocsPane.tsx` 拆分 `LocalDocsReadingView` / `LocalDocsDropZone` / `LocalDocsLibrary`，接入 `<input type="file" multiple>`、文档页专属批量拖放区与队列面板；`LocalDocsViews.tsx` 在文档条目提供无玻璃 `AddToDossierButton(itemKind="saved", entityId/url=doc.docUrl)`（阅读头部沿用既有入口）；`WatchlistRail.tsx` / `WatchlistView.tsx` / `watchlist-rail-types.ts` 接入左侧栏（搜索框、5 格式筛选芯片带全库真实计数、50 条分页与“加载更多”突破 200 条上限、点击同步精读）；`QuickCaptureModal` 经 `useCapturePanel.ts` / `CaptureFields.tsx` 复用同一批量队列与拖放区（`QuickCaptureModal.tsx` 保持 333 行 0 改动，`electron/main.ts` 保持 314 行 0 改动）。
+- 四语 `r37.ts` 补齐 34 个本地文档检索与批量队列键（占位符等价），`r37-capture.css` 扩至 194/380 行（全部位于 `@layer gn-components`，0 新增 `[data-glass-host]`，无 `dangerouslySetInnerHTML`）。
+- 定向单测 `tests/r37/local-docs-batch-and-perf.test.ts` 6/6 通过：规划阶段零字节读取、超 20 文件截断并计数、严格串行与导入/更新/扫描件/读后膨胀超限/空文件/失败映射、取消后未开始条目全为已取消且未读未写、3,000 篇本地文档分页与筛选 36 次采样 p50 1.75ms / p95 2.54ms（≤ 40ms）、逐页取完 3,000 条无重复。R37 全部 5 文件 46/46；关联回归 `r23-deeplink-and-local-doc`、`r34/local-doc-pdf-eml`、`r30/windows-native-and-drop` 共 37/37 通过。
+- 实窗 `e2e/r37-batch-and-library.spec.ts` 在 100% 缩放隔离用户目录通过（1/1，14.9s）：混合 6 文件批量导入如实呈现已导入 / 已更新 / 扫描件 PDF / 已导入 / 不支持格式 / 超限且失败项不落库；点击成功条目直达本地阅读器并校验阅读头部加入选题单入口；专属拖放区一次拖入 2 个文件成功（全窗规则不变）；大 PDF 导入中取消后 7 条未开始文件全为已取消且零落库、在飞文件如实记录；注入 240 篇历史归档后共 246 篇；左侧栏搜索 `alice` 24 篇、多词精确到 1 篇、5 格式芯片计数与数据库全库计数一致（PDF 26 篇）、5 次“加载更多”翻完全部 246 篇并打开最旧 `seed-0001` 显示唯一正文；列表条目加入选题单写入 `dossier_items`（`item_kind=saved`、`entity_id=url=local-doc://…`）；`studio-white` / `charcoal-ink` × 1440×900 / 1180×760 均 0 横向溢出、玻璃宿主 ≤ 8。回归实窗 `r37-clipper-confirm` 1/1 与 `r36-passage-jump` 2/2 通过。
+- 静态与构建：`pnpm typecheck`、`pnpm verify:i18n`、`pnpm verify:skill-sync`（51/9/7）、`check-design-tokens`、`check-core-line-limits`、`check-markdown-links`（219/882）、`check-redline-coverage`、`check-licenses` 通过；`pnpm build`、`pnpm build:mobile` 首屏 `assets/index-CxpGE0Rm.js` 521,884 B（≤ 819,200 B）；React Doctor 本地受跟踪源码 0 errors/security/a11y，可维护性告警桌面 8/10、总 15/17（另有 1 条来自被忽略的旧生成物 `artifacts/r37/w1/out-prev/`，官方分 `NOT_RUN`）；移动端/共享核心/玻璃/主题/源表/依赖/旧测试/`electron/main.ts` 均 0 diff。

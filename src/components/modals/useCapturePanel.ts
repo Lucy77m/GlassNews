@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DossierSummary } from '@/contracts/dossier'
 import type { TopicDomainTheme } from '@/contracts/glassnews'
 import {
@@ -22,7 +22,8 @@ import { getDossierBridge } from '@/platform/dossier-bridge'
 import { getR23Bridge } from '@/platform/r23-bridge'
 import { getSettingsSnapshot, updateSettings } from '@/settings/store'
 import { useI18n } from '@/i18n/useI18n'
-import { arrayBufferToBase64, isBinaryLocalDocument, maxLocalDocBytesForName } from '@/app/hooks/window-drop-input'
+import { LocalDocBatchRunner, type LocalDocBatchEntry } from '@/lib/local-doc-batch-import'
+import { registerLocalDocDropZone } from '@/lib/local-doc-drop-zone'
 import { requestOpenLocalDoc } from '@/lib/watchlist-intent'
 import { type CapturePanelProps } from './capture-types'
 
@@ -68,6 +69,10 @@ export function useCapturePanel({
   const [hasDossierBridge, setHasDossierBridge] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [localDocNotice, setLocalDocNotice] = useState('')
+  const [batchEntries, setBatchEntries] = useState<LocalDocBatchEntry[]>([])
+  const [batchRunning, setBatchRunning] = useState(false)
+  const [batchTruncated, setBatchTruncated] = useState(0)
+  const batchRunnerRef = useRef<LocalDocBatchRunner<File> | null>(null)
 
   const [clip] = useState<CaptureClipDraft | null>(() => initialIntent?.clip ?? null)
   const [clipTitle, setClipTitleState] = useState(
@@ -351,40 +356,71 @@ export function useCapturePanel({
     }
   }
 
-  const importLocalFile = async (file: File) => {
+  const importLocalFiles = useCallback(async (files: File[]) => {
+    if (!Array.isArray(files) || files.length === 0 || batchRunnerRef.current) return
     setLocalDocNotice('')
-    if (!file) return
-    const limitBytes = maxLocalDocBytesForName(file.name)
-    if (file.size > limitBytes) {
-      setLocalDocNotice(t('r23.capture.localDocTooLarge'))
-      return
-    }
     const bridge = getR23Bridge()
     if (!bridge?.localDocs) {
       setLocalDocNotice(t('r23.capture.localDocUnavailable'))
       return
     }
+    const runner = new LocalDocBatchRunner<File>({
+      files,
+      onUpdate: (entries, truncated) => {
+        setBatchEntries(entries)
+        setBatchTruncated(truncated)
+      },
+    })
+    batchRunnerRef.current = runner
+    setBatchRunning(true)
+    setBatchEntries(runner.getEntries())
+    setBatchTruncated(runner.truncated)
     try {
-      const result = isBinaryLocalDocument(file.name)
-        ? await bridge.localDocs.import({
-            fileName: file.name,
-            content: arrayBufferToBase64(await file.arrayBuffer()),
-            encoding: 'base64',
-          })
-        : await bridge.localDocs.import({ fileName: file.name, content: await file.text() })
-      if (result.ok && result.doc) {
-        setLocalDocNotice(t('r23.capture.localDocImported', { title: result.doc.title }))
+      const finalEntries = await runner.run({ import: (input) => bridge.localDocs.import(input) })
+      const succeeded = finalEntries.filter((entry) => entry.status === 'imported' || entry.status === 'updated')
+      if (succeeded.length === 1 && files.length === 1 && succeeded[0]?.docId) {
+        setLocalDocNotice(t('r23.capture.localDocImported', { title: succeeded[0].title ?? succeeded[0].fileName }))
         if (!isStandalone) {
           onClose()
-          requestOpenLocalDoc(result.doc.id)
+          requestOpenLocalDoc(succeeded[0].docId)
         }
-      } else {
-        setLocalDocNotice(result.error || t('r23.capture.localDocFailed'))
+      } else if (succeeded.length > 0) {
+        setLocalDocNotice(t('r37.batch.summaryToast', { count: succeeded.length }))
       }
     } catch {
       setLocalDocNotice(t('r23.capture.localDocFailed'))
+    } finally {
+      batchRunnerRef.current = null
+      setBatchRunning(false)
     }
-  }
+  }, [isStandalone, onClose, t])
+
+  useEffect(() => {
+    const card = cardRef.current
+    if (!card) return
+    return registerLocalDocDropZone(card, (files) => {
+      void importLocalFiles(files)
+    })
+  }, [importLocalFiles])
+
+  const cancelBatch = useCallback(() => {
+    batchRunnerRef.current?.cancel()
+  }, [])
+
+  const dismissBatch = useCallback(() => {
+    if (batchRunnerRef.current) return
+    setBatchEntries([])
+    setBatchTruncated(0)
+  }, [])
+
+  const handleBatchOpenDoc = useCallback((docId: string, title: string) => {
+    if (isStandalone) {
+      setLocalDocNotice(t('r23.capture.localDocImported', { title }))
+      return
+    }
+    onClose()
+    requestOpenLocalDoc(docId)
+  }, [isStandalone, onClose, t])
 
   return {
     isStandalone,
@@ -432,7 +468,14 @@ export function useCapturePanel({
     closePanel,
     submitWithAction,
     handleAddToDossier,
-    importLocalFile,
+    importLocalFile: (file: File) => importLocalFiles([file]),
+    importLocalFiles,
+    batchEntries,
+    batchRunning,
+    batchTruncated,
+    cancelBatch,
+    dismissBatch,
+    handleBatchOpenDoc,
     clip,
     clipTitle,
     setClipTitle: updateClipTitle,

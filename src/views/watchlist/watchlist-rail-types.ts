@@ -5,6 +5,7 @@ import type { VisibleRange } from '@/components/common/virtual-list-model'
 import type { ReadStateController } from '@/lib/use-read-state'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { useHighlightsWallState } from './useHighlightsWallState'
+import type { LocalDocsRailModel } from './LocalDocsRail'
 
 export type WatchlistTab = 'topics' | 'saved' | 'highlights' | 'dossiers'
 export type TopicFilter = 'all' | 'pinned' | 'unread' | 'archived'
@@ -35,6 +36,8 @@ export interface WatchlistRailProps {
   setSavedFilter: (value: SavedFilter) => void
   savedSubView?: 'saved' | 'local' | 'history'
   setSavedSubView?: (value: 'saved' | 'local' | 'history') => void
+  /** R37 W4：本地文档子视图的左侧栏模型（搜索 / 格式计数 / 分页 / 入选题单）。 */
+  localDocsRail?: LocalDocsRailModel
   /** Opens the reader's own story lines; only where the desktop records progress. */
   onOpenTracks?: () => void
   allSavedTags: string[]

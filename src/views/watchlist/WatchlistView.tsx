@@ -4,7 +4,7 @@ import { WatchlistRail } from './WatchlistRail'
 import { TrackedTopicDetail } from './TrackedTopicDetail'
 import { SavedArticlePane } from './SavedArticlePane'
 import { PersonalTracks } from './PersonalTracks'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PaneState } from '@/components/common/PaneState'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
@@ -30,6 +30,7 @@ import {
 
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
+import { useLocalDocsData } from './useLocalDocsData'
 import { useWatchlistController } from './useWatchlistController'
 
 export type WatchTab = 'topics' | 'saved' | 'highlights' | 'dossiers'
@@ -142,6 +143,16 @@ export function WatchlistView({
     [setShowTracks],
   )
   useEffect(() => subscribeOpenDossier(() => setShowTracks(false)), [setShowTracks])
+  const selectLocalDoc = useCallback((id: string | null) => {
+    setLocalDocTarget(id ? { docId: id, requestId: -(++manualLocalDocSeq.current) } : null)
+  }, [])
+  const localDocs = useLocalDocsData({
+    readingId: localDocTarget?.docId ?? null,
+    targetRequestId: localDocTarget?.requestId ?? 0,
+    selectDoc: selectLocalDoc,
+    onToast,
+    enabled: tab === 'saved' && savedSubView === 'local',
+  })
   const railTitle =
     tab === 'topics' ? t('common.focusOnIssues') : tab === 'saved' ? t('common.collectArticles') : t('common.highlightExcerpt')
 
@@ -235,11 +246,10 @@ export function WatchlistView({
         )
       ) : tab === 'saved' && savedSubView === 'local' ? (
         <LocalDocsPane
+          model={localDocs}
           selectedDocId={localDocTarget?.docId ?? null}
           selectedTarget={localDocTarget}
-          onSelectDocId={(id) =>
-            setLocalDocTarget(id ? { docId: id, requestId: -(++manualLocalDocSeq.current) } : null)
-          }
+          onSelectDocId={selectLocalDoc}
           settings={settings}
           savedUrlSet={savedUrlSet}
           webViewSuppressed={webViewSuppressed}
@@ -309,6 +319,22 @@ export function WatchlistView({
           setSavedFilter={setSavedFilter}
           savedSubView={savedSubView}
           setSavedSubView={setSavedSubView}
+          localDocsRail={{
+            query: localDocs.query,
+            setQuery: localDocs.setQuery,
+            format: localDocs.format,
+            setFormat: localDocs.setFormat,
+            docs: localDocs.docs,
+            total: localDocs.total,
+            formatCounts: localDocs.formatCounts,
+            hasMore: localDocs.hasMore,
+            listStatus: localDocs.listStatus,
+            loadingMore: localDocs.loadingMore,
+            loadMore: () => { void localDocs.loadMore() },
+            retry: () => { void localDocs.refresh(true) },
+            activeDocId: localDocTarget?.docId ?? null,
+            onSelectDoc: (doc) => selectLocalDoc(doc.id),
+          }}
           onOpenTracks={getProgressBridge() ? () => setShowTracks(true) : undefined}
           allSavedTags={allSavedTags}
           selectedTag={selectedTag}
