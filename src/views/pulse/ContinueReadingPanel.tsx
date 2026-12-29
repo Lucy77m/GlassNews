@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useEffect, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { useI18n } from '@/i18n/useI18n'
@@ -83,10 +84,10 @@ export function ContinueReadingPanel({ revision, recordHistory, onResume, before
             const percent = Math.round(entry.progress.scrollRatio * 100)
             return (
               <li className="w-56 shrink-0 rounded-[var(--r-sm)] border border-[var(--rule)] p-2" key={entry.progress.normalizedUrl}>
-                <button type="button" className="gn-meta w-full truncate text-start font-semibold underline-offset-2 hover:underline"
+                <EditorialButton type="button" variant="link" className="gn-meta w-full truncate text-start font-semibold underline-offset-2 hover:underline"
                   disabled={working} onClick={(event) => onResume(entry, event.currentTarget)} title={entry.source.title} data-continue-open="">
                   {entry.source.title}
-                </button>
+                </EditorialButton>
                 <div className="flex items-center gap-1">
                   <progress max={100} value={percent} aria-label={t('common.readingProgress')} className="h-1 min-w-0 flex-1 accent-[var(--accent)]" />
                   <span className="gn-meta tabular-nums">{percent}%</span>
@@ -101,7 +102,7 @@ export function ContinueReadingPanel({ revision, recordHistory, onResume, before
             )
           })}
         </ul>
-      ) : <p className="gn-meta text-[var(--ink-muted)]">{t(status === 'loading' ? 'common.loading' : 'r30.reading.empty')}</p>}
+      ) : <StateLine kind={status === 'loading' ? 'loading' : 'empty'} title={t(status === 'loading' ? 'common.loading' : 'r30.reading.empty')} />}
     </section>
   )
 }

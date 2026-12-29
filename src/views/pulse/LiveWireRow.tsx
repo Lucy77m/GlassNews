@@ -1,3 +1,4 @@
+import { ListRow } from '@/components/common/ListRow'
 import { memo } from 'react'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { ListRowActions } from '@/components/common/ListRowActions'
@@ -114,7 +115,7 @@ function LiveWireTopicButton({
 }) {
   const { t } = useI18n()
   return (
-    <button type="button" aria-current={active ? 'true' : undefined}
+    <ListRow type="button" aria-current={active ? 'true' : undefined}
       data-pulse-key-row={cluster.id} data-pulse-key-cursor={keyboardCursor ? 'true' : undefined}
       {...editorialTriggerProps('hotspot', getEditorialSubject)}
       onClick={(event) => {
@@ -131,11 +132,11 @@ function LiveWireTopicButton({
           onOpenInNewTab(cluster.id)
         }
       }}
-      className={cn('gn-feed-row',
+      className={cn(
         read && 'gn-feed-row-read', keyboardCursor && 'outline outline-1 -outline-offset-1 outline-[var(--accent)]')}>
       <ListTitleText text={cluster.headline} settings={settings} className="gn-lead leading-[1.35]" />
       <span className={cn('gn-meta mt-1 block truncate text-[var(--ink-subtle)]', read && 'opacity-75')} title={metadata}>{metadata}</span>
       {read && <span className="sr-only">{t('modals.read')}</span>}
-    </button>
+    </ListRow>
   )
 }

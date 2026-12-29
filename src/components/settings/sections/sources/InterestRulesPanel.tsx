@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -64,12 +65,12 @@ export function InterestRulesPanel({ settings, focusAnchor }: { settings: Deskto
   return (
     <section data-settings-anchor={INTEREST_RULES_ANCHOR} data-testid="interest-rules" aria-labelledby={`${id}-title`}
       className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]">
-      <button type="button" id={`${id}-title`} aria-expanded={open} aria-controls={`${id}-body`}
+      <EditorialButton type="button" id={`${id}-title`} aria-expanded={open} aria-controls={`${id}-body`}
         onClick={() => { if (open) setDismissedRequest(focusAnchor); setManualOpen(!open) }}
-        className="gn-ui flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-[var(--ink)]">
+        variant="plain" className="gn-ui flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-[var(--ink)]">
         {t('r35.interest.title')}
         <ChevronDown size={16} aria-hidden />
-      </button>
+      </EditorialButton>
       <div id={`${id}-body`} hidden={!open} className="space-y-3 border-t border-[var(--rule)] px-4 py-3">
         {open && <>
           <p className="gn-caption text-[var(--ink-muted)]">{t('r35.interest.description')}</p>
@@ -81,7 +82,7 @@ export function InterestRulesPanel({ settings, focusAnchor }: { settings: Deskto
               {rules.length > 0 && <EditorialButton variant="ghost" size="sm" onClick={() => void clear()}>{t('r35.interest.clear')}</EditorialButton>}
             </div>
           </div>
-          {rules.length === 0 ? <p className="gn-meta text-[var(--ink-muted)]">{t('r35.interest.empty')}</p> : (
+          {rules.length === 0 ? <StateLine kind="empty" title={t('r35.interest.empty')} /> : (
             <ul className="divide-y divide-[var(--rule)]">
               {[...rules].reverse().slice(0, limit).map((rule) => <InterestRow key={interestKey(rule)} rule={rule} impact={impact}
                 onRemove={() => change((prev) => dropInterest(prev, rule))} />)}

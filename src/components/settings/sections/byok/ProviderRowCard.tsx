@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import type { useI18n } from '@/i18n/useI18n'
 import { KeyRound, Radar, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -156,16 +157,16 @@ export function ProviderRowCard({
                         {isProbeBusy(provider.id) ? t('settings.retrieving') : t('settings.pullAvailableModels')}
                       </EditorialButton>
                       {probeState && (
-                        <span
+                        <Badge
                           className={cn(
-                            'gn-meta rounded-full px-2.5 py-0.5 font-medium',
+                            'gn-meta  px-2.5 py-0.5 font-medium',
                             probeState.ok
                               ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
                               : 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]',
                           )}
                         >
                           {probeState.message}
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
@@ -183,16 +184,16 @@ export function ProviderRowCard({
                       {isProbeBusy(provider.id) ? t('settings.detecting') : t('settings.probingNativeModels')}
                     </EditorialButton>
                     {probeState && (
-                      <span
+                      <Badge
                         className={cn(
-                          'gn-meta rounded-full px-2.5 py-0.5 font-medium',
+                          'gn-meta  px-2.5 py-0.5 font-medium',
                           probeState.ok
                             ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
                             : 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]',
                         )}
                       >
                         {probeState.message}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 )}
@@ -311,13 +312,13 @@ function renderProviderHeader({
         <span className="gn-ui font-semibold text-[var(--ink)]">
           {provider.name}
         </span>
-        <span className="gn-meta rounded-full border border-[var(--rule)] bg-[var(--surface-subtle)] px-2.5 py-0.5 font-medium text-[var(--ink-muted)]">
+        <Badge className="border-[var(--rule)] bg-[var(--surface-subtle)] px-2.5 text-[var(--ink-muted)]">
           {provider.kind === 'ollama'
             ? t('settings.nativeOllama')
             : provider.kind === 'anthropic'
               ? t('settings.claudeNative')
               : t('settings.openaiCompatible')}
-        </span>
+        </Badge>
         {provider.kind !== 'ollama' && (
           <span
             className={cn(

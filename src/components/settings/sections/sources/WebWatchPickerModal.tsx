@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { ToastFn } from '@/lib/toast-store'
 import { useGuardedClose } from '@/lib/unsaved-guard'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
@@ -73,25 +74,25 @@ function PreviewNodeTree({
   const isSelected = Boolean(path && selected.has(path))
   return (
     <div style={{ marginLeft: Math.min(depth, 8) * 10 }} className="border-l border-[var(--rule)] pl-1.5">
-      <button
+      <EditorialButton
         type="button"
         disabled={!path}
         onClick={() => {
           if (path) onPick(node)
         }}
-        className={
-          isSelected
-            ? 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1 py-0.5 text-left text-[var(--accent)]'
-            : isCandidate
-              ? 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-dashed border-[var(--rule)] px-1 py-0.5 text-left text-[var(--ink)] hover:border-[var(--accent-border)]'
-              : 'gn-meta my-0.5 block max-w-full cursor-pointer truncate rounded-[var(--r-xs)] px-1 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)]'
-        }
+        variant="plain" className={
+ isSelected
+ ? 'gn-meta my-0.5 block max-w-full truncate border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1 py-0.5 text-left text-[var(--accent)]'
+ : isCandidate
+ ? 'gn-meta my-0.5 block max-w-full truncate border border-dashed border-[var(--rule)] px-1 py-0.5 text-left text-[var(--ink)] hover:border-[var(--accent-border)]'
+ : 'gn-meta my-0.5 block max-w-full truncate px-1 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)]'
+ }
       >
         <span className="font-semibold">{node.tag}</span>
         {node.candidateIndex !== undefined ? ` #${node.candidateIndex + 1}` : ''}
         {node.text ? ` · ${node.text.slice(0, 80)}` : ''}
         {node.href ? ` → ${node.href.slice(0, 60)}` : ''}
-      </button>
+      </EditorialButton>
       {node.children.map((child) => (
         <PreviewNodeTree key={child.pickerPath ?? `${path}-${child.tag}-${child.text ?? ''}-${child.href ?? ''}`} node={child} depth={depth + 1} selected={selected} onPick={onPick} />
       ))}
@@ -292,9 +293,9 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
             <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('r20.webWatch.editingTitle')}</h2>
             <p className="gn-meta text-[var(--ink-muted)]">{t('r20.webWatch.description')}</p>
           </div>
-          <button type="button" className="gn-icon-btn size-7" aria-label={t('r20.webWatch.cancel')} onClick={close}>
+          <EditorialButton type="button" variant="icon" className="size-7" aria-label={t('r20.webWatch.cancel')} onClick={close}>
             <X size={16} aria-hidden />
-          </button>
+          </EditorialButton>
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
           {renderWatchUrl({ t, pageUrl, setPageUrl, previewing, loadPreview })}
@@ -307,30 +308,30 @@ export function WebWatchPickerModal({ open, initialUrl, onClose, onToast }: WebW
           <div className="grid gap-2 sm:grid-cols-4">
             <label className="gn-meta block text-[var(--ink-muted)] sm:col-span-2">
               <span>{t('r20.webWatch.name')}</span>
-              <input value={name} onChange={(event) => setName(event.target.value)} className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]" />
+              <input value={name} onChange={(event) => setName(event.target.value)} className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]" />
             </label>
             <label className="gn-meta block text-[var(--ink-muted)]">
               <span>{t('r20.webWatch.category')}</span>
-              <select value={category} onChange={(event) => setCategory(event.target.value as CategoryValue)} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]">
+              <select value={category} onChange={(event) => setCategory(event.target.value as CategoryValue)} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]">
                 {CATEGORIES.map((item) => <option key={item} value={item}>{CATEGORY_LABELS[item]}</option>)}
               </select>
             </label>
             <label className="gn-meta block text-[var(--ink-muted)]">
               <span>{t('r20.webWatch.region')}</span>
-              <select value={region} onChange={(event) => setRegion(event.target.value === 'global' ? 'global' : 'cn')} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]">
+              <select value={region} onChange={(event) => setRegion(event.target.value === 'global' ? 'global' : 'cn')} className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]">
                 <option value="cn">{t('r20.webWatch.regionCn')}</option>
                 <option value="global">{t('r20.webWatch.regionGlobal')}</option>
               </select>
             </label>
           </div>
-          <button
+          <EditorialButton
             type="button"
             disabled={saving || !name.trim() || !selectors.itemSelector.trim() || !pageUrl.trim()}
-            className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
+            variant="plain" className="gn-caption border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
             onClick={() => void save()}
           >
             {saving ? t('r20.webWatch.saving') : t('r20.webWatch.save')}
-          </button>
+          </EditorialButton>
 
           {renderRecipe({ t, recipeText, setRecipeText, importRecipe, exportRecipe })}
 
@@ -362,17 +363,17 @@ function renderWatchUrl({
           type="url"
           value={pageUrl}
           onChange={(event) => setPageUrl(event.target.value)}
-          className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
+          className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
         />
       </label>
-      <button
+      <EditorialButton
         type="button"
         disabled={previewing || !pageUrl.trim()}
-        className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
+        variant="plain" className="gn-caption border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
         onClick={() => void loadPreview()}
       >
         {previewing ? t('r20.webWatch.previewing') : t('r20.webWatch.loadPreview')}
-      </button>
+      </EditorialButton>
     </div>
   )
 }
@@ -392,15 +393,15 @@ function renderRecipe({ t, recipeText, setRecipeText, importRecipe, exportRecipe
         rows={4}
         value={recipeText}
         onChange={(event) => setRecipeText(event.target.value)}
-        className="gn-meta w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 font-mono text-[var(--ink)]"
+        className="gn-meta w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 font-mono text-[var(--ink)]"
       />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={importRecipe}>
+        <EditorialButton type="button" variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={importRecipe}>
           {t('r20.webWatch.importRecipe')}
-        </button>
-        <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={exportRecipe}>
+        </EditorialButton>
+        <EditorialButton type="button" variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={exportRecipe}>
           {t('r20.webWatch.exportRecipe')}
-        </button>
+        </EditorialButton>
       </div>
     </section>
   )
@@ -436,7 +437,7 @@ function renderSelectorPreview({
           <p className="gn-meta font-semibold text-[var(--ink-muted)]">{t('r20.webWatch.previewTitle')}</p>
           <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.clickNodeHint')}</p>
           <p className="gn-meta text-[var(--ink-muted)]">{t('r20.webWatch.selectedPoints', { count: selectedPaths.length })}</p>
-          <div className="max-h-72 overflow-y-auto rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-1.5">
+          <div className="max-h-72 overflow-y-auto rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] p-1.5">
             {preview.nodes.map((node) => (
               <PreviewNodeTree
                 key={node.pickerPath ?? `root-${node.tag}-${node.text ?? ''}-${node.href ?? ''}`}
@@ -451,22 +452,22 @@ function renderSelectorPreview({
 
         <section className="space-y-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] p-2">
           <div className="flex flex-wrap gap-2">
-            <button
+            <EditorialButton
               type="button"
               disabled={testing || selectedPaths.length < 1}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)] disabled:opacity-50"
+              variant="plain" className="gn-meta border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)] disabled:opacity-50"
               onClick={() => void inferFromPoints(1)}
             >
               {t('r20.webWatch.inferOnePoint')}
-            </button>
-            <button
+            </EditorialButton>
+            <EditorialButton
               type="button"
               disabled={testing || selectedPaths.length < 2}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] disabled:opacity-50"
+              variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] disabled:opacity-50"
               onClick={() => void inferFromPoints(2)}
             >
               {t('r20.webWatch.inferTwoPoints')}
-            </button>
+            </EditorialButton>
           </div>
           {SELECTOR_FIELDS.map((field) => (
             <label key={field} className="gn-meta block text-[var(--ink-muted)]">
@@ -474,21 +475,21 @@ function renderSelectorPreview({
               <input
                 value={selectors[field]}
                 onChange={(event) => patchSelector(field, event.target.value)}
-                className="gn-caption mt-0.5 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+                className="gn-caption mt-0.5 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
               />
             </label>
           ))}
           <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.dateHint')}</p>
-          <button
+          <EditorialButton
             type="button"
             disabled={testing}
-            className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+            variant="plain" className="gn-caption border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
             onClick={() => void testSelectors()}
           >
             {testing ? t('r20.webWatch.testing') : t('r20.webWatch.testSelectors')}
-          </button>
+          </EditorialButton>
           {testResult && (
-            <div className="rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-2">
+            <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] p-2">
               <p className="gn-meta text-[var(--ink-muted)]">
                 {t('r20.webWatch.matchCount', { matched: testResult.matchedCount, total: testResult.totalCandidates })} · {t('r20.webWatch.coverage', { coverage: Math.round(testResult.coverage * 100) })}
               </p>

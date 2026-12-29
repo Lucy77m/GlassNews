@@ -111,17 +111,17 @@ export function SwarmHeaderBar({
               new Date(run.startedAt).toLocaleString(locale, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
               run.status === 'completed' ? t('common.completed') : run.status === 'aborted' ? t('aiDesk.aborted') : run.status === 'running' ? t('common.inProgress') : t('common.fail'),
             ].join(' · ') }))} />
-          <button
+          <EditorialButton
             type="button"
             aria-label={t('aiDesk.deleteCurrentDeductionRecord')}
             disabled={!activeRunId}
             aria-disabled={running || undefined}
             title={running ? t('aiDesk.theDeductionIsInProgress') : t('aiDesk.deleteTheCurrentDeductionRecord')}
             onClick={() => { if (!running) onDeleteRun(activeRunId) }}
-            className="gn-icon-btn size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)] aria-disabled:cursor-not-allowed aria-disabled:opacity-40 disabled:cursor-not-allowed disabled:opacity-40"
+            variant="icon" className="size-7 text-[var(--ink-subtle)] hover:text-[var(--vermilion)] aria- aria-disabled:opacity-40 disabled:opacity-40"
           >
             <Trash2 size={14} />
-          </button>
+          </EditorialButton>
         </div>
       )}
     </div>
@@ -140,10 +140,10 @@ export function SwarmHeaderBar({
             {tokensUsed.toLocaleString()} / {tokenBudget.toLocaleString()} tokens
             {usageEstimated ? t('modals.includingEstimate') : ''}
           </span>
-          <span className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--track-well)]">
+          <span className="h-1.5 w-16 overflow-hidden rounded-[var(--r-sm)] bg-[var(--track-well)]">
             <span
               className={cn(
-                'block h-full rounded-full transition-[width] duration-200',
+                'block h-full rounded-[var(--r-sm)] transition-[width] duration-200',
                 percent >= 100 ? 'bg-[var(--vermilion)]' : 'bg-[var(--accent)]',
               )}
               style={{ width: `${percent}%` }}

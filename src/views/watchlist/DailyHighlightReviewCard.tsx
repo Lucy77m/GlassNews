@@ -57,11 +57,11 @@ export function DailyHighlightReviewCard({
       className="gn-review-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
+        <EditorialButton
           type="button"
           aria-expanded={!collapsed}
           onClick={() => setCollapsed((v) => !v)}
-          className="gn-caption inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
+          variant="link" className="gn-caption inline-flex items-center gap-1.5 font-semibold text-[var(--ink)] hover:text-[var(--accent)]"
         >
           {collapsed ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}
           <Sparkles size={14} className="text-[var(--accent)]" aria-hidden />
@@ -71,7 +71,7 @@ export function DailyHighlightReviewCard({
               {t('r34.review.dueCount', { count: queue.dueCount })}
             </span>
           )}
-        </button>
+        </EditorialButton>
 
         {queue.mutedCount > 0 && (
           <button

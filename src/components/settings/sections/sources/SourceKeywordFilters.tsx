@@ -1,3 +1,5 @@
+import { StateLine } from '@/components/common/PaneState'
+import { Badge } from '@/components/common/Badge'
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -63,22 +65,22 @@ function SourceKeywordEditor({ field, keywords }: { field: KeywordField; keyword
         <EditorialButton variant="secondary" size="sm" onClick={addKeyword}>{t('settings.addTo')}</EditorialButton>
       </div>
       {keywords.length === 0 ? (
-        <p className="gn-meta text-[var(--ink-subtle)]">{t(labels.empty)}</p>
+        <StateLine kind="empty" title={t(labels.empty)} />
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {keywords.map((kw) => (
-            <span key={kw} className={cn(
-              'gn-meta inline-flex items-center gap-1 rounded-[var(--r-xs)] border px-2 py-0.5',
+            <Badge key={kw} className={cn(
+              'gn-meta inline-flex items-center gap-1  border px-2 py-0.5',
               muted ? 'border-[var(--rule)] bg-[var(--surface-subtle)] text-[var(--ink)]'
                 : 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]',
             )}>
               <span>{kw}</span>
-              <button type="button" aria-label={t(labels.remove, { kw })}
+              <EditorialButton type="button" aria-label={t(labels.remove, { kw })}
                 onClick={() => removeKeyword(kw)}
-                className={cn('cursor-pointer hover:text-[var(--vermilion)]', muted && 'text-[var(--ink-subtle)]')}>
+                variant="plain" className={cn(' hover:text-[var(--vermilion)]', muted && 'text-[var(--ink-subtle)]')}>
                 <X size={14} />
-              </button>
-            </span>
+              </EditorialButton>
+            </Badge>
           ))}
         </div>
       )}

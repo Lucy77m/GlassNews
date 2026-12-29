@@ -31,7 +31,7 @@ export function ShortcutsSection({
   onToast,
 }: ShortcutsSectionProps) {
   const { t } = useI18n()
-  
+
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform)
   const modKey = isMac ? '⌘' : 'Ctrl'
 

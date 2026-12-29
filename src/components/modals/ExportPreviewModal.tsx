@@ -216,15 +216,15 @@ export function ExportPreviewModal({
               </h2>
             </div>
 
-            <button
+            <EditorialButton
               type="button"
               data-autofocus
               aria-label={t('modals.turnOffExportPreview')}
               onClick={onClose}
-              className="gn-icon-btn size-8"
+              variant="icon" className="size-8"
             >
               <X size={16} />
-            </button>
+            </EditorialButton>
           </div>
 
           <div className="border-b border-[var(--rule)] px-6 py-2.5">

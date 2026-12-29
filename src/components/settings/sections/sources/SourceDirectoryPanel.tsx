@@ -1,3 +1,5 @@
+import { StateLine } from '@/components/common/PaneState'
+import { Badge } from '@/components/common/Badge'
 import { useEffect, useMemo, useState } from 'react'
 import { Check, FolderPlus, Plus, Search, X } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -179,7 +181,7 @@ export function SourceDirectoryPanel({
       </div>
 
       {filtered.length === 0 ? (
-        <p className="gn-meta py-3 text-center text-[var(--ink-subtle)]">{t('r22.directory.empty')}</p>
+        <StateLine kind="empty" title={t('r22.directory.empty')} />
       ) : (
         <ul className="max-h-[460px] space-y-2 overflow-y-auto pr-1" aria-label={t('r22.directory.title')}>
           {filtered.map((entry) => {
@@ -199,17 +201,17 @@ export function SourceDirectoryPanel({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="gn-caption font-semibold text-[var(--ink)]">{entry.label}</span>
-                      <span
+                      <Badge
                         data-directory-mode={entry.networkTier}
                         className={cn(
-                          'gn-meta rounded-[var(--r-xs)] px-1.5 py-0.5 font-medium',
+                          'gn-meta  px-1.5 py-0.5 font-medium',
                           entry.networkTier === 'cn-direct'
                             ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                             : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
                         )}
                       >
                         {entry.networkTier === 'cn-direct' ? t('r22.packs.modeCn') : t('r22.packs.modeGlobal')}
-                      </span>
+                      </Badge>
                       <span className="gn-meta text-[var(--ink-subtle)]">{CATEGORY_LABELS[entry.category] ?? entry.category}</span>
                       <span className="gn-meta truncate text-[var(--ink-subtle)]" title={entry.url}>{host}</span>
                     </div>
@@ -217,13 +219,13 @@ export function SourceDirectoryPanel({
                     {entry.capabilities.length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
                         {entry.capabilities.map((cap) => (
-                          <span
+                          <Badge
                             key={cap}
                             data-source-capability={cap}
-                            className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-subtle)]"
+                            className="border-[var(--rule)] text-[var(--ink-subtle)]"
                           >
                             {capabilityLabels[cap]}
-                          </span>
+                          </Badge>
                         ))}
                       </div>
                     )}
@@ -256,7 +258,7 @@ export function SourceDirectoryPanel({
                             const target = folders.find((group) => group.id === value)
                             if (target) void assignToFolder(entry, target.id)
                           }}
-                          className="gn-meta max-w-[150px] rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink-muted)]"
+                          className="gn-meta max-w-[150px] rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink-muted)]"
                         >
                           <option value="">{t('r22.directory.toFolder')}</option>
                           {folders.map((group) => (
@@ -277,7 +279,7 @@ export function SourceDirectoryPanel({
                       placeholder={t('r22.directory.folderNamePlaceholder')}
                       aria-label={t('r22.directory.folderNamePlaceholder')}
                       maxLength={120}
-                      className="gn-meta min-w-[160px] flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)] focus:border-[var(--accent)]"
+                      className="gn-meta min-w-[160px] flex-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)] focus:border-[var(--accent)]"
                     />
                     <EditorialButton
                       variant="primary"

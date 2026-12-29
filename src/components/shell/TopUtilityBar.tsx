@@ -189,7 +189,7 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
               onClick={onResetDomain}
               aria-label={t('shell.clearFilter', { label: categoryLabel })}
               title={t('shell.clearFilter', { label: categoryLabel })}
-              className="app-no-drag gn-meta inline-flex min-h-6 min-w-0 max-w-[20ch] cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+              className="app-no-drag gn-meta inline-flex min-h-6 min-w-0 max-w-[20ch] cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
             >
               <span className="truncate">{categoryLabel}</span>
               <X size={14} className="shrink-0" aria-hidden />
@@ -201,7 +201,7 @@ function UtilityStatus({ view, domainFilter, onResetDomain, contextLabel, onExit
               onClick={onExitFocusMode}
               aria-label={t('shell.exitFocusAria')}
               title={t('shell.exitFocusTitle', { shortcut: isMac ? '⌘⇧F' : 'Ctrl+Shift+F' })}
-              className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+              className="app-no-drag gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
             >
               <Minimize2 size={14} aria-hidden />
               <span>{t('shell.exitFocus')}</span>

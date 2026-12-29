@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, MessageSquarePlus, Trash2, X } from 'lucide-react'
 import type { ArticleHighlight, HighlightColor } from '@/contracts/r8'
@@ -172,15 +173,15 @@ export function HighlightToolbar({
         aria-label={t('r23.highlight.categoryAria')}
       >
         {HIGHLIGHT_CATEGORIES.map((category) => (
-          <button
+          <EditorialButton
             key={category}
             type="button"
             aria-pressed={selectedCategory === category}
-            className={`gn-reader-mini-btn${selectedCategory === category ? ' gn-reader-mini-btn-primary' : ''}`}
+            variant="plain" className={`gn-reader-mini-btn${selectedCategory === category ? ' gn-reader-mini-btn-primary' : ''}`}
             onClick={() => applyCategory(category)}
           >
             <span>{t(CATEGORY_LABEL_KEYS[category])}</span>
-          </button>
+          </EditorialButton>
         ))}
       </div>
 

@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { GlassCounter } from '@/components/liquid-glass'
 import type { PredictionCapsule } from '@/contracts/glassnews'
 import { computeAccuracyStats, computeModelAccuracyStats } from '@/lib/review-queue'
@@ -36,8 +37,8 @@ export function LedgerStatsLeft({
                   <div className="gn-meta flex items-center gap-1.5 text-[var(--ink-subtle)]">
                     <span>{t('aiDesk.toBeVerified')}</span>
                     {bucketCounts.dueCombined > 0 && (
-                      <span className="rounded-[var(--r-xs)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">
-                        {bucketCounts.dueCombined}{' '}{t('aiDesk.maturity')}</span>
+                      <Badge tone="warning" className="font-semibold">
+                        {bucketCounts.dueCombined}{' '}{t('aiDesk.maturity')}</Badge>
                     )}
                   </div>
                   <div className="gn-section-title mt-0.5 font-semibold text-[var(--ink)]">
@@ -96,9 +97,9 @@ export function LedgerStatsRight({ modelStats }: { modelStats: ReturnType<typeof
                           : t('aiDesk.toBeVerified2')}
                       </span>
                     </div>
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--track-well)]">
+                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-[var(--r-sm)] bg-[var(--track-well)]">
                       <div
-                        className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
+                        className="h-full rounded-[var(--r-sm)] bg-[var(--accent)] transition-[width] duration-300"
                         style={{ width: `${row.hitRatePct ?? 0}%` }}
                       />
                     </div>

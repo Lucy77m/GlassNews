@@ -1,3 +1,5 @@
+import { StateLine } from '@/components/common/PaneState'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useId, useRef } from 'react'
 import { BookmarkPlus, Send, Square, Trash2 } from 'lucide-react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -50,7 +52,7 @@ export function CopilotScopeBar({
           value={selectedDossierId}
           disabled={disabled || dossiers.length === 0}
           onChange={(e) => onSelectDossier(e.target.value)}
-          className="gn-meta min-w-0 max-w-full flex-1 cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
+          className="gn-meta min-w-0 max-w-full flex-1 cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]"
         >
           {dossiers.length === 0 ? (
             <option value="">{t('r34.copilot.noDossiers')}</option>
@@ -89,7 +91,7 @@ export function CopilotHistory({ t, copilot }: PaperProps) {
           <span>{t('r20.copilot.sessions')}</span>
           <select
             aria-label={t('r20.copilot.sessions')}
-            className="gn-caption min-w-0 max-w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-1 py-0.5 text-[var(--ink)]"
+            className="gn-caption min-w-0 max-w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-1 py-0.5 text-[var(--ink)]"
             value={copilot.sessionId ?? ''}
             disabled={Boolean(copilot.busy)}
             onChange={(event) => copilot.selectSession(event.target.value || undefined)}
@@ -99,13 +101,13 @@ export function CopilotHistory({ t, copilot }: PaperProps) {
           </select>
         </label>
         {copilot.sessionId && (
-          <button
+          <EditorialButton
             type="button" aria-label={t('r20.copilot.sessionDelete')} title={t('r20.copilot.sessionDelete')}
-            className="gn-icon-btn size-7 shrink-0" disabled={Boolean(copilot.busy)}
+            variant="icon" className="size-7 shrink-0" disabled={Boolean(copilot.busy)}
             onClick={() => { if (copilot.sessionId) void copilot.removeSession(copilot.sessionId) }}
           >
             <Trash2 size={14} aria-hidden />
-          </button>
+          </EditorialButton>
         )}
       </div>
       {copilot.sessionState === 'loading' && copilot.sessions.length === 0 && <p className="gn-meta mt-1" role="status">{t('r30Copilot.loading')}</p>}
@@ -157,14 +159,14 @@ function CopilotMessageItem({ message, t, openCitation }: {
             {message.citations.map((citation) => {
               const clickable = Boolean(citation.url) || isInAppCitation(citation)
               return (
-                <button
+                <EditorialButton
                   key={citation.id} type="button" disabled={!clickable} title={citation.excerpt}
                   data-copilot-citation-kind={citation.kind}
                   onClick={() => openCitation(citation)}
-                  className="gn-meta max-w-full cursor-pointer truncate rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default"
+                  variant="plain" className="gn-meta max-w-full truncate border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-left text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default"
                 >
                   [{citation.id}] {citation.title}
-                </button>
+                </EditorialButton>
               )
             })}
           </div>
@@ -197,14 +199,14 @@ export function CopilotMessages({ t, copilot, onQuick, onInAppJump }: PaperProps
           </ul>
         ) : copilot.messageState === 'idle' && (
           <div>
-            <p className="gn-body text-[var(--ink-muted)]">{t('r20.copilot.empty')}</p>
+            <StateLine kind="empty" title={t('r20.copilot.empty')} />
             <div role="group" aria-label={t('r30Copilot.quickLabel')} className="mt-3 flex flex-wrap gap-2">
               {QUICK_QUESTIONS.map((chip) => (
-                <button
+                <EditorialButton
                   type="button" key={chip.id} data-copilot-quick-question={chip.id}
-                  disabled={Boolean(copilot.busy)} className="gn-caption max-w-full rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-left break-words disabled:opacity-50"
+                  disabled={Boolean(copilot.busy)} variant="plain" className="gn-caption max-w-full border border-[var(--rule)] px-2 py-1.5 text-left break-words disabled:opacity-50"
                   onClick={() => onQuick(chip)}
-                >{t(chip.label)}</button>
+                >{t(chip.label)}</EditorialButton>
               ))}
             </div>
             <p className="gn-meta mt-2 text-[var(--ink-muted)]">{t('r30Copilot.localOnly')}</p>
@@ -236,7 +238,7 @@ export function CopilotComposer({ t, copilot, context, input, setInput, model, d
         <p className="gn-meta mb-1.5 text-[var(--accent)]">{t('r34.copilot.dossierRequired')}</p>
       )}
       {context.selectionText && (
-        <p className="gn-meta mb-2 line-clamp-2 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-1 break-words text-[var(--ink-muted)]">{context.selectionText.slice(0, 180)}</p>
+        <p className="gn-meta mb-2 line-clamp-2 rounded-[var(--r-sm)] bg-[var(--surface-subtle)] px-2 py-1 break-words text-[var(--ink-muted)]">{context.selectionText.slice(0, 180)}</p>
       )}
       <textarea
         aria-label={t('r20.copilot.askPlaceholder')} placeholder={t('r20.copilot.askPlaceholder')}
@@ -284,18 +286,18 @@ function CopilotComposerActions({ t, hintId, modelReady, canAsk, waiting, hasAns
 }) {
   return (
     <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-      <button type="button" data-copilot-ask-local="" disabled={waiting || !canAsk} onClick={() => onAsk('local')}
-        className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
-      ><Send size={14} aria-hidden />{t('r20.copilot.askLocal')}</button>
-      <button type="button" data-copilot-ask-grounded="" aria-describedby={hintId} disabled={waiting || !canAsk || !modelReady} onClick={() => onAsk('grounded')}
-        className="gn-caption inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
-      >{t('r20.copilot.askGrounded')}</button>
-      {onStop && <button type="button" onClick={onStop} className="gn-caption inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)]">
+      <EditorialButton type="button" data-copilot-ask-local="" disabled={waiting || !canAsk} onClick={() => onAsk('local')}
+        variant="plain" className="gn-caption inline-flex items-center gap-1 border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-50"
+      ><Send size={14} aria-hidden />{t('r20.copilot.askLocal')}</EditorialButton>
+      <EditorialButton type="button" data-copilot-ask-grounded="" aria-describedby={hintId} disabled={waiting || !canAsk || !modelReady} onClick={() => onAsk('grounded')}
+        variant="plain" className="gn-caption inline-flex items-center gap-1 border border-[var(--rule)] px-2.5 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+      >{t('r20.copilot.askGrounded')}</EditorialButton>
+      {onStop && <EditorialButton type="button" onClick={onStop} variant="plain" className="gn-caption inline-flex items-center gap-1 border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)]">
         <Square size={14} aria-hidden />{t('r20.copilot.abort')}
-      </button>}
-      <button type="button" onClick={onSave} disabled={waiting || !hasAnswer}
-        className="gn-caption ml-auto inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
-      ><BookmarkPlus size={14} aria-hidden />{t('r20.copilot.saveToDossier')}</button>
+      </EditorialButton>}
+      <EditorialButton type="button" onClick={onSave} disabled={waiting || !hasAnswer}
+        variant="plain" className="gn-caption ml-auto inline-flex items-center gap-1 border border-[var(--rule)] px-2 py-1.5 text-[var(--ink-muted)] disabled:opacity-50"
+      ><BookmarkPlus size={14} aria-hidden />{t('r20.copilot.saveToDossier')}</EditorialButton>
     </div>
   )
 }

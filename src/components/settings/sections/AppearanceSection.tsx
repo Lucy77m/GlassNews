@@ -341,7 +341,7 @@ function renderReadingPresets({
         {READING_PRESETS.map((preset) => {
           const active = activePreset === preset.id
           return (
-            <button
+            <EditorialButton
               key={preset.id}
               type="button"
               aria-pressed={active}
@@ -352,19 +352,19 @@ function renderReadingPresets({
               onPointerUp={stopPreview}
               onPointerLeave={stopPreview}
               onPointerCancel={stopPreview}
-              className={cn(
-                'relative cursor-pointer rounded-[var(--r-md)] border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99]',
-                active
-                  ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--segment-shadow)] ring-1 ring-[var(--accent-border)]'
-                  : 'border-[var(--rule)] bg-[var(--surface)]/75 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
-              )}
+              variant="plain" className={cn(
+ 'relative rounded-[var(--r-md)] border px-3.5 py-2.5 text-left transition-[background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.99]',
+ active
+ ? 'border-[var(--accent)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--segment-shadow)] ring-1 ring-[var(--accent-border)]'
+ : 'border-[var(--rule)] bg-[var(--surface)]/75 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
+ )}
             >
               <div className="gn-caption flex items-center justify-between gap-2 font-semibold">
                 <span>{preset.label}</span>
                 {active && <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" />}
               </div>
               <div className="gn-meta mt-0.5 text-[var(--ink-subtle)]">{preset.subtitle}</div>
-            </button>
+            </EditorialButton>
           )
         })}
       </div>

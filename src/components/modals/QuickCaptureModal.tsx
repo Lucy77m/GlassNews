@@ -47,19 +47,19 @@ function CapturePanel(props: CapturePanelProps) {
       <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
         <p className="gn-meta mb-1.5 font-medium text-[var(--ink-muted)]">{t('r20.capture.smartRoute')}</p>
         <div className="flex flex-wrap gap-2">
-          <button
+          <EditorialButton
             type="button"
-            className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
             onClick={() => void submitWithAction('save')}
-          >{t('r20.capture.openReader')}</button>
-          <button
+          >{t('r20.capture.openReader')}</EditorialButton>
+          <EditorialButton
             type="button"
-            className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
             onClick={() => void handleAddToDossier()}
-          >{t('r20.capture.addDossier')}</button>
-          <button
+          >{t('r20.capture.addDossier')}</EditorialButton>
+          <EditorialButton
             type="button"
-            className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
             onClick={() => {
               const provenance = getProvenanceBridge()
               if (!provenance) {
@@ -74,12 +74,12 @@ function CapturePanel(props: CapturePanelProps) {
                 })
                 .catch(() => setSubmitNotice(t('r20.capture.feedNone')))
             }}
-          >{t('r20.capture.discoverFeed')}</button>
-          <button
+          >{t('r20.capture.discoverFeed')}</EditorialButton>
+          <EditorialButton
             type="button"
-            className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
+            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
             onClick={() => setWebWatchOpen(true)}
-          >{t('r20.capture.newWebWatch')}</button>
+          >{t('r20.capture.newWebWatch')}</EditorialButton>
         </div>
       </div>
     )
@@ -88,16 +88,16 @@ function CapturePanel(props: CapturePanelProps) {
   const renderCaptureActions = () => (
     <div className={cn('flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--rule)]', compactCapture ? 'mt-3 pt-3' : 'mt-5 pt-4')}>
       <EditorialButton variant="ghost" size={compactCapture ? 'sm' : 'md'} onClick={closePanel}>{t('common.cancel')}</EditorialButton>
-      <button
+      <EditorialButton
         type="button"
         aria-expanded={aiOpen}
         onClick={() => setAiOpen((prev) => !prev)}
-        className="gn-meta inline-flex cursor-pointer items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+        variant="plain" className="gn-meta inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
       >
         <Sparkles size={14} />
         <span>{t('r23.capture.aiOptional')}</span>
         <ChevronDown size={14} className={cn('transition-transform', aiOpen && 'rotate-180')} />
-      </button>
+      </EditorialButton>
       <span className="ml-auto" />
       <EditorialButton
         variant="primary"

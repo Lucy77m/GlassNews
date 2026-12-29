@@ -35,14 +35,14 @@ export function LiveWireRuleNotice({ mutedKeywords, boostKeywords, mutedCount, o
   const { t } = useI18n()
   if (!mutedKeywords.length && !boostKeywords.length && !mutedCount) return null
   return (
-    <button type="button" onClick={onOpenSourcesSettings}
-      className="gn-meta flex min-h-6 min-w-0 cursor-pointer items-center gap-2 text-left text-[var(--ink-muted)] hover:text-[var(--ink)]">
+    <EditorialButton type="button" onClick={onOpenSourcesSettings}
+      variant="plain" className="gn-meta flex min-h-6 min-w-0 items-center gap-2 text-left text-[var(--ink-muted)] hover:text-[var(--ink)]">
       <Filter size={14} className="shrink-0" aria-hidden />
       <span className="min-w-0">
         {mutedCount ? t('pulse.blocked') + mutedCount + t('pulse.strip') : t('pulse.blockWords') + mutedKeywords.length}
         {boostKeywords.length > 0 && t('pulse.wordsOfConcern') + boostKeywords.length}
       </span>
-    </button>
+    </EditorialButton>
   )
 }
 

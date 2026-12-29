@@ -1,3 +1,4 @@
+import { Badge } from './Badge'
 import type { SourceItem } from '@/contracts/glassnews'
 import { PLATFORM_META } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -16,20 +17,13 @@ export function PlatformBadge({ platform, label, size = 'sm', className }: Platf
     ? 'color-mix(in srgb, var(--vermilion) 92%, var(--ink))'
     : meta.dotVar
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-[var(--r-xs)] border font-medium whitespace-nowrap leading-none',
-        size === 'sm' ? 'px-2 py-0.5 gn-meta' : 'px-2.5 py-1 gn-caption',
-        meta.badgeClass,
-        className,
-      )}
-    >
+    <Badge size={size} className={cn('gap-1.5', size === 'sm' && 'px-2', meta.badgeClass, className)}>
       <span
         aria-hidden
         className="size-1.5 shrink-0 rounded-full"
         style={{ backgroundColor: 'light-dark(' + meta.dotColor + ', ' + night + ')' }}
       />
       <span>{label || meta.label}</span>
-    </span>
+    </Badge>
   )
 }

@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { RailColumn } from '@/components/common/RailColumn'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
@@ -110,15 +111,15 @@ export function SwarmView({
   const renderRunHeader = () => (
     <div className="gn-caption flex flex-wrap items-center justify-between gap-2 text-[var(--ink-subtle)] tabular-nums">
       <span className="inline-flex items-center gap-1.5">
-        <span className="rounded-[var(--r-xs)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-medium text-[var(--amber)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
+        <Badge tone="warning">{t('aiDesk.simulationDeductionUnrealSpeech')}</Badge>
         <span>
           {activeRun?.doc?.seed.cohorts.length ?? 0}{' '}{t('aiDesk.group')}{' '}{anchors.length}{' '}{t('aiDesk.anchorPoints')}{' '}
           {activeRun?.model}
         </span>
       </span>
-      <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-0.5 font-medium text-[var(--ink-muted)]">
+      <Badge className="bg-[var(--surface-subtle)] px-2 text-[var(--ink-muted)]">
         {isFork ? t('aiDesk.conditionalForkingSinceH', { v0: activeRun?.shockHour }) : t('aiDesk.baseTrend')}
-      </span>
+      </Badge>
     </div>
   )
 

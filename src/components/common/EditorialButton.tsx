@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-export type EditorialButtonVariant = 'secondary' | 'ghost' | 'danger' | 'primary'
+export type EditorialButtonVariant = 'secondary' | 'ghost' | 'danger' | 'primary' | 'link' | 'icon' | 'plain'
 export type EditorialButtonSize = 'sm' | 'md'
 
 export type EditorialButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -25,6 +25,9 @@ const ICON_ONLY_SIZE_CLASSES: Record<EditorialButtonSize, string> = {
 }
 
 const VARIANT_CLASSES: Record<EditorialButtonVariant, string> = {
+  plain: 'cursor-pointer rounded-[var(--r-sm)] transition-colors disabled:cursor-not-allowed',
+  link: 'cursor-pointer rounded-[var(--r-xs)] text-[var(--accent)] transition-colors hover:underline disabled:cursor-not-allowed',
+  icon: 'gn-icon-btn size-7',
   secondary:
     'border border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--inset-highlight-strong),var(--shadow-card)] hover:border-[var(--input-border)] hover:bg-[var(--surface-tint)]',
   ghost:
@@ -52,6 +55,7 @@ export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProp
     },
     ref,
   ) {
+    const flat = variant === 'plain' || variant === 'link' || variant === 'icon'
     const isIconOnly = iconOnly || (children === undefined || children === null)
     return (
       <button
@@ -59,9 +63,9 @@ export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProp
         type={type}
         disabled={disabled}
         className={cn(
-          'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--r-sm)] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] select-none active:translate-y-[0.5px] active:scale-[0.98] disabled:cursor-not-allowed disabled:active:translate-y-0 disabled:active:scale-100',
+          !flat && 'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--r-sm)] font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] select-none active:translate-y-[0.5px] active:scale-[0.98] disabled:cursor-not-allowed disabled:active:translate-y-0 disabled:active:scale-100',
           blockedReason && 'cursor-not-allowed',
-          isIconOnly ? ICON_ONLY_SIZE_CLASSES[size] : SIZE_CLASSES[size],
+          !flat && (isIconOnly ? ICON_ONLY_SIZE_CLASSES[size] : SIZE_CLASSES[size]),
           variant === 'primary' && (disabled || blockedReason)
             ? 'border border-[var(--rule-strong)] bg-[var(--surface-subtle)] text-[var(--ink-subtle)]'
             : VARIANT_CLASSES[variant],
@@ -76,7 +80,7 @@ export const EditorialButton = forwardRef<HTMLButtonElement, EditorialButtonProp
             {icon}
           </span>
         )}
-        {children !== undefined && children !== null && <span>{children}</span>}
+        {flat ? children : children !== undefined && children !== null && <span>{children}</span>}
         {icon && iconPosition === 'end' && (
           <span aria-hidden className="inline-flex shrink-0 items-center">
             {icon}

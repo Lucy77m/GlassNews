@@ -256,10 +256,10 @@ function ReportIssues({ report, canProbe, probing, onProbe }: {
         {item.ok && item.stale && item.newestItemAgeDays !== undefined && ' (' +
           t('settings.staleDaysUnupdated', { days: item.newestItemAgeDays }) + ')'}
         {' · '}{item.latencyMs} ms{' · '}{item.hint}
-        {canProbe && retest && <button type="button" disabled={probing} onClick={() => void onProbe(retest)}
-          className="gn-meta ml-2 cursor-pointer rounded border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-60">
+        {canProbe && retest && <EditorialButton type="button" disabled={probing} onClick={() => void onProbe(retest)}
+          variant="plain" className="gn-meta ml-2 rounded border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-default disabled:opacity-60">
           {t('settings.retestSingleSource')}
-        </button>}
+        </EditorialButton>}
       </li>
     })}
   </ul>

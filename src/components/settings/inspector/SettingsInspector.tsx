@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { SectionSummaryCard } from './SectionSummaryCard'
 import { summaryTitles, type SummarySection } from './section-summary-titles'
 import { formatShare } from '@/lib/cluster-metrics'
@@ -176,7 +177,7 @@ export function SettingsInspector(props: SettingsInspectorProps) {
           <div className="gn-ui flex items-center gap-2 font-semibold text-[var(--ink)]">
             <h2>{t(title)}</h2>
             {previewAppearance && showProof && (
-              <span className="gn-meta rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)]">{t('settings.previewing2')}</span>
+              <Badge tone="accent" className="px-2">{t('settings.previewing2')}</Badge>
             )}
           </div>
 
@@ -339,8 +340,8 @@ function ByokTopologyCard({
       <div className="gn-panel space-y-3 p-4">
         <div className="gn-caption flex items-center justify-between">
           <span className="font-semibold text-[var(--ink)]">{t('settings.modelSettingsForEachLink')}</span>
-          <span className="rounded-full bg-[var(--pine-soft)] px-2 py-0.5 font-medium text-[var(--pine)] tabular-nums">
-            {slotSummary.readyCount}/{MODEL_SLOT_KEYS.length}{' '}{t('settings.slotsReady')}</span>
+          <Badge tone="positive" className="px-2 tabular-nums">
+            {slotSummary.readyCount}/{MODEL_SLOT_KEYS.length}{' '}{t('settings.slotsReady')}</Badge>
         </div>
 
         <div className="divide-y divide-[var(--rule)]">
@@ -522,9 +523,9 @@ function ShortcutsOverviewCard({
             <Keyboard size={14} className="text-[var(--accent)]" />
             <span>{t('tray.capture')}</span>
           </span>
-          <span
+          <Badge
             className={cn(
-              'gn-meta rounded-full px-2 py-0.5 font-medium',
+              'gn-meta  px-2 py-0.5 font-medium',
               shortcutStatus.error
                 ? 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]'
                 : 'bg-[var(--pine-soft)] text-[var(--pine)]',
@@ -537,7 +538,7 @@ function ShortcutsOverviewCard({
                 : storageBackend === 'electron-ipc'
                   ? t('settings.systemLevelRegistered')
                   : t('settings.validWithinThePage')}
-          </span>
+          </Badge>
         </div>
 
         <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-3.5 py-2.5">
@@ -615,10 +616,10 @@ function OpticsLoadCard({
             <span>{t('settings.numberOfFrostedGlassControls')}</span>
             <span className="font-semibold text-[var(--ink)]">{hosts}{' '}{t('settings.8UpperLimit')}</span>
           </div>
-          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--track-well)]">
+          <div className="mt-1.5 h-2 w-full overflow-hidden rounded-[var(--r-sm)] bg-[var(--track-well)]">
             <div
               className={cn(
-                'h-full rounded-full transition-all',
+                'h-full rounded-[var(--r-sm)] transition-all',
                 hosts > 8 ? 'bg-[var(--vermilion)]' : 'bg-[var(--accent)]',
               )}
               style={{ width: `${hostPct}%` }}

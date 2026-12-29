@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { useState } from 'react'
 import { ExternalLink, RotateCcw, ShieldAlert } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -44,9 +45,9 @@ export function RumorEvidencePanel({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-muted)]">
-            <span className="rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 font-medium text-[var(--ink)]">
+            <Badge className="border-[var(--rule)] bg-[var(--surface-tint)] px-2 text-[var(--ink)]">
               {stateLabel(item.effectiveState)}
-            </span>
+            </Badge>
             {item.userOverrideState && (
               <span className="text-[var(--accent)]">{t('r18.rumor.userOverridden')}</span>
             )}
@@ -84,14 +85,14 @@ export function RumorEvidencePanel({
             <p className="gn-body mt-1.5 text-[var(--ink)]">“{item.beforeEvidence.snippet}”</p>
             <div className="gn-meta mt-2 flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
               <span className="truncate">{item.beforeEvidence.label}</span>
-              <button
+              <EditorialButton
                 type="button"
                 onClick={() => void openExternalUrl(item.beforeEvidence!.url)}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+                variant="link" className="inline-flex shrink-0 items-center gap-1 text-[var(--accent)] hover:underline"
               >
                 <span>{t('r18.rumor.viewSource')}</span>
                 <ExternalLink size={14} />
-              </button>
+              </EditorialButton>
             </div>
           </div>
         )}
@@ -101,14 +102,14 @@ export function RumorEvidencePanel({
             <p className="gn-body mt-1.5 text-[var(--ink)]">“{item.afterEvidence.snippet}”</p>
             <div className="gn-meta mt-2 flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
               <span className="truncate">{item.afterEvidence.label}</span>
-              <button
+              <EditorialButton
                 type="button"
                 onClick={() => void openExternalUrl(item.afterEvidence!.url)}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+                variant="link" className="inline-flex shrink-0 items-center gap-1 text-[var(--accent)] hover:underline"
               >
                 <span>{t('r18.rumor.viewSource')}</span>
                 <ExternalLink size={14} />
-              </button>
+              </EditorialButton>
             </div>
           </div>
         )}

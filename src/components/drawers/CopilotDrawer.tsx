@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import type { DossierSummary } from '@/contracts/dossier'
@@ -159,9 +160,9 @@ export function CopilotDrawer({ onOpenModelSettings }: CopilotDrawerProps) {
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('r20.copilot.title')}</h2>
           <p className="gn-meta mt-0.5 text-[var(--ink-muted)]">{t('r20.copilot.subtitle')}</p>
         </div>
-        <button type="button" className="gn-icon-btn size-7 shrink-0" aria-label={t('r20.copilot.close')} title={t('r20.copilot.close')} onClick={() => close()}>
+        <EditorialButton type="button" variant="icon" className="size-7 shrink-0" aria-label={t('r20.copilot.close')} title={t('r20.copilot.close')} onClick={() => close()}>
           <X size={14} aria-hidden />
-        </button>
+        </EditorialButton>
       </header>
 
       {bridge ? (

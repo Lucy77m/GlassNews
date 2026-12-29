@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { ListState } from '@/components/common/PaneState'
@@ -60,7 +61,7 @@ export function WebWatchList({ version }: { version: number }) {
           {t('r31.state.localReadHint')}
         </ListState>
       ) : watches.length === 0 ? (
-        <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.webWatch.empty')}</p>
+        <StateLine kind="empty" title={t('r20.webWatch.empty')} />
       ) : (
         <ul className="space-y-1.5">
           {watches.map((watch) => (

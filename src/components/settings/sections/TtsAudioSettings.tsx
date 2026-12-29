@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { BroadsheetTtsEngine, BroadsheetTtsSettings } from '@/contracts/r20'
@@ -95,7 +96,7 @@ export function TtsAudioSettings() {
         <label className="gn-meta block text-[var(--ink-muted)]">
           <span>{t('r20.tts.engine')}</span>
           <select
-            className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+            className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
             value={tts.engine ?? 'system'}
             onChange={(event) => patchTts({ engine: event.target.value as BroadsheetTtsEngine })}
           >
@@ -107,7 +108,7 @@ export function TtsAudioSettings() {
         <label className="gn-meta block text-[var(--ink-muted)]">
           <span>{t('r20.tts.rate')}</span>
           <select
-            className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+            className="gn-caption mt-1 w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
             value={tts.rate ?? 1}
             onChange={(event) => patchTts({ rate: Number(event.target.value) })}
           >
@@ -126,7 +127,7 @@ export function TtsAudioSettings() {
             type="url"
             value={tts.localBaseUrl ?? ''}
             onChange={(event) => patchTts({ localBaseUrl: event.target.value })}
-            className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
           />
         </label>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -135,7 +136,7 @@ export function TtsAudioSettings() {
             <input
               value={tts.localVoice ?? ''}
               onChange={(event) => patchTts({ localVoice: event.target.value })}
-              className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
             />
           </label>
           <label className="gn-meta block text-[var(--ink-muted)]">
@@ -143,7 +144,7 @@ export function TtsAudioSettings() {
             <input
               value={tts.localModel ?? ''}
               onChange={(event) => patchTts({ localModel: event.target.value })}
-              className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
             />
           </label>
         </div>
@@ -162,14 +163,14 @@ export function TtsAudioSettings() {
             placeholder={t('r20.tts.localKey')}
             value={localKeyInput}
             onChange={(event) => setLocalKeyInput(event.target.value)}
-            className="gn-caption min-w-0 flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+            className="gn-caption min-w-0 flex-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
           />
-          <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]" onClick={() => void saveKey('local')}>
+          <EditorialButton type="button" variant="plain" className="gn-meta border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]" onClick={() => void saveKey('local')}>
             {t('r20.tts.saveKey')}
-          </button>
-          <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={() => void deleteKey('local')}>
+          </EditorialButton>
+          <EditorialButton type="button" variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={() => void deleteKey('local')}>
             {t('r20.tts.deleteKey')}
-          </button>
+          </EditorialButton>
         </div>
         <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.tts.statusLocal', { status: localStatus })}</p>
       </fieldset>
@@ -182,7 +183,7 @@ export function TtsAudioSettings() {
             type="url"
             value={tts.cloudBaseUrl ?? ''}
             onChange={(event) => patchTts({ cloudBaseUrl: event.target.value })}
-            className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
           />
         </label>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -191,7 +192,7 @@ export function TtsAudioSettings() {
             <input
               value={tts.cloudVoice ?? ''}
               onChange={(event) => patchTts({ cloudVoice: event.target.value })}
-              className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
             />
           </label>
           <label className="gn-meta block text-[var(--ink-muted)]">
@@ -199,7 +200,7 @@ export function TtsAudioSettings() {
             <input
               value={tts.cloudModel ?? ''}
               onChange={(event) => patchTts({ cloudModel: event.target.value })}
-              className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+              className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
             />
           </label>
         </div>
@@ -210,14 +211,14 @@ export function TtsAudioSettings() {
             placeholder={t('r20.tts.cloudKey')}
             value={cloudKeyInput}
             onChange={(event) => setCloudKeyInput(event.target.value)}
-            className="gn-caption min-w-0 flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+            className="gn-caption min-w-0 flex-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
           />
-          <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]" onClick={() => void saveKey('cloud')}>
+          <EditorialButton type="button" variant="plain" className="gn-meta border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]" onClick={() => void saveKey('cloud')}>
             {t('r20.tts.saveKey')}
-          </button>
-          <button type="button" className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={() => void deleteKey('cloud')}>
+          </EditorialButton>
+          <EditorialButton type="button" variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)]" onClick={() => void deleteKey('cloud')}>
             {t('r20.tts.deleteKey')}
-          </button>
+          </EditorialButton>
         </div>
         <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.tts.statusCloud', { status: cloudStatus })}</p>
       </fieldset>
@@ -238,20 +239,20 @@ export function TtsAudioSettings() {
           <input
             value={tts.edgeVoice ?? ''}
             onChange={(event) => patchTts({ edgeVoice: event.target.value })}
-            className="gn-caption mt-1 w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
+            className="gn-caption mt-1 w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2 py-1 text-[var(--ink)]"
           />
         </label>
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button
+        <EditorialButton
           type="button"
           disabled={testing}
-          className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-60"
+          variant="plain" className="gn-caption border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 font-medium text-[var(--accent)] disabled:opacity-60"
           onClick={() => void runTest()}
         >
           {testing ? t('r20.tts.testing') : t('r20.tts.test')}
-        </button>
+        </EditorialButton>
         <span className="gn-meta text-[var(--ink-muted)]" role="status">{message}</span>
       </div>
     </section>

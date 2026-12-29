@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { useMemo, useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import {
@@ -104,8 +105,8 @@ export function ChangeLogDrawer({
             <div className="gn-meta flex items-center gap-2 text-[var(--ink-subtle)]">
               <span>{t('modals.changeHistory')}</span>
               {unreadCount > 0 && (
-                <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-semibold text-[var(--accent)] tabular-nums">
-                  {unreadCount}{' '}{t('modals.unreadItems')}</span>
+                <Badge tone="accent" className="font-semibold tabular-nums">
+                  {unreadCount}{' '}{t('modals.unreadItems')}</Badge>
               )}
             </div>
             <h2 className="font-editorial gn-section-title mt-1.5 font-semibold text-[var(--ink)]">
@@ -113,15 +114,15 @@ export function ChangeLogDrawer({
             </h2>
             <p className="gn-meta mt-1 text-[var(--ink-muted)] tabular-nums">{t('modals.common')}{' '}{visibleChanges.length}{' '}{t('modals.articleChanges')}{' '}{topicSnapshots.length}{' '}{t('modals.snapshot')}</p>
           </div>
-          <button
+          <EditorialButton
             type="button"
             data-autofocus
             aria-label={t('modals.closeChangeLogging')}
             onClick={onClose}
-            className="gn-icon-btn size-8 shrink-0"
+            variant="icon" className="size-8 shrink-0"
           >
             <X size={16} />
-          </button>
+          </EditorialButton>
         </header>
 
         <div className="flex items-center justify-between gap-3 border-b border-[var(--rule)] px-7 py-3">
@@ -159,14 +160,14 @@ export function ChangeLogDrawer({
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="gn-meta flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink)]">
+                          <Badge className="bg-[var(--surface-subtle)] text-[var(--ink)]">
                             <DirectionIcon direction={change.direction} />
                             <span>{CHANGE_KIND_LABEL[change.kind]}</span>
-                          </span>
+                          </Badge>
                           {isInsufficient ? (
-                            <span className="rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">{t('modals.toBeVerified')}</span>
+                            <Badge tone="warning" className="font-semibold">{t('modals.toBeVerified')}</Badge>
                           ) : (
-                            <span className="rounded-[var(--r-xs)] border border-[var(--pine-border)] bg-[var(--pine-soft)] px-1.5 py-0.5 font-medium text-[var(--pine)]">{t('modals.supportedBySources')}</span>
+                            <Badge tone="positive">{t('modals.supportedBySources')}</Badge>
                           )}
                           <span className="text-[var(--ink-subtle)] tabular-nums">
                             {formatRelativeTimeZh(change.createdAt)} · {formatDateZh(change.createdAt)}
@@ -211,19 +212,19 @@ export function ChangeLogDrawer({
                         {change.sourceIds.map((id) => {
                           const source = sourceMap.get(id) as SourceItem | undefined
                           return (
-                            <button
+                            <EditorialButton
                               key={id}
                               type="button"
                               title={source?.title ?? id}
                               onClick={() => source && void openExternalUrl(source.url)}
-                              className="gn-meta inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
+                              variant="plain" className="gn-meta inline-flex min-h-6 items-center gap-1 border border-[var(--rule)] bg-[var(--surface)] px-2 py-0.5 font-medium text-[var(--accent)] hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]"
                             >
                               <span>[{id}]</span>
                               {source?.title && (
                                 <span className="max-w-[180px] truncate">{source.title}</span>
                               )}
                               <ExternalLink size={14} />
-                            </button>
+                            </EditorialButton>
                           )
                         })}
                       </div>

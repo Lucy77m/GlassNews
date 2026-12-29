@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
 import { useCallback, useEffect, useState } from 'react'
 import { Download, FolderTree, RefreshCw, Save, Trash2, Upload } from 'lucide-react'
@@ -145,7 +146,7 @@ export function FeedSyncOpmlPanel() {
           {t('r31.state.localReadHint')}
         </ListState>
       ) : accounts.length === 0 ? (
-        <p className="gn-caption text-[var(--ink-subtle)]">{t('r21.feedSync.empty')}</p>
+        <StateLine kind="empty" title={t('r21.feedSync.empty')} />
       ) : (
         <ul className="space-y-1.5">
           {accounts.map((account) => (
@@ -162,9 +163,9 @@ export function FeedSyncOpmlPanel() {
                 <EditorialButton variant="secondary" size="sm" icon={<RefreshCw size={14} className={syncingId === account.id ? 'animate-spin' : undefined} />} disabled={syncingId === account.id} onClick={() => void syncNow(account.id)}>
                   {syncingId === account.id ? t('r21.feedSync.syncing') : t('r21.feedSync.syncNow')}
                 </EditorialButton>
-                <button type="button" aria-label={t('r21.feedSync.remove')} title={t('r21.feedSync.remove')} className="gn-icon-btn size-7" onClick={() => void removeAccount(account)}>
+                <EditorialButton type="button" aria-label={t('r21.feedSync.remove')} title={t('r21.feedSync.remove')} variant="icon" className="size-7" onClick={() => void removeAccount(account)}>
                   <Trash2 size={14} aria-hidden />
-                </button>
+                </EditorialButton>
               </div>
             </li>
           ))}

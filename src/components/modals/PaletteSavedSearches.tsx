@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { Pin, X } from 'lucide-react'
 import type { SavedSearch } from '@/contracts/r23'
 import { cn } from '@/lib/utils'
@@ -22,10 +24,10 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('r23.palette.savedSearches')}</span>
         {savedSearches.map((saved) => (
-          <span
+          <Badge
             key={saved.id}
             className={cn(
-              'inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 gn-meta transition-colors',
+              'inline-flex items-center gap-0.5  border px-1.5 py-0.5 gn-meta transition-colors',
               saved.pinned
                 ? 'border-[var(--rule-strong)] bg-[var(--surface)] text-[var(--ink)]'
                 : 'border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]',
@@ -35,30 +37,30 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
               type="button"
               onClick={() => onApply(saved)}
               title={`${saved.name} · ${saved.query}`}
-              className="max-w-[160px] cursor-pointer truncate rounded-full px-1 hover:text-[var(--ink)]"
+              className="max-w-[160px] cursor-pointer truncate rounded-[var(--r-sm)] px-1 hover:text-[var(--ink)]"
             >
               {saved.name}
             </button>
-            <button
+            <EditorialButton
               type="button"
               aria-label={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
               aria-pressed={saved.pinned}
               title={saved.pinned ? t('r23.palette.unpin') : t('r23.palette.pin')}
               onClick={() => void toggleSavedPinned(saved)}
-              className="gn-icon-btn size-4"
+              variant="icon" className="size-4"
             >
               <Pin size={14} aria-hidden />
-            </button>
-            <button
+            </EditorialButton>
+            <EditorialButton
               type="button"
               aria-label={t('r23.palette.removeSaved')}
               title={t('r23.palette.removeSaved')}
               onClick={() => void removeSavedSearch(saved)}
-              className="gn-icon-btn size-4"
+              variant="icon" className="size-4"
             >
               <X size={14} aria-hidden />
-            </button>
-          </span>
+            </EditorialButton>
+          </Badge>
         ))}
         {namingSaved ? (
           <span className="inline-flex items-center gap-1">
@@ -77,36 +79,36 @@ export function PaletteSavedSearches({ saved: state, query, onApply }: {
                   void saveCurrentSearch()
                 }
               }}
-              className="gn-caption h-6 w-[150px] rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)]"
+              className="gn-caption h-6 w-[150px] rounded-[var(--r-sm)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 text-[var(--ink)] placeholder:text-[var(--ink-subtle)]"
             />
-            <button
+            <EditorialButton
               type="button"
               disabled={!savedName.trim() || !query.trim()}
               onClick={() => void saveCurrentSearch()}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink)] hover:bg-[var(--surface-tint)] disabled:cursor-not-allowed disabled:opacity-45"
+              variant="plain" className="gn-meta border border-[var(--rule-strong)] bg-[var(--surface)] px-1.5 py-0.5 text-[var(--ink)] hover:bg-[var(--surface-tint)]"
             >
               {t('r23.palette.saveSearchConfirm')}
-            </button>
-            <button
+            </EditorialButton>
+            <EditorialButton
               type="button"
               onClick={cancelNaming}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] px-1 py-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+              variant="plain" className="gn-meta px-1 py-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
             >
               {t('r23.palette.saveSearchCancel')}
-            </button>
+            </EditorialButton>
           </span>
         ) : (
-          <button
+          <EditorialButton
             type="button"
             disabled={!query.trim()}
             onClick={() => {
               setSavedName('')
               setNamingSaved(true)
             }}
-            className="gn-meta cursor-pointer rounded-full border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45"
+            variant="plain" className="gn-meta rounded-[var(--r-sm)] border border-dashed border-[var(--rule-strong)] px-2 py-0.5 text-[var(--ink-muted)] hover:border-[var(--ink-subtle)] hover:text-[var(--ink)]"
           >
             {t('r23.palette.saveSearch')}
-          </button>
+          </EditorialButton>
         )}
       </div>
       <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.palette.operatorHint')}</p>

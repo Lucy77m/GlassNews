@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { BilingualText } from '@/components/common/BilingualText'
@@ -83,12 +84,12 @@ function ArticleImageSession({
         'w-full animate-pulse rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)]')} />}
       {load.kind === 'available' && (
         <>
-          <button
+          <EditorialButton
             type="button"
             onClick={() => onOpenLightbox?.({ src: load.dataUrl, originalUrl, alt })}
             disabled={!onOpenLightbox}
             aria-label={onOpenLightbox ? t('common.enlargeToViewImage', { v0: alt ? '：' + alt : '' }) : undefined}
-            className={cn('block max-w-full rounded-[var(--r-md)] text-left', onOpenLightbox ? 'cursor-zoom-in' : 'cursor-default')}
+            variant="plain" className={cn('block max-w-full rounded-[var(--r-md)] text-left', onOpenLightbox ? 'cursor-zoom-in' : 'cursor-default')}
           >
             <img
               key={attempt}
@@ -99,7 +100,7 @@ function ArticleImageSession({
               className={cn(compact ? 'max-h-[300px]' : 'max-h-[460px]',
                 'w-auto max-w-full rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] object-contain')}
             />
-          </button>
+          </EditorialButton>
           {alt && <figcaption className="gn-meta text-[var(--ink-subtle)]">{alt}</figcaption>}
         </>
       )}

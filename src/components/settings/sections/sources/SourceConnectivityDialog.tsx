@@ -181,9 +181,9 @@ export function SourceConnectivityDialog({
               {t('connectivity.title')}
             </h2>
           </div>
-          <button type="button" className="gn-icon-btn size-8" aria-label={t('settings.turnOffConnectivityCheck')} onClick={onClose}>
+          <EditorialButton type="button" variant="icon" className="size-8" aria-label={t('settings.turnOffConnectivityCheck')} onClick={onClose}>
             <X size={16} />
-          </button>
+          </EditorialButton>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] px-5 py-2.5">

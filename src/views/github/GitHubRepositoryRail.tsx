@@ -1,3 +1,4 @@
+import { ListRow } from '@/components/common/ListRow'
 import { useMemo, useRef, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -101,19 +102,19 @@ function GitHubRepositoryRow({ repo, board, index, selected, onSelect, unreadRel
 }) {
   const { t } = useI18n()
   return (
-    <button type="button" data-github-repo={repo.name} aria-pressed={selected}
-      onClick={onSelect} className="gn-github-repo w-full border-b border-[var(--rule)] px-2.5 py-2 text-left">
+    <ListRow type="button" data-github-repo={repo.name} aria-pressed={selected}
+      onClick={onSelect} className="gn-github-repo">
       <span className="gn-lead flex min-w-0 items-baseline gap-2">
         {board !== 'tracked' && <span className="gn-caption w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">{starFormat.format(index + 1)}</span>}
         <strong className="min-w-0 truncate font-semibold" title={repo.name}>{repo.name}</strong>
       </span>
       {repo.description && <span className="gn-caption mt-1 line-clamp-2 text-[var(--ink-muted)]">{repo.description}</span>}
-      <span className="gn-caption mt-1 flex flex-wrap gap-x-2 text-[var(--ink-subtle)]">
+      <span className="gn-meta mt-1 flex overflow-hidden whitespace-nowrap gap-x-2 text-[var(--ink-subtle)]">
         {repo.language && <span>{repo.language}</span>}<span>★ {starFormat.format(repo.stars)}</span>
         {board === 'trending' && repo.gain !== undefined && <strong className="text-[var(--ink-muted)]">{t('github.starGain', { count: starFormat.format(repo.gain) })}</strong>}
         {unreadReleases > 0 && <strong className="text-[var(--ink-muted)]">{t('github.unreadReleases', { count: starFormat.format(unreadReleases) })}</strong>}
       </span>
-    </button>
+    </ListRow>
   )
 }
 

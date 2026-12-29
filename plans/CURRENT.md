@@ -1,6 +1,6 @@
 # GlassNews 当前开发状态 · Stage R38 · 看得清（仅桌面）
 
-**R38 看得清 · W3 已完成，下一波 W4** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+**R38 看得清 · W4 已完成，下一波 W5** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 **上一阶段：R37 W0–W5 已完成并本地收口（严格零发布）。** 本地起点 `main@ff70999`（R36 已本地收口），W0–W5 各自本地提交、零推送。已发布版本仍为桌面 `v0.1.2`、Android `v0.1.1`。
 

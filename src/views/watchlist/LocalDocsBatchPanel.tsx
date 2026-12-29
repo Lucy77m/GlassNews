@@ -131,7 +131,7 @@ export function LocalDocsBatchPanel({
           return (
             <li
               key={entry.id}
-              className="gn-batch-entry rounded-[var(--r-xs)] border border-[var(--rule)] px-2.5 py-1.5"
+              className="gn-batch-entry rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1.5"
               data-batch-entry={entry.id}
               data-batch-file={entry.fileName}
               data-batch-status={entry.status}

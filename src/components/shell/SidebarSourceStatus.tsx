@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode } from '@/contracts/glassnews'
 import { sourceHealthState } from '@/core/r29-source-metrics'
@@ -64,7 +65,7 @@ function SidebarNetworkMode({
   const { t } = useI18n()
   if (!onToggleNetworkMode) return <span className="shrink-0 font-medium text-[var(--ink-subtle)]">{modeLabel}</span>
   return (
-    <button
+    <EditorialButton
       type="button"
       onClick={onToggleNetworkMode}
       disabled={syncing}
@@ -74,15 +75,15 @@ function SidebarNetworkMode({
           ? t('common.currentGlobalSourcesClickTo')
           : t('common.currentlyDomesticDirectConnectionClick')
       }
-      className={cn(
-        'gn-meta shrink-0 cursor-pointer rounded-[var(--r-xs)] border px-1.5 py-0.5 font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-        networkMode === 'global'
-          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent-soft-hover)]'
-          : 'border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]',
-      )}
+      variant="plain" className={cn(
+ 'gn-meta shrink-0 border px-1.5 py-0.5 font-medium whitespace-nowrap disabled:opacity-60',
+ networkMode === 'global'
+ ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent-soft-hover)]'
+ : 'border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]',
+ )}
     >
       {modeLabel}
-    </button>
+    </EditorialButton>
   )
 }
 
@@ -95,12 +96,12 @@ export function SidebarSourceStatus({
     = sourceStatusPresentation(networkMode, adapterStatuses, syncing, syncProgress, probe, t)
 
   if (collapsed) return (
-    <button
+    <EditorialButton
       type="button"
       onClick={onOpenSourcesSettings}
       aria-label={t('common.sourceAndNetworkStatusClick', { modeLabel, sourceHealthSummary })}
       title={t('common.clickToManageSources', { modeLabel, sourceHealthSummary }) + ' · ' + sourceDetail}
-      className="gn-meta flex w-full cursor-pointer justify-center border-t border-[var(--rule)] px-2 py-2.5 transition-colors hover:bg-[var(--surface)]/55"
+      variant="plain" className="gn-meta flex w-full justify-center border-t border-[var(--rule)] px-2 py-2.5 hover:bg-[var(--surface)]/55"
     >
       <span
         className={cn(
@@ -108,16 +109,16 @@ export function SidebarSourceStatus({
           HEALTH_DOT_COLOR[healthTone],
         )}
       />
-    </button>
+    </EditorialButton>
   )
   return (
     <div className="gn-meta flex w-full items-center justify-between gap-2 border-t border-[var(--rule)] px-3 py-2 text-[var(--ink-muted)]">
-      <button
+      <EditorialButton
         type="button"
         onClick={onOpenSourcesSettings}
         aria-label={t('common.sourceHealthStatusClickTo', { modeLabel, sourceHealthSummary })}
         title={t('common.clickToManageSourcesAnd') + ' · ' + sourceDetail}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[var(--r-xs)] px-1 py-0.5 text-left transition-colors hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
+        variant="plain" className="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-0.5 text-left hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
       >
         <span
           aria-hidden
@@ -127,7 +128,7 @@ export function SidebarSourceStatus({
           )}
         />
         <span className="truncate tabular-nums">{sourceHealthSummary}</span>
-      </button>
+      </EditorialButton>
       <SidebarNetworkMode {...{ networkMode, modeLabel, onToggleNetworkMode, syncing }} />
     </div>
   )

@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, History, MessageSquare } from 'lucide-react'
 import { LibraryMatchLabel, MatchText } from '@/components/common/LibraryMatchText'
@@ -81,19 +82,19 @@ function RecallResults({
       className="gn-recall-strip"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
+        <EditorialButton
           type="button"
           data-testid="context-recall-toggle"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="gn-caption inline-flex min-w-0 cursor-pointer items-center gap-1.5 font-medium text-[var(--ink)] hover:text-[var(--accent)]"
+          variant="link" className="gn-caption inline-flex min-w-0 items-center gap-1.5 font-medium text-[var(--ink)] hover:text-[var(--accent)]"
         >
           {expanded ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
           <History size={14} className="shrink-0 text-[var(--accent)]" aria-hidden />
           <span className="truncate">{t('r34.recall.title', { count: items.length })}</span>
-        </button>
+        </EditorialButton>
 
-        <button
+        <EditorialButton
           type="button"
           onClick={() =>
             openCopilotDrawer({
@@ -101,11 +102,11 @@ function RecallResults({
               query: items[0]?.matchedTerms[0] || headline.slice(0, 60),
             })
           }
-          className="gn-meta inline-flex shrink-0 cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+          variant="link" className="gn-meta inline-flex shrink-0 items-center gap-1 text-[var(--accent)] hover:underline"
         >
           <MessageSquare size={14} aria-hidden />
           <span>{t('r34.recall.askCopilot')}</span>
-        </button>
+        </EditorialButton>
       </div>
 
       {expanded && (

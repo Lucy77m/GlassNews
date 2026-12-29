@@ -1,3 +1,5 @@
+import { StateLine } from '@/components/common/PaneState'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useMemo, useState } from 'react'
 import { AlertCircle, Clock, ExternalLink } from 'lucide-react'
 import { BilingualText } from '@/components/common/BilingualText'
@@ -144,7 +146,7 @@ function TopicFraming({
   }
 
   if (lens.independentSourceCount === 0) {
-    return <p className="gn-caption py-4 text-[var(--ink-muted)]">{t('r34.framing.empty')}</p>
+    return <StateLine kind="empty" title={t('r34.framing.empty')} />
   }
 
   const aiDisabled = !slotReadiness.ready || lens.independentSourceCount < 2 || !getR34Bridge()
@@ -261,14 +263,14 @@ function TopicFraming({
                     <span>{item.publishedAt ? formatRelativeTimeZh(item.publishedAt) : t('r34.framing.timeUnknown')}</span>
                     {item.reprintCount > 0 && <span>· {t('r34.framing.reprintTag', { count: item.reprintCount })}</span>}
                     {/^(http|https):/i.test(item.url) && (
-                      <button
+                      <EditorialButton
                         type="button"
                         aria-label={item.title}
                         onClick={() => void openExternalUrl(item.url)}
-                        className="gn-icon-btn ml-auto size-6"
+                        variant="icon" className="ml-auto size-6"
                       >
                         <ExternalLink size={14} />
-                      </button>
+                      </EditorialButton>
                     )}
                   </div>
                 </div>

@@ -1,3 +1,5 @@
+import { StateLine } from '@/components/common/PaneState'
+import { FilterChip } from '@/components/common/FilterChip'
 import { BriefingHeader } from './BriefingHeader'
 import { briefingToday as today, useDailyBriefing } from './use-daily-briefing'
 import type { ToastFn } from '@/lib/toast-store'
@@ -22,7 +24,6 @@ import { requestOpenHighlight } from '@/lib/watchlist-intent'
 import { BRIEFING_TAB_STORAGE } from '@/lib/pulse-view-intent'
 import { openExternalUrl } from '@/lib/format'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
-import { cn } from '@/lib/utils'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -137,28 +138,28 @@ export function DailyBriefingModal({
 
         {/* Tabs */}
         <div className="flex items-center gap-1.5 border-b border-[var(--rule)] px-6 py-2">
-          <button
-            type="button"
-            aria-pressed={tab === 'daily'}
-            className={cn('gn-filter-pill', tab === 'daily' && 'gn-filter-pill-active')}
+          <FilterChip
+
+            pressed={tab === 'daily'}
+
             onClick={() => setTab('daily')}
-          >{t('r21.export.dailyTab')}</button>
-          <button
-            type="button"
-            aria-pressed={tab === 'weekly'}
-            className={cn('gn-filter-pill', tab === 'weekly' && 'gn-filter-pill-active')}
+          >{t('r21.export.dailyTab')}</FilterChip>
+          <FilterChip
+
+            pressed={tab === 'weekly'}
+
             onClick={() => setTab('weekly')}
-          >{t('r21.export.weeklyTab')}</button>
+          >{t('r21.export.weeklyTab')}</FilterChip>
         </div>
 
         {tab === 'daily' && (
           <div className="flex flex-wrap items-center gap-2 px-6 pt-2" role="group" aria-label={t('modals.briefingScope')}>
-            {category !== 'all' && <button type="button" className={cn('gn-filter-pill', showingCurrent && 'gn-filter-pill-active')} aria-pressed={showingCurrent}
+            {category !== 'all' && <FilterChip pressed={showingCurrent}
               onClick={() => selectEdition('current')}>
               {t('modals.briefingCurrentCategory', { category: categoryLabel || category })}
-            </button>}
-            <button type="button" className={cn('gn-filter-pill', !showingCurrent && 'gn-filter-pill-active')} aria-pressed={!showingCurrent}
-              onClick={() => selectEdition('all')}>{t('modals.briefingWholeSite')}</button>
+            </FilterChip>}
+            <FilterChip pressed={!showingCurrent}
+              onClick={() => selectEdition('all')}>{t('modals.briefingWholeSite')}</FilterChip>
           </div>
         )}
         {/* Date pills */}
@@ -192,14 +193,14 @@ export function DailyBriefingModal({
                 >
                   {t('r34.review.briefingGo')}
                 </EditorialButton>
-                <button
+                <EditorialButton
                   type="button"
                   aria-label={t('r34.review.briefingDismiss')}
                   onClick={() => setReviewDismissed(true)}
-                  className="gn-icon-btn size-6"
+                  variant="icon" className="size-6"
                 >
                   <X size={14} />
-                </button>
+                </EditorialButton>
               </div>
             </div>
           )}
@@ -226,10 +227,10 @@ function BriefingDates({ summaries, selectedDate, selectDate }: {
   return (
     <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[var(--rule)] bg-[var(--surface-tint)]/60 px-6 py-2">
       {summaries.map(item => (
-        <button key={item.id} type="button" aria-pressed={item.dateKey === selectedDate} onClick={() => selectDate(item.dateKey)}
-          className={cn('gn-filter-pill shrink-0 font-mono', item.dateKey === selectedDate && 'gn-filter-pill-active')}>
+        <FilterChip key={item.id}  pressed={item.dateKey === selectedDate} onClick={() => selectDate(item.dateKey)}
+          className="shrink-0 font-mono">
           {item.dateKey}
-        </button>
+        </FilterChip>
       ))}
     </div>
   )
@@ -247,7 +248,7 @@ function WeeklyReviewBody({ weekly, loading, onGenerate, t, onJumpTopic, onClose
   if (weekly) return renderWeeklyReview({ weekly, t, onJumpTopic, onClose })
   return (
     <div className="space-y-3 py-12 text-center">
-      <p className="gn-body text-[var(--ink-subtle)]">{t('r21.export.weeklyEmpty')}</p>
+      <StateLine kind="empty" title={t('r21.export.weeklyEmpty')} />
       <EditorialButton variant="primary" size="sm" onClick={() => void onGenerate()}>{t('r21.export.generateWeekly')}</EditorialButton>
     </div>
   )
@@ -363,14 +364,14 @@ function renderBriefingAlerts({
                   <p className="gn-meta truncate text-[var(--ink-subtle)]">{alert.subtitle}</p>
                 )}
               </button>
-              <button
+              <EditorialButton
                 type="button"
                 aria-label={t('modals.ignoreReminder')}
                 onClick={() => onDismissAlert(alert.id)}
-                className="gn-icon-btn size-6 shrink-0"
+                variant="icon" className="size-6 shrink-0"
               >
                 <X size={14} />
-              </button>
+              </EditorialButton>
             </div>
           ))}
         </div>
@@ -436,14 +437,14 @@ function renderBriefingTopics({
                     </p>
                   </button>
                   {/^https?:\/\//i.test(topic.leadUrl) && (
-                    <button
+                    <EditorialButton
                       type="button"
                       aria-label={t('modals.openTheOriginalTextOf')}
                       onClick={() => void openExternalUrl(topic.leadUrl)}
-                      className="gn-icon-btn size-7 shrink-0"
+                      variant="icon" className="size-7 shrink-0"
                     >
                       <ExternalLink size={14} />
-                    </button>
+                    </EditorialButton>
                   )}
                 </li>
               ))}
@@ -470,14 +471,14 @@ function renderBriefingTopics({
                     <span className="gn-caption text-[var(--ink)]">{hit.title}</span>
                   </div>
                   {/^https?:\/\//i.test(hit.url) && (
-                    <button
+                    <EditorialButton
                       type="button"
                       aria-label={t('modals.openTheOriginalText')}
                       onClick={() => void openExternalUrl(hit.url)}
-                      className="gn-icon-btn size-7 shrink-0"
+                      variant="icon" className="size-7 shrink-0"
                     >
                       <ExternalLink size={14} />
-                    </button>
+                    </EditorialButton>
                   )}
                 </li>
               ))}
@@ -493,17 +494,17 @@ function renderBriefingTopics({
             <ul className="space-y-1.5">
               {briefing.watchedUpdates.map((upd) => (
                 <li key={upd.changeId ?? `${upd.topicId}-${upd.updatedAt}-${upd.changeSummary}`}>
-                  <button
+                  <EditorialButton
                     type="button"
                     onClick={() => {
                       onJumpTopic(upd.topicId)
                       onClose()
                     }}
-                    className="w-full rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2 text-left hover:border-[var(--rule-strong)]"
+                    variant="plain" className="w-full rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-2 text-left hover:border-[var(--rule-strong)]"
                   >
                     <p className="gn-caption font-medium text-[var(--ink)]">{upd.headline}</p>
                     <p className="gn-meta text-[var(--ink-muted)]">{upd.changeSummary}</p>
-                  </button>
+                  </EditorialButton>
                 </li>
               ))}
             </ul>
@@ -529,14 +530,14 @@ function renderBriefingTopics({
                     <span className="gn-meta ml-2 text-[var(--ink-muted)]">{rel.title}</span>
                   </div>
                   {/^https?:\/\//i.test(rel.url) && (
-                    <button
+                    <EditorialButton
                       type="button"
                       aria-label={t('modals.openRelease')}
                       onClick={() => void openExternalUrl(rel.url)}
-                      className="gn-icon-btn size-7 shrink-0"
+                      variant="icon" className="size-7 shrink-0"
                     >
                       <ExternalLink size={14} />
-                    </button>
+                    </EditorialButton>
                   )}
                 </li>
               ))}

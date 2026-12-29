@@ -31,9 +31,9 @@ function ReleaseHighlightsStrip({ onOpenRepo }: { onOpenRepo: (key: string) => v
     <div role="status" data-github-release-strip className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-1.5 gn-caption text-[var(--ink-muted)]">
       <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]"><Tag size={14} aria-hidden />{t('r23.github.releaseStrip')}</span>
       {items.slice(0, 4).map((item) => (
-        <button key={item.key} type="button" className="max-w-full cursor-pointer text-left text-[var(--accent)] underline [overflow-wrap:anywhere]" onClick={() => onOpenRepo(item.key)}>
+        <EditorialButton key={item.key} type="button" variant="link" className="max-w-full text-left text-[var(--accent)] underline [overflow-wrap:anywhere]" onClick={() => onOpenRepo(item.key)}>
           {item.fullName} · {item.tag}
-        </button>
+        </EditorialButton>
       ))}
     </div>
   )

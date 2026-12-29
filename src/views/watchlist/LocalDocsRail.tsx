@@ -108,8 +108,8 @@ function LocalDocsRailRows({
               excerpt={doc.fileName}
               compact
             />
-            <button type="button" className="gn-icon-btn size-7 shrink-0" onClick={() => onRemove(doc)}
-              aria-label={t('r34.localDocs.removeAria', { title: doc.title })}><Trash2 size={14} /></button>
+            <EditorialButton type="button" variant="icon" className="size-7 shrink-0" onClick={() => onRemove(doc)}
+              aria-label={t('r34.localDocs.removeAria', { title: doc.title })}><Trash2 size={14} /></EditorialButton>
           </li>
         )
       })}

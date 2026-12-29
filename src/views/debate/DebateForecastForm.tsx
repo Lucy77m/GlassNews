@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { DuePresetPicker } from '@/components/common/DuePresetPicker'
 import { resolveDueAt, isDuePresetValid } from '@/lib/due-preset'
@@ -43,22 +44,22 @@ export function DebateForecastForm({
         <div className="flex items-center gap-1">
           {suggestedTotal > 1 && (
             <>
-              <button
+              <EditorialButton
                 type="button"
                 aria-label={t('aiDesk.previousPrediction')}
                 onClick={() => selectCapsuleIndex(safeCapsuleIdx - 1)}
-                className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
+                variant="plain" className="grid size-6 place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
               >
                 <ChevronLeft size={14} />
-              </button>
-              <button
+              </EditorialButton>
+              <EditorialButton
                 type="button"
                 aria-label={t('aiDesk.nextPrediction')}
                 onClick={() => selectCapsuleIndex(safeCapsuleIdx + 1)}
-                className="grid size-6 cursor-pointer place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
+                variant="plain" className="grid size-6 place-items-center rounded-[6px] border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)] active:scale-95"
               >
                 <ChevronRight size={14} />
-              </button>
+              </EditorialButton>
             </>
           )}
           <span className="ml-1 tabular-nums text-[var(--ink-subtle)]">

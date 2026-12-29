@@ -41,7 +41,7 @@ export function BriefingHeader({ loading, refresh, onClose, ...target }: Briefin
           {t('r20.audio.listenBriefing')}
         </EditorialButton>
         <BriefingExportActions {...target} />
-        <button type="button" onClick={onClose} aria-label={t('modals.closeTodaySSnapshot')} className="gn-icon-btn size-7"><X size={14} /></button>
+        <EditorialButton type="button" onClick={onClose} aria-label={t('modals.closeTodaySSnapshot')} variant="icon" className="size-7"><X size={14} /></EditorialButton>
       </div>
     </div>
   )

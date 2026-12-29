@@ -1,3 +1,4 @@
+import { ListRow } from '@/components/common/ListRow'
 import { memo } from 'react'
 import { ListTitleText } from '@/components/common/BilingualText'
 import { ListRowActions } from '@/components/common/ListRowActions'
@@ -29,9 +30,9 @@ export const TrackedRow = memo(function TrackedRow({
 }) {
   const { t } = useI18n()
   return (
-    <button
+    <ListRow
       type="button"
-      className="gn-feed-row"
+
       aria-current={active ? 'true' : undefined}
       onClick={() => onSelect(cluster.id)}
     >
@@ -40,7 +41,7 @@ export const TrackedRow = memo(function TrackedRow({
         {getClusterCategoryTheme(cluster).label} · {pinned ? t('watchlist.highlights') : ''}
         {unread ? unread + t('watchlist.unreadItems') : formatRelativeTimeZh(cluster.updatedAt)}
       </span>
-    </button>
+    </ListRow>
   )
 })
 
@@ -83,16 +84,16 @@ export const SavedRow = memo(function SavedRow({
 
   return (
     <div className="group relative">
-      <button
+      <ListRow
         type="button"
         aria-current={active ? 'true' : undefined}
         {...contextMenu}
-        className={cn('gn-feed-row', isRead && 'gn-feed-row-read')}
+        className={cn( isRead && 'gn-feed-row-read')}
         onClick={() => onSelect(item.url)}
       >
         <ListTitleText text={item.title} settings={settings} className="gn-lead leading-[1.35]" />
         <span className="gn-meta mt-1 block truncate text-[var(--ink-muted)]" title={details}>{details}</span>
-      </button>
+      </ListRow>
       <ListRowActions title={item.title} read={isRead} getEditorialSubject={getSubject} />
     </div>
   )

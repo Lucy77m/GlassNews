@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type {
   SearchApiKeyStatus,
@@ -177,7 +178,7 @@ export function SearchWatchPanel() {
             {t('r31.state.localReadHint')}
           </ListState>
         ) : feeds.length === 0 ? (
-          <p className="gn-meta text-[var(--ink-subtle)]">{t('r20.searchWatch.empty')}</p>
+          <StateLine kind="empty" title={t('r20.searchWatch.empty')} />
         ) : (
           <ul className="space-y-1.5">
             {feeds.map((feed) => (

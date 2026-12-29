@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ExternalLink, Languages, Loader2, RefreshCw } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -8,7 +10,6 @@ import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { openExternalUrl } from '@/lib/format'
 import { needsTranslation } from '@/lib/translation-lang'
 import { translateUnits, useTranslationKeySnapshot } from '@/lib/translation-store'
-import { cn } from '@/lib/utils'
 import { useSettings } from '@/settings/store'
 
 export interface CommentThreadNode {
@@ -30,9 +31,6 @@ function countDescendants(node: CommentThreadNode): number {
 function countReplyNodes(replies: CommentThreadNode[]): number {
   return replies.reduce((total, reply) => total + 1 + countDescendants(reply), 0)
 }
-
-const ACTION_BUTTON_CLASS =
-  'inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-55'
 
 function useCommentFreeTranslation(
   comment: ExternalComment,
@@ -79,9 +77,9 @@ function CommentItemHeader({ comment }: { comment: ExternalComment }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="gn-caption font-semibold text-[var(--ink)]">{comment.author}</span>
-      <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-muted)]">
+      <Badge className="border-[var(--rule)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]">
         {comment.platformLabel}
-      </span>
+      </Badge>
       {comment.publishedAt && (
         <span className="gn-meta text-[var(--ink-subtle)]">{formatRelativeTime(comment.publishedAt)}</span>
       )}
@@ -99,40 +97,40 @@ function CommentTranslationControls({ state }: { state: CommentTranslationState 
   if (!state.translatable) return null
   if (!state.entry) {
     return (
-      <button
+      <EditorialButton
         type="button"
         disabled={state.pending}
         onClick={() => void state.runTranslate(false)}
-        className={ACTION_BUTTON_CLASS}
+        variant="plain" className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
       >
         {state.pending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Languages size={14} aria-hidden />}
         <span>{state.pending ? t('r22.comments.translating') : t('r22.comments.translate')}</span>
-      </button>
+      </EditorialButton>
     )
   }
   return (
     <>
-      <button
+      <EditorialButton
         type="button"
         disabled={state.pending}
         onClick={() => state.setShowTranslation((previous) => !previous)}
-        className={ACTION_BUTTON_CLASS}
+        variant="plain" className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
       >
         <Languages size={14} aria-hidden />
         <span>{state.showTranslation ? t('r22.comments.showOriginal') : t('r22.comments.showTranslation')}</span>
-      </button>
-      <button
+      </EditorialButton>
+      <EditorialButton
         type="button"
         disabled={state.pending}
         onClick={() => void state.runTranslate(true)}
-        className={ACTION_BUTTON_CLASS}
+        variant="plain" className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
       >
         {state.pending ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <RefreshCw size={14} aria-hidden />}
         <span>{state.pending ? t('r22.comments.translating') : t('r22.comments.retranslate')}</span>
-      </button>
-      <span className="rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5">
+      </EditorialButton>
+      <Badge className="bg-[var(--surface-subtle)]">
         {t('r22.comments.translateEngine', { engine: state.entry.engineLabel })}
-      </span>
+      </Badge>
     </>
   )
 }
@@ -151,15 +149,15 @@ function CommentItemActions({
     <>
       <div className="gn-meta mt-2 flex flex-wrap items-center gap-1.5 text-[var(--ink-subtle)]">
         {comment.url && (
-          <button
+          <EditorialButton
             type="button"
             onClick={() => void openExternalUrl(comment.url ?? '')}
             title={t('r22.comments.viewOriginalComment')}
-            className={ACTION_BUTTON_CLASS}
+            variant="plain" className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
           >
             <ExternalLink size={14} aria-hidden />
             <span>{t('r22.comments.openInBrowser')}</span>
-          </button>
+          </EditorialButton>
         )}
         <CommentTranslationControls state={state} />
         <AddToDossierButton
@@ -194,11 +192,11 @@ function CommentReplies({
   const total = countReplyNodes(replies)
   return (
     <div className="mt-2">
-      <button
+      <EditorialButton
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((previous) => !previous)}
-        className={cn(ACTION_BUTTON_CLASS, 'border border-[var(--rule)] bg-[var(--surface-tint)]')}
+        variant="plain" className="border border-[var(--rule)] bg-[var(--surface-tint)]"
       >
         {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
         <span>
@@ -206,7 +204,7 @@ function CommentReplies({
             ? t('r22.comments.replies.collapse')
             : t('r22.comments.replies.expand', { count: total })}
         </span>
-      </button>
+      </EditorialButton>
       {open && (
         <ul className="mt-2 space-y-3 border-l border-[var(--rule)] pl-3 sm:pl-4">
           {replies.map((reply) => (

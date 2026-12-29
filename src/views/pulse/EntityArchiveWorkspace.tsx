@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import type { ToastFn } from '@/lib/toast-store'
 import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { saveGeneratedFile } from '@/platform/save-generated-file'
@@ -254,7 +255,7 @@ export function EntityArchiveWorkspace({
                         {topic.category ? `${topic.category} · ` : ''}{t('r23.entity.sourceCount', { count: topic.sourceCount })} · {formatRelativeTimeZh(topic.updatedAt)}
                       </span>
                     </button>
-                    <span className="gn-meta shrink-0 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono tabular-nums text-[var(--accent)]">{Math.round(topic.heatIndex)}</span>
+                    <Badge tone="accent" className="shrink-0 font-mono tabular-nums">{Math.round(topic.heatIndex)}</Badge>
                   </li>
                 ))}
               </ol>
@@ -305,7 +306,7 @@ export function EntityArchiveWorkspace({
               <h2 className="gn-ui inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]"><GitBranch size={14} aria-hidden />{t('r23.entity.github')}</h2>
               <ul className="flex flex-wrap gap-1.5">
                 {profile.githubRepos.map((repo) => (
-                  <li key={repo.key} className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-[var(--ink)]">{repo.fullName}</li>
+                  <li key={repo.key} className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-[var(--ink)]">{repo.fullName}</li>
                 ))}
               </ul>
             </section>

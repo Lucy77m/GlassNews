@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useState, type ReactNode } from 'react'
 import { Globe2, X } from 'lucide-react'
 import type { NetworkMode } from '@/contracts/glassnews'
@@ -52,23 +53,23 @@ export function LocaleNetworkNotice({
         {t('localeNotice.body', { language: t(localeKey(locale)) })}
       </p>
       {onSwitchToGlobal && (
-        <button
+        <EditorialButton
           type="button"
           onClick={onSwitchToGlobal}
-          className="gn-meta shrink-0 cursor-pointer rounded border border-[var(--amber-border)] bg-[var(--sheet)] px-2 py-0.5 font-semibold text-[var(--amber)] transition-colors hover:bg-[var(--amber-soft)]"
+          variant="plain" className="gn-meta shrink-0 rounded border border-[var(--amber-border)] bg-[var(--sheet)] px-2 py-0.5 font-semibold text-[var(--amber)] hover:bg-[var(--amber-soft)]"
         >
           {t('localeNotice.action')}
-        </button>
+        </EditorialButton>
       )}
-      <button
+      <EditorialButton
         type="button"
         aria-label={t('localeNotice.dismiss')}
         title={t('localeNotice.dismiss')}
         onClick={dismiss}
-        className="gn-icon-btn size-6 shrink-0"
+        variant="icon" className="size-6 shrink-0"
       >
         <X size={14} aria-hidden />
-      </button>
+      </EditorialButton>
     </div>
   )
 }

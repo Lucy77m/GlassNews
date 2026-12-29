@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent } from 'react'
 import { Check, Info, TriangleAlert, X } from 'lucide-react'
 import { GlassLayer } from '@/components/liquid-glass'
@@ -65,28 +66,28 @@ function ToastItem({ toast, glass }: { toast: Toast; glass: boolean }) {
       )}
     >
       {glass && <GlassLayer material="tinted" tint={0.78} blur={10} swell={false} pull={false} />}
-      <span data-toast-icon="" className={cn('relative z-10 grid size-5 shrink-0 place-items-center rounded-full', badge)}>
+      <span data-toast-icon="" className={cn('relative z-10 grid size-5 shrink-0 place-items-center rounded-[var(--r-sm)]', badge)}>
         <Icon size={14} aria-hidden />
       </span>
       <span className="relative z-10 min-w-0 break-words">{toast.message}</span>
       {toast.actionLabel && toast.onAction && (
-        <button
+        <EditorialButton
           type="button"
           onClick={() => {
             const handler = toast.onAction
             dismissToast(id)
             handler?.()
           }}
-          className="gn-meta relative z-10 ml-1 shrink-0 cursor-pointer rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)]"
+          variant="plain" className="gn-meta relative z-10 ml-1 shrink-0 border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-0.5 font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft-hover)]"
         >
           {toast.actionLabel}
-        </button>
+        </EditorialButton>
       )}
       {problem && (
-        <button type="button" aria-label={t('common.close')} title={t('common.close')} onClick={() => dismissToast(id)}
-          className="gn-icon-btn relative z-10 size-6 shrink-0">
+        <EditorialButton type="button" aria-label={t('common.close')} title={t('common.close')} onClick={() => dismissToast(id)}
+          variant="icon" className="relative z-10 size-6 shrink-0">
           <X size={14} aria-hidden />
-        </button>
+        </EditorialButton>
       )}
     </div>
   )

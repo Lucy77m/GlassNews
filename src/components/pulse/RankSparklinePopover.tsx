@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useMemo, useState } from 'react'
 import { useI18n } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
@@ -61,11 +62,11 @@ export function RankSparklinePopover({ points, className, width = 180, height = 
       onFocus={() => setOpen(true)}
       onBlur={() => setOpen(false)}
     >
-      <button
+      <EditorialButton
         type="button"
         aria-label={t('r20.sparkline.popoverLabel')}
         aria-expanded={open}
-        className="cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-1 py-0.5 gn-meta text-[var(--ink-muted)] hover:text-[var(--ink)]"
+        variant="plain" className="border border-[var(--rule)] px-1 py-0.5 gn-meta text-[var(--ink-muted)] hover:text-[var(--ink)]"
       >
         <svg width="26" height="12" viewBox="0 0 26 12" aria-hidden>
           <polyline
@@ -83,7 +84,7 @@ export function RankSparklinePopover({ points, className, width = 180, height = 
               .join(' ')}
           />
         </svg>
-      </button>
+      </EditorialButton>
       {open && (
         <dialog
           open

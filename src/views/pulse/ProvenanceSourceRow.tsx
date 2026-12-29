@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { ProvenanceKind, TopicProvenancePacket } from '@/contracts/provenance'
@@ -36,9 +38,9 @@ export function ProvenanceBadge({ kind }: { kind?: ProvenanceKind }) {
           : t('r18.provenance.syndicatedReprint')
 
   return (
-    <span className="gn-meta inline-flex items-center rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 text-[var(--ink-muted)]">
+    <Badge className="border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]">
       {label}
-    </span>
+    </Badge>
   )
 }
 
@@ -64,14 +66,14 @@ export function ReprintSummaryBanner({
           reprints: reprintCollapsedCount,
         })}
       </span>
-      <button
+      <EditorialButton
         type="button"
         onClick={onToggleCollapse}
-        className="inline-flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+        variant="link" className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
       >
         {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
         <span>{collapsed ? t('r18.provenance.expandReprints') : t('r18.provenance.collapseReprints')}</span>
-      </button>
+      </EditorialButton>
     </div>
   )
 }

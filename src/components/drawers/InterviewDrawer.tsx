@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import type { RegionTag } from '@/contracts/glassnews'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -192,14 +193,14 @@ export function InterviewDrawer({
               {cohort.name}
             </h2>
           </div>
-          <button
+          <EditorialButton
             type="button"
             aria-label={t('modals.closeInterview')}
             onClick={onClose}
-            className="gn-icon-btn size-8"
+            variant="icon" className="size-8"
           >
             <X size={16} />
-          </button>
+          </EditorialButton>
         </div>
 
         <div className="gn-meta mx-6 mt-3 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-3.5 py-2 font-semibold text-[var(--amber)]">{t('modals.simulatedDeductionNotRealSpeech')}</div>
@@ -310,25 +311,25 @@ function renderInterviewTranscript({
         <div className="gn-meta mb-1.5 flex items-center justify-between gap-2">
           <span className="text-[var(--ink-subtle)]">{t('modals.oneClickToAsk')}</span>
           {history.length > 0 && (
-            <button
+            <EditorialButton
               type="button"
               onClick={() => void clearHistory()}
-              className="inline-flex cursor-pointer items-center gap-1 text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
+              variant="plain" className="inline-flex items-center gap-1 text-[var(--ink-subtle)] hover:text-[var(--vermilion)]"
             >
-              <Trash2 size={14} />{' '}{t('modals.clearAndAskAgain')}</button>
+              <Trash2 size={14} />{' '}{t('modals.clearAndAskAgain')}</EditorialButton>
           )}
         </div>
         <div className="flex flex-wrap gap-1.5">
           {QUICK_QUESTIONS.map((item) => (
-            <button
+            <EditorialButton
               key={item}
               type="button"
               disabled={asking}
               onClick={() => void submitQuestion(t(item))}
-              className="gn-meta cursor-pointer rounded-full border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1 text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
+              variant="plain" className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1 text-[var(--ink-muted)] hover:border-[var(--accent-border)] hover:text-[var(--accent)] disabled:opacity-60"
             >
               {t(item)}
-            </button>
+            </EditorialButton>
           ))}
         </div>
       </div>
@@ -344,12 +345,12 @@ function renderInterviewTranscript({
               <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
                 <span>+{item.stepHour}h · {item.model} {item.tokensUsed!=null && `· ${item.usageEstimated?t('modals.estimate'):t('modals.actual')} ${item.tokensUsed}/${item.tokenBudget} tokens`}</span>
                 {item.citedSourceIds.map((sourceId) => (
-                  <span
+                  <Badge
                     key={sourceId}
-                    className="rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--accent)]"
+                    tone="accent" className="bg-[var(--surface-subtle)]"
                   >
                     {sourceLabel(sourceId)}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             </div>
@@ -362,12 +363,12 @@ function renderInterviewTranscript({
           <p className="gn-meta text-[var(--accent)]">
             {canceling ? t('modals.cancelingInterview') : t('modals.generatingAnswersFromThisGroup')}
           </p>
-          <button
+          <EditorialButton
             type="button"
             disabled={canceling}
             onClick={() => void cancelInterview()}
-            className="gn-meta cursor-pointer rounded-full border border-[var(--rule)] px-2.5 py-1 text-[var(--vermilion)] transition-colors hover:border-[var(--vermilion)] disabled:cursor-not-allowed disabled:opacity-60"
-          >{t('modals.cancelInterview')}</button>
+            variant="plain" className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1 text-[var(--vermilion)] hover:border-[var(--vermilion)] disabled:opacity-60"
+          >{t('modals.cancelInterview')}</EditorialButton>
         </div>
       )}
       {error && (

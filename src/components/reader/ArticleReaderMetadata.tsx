@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { Clock } from 'lucide-react'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
@@ -31,7 +32,7 @@ export function RelatedArticleSources({ relatedSources, openRelatedArticle }: Pi
               <PlatformBadge platform={rel.platform} label={rel.sourceLabel} size="sm" />
               <span>{formatRelativeTimeZh(rel.publishedAt)}</span>
               {rel.articleCached && (
-                <span className="rounded-[var(--r-xs)] bg-[var(--pine-soft)] px-1.5 py-0.5 text-[var(--pine)]">{t('common.fullTextCached')}</span>
+                <Badge tone="positive">{t('common.fullTextCached')}</Badge>
               )}
             </div>
             <div className="gn-ui mt-1 font-semibold text-[var(--ink)]">{rel.title}</div>
@@ -58,23 +59,23 @@ export function ArticleMediaMetadata({ richMeta, durationLabel, displayTitle, ha
     >
       <div className="flex flex-wrap items-center gap-2 gn-meta text-[var(--ink-subtle)]">
         {richMeta.platformHint && (
-          <span className="rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)]">
+          <Badge tone="accent" className="px-2 font-semibold">
             {richMeta.platformHint}
-          </span>
+          </Badge>
         )}
         {durationLabel && (
-          <span className="inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-0.5 tabular-nums text-[var(--ink)]">
+          <Badge className="bg-[var(--surface-subtle)] px-2 tabular-nums text-[var(--ink)]">
             <Clock size={14} aria-hidden />
             <span>{t('common.duration')}{' '}{durationLabel}</span>
-          </span>
+          </Badge>
         )}
         {richMeta.tags?.map((tag) => (
-          <span
+          <Badge
             key={tag}
-            className="rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[var(--ink-muted)]"
+            className="border-[var(--rule)] bg-[var(--surface-tint)] px-2 text-[var(--ink-muted)]"
           >
             {tag}
-          </span>
+          </Badge>
         ))}
       </div>
 

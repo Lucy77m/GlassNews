@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
 import type { BurstRadarSnapshot } from '@/contracts/lifecycle'
 import type { TopicCategory } from '@/contracts/glassnews'
@@ -62,11 +63,11 @@ export function BurstRadarView({ category = 'all', onSelectTopic, onExplore, cla
             <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.24hExplosiveHotList')}</h1>
             <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('pulse.zeroAiDeterministicStatistics24')}</p>
           </div>
-          <button
+          <EditorialButton
             type="button"
             onClick={retry}
-            className="gn-meta cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-          >{t('pulse.recalculate')}</button>
+            variant="plain" className="gn-meta rounded-[var(--r-sm)] border border-[var(--rule)] px-2.5 py-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          >{t('pulse.recalculate')}</EditorialButton>
         </div>
 
         <BurstRadarContent loading={loading} error={error} snapshot={snapshot} board={board}

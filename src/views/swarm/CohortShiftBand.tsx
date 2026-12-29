@@ -1,7 +1,6 @@
 import { MessageSquare } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
-import { cn } from '@/lib/utils'
 import { cohortColors } from '@/lib/cohort-colors'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -31,7 +30,7 @@ export function CohortShiftBand({
       </div>
 
       <div
-        className="mt-2.5 flex h-3 w-full overflow-hidden rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--canvas)]"
+        className="mt-2.5 flex h-3 w-full overflow-hidden rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--canvas)]"
         role="img"
         aria-label={t('aiDesk.groupProportionDistributionBars', { length: snapshot.cohorts.length })}
       >
@@ -57,7 +56,7 @@ export function CohortShiftBand({
           return (
             <div
               key={cohort.id}
-              className="group gn-caption -mx-2 grid grid-cols-[minmax(124px,1.2fr)_68px_68px_minmax(0,1.6fr)_72px] items-center gap-3 rounded-[var(--r-xs)] px-2 py-2.5 transition-colors hover:bg-[var(--surface-tint)]/75"
+              className="group gn-caption -mx-2 grid grid-cols-[minmax(124px,1.2fr)_68px_68px_minmax(0,1.6fr)_72px] items-center gap-3 rounded-[var(--r-sm)] px-2 py-2.5 transition-colors hover:bg-[var(--surface-tint)]/75"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <span

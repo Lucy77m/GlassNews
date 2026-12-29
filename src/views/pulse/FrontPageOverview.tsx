@@ -1,3 +1,5 @@
+import { StateLine } from '@/components/common/PaneState'
+import { Badge } from '@/components/common/Badge'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ToastFn } from '@/lib/toast-store'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -130,11 +132,11 @@ export function FrontPageOverview({
   const renderEntryText = (entry: FrontPageEntry, lead: boolean) => {
     const deck = lead ? frontPageDeck(entry.headline, summaryOf?.(entry.topicId)) : null
     return <>
-      <button type="button" onClick={() => openEntry(entry)}
-        className={'font-editorial block w-full break-words text-start text-[var(--ink)] hover:underline ' +
-          (lead ? 'gn-headline font-semibold' : 'gn-lead font-medium')}>
+      <EditorialButton type="button" onClick={() => openEntry(entry)}
+        variant="link" className={'font-editorial block w-full break-words text-start text-[var(--ink)] hover:underline ' +
+ (lead ? 'gn-headline font-semibold' : 'gn-lead font-medium')}>
         {entry.headline}
-      </button>
+      </EditorialButton>
       {deck && <p data-front-page-deck="" className="gn-lead mt-2 line-clamp-3 break-words text-[var(--ink-muted)]">{deck}</p>}
       {entry.kind === 'change' && entry.difference && (
         <p className="gn-meta mt-1 break-words text-[var(--ink)]">
@@ -201,17 +203,17 @@ export function FrontPageOverview({
         {activeFilterLabels.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5" data-front-page-filters="">
             {activeFilterLabels.map((label) => (
-              <span
+              <Badge
                 key={label}
-                className="gn-meta rounded-full border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[var(--ink-muted)]"
-              >{label}</span>
+                className="border-[var(--rule)] bg-[var(--surface-tint)] px-2 text-[var(--ink-muted)]"
+              >{label}</Badge>
             ))}
             {onClearFilters && (
-              <button
+              <EditorialButton
                 type="button"
                 onClick={onClearFilters}
-                className="gn-meta cursor-pointer rounded-full px-2 py-0.5 text-[var(--accent)] hover:underline"
-              >{t('pulse.clearFilters')}</button>
+                variant="link" className="gn-meta rounded-[var(--r-sm)] px-2 py-0.5 text-[var(--accent)] hover:underline"
+              >{t('pulse.clearFilters')}</EditorialButton>
             )}
           </div>
         )}
@@ -237,8 +239,9 @@ export function FrontPageOverview({
 
             {showEmpty ? (
               <div className="mt-8">
-                <p className="gn-body text-[var(--ink)]">{activeFilterLabels.length ? t('pulse.r17.filteredEmpty') : t('pulse.r17.empty')}</p>
-                <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('pulse.r17.emptyHint')}</p>
+                <StateLine kind="empty" title={activeFilterLabels.length ? t('pulse.r17.filteredEmpty') : t('pulse.r17.empty')}>
+                  {t('pulse.r17.emptyHint')}
+                </StateLine>
                 {failureReasons.length > 0 && (
                   <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2" role="status">
                     <p className="gn-meta font-semibold text-[var(--ink)]">{t('pulse.r17.failureReasons')}</p>

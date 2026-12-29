@@ -19,28 +19,28 @@ export function ChannelHeader({ activeChannel, count, pinned, syncing, onModeCha
   const { t } = useI18n()
   return (
     <div className="flex items-center gap-1">
-      <button type="button" aria-label={t('channels.returnToNewsstandOverview')} title={t('channels.returnToNewsstandOverview')}
-        onClick={() => onModeChange('overview')} className="gn-icon-btn size-6 shrink-0">
+      <EditorialButton type="button" aria-label={t('channels.returnToNewsstandOverview')} title={t('channels.returnToNewsstandOverview')}
+        onClick={() => onModeChange('overview')} variant="icon" className="size-6 shrink-0">
         <ArrowLeft size={14} aria-hidden />
-      </button>
+      </EditorialButton>
       <span className="gn-ui min-w-0 truncate font-semibold text-[var(--ink)]" title={activeChannel?.label}>
         {activeChannel?.label ?? t('common.channel')}
       </span>
       <span className="gn-meta shrink-0 tabular-nums text-[var(--ink-subtle)]">{count}</span>
       {activeChannel && (
         <span className="ml-auto flex shrink-0 items-center gap-1">
-          <button type="button" aria-pressed={pinned}
+          <EditorialButton type="button" aria-pressed={pinned}
             aria-label={pinned ? t('common.unpin2', { label: activeChannel.label }) : t('channels.pin', { label: activeChannel.label })}
             title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
             onClick={() => onTogglePin(activeChannel)}
-            className={cn('gn-icon-btn size-6', pinned && 'text-[var(--accent)]')}>
+            variant="icon" className={cn(' size-6', pinned && 'text-[var(--accent)]')}>
             {pinned ? <Star size={14} aria-hidden /> : <StarOff size={14} aria-hidden />}
-          </button>
-          <button type="button" aria-label={t('channels.refresh', { label: activeChannel.label })}
+          </EditorialButton>
+          <EditorialButton type="button" aria-label={t('channels.refresh', { label: activeChannel.label })}
             title={activeChannel.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshTheSource')}
-            disabled={syncing} onClick={onRefresh} className="gn-icon-btn size-6">
+            disabled={syncing} onClick={onRefresh} variant="icon" className="size-6">
             <RefreshCw size={14} aria-hidden className={syncing ? 'animate-spin' : undefined} />
-          </button>
+          </EditorialButton>
         </span>
       )}
     </div>

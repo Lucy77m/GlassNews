@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { memo, useMemo, useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { LayoutGrid, RefreshCw, Star, StarOff } from 'lucide-react'
@@ -192,13 +193,13 @@ export function NewsstandOverview({
             )}
           </div>
         )}
-        <div role="tablist" aria-label={t('channels.newsstandClassification')} onKeyDown={onRovingKeyDown} className="flex flex-wrap gap-1">
+        <div role="tablist" aria-label={t('channels.newsstandClassification')} onKeyDown={onRovingKeyDown} className="flex min-w-0 gap-1 overflow-x-auto whitespace-nowrap">
           {filters.map((item, index) => (
-            <button key={item} type="button" role="tab" aria-selected={filter === item} tabIndex={rovingTabIndex(index, filters.indexOf(filter))}
+            <FilterChip key={item}  role="tab" aria-selected={filter === item} tabIndex={rovingTabIndex(index, filters.indexOf(filter))}
               onClick={() => onFilterChange(item)}
-              className="gn-view-tab">
+              >
               {filterLabel(item)}
-            </button>
+            </FilterChip>
           ))}
         </div>
       </div>
@@ -257,10 +258,10 @@ const NewsstandCard = memo(function NewsstandCard({
 
   const renderSourceInfo = () => (
     <div className="min-w-0 flex-1">
-      <button type="button" onClick={() => onOpenChannel(entry)}
-        className="gn-ui block w-full cursor-pointer truncate text-left font-semibold text-[var(--ink)] hover:underline">
+      <EditorialButton type="button" onClick={() => onOpenChannel(entry)}
+        variant="link" className="gn-ui block w-full truncate text-left font-semibold text-[var(--ink)] hover:underline">
         {entry.label}{entry.kind==='custom_rss' && entry.feedUrl ? entry.feedUrl.replace(/^https?:\/\/[^/]+/,'').split('?')[0] : ''}
-      </button>
+      </EditorialButton>
       <p className="gn-meta truncate text-[var(--ink-subtle)]">
         {KIND_LABELS[entry.kind]}
         {entry.region === 'global' ? t('channels.overseas2') : ''}
@@ -270,10 +271,10 @@ const NewsstandCard = memo(function NewsstandCard({
       {entry.capabilities && entry.capabilities.length > 0 && (
         <div className="mt-0.5 flex flex-wrap gap-1">
           {entry.capabilities.map((cap) => (
-            <span key={cap} data-source-capability={cap}
-              className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1 py-0.5 text-[var(--ink-subtle)]">
+            <Badge key={cap} data-source-capability={cap}
+              className="border-[var(--rule)] px-1 text-[var(--ink-subtle)]">
               {capLabel(cap)}
-            </span>
+            </Badge>
           ))}
         </div>
       )}
@@ -288,25 +289,25 @@ const NewsstandCard = memo(function NewsstandCard({
           {entry.badgeText}
         </button>
         {renderSourceInfo()}
-        <button type="button" aria-pressed={pinned}
+        <EditorialButton type="button" aria-pressed={pinned}
           aria-label={pinned ? t('common.unpin2', { label: entry.label }) : t('channels.pin', { label: entry.label })}
           title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
           onClick={() => onTogglePin(entry)}
-          className={cn('gn-icon-btn size-6 shrink-0', pinned && 'text-[var(--accent)]')}>
+          variant="icon" className={cn(' size-6 shrink-0', pinned && 'text-[var(--accent)]')}>
           {pinned ? <Star size={14} aria-hidden /> : <StarOff size={14} aria-hidden />}
-        </button>
-        <button type="button" aria-label={t('channels.refresh', { label: entry.label })} title={entry.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshThisSource')}
-          disabled={syncing} onClick={() => onRefresh(entry)} className="gn-icon-btn size-6 shrink-0">
+        </EditorialButton>
+        <EditorialButton type="button" aria-label={t('channels.refresh', { label: entry.label })} title={entry.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshThisSource')}
+          disabled={syncing} onClick={() => onRefresh(entry)} variant="icon" className="size-6 shrink-0">
           <RefreshCw size={14} aria-hidden className={syncing ? 'animate-spin' : undefined} />
-        </button>
+        </EditorialButton>
       </header>
 
       {renderPreviewItems()}
 
       <footer className="flex items-center justify-between border-t border-[var(--rule)] pt-1.5">
-        <button type="button" onClick={() => onOpenChannel(entry)}
-          className="gn-meta cursor-pointer text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline">{t('channels.viewAll')}{preview?.itemCount ? ` (${preview.itemCount})` : ''} →
-        </button>
+        <EditorialButton type="button" onClick={() => onOpenChannel(entry)}
+          variant="link" className="gn-meta text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline">{t('channels.viewAll')}{preview?.itemCount ? ` (${preview.itemCount})` : ''} →
+        </EditorialButton>
         {error && items.length > 0 && <span className="gn-meta truncate text-[var(--vermilion)]" title={error}>{t('common.synchronizationException')}</span>}
       </footer>
     </article>

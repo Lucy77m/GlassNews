@@ -126,7 +126,7 @@ export function AddToDossierButton({
 
   return (
     <div ref={rootRef} className={cn('relative inline-flex', className)}>
-      <button
+      <EditorialButton
         ref={triggerRef}
         type="button"
         aria-expanded={open}
@@ -139,14 +139,14 @@ export function AddToDossierButton({
           setOpen((prev) => !prev)
         }}
         title={t('dossier.addToDossier')}
-        className={cn(
-          'inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)] transition-colors hover:border-[var(--ink-muted)] hover:text-[var(--ink)]',
-          compact ? 'px-2 py-1 gn-meta' : 'px-2.5 py-1 gn-meta',
-        )}
+        variant="plain" className={cn(
+ 'inline-flex items-center gap-1 border border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)] hover:border-[var(--ink-muted)] hover:text-[var(--ink)]',
+ compact ? 'px-2 py-1 gn-meta' : 'px-2.5 py-1 gn-meta',
+ )}
       >
         <FolderPlus size={14} className="shrink-0" />
         {!compact && <span>{t('dossier.addToDossier')}</span>}
-      </button>
+      </EditorialButton>
 
       {open && (
         <dialog
@@ -160,13 +160,13 @@ export function AddToDossierButton({
             {t('dossier.addToDossier')}
           </div>
           {listFailed && (
-            <button
+            <EditorialButton
               type="button"
               onClick={() => setAttempt((previous) => previous + 1)}
-              className="mb-2 w-full rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1.5 text-left gn-meta text-[var(--vermilion)] hover:bg-[var(--surface-tint)]"
+              variant="plain" className="mb-2 w-full border border-[var(--rule)] px-2 py-1.5 text-left gn-meta text-[var(--vermilion)] hover:bg-[var(--surface-tint)]"
             >
               {t('r30.editorial.dossierRetry')}
-            </button>
+            </EditorialButton>
           )}
           {!listFailed && dossiers.length > 0 && (
             <div role="menu" aria-label={t('dossier.title')} className="mb-2 max-h-40 space-y-1 overflow-y-auto">
@@ -177,7 +177,7 @@ export function AddToDossierButton({
                   role="menuitem"
                   disabled={busy}
                   onClick={() => void handleAddToExisting(d.id, d.title)}
-                  className="flex w-full items-center justify-between rounded-[var(--r-xs)] px-2 py-1.5 text-left gn-meta text-[var(--ink)] hover:bg-[var(--surface-tint)]"
+                  className="flex w-full items-center justify-between rounded-[var(--r-sm)] px-2 py-1.5 text-left gn-meta text-[var(--ink)] hover:bg-[var(--surface-tint)]"
                 >
                   <span className="truncate">{d.title}</span>
                   <span className="ml-2 shrink-0 gn-meta text-[var(--ink-muted)]">
@@ -199,7 +199,7 @@ export function AddToDossierButton({
                 }
               }}
               placeholder={t('dossier.createPrompt')}
-              className="min-w-0 flex-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 gn-meta text-[var(--ink)] focus:border-[var(--accent)]"
+              className="min-w-0 flex-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 gn-meta text-[var(--ink)] focus:border-[var(--accent)]"
             />
             <EditorialButton variant="primary" disabled={busy} icon={<Plus size={14} />} onClick={() => void handleQuickCreate()}>
               {t('dossier.quickCreateAndAdd')}

@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n/useI18n'
 import { desktopCompactLabels } from '@/i18n/desktop-presentation'
@@ -29,12 +30,12 @@ export function SettingRow({
         <div className="flex flex-wrap items-center gap-2.5">
           <span data-r29-setting-label="" title={compact ? label : undefined} className="gn-ui min-w-0 font-semibold text-[var(--ink)]">{label}</span>
           {modified && onReset && (
-            <button
+            <EditorialButton
               type="button"
               aria-label={t('settings.restoreDefaultValue', { label })}
               onClick={onReset}
-              className="gn-meta min-h-6 cursor-pointer rounded-[6px] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
-            >{t('common.restoreDefault')}</button>
+              variant="plain" className="gn-meta min-h-6 rounded-[6px] px-2 py-0.5 font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+            >{t('common.restoreDefault')}</EditorialButton>
           )}
         </div>
         {description && (

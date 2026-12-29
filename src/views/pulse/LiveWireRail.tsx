@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { VirtualList } from '@/components/common/VirtualList'
 import { EMPTY_VISIBLE_RANGE, RAIL_ROW_HEIGHT } from '@/components/common/virtual-list-model'
@@ -104,7 +105,7 @@ export const LiveWireRail = memo(function LiveWireRail({
     return () => scroll.removeEventListener('scroll', remember)
   }, [])
   const loadMoreFooter = hasMoreClusters && onLoadMoreClusters ? (
-    <button
+    <EditorialButton
       type="button"
       disabled={loadingMore}
       onClick={() => {
@@ -112,10 +113,10 @@ export const LiveWireRail = memo(function LiveWireRail({
         setLoadingMore(true)
         void onLoadMoreClusters().finally(() => setLoadingMore(false))
       }}
-      className="gn-meta w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50"
+      variant="plain" className="gn-meta w-full rounded-[var(--r-sm)] border border-[var(--rule)] px-3 py-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] disabled:cursor-wait disabled:opacity-50"
     >
       {loadingMore ? t('pulse.loadingMoreTopics') : t('pulse.loadMoreTopics')}
-    </button>
+    </EditorialButton>
   ) : undefined
   const renderLiveWireRow = useCallback((cluster: TopicCluster, index: number) => (
     <LiveWireRow cluster={cluster} index={index} settings={settings}

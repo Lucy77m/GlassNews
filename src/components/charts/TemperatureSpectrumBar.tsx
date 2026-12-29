@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { formatShare } from '@/lib/cluster-metrics'
 import { ChevronRight } from 'lucide-react'
 import type { TopicCluster } from '@/contracts/glassnews'
@@ -24,14 +25,14 @@ export function TemperatureSpectrumBar({
   const bilingual = hasBilingualTopic(cluster)
 
   return (
-    <button
+    <EditorialButton
       type="button"
       onClick={(event) => {
         event.stopPropagation()
         onOpenContrast()
       }}
       aria-label={t('common.openSTemperatureDifferenceComparison', { headline: cluster.headline })}
-      className={cn("group cursor-pointer rounded-[var(--r-sm)] text-left transition-colors hover:bg-[var(--surface-tint)]/75", compact ? "w-full px-1 py-0.5" : "-m-2 w-[calc(100%+1rem)] p-2")}
+      variant="plain" className={cn("group rounded-[var(--r-sm)] text-left hover:bg-[var(--surface-tint)]/75", compact ? "w-full px-1 py-0.5" : "-m-2 w-[calc(100%+1rem)] p-2")}
     >
       <div className="gn-meta flex items-center justify-between gap-2 whitespace-nowrap tabular-nums">
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--ink-muted)]">
@@ -57,7 +58,7 @@ export function TemperatureSpectrumBar({
       {!compact && <>
       <div
         className={cn(
-          'mt-2 flex w-full overflow-hidden rounded-full bg-[var(--track-well)]',
+          'mt-2 flex w-full overflow-hidden rounded-[var(--r-sm)] bg-[var(--track-well)]',
           isLead ? 'h-2.5' : 'h-2',
         )}
       >
@@ -79,6 +80,6 @@ export function TemperatureSpectrumBar({
         </span>
       </div>
       </>}
-    </button>
+    </EditorialButton>
   )
 }

@@ -161,10 +161,10 @@ export function SourcesSection({
         <span className="gn-meta py-1">{t('settings.enabledTotal')}</span>
         {(Object.keys(CATEGORY_LABELS) as TopicCategory[]).map(id => {
           const rows = distribution.filter(row => id === 'all' || row.category === id)
-          return <button key={id} aria-pressed={category === id} onClick={() => setCategory(id)}
-            className="gn-meta cursor-pointer rounded border border-[var(--rule)] px-2 py-1 aria-pressed:bg-[var(--accent-soft)]">
+          return <EditorialButton key={id} aria-pressed={category === id} onClick={() => setCategory(id)}
+            variant="plain" className="gn-meta rounded border border-[var(--rule)] px-2 py-1 aria-pressed:bg-[var(--accent-soft)]">
             {CATEGORY_LABELS[id]} {rows.filter(r => r.enabled).length}/{rows.length}
-          </button>
+          </EditorialButton>
         })}
       </div>
       <section data-settings-anchor="sources-network" aria-label={t('settings.networkMode')}>

@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { ListMusic, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward, Square } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
@@ -80,26 +81,26 @@ export function BroadsheetAudioBar() {
             {formatClock(snapshot.positionSec)} / {formatClock(snapshot.durationSec)}
           </span>
           <div className="flex shrink-0 items-center gap-1">
-            <button type="button" aria-label={t('r21.podcast.back15')} title={t('r21.podcast.back15')} className="gn-icon-btn size-7" onClick={() => audio.skipPodcast(-15)}>
+            <EditorialButton type="button" aria-label={t('r21.podcast.back15')} title={t('r21.podcast.back15')} variant="icon" className="size-7" onClick={() => audio.skipPodcast(-15)}>
               <RotateCcw size={14} aria-hidden />
-            </button>
-            <button type="button" aria-label={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')} title={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')} className="gn-icon-btn size-7" onClick={() => audio.toggle()}>
+            </EditorialButton>
+            <EditorialButton type="button" aria-label={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')} title={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')} variant="icon" className="size-7" onClick={() => audio.toggle()}>
               {isPlaying ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
-            </button>
-            <button type="button" aria-label={t('r21.podcast.forward30')} title={t('r21.podcast.forward30')} className="gn-icon-btn size-7" onClick={() => audio.skipPodcast(30)}>
+            </EditorialButton>
+            <EditorialButton type="button" aria-label={t('r21.podcast.forward30')} title={t('r21.podcast.forward30')} variant="icon" className="size-7" onClick={() => audio.skipPodcast(30)}>
               <RotateCw size={14} aria-hidden />
-            </button>
-            <button type="button" aria-label={t('r23.audio.queue')} title={t('r23.audio.queue')} className="gn-icon-btn size-7" onClick={openQueue}>
+            </EditorialButton>
+            <EditorialButton type="button" aria-label={t('r23.audio.queue')} title={t('r23.audio.queue')} variant="icon" className="size-7" onClick={openQueue}>
               <ListMusic size={14} aria-hidden />
-            </button>
-            <button type="button" aria-label={t('r20.audio.stop')} title={t('r20.audio.stop')} className="gn-icon-btn size-7" onClick={() => audio.stop()}>
+            </EditorialButton>
+            <EditorialButton type="button" aria-label={t('r20.audio.stop')} title={t('r20.audio.stop')} variant="icon" className="size-7" onClick={() => audio.stop()}>
               <Square size={14} aria-hidden />
-            </button>
+            </EditorialButton>
             <label className="gn-meta ml-1 flex items-center gap-1 text-[var(--ink-muted)]">
               <span>{t('r20.audio.rate')}</span>
               <select
                 aria-label={t('r20.audio.rate')}
-                className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-1 py-0.5 text-[var(--ink)]"
+                className="gn-caption cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-1 py-0.5 text-[var(--ink)]"
                 value={snapshot.rate}
                 onChange={(event) => audio.setRate(Number(event.target.value))}
               >
@@ -144,56 +145,56 @@ export function BroadsheetAudioBar() {
           {current && !noSystemVoice ? ` · ${t('r20.audio.currentSegment', { current: snapshot.currentIndex + 1, total: snapshot.total })}` : ''}
         </span>
         <div className="flex shrink-0 items-center gap-1">
-          <button
+          <EditorialButton
             type="button"
             aria-label={t('r20.audio.prev')}
             title={t('r20.audio.prev')}
-            className="gn-icon-btn size-7"
+            variant="icon" className="size-7"
             onClick={() => audio.previous()}
           >
             <SkipBack size={14} aria-hidden />
-          </button>
-          <button
+          </EditorialButton>
+          <EditorialButton
             type="button"
             aria-label={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')}
             title={isPlaying ? t('r20.audio.pause') : t('r20.audio.resume')}
-            className="gn-icon-btn size-7"
+            variant="icon" className="size-7"
             onClick={() => audio.toggle()}
           >
             {isPlaying ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
-          </button>
-          <button
+          </EditorialButton>
+          <EditorialButton
             type="button"
             aria-label={t('r20.audio.next')}
             title={t('r20.audio.next')}
-            className="gn-icon-btn size-7"
+            variant="icon" className="size-7"
             onClick={() => audio.next()}
           >
             <SkipForward size={14} aria-hidden />
-          </button>
-          <button
+          </EditorialButton>
+          <EditorialButton
             type="button"
             aria-label={t('r20.audio.stop')}
             title={t('r20.audio.stop')}
-            className="gn-icon-btn size-7"
+            variant="icon" className="size-7"
             onClick={() => audio.stop()}
           >
             <Square size={14} aria-hidden />
-          </button>
-          <button
+          </EditorialButton>
+          <EditorialButton
             type="button"
             aria-label={t('r23.audio.queue')}
             title={t('r23.audio.queue')}
-            className="gn-icon-btn size-7"
+            variant="icon" className="size-7"
             onClick={openQueue}
           >
             <ListMusic size={14} aria-hidden />
-          </button>
+          </EditorialButton>
           <label className="gn-meta ml-1 flex items-center gap-1 text-[var(--ink-muted)]">
             <span>{t('r20.audio.rate')}</span>
             <select
               aria-label={t('r20.audio.rate')}
-              className="gn-caption cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-1 py-0.5 text-[var(--ink)]"
+              className="gn-caption cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-1 py-0.5 text-[var(--ink)]"
               value={snapshot.rate}
               onChange={(event) => audio.setRate(Number(event.target.value))}
             >
@@ -210,11 +211,11 @@ export function BroadsheetAudioBar() {
             {noticeKey ? t(noticeKey) : snapshot.error}
           </p>
           {noSystemVoice && (
-            <button
+            <EditorialButton
               type="button"
               onClick={openAudioSettings}
-              className="gn-meta shrink-0 cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] px-2 py-0.5 font-medium text-[var(--accent)] hover:underline"
-            >{t('r20.audio.switchEngine')}</button>
+              variant="link" className="gn-meta shrink-0 rounded-[var(--r-sm)] border border-[var(--rule)] px-2 py-0.5 font-medium text-[var(--accent)] hover:underline"
+            >{t('r20.audio.switchEngine')}</EditorialButton>
           )}
         </div>
       )}

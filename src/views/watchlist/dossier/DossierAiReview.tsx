@@ -32,7 +32,7 @@ function ReviewOutline({ data, busy, onApply }: { data: DossierAiOutlinePayload;
         <span className="min-w-0 gn-meta font-medium text-[var(--ink-muted)] [overflow-wrap:anywhere]">{data.aiNotice}</span>
         <EditorialButton disabled={busy} onClick={() => onApply(data.markdown)}>{t('dossier.applyAiOutline')}</EditorialButton>
       </div>
-      <pre className="max-h-56 max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-2.5 font-mono gn-meta text-[var(--ink)] [overflow-wrap:anywhere]">
+      <pre className="max-h-56 max-w-full overflow-auto whitespace-pre-wrap rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] p-2.5 font-mono gn-meta text-[var(--ink)] [overflow-wrap:anywhere]">
         {data.markdown}
       </pre>
     </div>
@@ -45,7 +45,7 @@ function ReviewClaims({ data }: { data: DossierAiFactCheckPayload }) {
       <div className="gn-meta font-medium text-[var(--ink-muted)]">{data.aiNotice} · {data.summary}</div>
       <div className="space-y-1.5">
         {data.claims.map((claim) => (
-          <div key={claim.claim + '-' + claim.verdict + '-' + claim.reason} className="rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] p-2 gn-meta">
+          <div key={claim.claim + '-' + claim.verdict + '-' + claim.reason} className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] p-2 gn-meta">
             <div className="font-medium text-[var(--ink)]">
               <span className="mr-1.5 font-mono gn-meta uppercase text-[var(--accent)]">[{claim.verdict}]</span>{claim.claim}
             </div>

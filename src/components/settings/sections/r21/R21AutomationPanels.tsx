@@ -178,15 +178,15 @@ export function ScheduleTimelineEditor() {
               </div>
               <CheckField checked={slot.enabled} onChange={(enabled) => updateSlot(slot.id, { enabled })}>{t('r21.schedule.enabled')}</CheckField>
               <CheckField checked={slot.emailEnabled} onChange={(emailEnabled) => updateSlot(slot.id, { emailEnabled })}>{t('r21.schedule.email')}</CheckField>
-              <button
+              <EditorialButton
                 type="button"
                 aria-label={t('r21.schedule.remove')}
                 title={t('r21.schedule.remove')}
-                className="gn-icon-btn ml-auto size-8"
+                variant="icon" className="ml-auto size-8"
                 onClick={() => setSlots((prev) => prev.filter((item) => item.id !== slot.id))}
               >
                 <Trash2 size={14} aria-hidden />
-              </button>
+              </EditorialButton>
             </li>
           ))}
         </ul>

@@ -1,6 +1,6 @@
 import { Plus, RefreshCw } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { GlassButton } from '@/components/liquid-glass'
+import { PaneState } from '@/components/common/PaneState'
 import type { BackendSyncProgress, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, TopicCluster } from '@/contracts/glassnews'
 import { classifySyncFailure, type SyncFailureCategory } from '@/core/state-honesty-pure'
@@ -110,30 +110,26 @@ function OverseasFailure({
 function FilteredFeed({ clearLabel, onClear, onCapture }: Pick<EmptyFeedProps, 'clearLabel' | 'onClear' | 'onCapture'>) {
   const { t } = useI18n()
   return (
-    <div className="max-w-md text-center">
-      <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.thereAreCurrentlyNoHot2')}</h1>
-      <p className="gn-body mt-2 text-[var(--ink-muted)]">{t('pulse.youCanSwitchFilterConditions')}</p>
-      <div className="mt-5 flex items-center justify-center gap-3">
+    <PaneState kind="empty" title={t('pulse.thereAreCurrentlyNoHot2')} action={<>
         <EditorialButton variant="secondary" size="md" onClick={onClear}>{clearLabel}</EditorialButton>
-        <GlassButton size="sm" material="tinted" pull={false} icon={<Plus size={14} />} iconPosition="start"
-          onClick={onCapture} className="bg-[var(--accent)] text-[var(--surface)]">{t('modals.importMaterial')}</GlassButton>
-      </div>
-    </div>
+        <EditorialButton variant="primary" size="sm" icon={<Plus size={14} />} iconPosition="start"
+          onClick={onCapture} className="bg-[var(--accent)] text-[var(--surface)]">{t('modals.importMaterial')}</EditorialButton>
+    </>}>
+      {t('pulse.youCanSwitchFilterConditions')}
+    </PaneState>
   )
 }
 
 function OfflineFeed({ onSyncAll, onCapture }: Pick<EmptyFeedProps, 'onSyncAll' | 'onCapture'>) {
   const { t } = useI18n()
   return (
-    <div className="max-w-md text-center">
-      <h1 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.currentlyOfflineAndNoLocal')}</h1>
-      <p className="gn-body mt-2 text-[var(--ink-muted)]">{t('pulse.pleaseCheckTheNetworkConnection')}</p>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-        <GlassButton size="sm" material="tinted" pull={false} icon={<RefreshCw size={14} />} iconPosition="start"
-          onClick={onSyncAll} className="bg-[var(--accent)] text-[var(--surface)]">{t('pulse.reacquireHotspot')}</GlassButton>
+    <PaneState kind="offline" title={t('pulse.currentlyOfflineAndNoLocal')} action={<>
+        <EditorialButton variant="primary" size="sm" icon={<RefreshCw size={14} />} iconPosition="start"
+          onClick={onSyncAll} className="bg-[var(--accent)] text-[var(--surface)]">{t('pulse.reacquireHotspot')}</EditorialButton>
         <EditorialButton variant="secondary" size="md" onClick={onCapture}>{t('modals.importMaterial')}</EditorialButton>
-      </div>
-    </div>
+    </>}>
+      {t('pulse.pleaseCheckTheNetworkConnection')}
+    </PaneState>
   )
 }
 

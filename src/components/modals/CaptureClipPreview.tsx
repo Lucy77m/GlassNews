@@ -97,7 +97,7 @@ export function CaptureClipPreview({ model }: { model: ReturnType<typeof useCapt
               aria-pressed={active}
               data-clip-intent={value}
               onClick={() => setClipIntent(value)}
-              className="gn-clip-intent gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2 py-1"
+              className="gn-clip-intent gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2 py-1"
             >
               {t(INTENT_LABEL_KEYS[value])}
               {active && <span className="gn-clip-intent-mark"> · {t('r37.clip.recommended')}</span>}
@@ -116,7 +116,7 @@ export function CaptureClipPreview({ model }: { model: ReturnType<typeof useCapt
               return (
                 <li
                   key={feed}
-                  className="gn-clip-feed-row flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5"
+                  className="gn-clip-feed-row flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-1.5"
                 >
                   <span className="gn-meta min-w-0 flex-1 break-all text-[var(--ink-muted)]">{feed}</span>
                   <EditorialButton

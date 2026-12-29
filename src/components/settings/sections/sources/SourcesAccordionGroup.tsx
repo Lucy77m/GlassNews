@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { ChevronDown } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
@@ -31,12 +32,12 @@ export function SourcesAccordionGroup({
       data-sources-group={groupId}
       className="overflow-hidden rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]"
     >
-      <button
+      <EditorialButton
         type="button"
         aria-expanded={open}
         data-settings-anchor={`sources-group-${groupId}`}
         onClick={onToggle}
-        className="flex w-full cursor-pointer items-start justify-between gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[var(--surface-tint)]"
+        variant="plain" className="flex w-full items-start justify-between gap-3 px-3.5 py-3 text-left hover:bg-[var(--surface-tint)]"
       >
         <span className="min-w-0">
           <span className="gn-caption block font-semibold text-[var(--ink)]">{title}</span>
@@ -50,7 +51,7 @@ export function SourcesAccordionGroup({
             open && 'rotate-180',
           )}
         />
-      </button>
+      </EditorialButton>
       <div hidden={!open} className="space-y-6 border-t border-[var(--rule)] px-3.5 py-4">
         {children}
       </div>

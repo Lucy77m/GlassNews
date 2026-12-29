@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { X } from 'lucide-react'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
@@ -118,7 +119,7 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
                 key={tab.id}
                 role="presentation"
                 className={cn(
-                  'group flex max-w-56 shrink-0 items-center gap-1 rounded-[var(--r-xs)] border px-2 py-0.5',
+                  'group flex max-w-56 shrink-0 items-center gap-1 rounded-[var(--r-sm)] border px-2 py-0.5',
                   isActive
                     ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--ink)]'
                     : 'border-transparent text-[var(--ink-muted)] hover:border-[var(--rule)]',
@@ -141,18 +142,18 @@ export function ReaderTabDeck({ source, renderReader, ...readerProps }: ReaderTa
                 >
                   {tab.title}
                 </button>
-                <button
+                <EditorialButton
                   type="button"
                   aria-label={`${t('r20.tabs.close')} ${tab.title}`}
                   title={t('r20.tabs.close')}
-                  className="cursor-pointer rounded-[var(--r-xs)] p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+                  variant="plain" className="p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
                   onClick={(event) => {
                     event.stopPropagation()
                     closeReaderTabInDeck(tab.id)
                   }}
                 >
                   <X size={14} aria-hidden />
-                </button>
+                </EditorialButton>
               </div>
             )
           })}

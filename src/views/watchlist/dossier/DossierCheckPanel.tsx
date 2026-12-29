@@ -82,7 +82,7 @@ function CheckReport({ report }: { report: SelfCheckReport }) {
       {report.issues.length > 0 && (
         <ul className="mt-2 space-y-1.5 gn-meta text-[var(--ink-muted)]">
           {report.issues.map((issue) => (
-            <li key={issue.id} className="min-w-0 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-1.5 [overflow-wrap:anywhere]">
+            <li key={issue.id} className="min-w-0 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-2.5 py-1.5 [overflow-wrap:anywhere]">
               <span className="mr-1.5 font-mono gn-meta uppercase text-[var(--ink-muted)]">[{issue.severity}]{issue.lineNumber ? ' L' + issue.lineNumber : ''}</span>
               <span>{issue.message}</span>
             </li>

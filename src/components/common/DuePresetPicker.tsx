@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useId, useMemo } from 'react'
 import type { ReviewDuePresetId } from '@/lib/review-queue'
 import { isDuePresetValid } from '@/lib/due-preset'
@@ -49,20 +50,20 @@ export function DuePresetPicker({
           {PRESETS.map((item) => {
             const active = preset === item.id
             return (
-              <button
+              <EditorialButton
                 key={item.id}
                 type="button"
                 aria-pressed={active}
                 onClick={() => onPresetChange(item.id)}
-                className={cn(
-                  'gn-meta cursor-pointer rounded-[6px] px-2 py-0.5 font-medium transition-[background-color,color,box-shadow] duration-150 tabular-nums',
-                  active
-                    ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
-                )}
+                variant="plain" className={cn(
+ 'gn-meta rounded-[6px] px-2 py-0.5 font-medium transition-[background-color,color,box-shadow] duration-150 tabular-nums',
+ active
+ ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
+ : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
+ )}
               >
                 {item.label}
-              </button>
+              </EditorialButton>
             )
           })}
         </div>

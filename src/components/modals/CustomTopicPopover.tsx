@@ -76,7 +76,7 @@ export function CustomTopicPopover({ rule, currentScope, index, atLimit, onOpenC
           <h2 className="font-editorial gn-section-title font-semibold" id="custom-topic-heading">
             {rule ? t('modals.editCustomTopics') : t('modals.createANewCustomTopic')}
           </h2>
-          <button type="button" className="gn-icon-btn size-8" aria-label={t('modals.closeCustomTopic')} onClick={close}><X size={16} /></button>
+          <EditorialButton type="button" variant="icon" className="size-8" aria-label={t('modals.closeCustomTopic')} onClick={close}><X size={16} /></EditorialButton>
         </div>
         {renderTopicForm()}
       </div>

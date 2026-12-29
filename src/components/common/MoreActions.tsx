@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { GlassButtonGroupItem } from '@/components/liquid-glass'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { Ellipsis } from 'lucide-react'
@@ -28,11 +29,11 @@ export function MoreActions({ label, children, triggerVariant = 'icon', readerFl
   }, [open])
 
   const button = (
-    <button ref={trigger} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} data-r30-reader-more={readerFlow ? '' : undefined}
-      className={triggerVariant === 'icon' ? 'gn-icon-btn size-7' : undefined}
+    <EditorialButton ref={trigger} type="button" aria-label={label} title={label} aria-haspopup="menu" aria-expanded={open} data-r30-reader-more={readerFlow ? '' : undefined}
+      variant="icon" className={triggerVariant === 'icon' ? ' size-7' : undefined}
       onClick={() => setOpen(!open)}>
       <Ellipsis size={16} aria-hidden />
-    </button>
+    </EditorialButton>
   )
 
   return (

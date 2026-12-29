@@ -8,7 +8,6 @@ import {
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { RailColumn } from '@/components/common/RailColumn'
 import { AddToDossierButton } from '@/components/dossier/AddToDossierButton'
-import { GlassButton } from '@/components/liquid-glass'
 import type { PredictionCapsule } from '@/contracts/glassnews'
 import { formatDateZh, formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import type { resolveReviewBucket } from '@/lib/review-queue'
@@ -66,13 +65,10 @@ export function LedgerDetailRail({
       </div>
 
       {selected.status === 'pending' ? (
-        <GlassButton
-          size="sm"
-          material="tinted"
-          pull={false}
+        <EditorialButton variant="primary" size="sm"
           onClick={() => openVerifyForm(selected)}
           className="bg-[var(--accent)] text-[var(--surface)]"
-        >{t('aiDesk.verificationResults')}</GlassButton>
+        >{t('aiDesk.verificationResults')}</EditorialButton>
       ) : (
         <EditorialButton
           variant="secondary"
@@ -190,15 +186,15 @@ export function LedgerDetailRail({
           <div className="gn-meta font-medium text-[var(--ink-subtle)]">{t('aiDesk.referenceEvidence')}</div>
           <div className="mt-1.5 space-y-1">
             {selected.evidenceUrls.map((url) => (
-              <button
+              <EditorialButton
                 key={url}
                 type="button"
                 onClick={() => void openExternalUrl(url)}
-                className="gn-caption flex min-h-6 cursor-pointer items-center gap-1.5 text-[var(--accent)] hover:underline"
+                variant="link" className="gn-caption flex min-h-6 items-center gap-1.5 text-[var(--accent)] hover:underline"
               >
                 <span className="truncate">{url}</span>
                 <ExternalLink size={14} />
-              </button>
+              </EditorialButton>
             ))}
           </div>
         </section>

@@ -83,20 +83,20 @@ export function SwarmTimelineBar({
             className="gn-meta flex shrink-0 items-center gap-0.5 rounded-[var(--r-sm)] bg-[var(--segment-track)] p-0.5 text-[var(--ink-subtle)] tabular-nums"
           >
             {ticks.map((tick) => (
-              <button
+              <EditorialButton
                 key={tick}
                 type="button"
                 aria-pressed={currentHour === tick}
                 onClick={() => onHourChange(tick)}
-                className={cn(
-                  'inline-flex min-h-6 cursor-pointer items-center rounded-[6px] px-2 py-0.5 transition-[background-color,color,box-shadow] duration-150',
-                  currentHour === tick
-                    ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
-                    : 'hover:text-[var(--ink)]',
-                )}
+                variant="plain" className={cn(
+ 'inline-flex min-h-6 items-center rounded-[6px] px-2 py-0.5 transition-[background-color,color,box-shadow] duration-150',
+ currentHour === tick
+ ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
+ : 'hover:text-[var(--ink)]',
+ )}
               >
                 +{tick}h
-              </button>
+              </EditorialButton>
             ))}
           </div>
         </div>

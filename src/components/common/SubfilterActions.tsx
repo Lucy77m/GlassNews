@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/i18n/useI18n'
@@ -23,20 +24,20 @@ export function SubfilterActions({
   return (
     <>
     {category === 'ai' && onToggleIncludeBroadAi && (
-      <button
+      <EditorialButton
         type="button"
         aria-pressed={includeBroadAi}
         onClick={onToggleIncludeBroadAi}
-        className={cn(
-          'gn-meta shrink-0 whitespace-nowrap cursor-pointer rounded-[var(--r-sm)] border px-2 py-1 transition-colors',
-          includeBroadAi
-            ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
-            : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-        )}
-      >{t('common.includeBroadAiMentions', { count: broadAiCount })}</button>
+        variant="plain" className={cn(
+ 'gn-meta shrink-0 whitespace-nowrap rounded-[var(--r-sm)] border px-2 py-1 ',
+ includeBroadAi
+ ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
+ : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+ )}
+      >{t('common.includeBroadAiMentions', { count: broadAiCount })}</EditorialButton>
     )}
-    <button type="button" className="gn-caption flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-[var(--accent)] hover:bg-[var(--accent-soft)]"
-      aria-label={t('common.addCustomTopic')} onClick={onCreate}><Plus size={14} aria-hidden />{t('common.customize')}</button>
+    <EditorialButton type="button" variant="plain" className="gn-caption flex shrink-0 items-center gap-1 rounded px-1.5 py-1 text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+      aria-label={t('common.addCustomTopic')} onClick={onCreate}><Plus size={14} aria-hidden />{t('common.customize')}</EditorialButton>
     {showExpandToggle && (
       <button type="button" aria-expanded={expanded} title={expanded ? t('common.collapseToSingleLine') : t('common.expandAllTabs')}
         aria-label={expanded ? t('common.collapseToSingleLine') : t('common.expandAllTabs')}

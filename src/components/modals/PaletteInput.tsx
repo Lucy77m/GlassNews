@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { CommandItem } from '@/components/modals/palette-types'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { CornerDownLeft, Search } from 'lucide-react'
@@ -58,14 +59,14 @@ export function PaletteInput({
         <span className="gn-meta shrink-0 text-[var(--ink-subtle)]">{t('modals.searching')}</span>
       )}
       {searchFailed && (
-        <button
+        <EditorialButton
           type="button"
-          className="gn-meta shrink-0 rounded-[var(--r-sm)] px-2 py-1 text-[var(--vermilion)] hover:bg-[var(--vermilion-soft)]"
+          variant="plain" className="gn-meta shrink-0 rounded-[var(--r-sm)] px-2 py-1 text-[var(--vermilion)] hover:bg-[var(--vermilion-soft)]"
           onClick={() => {
             retry()
             inputRef.current?.focus()
           }}
-        >{t('modals.localRetrievalFailedTryAgain')}</button>
+        >{t('modals.localRetrievalFailedTryAgain')}</EditorialButton>
       )}
       <kbd className="gn-kbd shrink-0">Esc</kbd>
     </div>

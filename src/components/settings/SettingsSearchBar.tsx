@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Pin, Search, X } from 'lucide-react'
 import { hasSectionModifications } from '@/lib/byok-helpers'
@@ -188,14 +189,14 @@ export function SettingsSearchBar({ settings, onSelect }: SettingsSearchBarProps
             className="gn-caption min-w-0 flex-1 bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-subtle)] focus:outline-none"
           />
           {query && (
-            <button
+            <EditorialButton
               type="button"
               aria-label={t('r23.settings.clearSearch')}
               onClick={() => changeQuery('')}
-              className="gn-meta shrink-0 cursor-pointer rounded p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
+              variant="plain" className="gn-meta shrink-0 rounded p-0.5 text-[var(--ink-subtle)] hover:text-[var(--ink)]"
             >
               <X size={14} />
-            </button>
+            </EditorialButton>
           )}
         </div>
         <FilterChip

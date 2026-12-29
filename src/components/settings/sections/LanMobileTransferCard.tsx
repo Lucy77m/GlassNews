@@ -130,7 +130,7 @@ export function LanMobileTransferCard() {
   }
 
   const inputClass =
-    'gn-caption w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]'
+    'gn-caption w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]'
 
   return (
     <section

@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useUnsavedGuard } from '@/lib/unsaved-guard'
 import { useCallback, useEffect, useState } from 'react'
 import { Database, HardDriveDownload, RefreshCw, Save, ShieldCheck } from 'lucide-react'
@@ -129,7 +130,7 @@ export function LocalSyncPanel() {
     }
   }
 
-  const inputClass = 'gn-caption w-full rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]'
+  const inputClass = 'gn-caption w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2 py-1 text-[var(--ink)]'
   const webdav = settings.webdav ?? DEFAULT_LOCAL_SYNC.webdav!
 
   return (
@@ -223,7 +224,7 @@ export function LocalSyncPanel() {
       <div>
         <div className="gn-meta mb-1 font-semibold text-[var(--ink-muted)]">{t('r21.localSync.runs')}</div>
         {runs.length === 0 ? (
-          <p className="gn-meta text-[var(--ink-subtle)]">{t('r21.localSync.runsEmpty')}</p>
+          <StateLine kind="empty" title={t('r21.localSync.runsEmpty')} />
         ) : (
           <ul className="space-y-1">
             {runs.map((run) => (

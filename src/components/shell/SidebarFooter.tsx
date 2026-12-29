@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { HelpCircle, Settings } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { useAppUpdater } from '@/lib/use-app-updater'
@@ -17,18 +18,18 @@ export function SidebarFooter({
 
   return (
     <div className={cn('flex gap-1 border-t border-[var(--rule)] px-2.5 py-2', collapsed && 'flex-col items-center')}>
-      <button
+      <EditorialButton
         type="button"
         aria-current={settingsOpen ? 'page' : undefined}
         title={collapsed ? t('common.settings', { v0: isMac ? '⌘,' : 'Ctrl+,' }) : undefined}
         onClick={onToggleSettings}
-        className={cn(
-          'gn-caption relative flex h-[34px] w-full cursor-pointer items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150',
-          collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
-          settingsOpen
-            ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
-            : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
-        )}
+        variant="plain" className={cn(
+ 'gn-caption relative flex h-[34px] w-full items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150',
+ collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+ settingsOpen
+ ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
+ : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
+ )}
       >
         <span className="flex min-w-0 items-center gap-2">
           <Settings
@@ -59,11 +60,11 @@ export function SidebarFooter({
             className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[var(--vermilion)]"
           />
         )}
-      </button>
-      <button type="button" aria-label={t('common.instructionsAndTerminology')} title={t('common.instructionsAndTerminology')}
-        onClick={onOpenHelp} className="gn-icon-btn size-8 shrink-0">
+      </EditorialButton>
+      <EditorialButton type="button" aria-label={t('common.instructionsAndTerminology')} title={t('common.instructionsAndTerminology')}
+        onClick={onOpenHelp} variant="icon" className="size-8 shrink-0">
         <HelpCircle size={14} aria-hidden />
-      </button>
+      </EditorialButton>
     </div>
   )
 }

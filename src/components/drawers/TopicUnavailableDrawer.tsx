@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useRef } from 'react'
 import { X } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
@@ -22,9 +23,9 @@ export function TopicUnavailableDrawer({ exiting = false, onClose }: { exiting?:
         )}>
         <div className="flex items-start justify-between gap-4 border-b border-[var(--rule)] px-7 py-5">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('r31.topic.unavailable')}</h2>
-          <button type="button" data-autofocus aria-label={t('common.close')} title={t('common.close')} onClick={onClose} className="gn-icon-btn size-8">
+          <EditorialButton type="button" data-autofocus aria-label={t('common.close')} title={t('common.close')} onClick={onClose} variant="icon" className="size-8">
             <X size={16} aria-hidden />
-          </button>
+          </EditorialButton>
         </div>
         <p role="status" className="gn-body px-7 py-6 text-[var(--ink-muted)]">{t('r31.topic.unavailableHint')}</p>
       </aside>

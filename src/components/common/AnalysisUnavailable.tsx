@@ -1,10 +1,9 @@
 import { topicHeatScore } from '@/core/r29-source-metrics'
 import type { BackendDebateRun } from '@/contracts/backend'
 import type { TopicCluster } from '@/contracts/glassnews'
-import { ContentState } from './ContentState'
 import { DebateRunHistory } from './DebateRunHistory'
 import { EditorialButton } from './EditorialButton'
-import { StateLine } from './PaneState'
+import { StateLine, ListState } from './PaneState'
 import { TopicSelect } from './TopicSelect'
 import { TopicTabStrip } from './TopicTabStrip'
 import { openExternalUrl } from '@/lib/format'
@@ -77,16 +76,18 @@ export function AnalysisUnavailable({
   )
 
   const renderUnavailableState = () => (
-    <ContentState kind="empty" title={onReloadDebateRuns ? cluster.headline : kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}
+    <ListState kind="empty" title={onReloadDebateRuns ? t('common.theCollectedMaterialsCanBe') : kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}
       action={onAction && (
+        <>
+        {modelBlocked && <span className="gn-meta text-[var(--ink-muted)]">{t('r31.aiDesk.modelNotReady')}</span>}
         <EditorialButton variant="primary" onClick={onAction} disabled={actionDisabled || modelBlocked}>
           {actionLabel ?? t('common.startStudyingAndJudging')}
         </EditorialButton>
+        </>
       )}>
-      {!onReloadDebateRuns && <p className="font-semibold text-[var(--ink)]">{cluster.headline}</p>}
       {score !== undefined && <p className="gn-meta">{t('r29.heat.topic', { score })}</p>}
-      <p className="mt-2">{t('common.theCollectedMaterialsCanBe')}</p>
-    </ContentState>
+      {!onReloadDebateRuns && <p>{t('common.theCollectedMaterialsCanBe')}</p>}
+    </ListState>
   )
 
   return (
@@ -105,7 +106,7 @@ export function AnalysisUnavailable({
         tabIndex={0}
       >
         <div className="space-y-2">{renderNotices()}{onReloadDebateRuns && <DebateRunHistory onReload={onReloadDebateRuns} />}</div>
-        {renderUnavailableState()}
+        <div className="max-h-60 overflow-y-auto">{renderUnavailableState()}</div>
 
         {!onReloadDebateRuns && <DebateRunHistory runs={debateRuns} onRestore={onRestoreDebateRun} className="mt-4 border-t pt-3" />}
 
@@ -113,8 +114,8 @@ export function AnalysisUnavailable({
           {cluster.sources.map((source) => (
             <div key={source.id} className="gn-row-py flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="gn-ui font-semibold">{source.title}</p>
-                <p className="gn-body mt-2 text-[var(--ink-muted)]">{source.excerpt}</p>
+                {source.title !== cluster.headline && <p className="gn-ui font-semibold">{source.title}</p>}
+                {source.excerpt && source.excerpt !== cluster.headline && <p className="gn-body mt-2 text-[var(--ink-muted)]">{source.excerpt}</p>}
               </div>
               {/^https?:\/\//i.test(source.url) && (
                 <EditorialButton onClick={() => void openExternalUrl(source.url)}>{t('common.viewSource')}</EditorialButton>

@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ArticleTocPopover } from '@/components/reader/ArticleTocPopover'
@@ -50,10 +51,10 @@ function RepoRelatedTopics({ repoName, onSelectTopic }: { repoName: string; onSe
       <ul className="flex flex-wrap gap-1.5">
         {topics.map((topic) => (
           <li key={topic.topicId} className="min-w-0 max-w-full">
-            <button type="button" className="gn-caption max-w-full cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-left text-[var(--accent)] hover:underline [overflow-wrap:anywhere]"
+            <EditorialButton type="button" variant="plain" className="gn-caption max-w-full border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-1 text-left text-[var(--accent)] hover:underline [overflow-wrap:anywhere]"
               onClick={() => onSelectTopic?.(topic.topicId)}>
               {topic.headline}
-            </button>
+            </EditorialButton>
           </li>
         ))}
       </ul>

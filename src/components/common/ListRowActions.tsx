@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Check, Circle, Ellipsis } from 'lucide-react'
 import { ContextActions, type ContextAnchor } from '@/components/common/ContextActions'
@@ -28,18 +29,18 @@ export function ListRowActions({ title, read, onToggleRead, getEditorialSubject,
     <div data-row-actions="" className="gn-list-actions">
       {children}
       {onToggleRead && (
-        <button type="button" aria-pressed={read}
+        <EditorialButton type="button" aria-pressed={read}
           title={read ? t('channels.markAsUnread') : t('modals.markAsRead')}
           aria-label={(read ? t('channels.markAsUnread2') : t('channels.markAsRead')) + title}
-          className="gn-icon-btn size-6" onClick={onToggleRead}>
+          variant="icon" className="size-6" onClick={onToggleRead}>
           {read ? <Circle size={14} aria-hidden /> : <Check size={14} aria-hidden />}
-        </button>
+        </EditorialButton>
       )}
-      <button type="button" aria-haspopup="menu" title={t('common.moreActions')}
+      <EditorialButton type="button" aria-haspopup="menu" title={t('common.moreActions')}
         aria-label={t('common.moreActions') + ' ' + title}
-        className="gn-icon-btn size-6" onClick={openMenu}>
+        variant="icon" className="size-6" onClick={openMenu}>
         <Ellipsis size={16} aria-hidden />
-      </button>
+      </EditorialButton>
       {anchor && subject && (
         <ContextActions anchor={anchor} onClose={() => setAnchor(null)}
           actions={[...editorialReadingActions(subject), ...(subject.extraGroups ?? []).flatMap(({ items }) => items)]

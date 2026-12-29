@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useState } from 'react'
 import type { TopicTimelineResult } from '@/contracts/lifecycle'
 import { getPlatformAdapter } from '@/platform'
@@ -62,16 +63,16 @@ export function TopicSpreadTimeline({ topicId, className, revision }: TopicSprea
           const series = timeline.rankSeriesBySourceId[hop.sourceId] ?? []
           return (
             <li key={hop.platformKey} className="min-w-0">
-              <button
+              <EditorialButton
                 type="button"
                 aria-expanded={expanded}
                 onClick={() => setExpandedSourceId(expanded ? null : hop.sourceId)}
-                className={cn(
-                  'gn-meta flex cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] border px-2 py-1 text-left transition-colors',
-                  expanded
-                    ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                    : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-                )}
+                variant="plain" className={cn(
+ 'gn-meta flex items-center gap-1.5 rounded-[var(--r-sm)] border px-2 py-1 text-left ',
+ expanded
+ ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+ : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+ )}
                 title={hop.title}
               >
                 <span className="font-semibold text-[var(--ink)]">
@@ -81,7 +82,7 @@ export function TopicSpreadTimeline({ topicId, className, revision }: TopicSprea
                 {hop.bestRank != null && (
                   <span className="tabular-nums text-[var(--ink-subtle)]">#{hop.bestRank}</span>
                 )}
-              </button>
+              </EditorialButton>
               {expanded && series.length > 0 && (
                 <div className="mt-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] p-2">
                   <SourceRankSparkline points={series} />

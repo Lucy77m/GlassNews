@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { Headphones } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
@@ -16,15 +17,15 @@ export function PodcastListenButton({ audioUrl, title, durationSec, className, i
   const { t } = useI18n()
   if (!audioUrl) return null
   return (
-    <button
+    <EditorialButton
       type="button"
       aria-label={t('r21.podcast.listen')}
       title={t('r21.podcast.listen')}
       data-podcast-listen={audioUrl}
-      className={cn(
-        'gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]',
-        className,
-      )}
+      variant="plain" className={cn(
+ 'gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]',
+ className,
+ )}
       onClick={(event) => {
         event.stopPropagation()
         getBroadsheetAudio().playPodcast(audioUrl, title, durationSec ? { durationSec } : {})
@@ -32,6 +33,6 @@ export function PodcastListenButton({ audioUrl, title, durationSec, className, i
     >
       <Headphones size={14} aria-hidden />
       {!iconOnly && t('r21.podcast.listen')}
-    </button>
+    </EditorialButton>
   )
 }

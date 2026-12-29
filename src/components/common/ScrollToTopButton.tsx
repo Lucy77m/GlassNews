@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { useI18n } from '@/i18n/useI18n'
@@ -173,18 +174,18 @@ export function ScrollToTopButton({
       style={{ bottom: 'calc(1rem + var(--gn-audio-dock-offset, 0px))' }}
     >
       {undoOrigin !== null && (
-        <button
+        <EditorialButton
           type="button"
           onClick={handleUndo}
           data-gn-scroll-undo=""
-          className="pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--rule)] bg-[var(--paper)] px-3 py-1.5 gn-meta font-medium text-[var(--ink)] shadow-[var(--shadow-popover)] hover:text-[var(--accent)]"
+          variant="plain" className="pointer-events-auto inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-3 py-1.5 gn-meta font-medium text-[var(--ink)] shadow-[var(--shadow-popover)] hover:text-[var(--accent)]"
         >
           <RotateCcw size={14} aria-hidden />
           <span>{t('r22.scroll.undo')}</span>
-        </button>
+        </EditorialButton>
       )}
       {visible && (
-        <button
+        <EditorialButton
           type="button"
           aria-label={
             showProgressRing
@@ -194,7 +195,7 @@ export function ScrollToTopButton({
           title={t('r22.scroll.top')}
           onClick={handleScrollTop}
           data-gn-scroll-top=""
-          className="pointer-events-auto relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-popover)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+          variant="plain" className="pointer-events-auto relative grid size-9 shrink-0 place-items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] text-[var(--ink)] shadow-[var(--shadow-popover)] hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
         >
           {showRing && (
             <svg
@@ -232,7 +233,7 @@ export function ScrollToTopButton({
             <path d="M7 11.5V2.5" />
             <path d="M3.2 6.2 7 2.5l3.8 3.7" />
           </svg>
-        </button>
+        </EditorialButton>
       )}
     </div>
   )

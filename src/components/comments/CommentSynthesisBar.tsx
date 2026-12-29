@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -103,11 +105,11 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
           <Sparkles size={14} className="text-[var(--accent)]" aria-hidden />
           <h3 className="gn-caption font-semibold text-[var(--ink)]">{t('r22.comments.synthesis.action')}</h3>
         </div>
-        <button
+        <EditorialButton
           type="button"
           disabled={running || comments.length === 0}
           onClick={() => void runSynthesis()}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 gn-meta font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] disabled:cursor-not-allowed disabled:opacity-55"
+          variant="plain" className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 gn-meta font-medium text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] disabled:opacity-55"
         >
           {running ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Sparkles size={14} aria-hidden />}
           <span>
@@ -117,7 +119,7 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
                 ? t('r22.comments.synthesis.retry')
                 : t('r22.comments.synthesis.action')}
           </span>
-        </button>
+        </EditorialButton>
       </div>
       <p className="gn-meta mt-1.5 text-[var(--ink-subtle)]">{t('r22.comments.synthesis.hint')}</p>
 
@@ -125,7 +127,7 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
 
       {result && (
         <div className="mt-3 space-y-3 border-t border-[var(--rule)] pt-3">
-          <p className="gn-meta inline-flex rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)]">
+          <p className="gn-meta inline-flex rounded-[var(--r-sm)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)]">
             {t('r22.comments.synthesis.disclaimer')}
           </p>
           {result.ok ? (
@@ -153,9 +155,9 @@ export function CommentSynthesisBar({ scope, targetId, url, title, comments, onT
                         >
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="gn-caption font-semibold text-[var(--ink)]">{viewpoint.label}</span>
-                            <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)]">
+                            <Badge className="border-[var(--rule)] text-[var(--ink-muted)]">
                               {t(STANCE_KEYS[viewpoint.stance])}
-                            </span>
+                            </Badge>
                             {labels.length > 0 && (
                               <span className="gn-meta text-[var(--ink-subtle)]">
                                 {t('r22.comments.synthesis.citations', {

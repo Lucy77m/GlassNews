@@ -7,7 +7,7 @@ import type { SortMode, PlatformFilter, PlatformTab } from './comments-model'
 
 function chipClass(active: boolean): string {
   return cn(
-    'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border px-2 py-0.5 transition-colors',
+    'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border px-2 py-0.5 transition-colors',
     active
       ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)]'
       : 'border-[var(--rule)] bg-[var(--paper)] text-[var(--ink-muted)] hover:border-[var(--ink-muted)] hover:text-[var(--ink)]',
@@ -69,7 +69,7 @@ export function CommentsFilters({
             <span className="tabular-nums">{tab.count}</span>
           </button>
         ))}
-        <label className="gn-focus-frame gn-meta ml-1 inline-flex items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-[var(--ink-muted)]">
+        <label className="gn-focus-frame gn-meta ml-1 inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--paper)] px-1.5 py-0.5 text-[var(--ink-muted)]">
           <Search size={14} aria-hidden />
           <input
             type="search"

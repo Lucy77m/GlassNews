@@ -25,13 +25,13 @@ export function ProgressTrendPicker({ trend, selectedDay: day, days, dateLabel, 
           const label = bucket.observed
             ? t('pulse.r16.daily', { active: bucket.active, sources: bucket.sources, ok: bucket.successful, failed: bucket.failed })
             : t('pulse.r16.noCoverage')
-          return <button key={bucket.start} type="button" title={label} aria-label={`${dateLabel(bucket.start)} · ${label}`}
+          return <EditorialButton key={bucket.start} type="button" title={label} aria-label={`${dateLabel(bucket.start)} · ${label}`}
             aria-pressed={day === bucket.start} onClick={() => onDayChange(bucket.start)}
-            className="min-w-0 border border-[var(--rule)] px-1 py-1 text-start aria-pressed:border-[var(--accent)]">
+            variant="plain" className="min-w-0 border border-[var(--rule)] px-1 py-1 text-start aria-pressed:border-[var(--accent)]">
             <span className="gn-meta block">{new Date(bucket.start).toLocaleDateString(locale, { month: 'short', day: 'numeric' })}</span>
             <span className="gn-meta">{bucket.observed ? bucket.active : '—'}</span>
             {bucket.observed && <meter className="block w-full" aria-label={label} min={0} max={trendMax} value={bucket.active} />}
-          </button>
+          </EditorialButton>
         })}
       </div>
     </>

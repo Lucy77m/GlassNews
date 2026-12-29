@@ -186,14 +186,14 @@ function RssHubTemplatePicker({
           <div className="flex flex-wrap items-center gap-1">
             <span className="gn-meta text-[var(--ink-subtle)]">{t('settings.quick')}</span>
             {selectedRsshubTemplate.quickSamples.map((sample) => (
-              <button
+              <EditorialButton
                 key={sample.param}
                 type="button"
                 onClick={() => appendRsshubSubscription(sample.param)}
-                className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+                variant="plain" className="gn-meta border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
               >
                 {sample.label}
-              </button>
+              </EditorialButton>
             ))}
           </div>
         )}

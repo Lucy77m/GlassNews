@@ -30,3 +30,7 @@
 - tests/r31/settings-page.test.ts 折叠状态由允许换行改为强制 8 个标签、单行、可横滚。
 - e2e/r34-framing-docs-recall.spec.ts 与 e2e/helpers/r36-library.ts 范围按钮变为 radio，选中态逐处改查 aria-checked。
 - e2e/r37-batch-and-library.spec.ts 直接选本地文档侧栏标签，非空库从精读主动打开导入区，两处返回改点导入本地文档。加入选题单从唯一中栏列表触发。
+
+## W4
+
+每波门禁通过。桌面 JSX 节点按 className 值长度（去掉最外层引号或花括号）大于 80 统计，原生按钮 143 → 16。Badge 提供五色、两尺寸与填充/描边。原 146 处小圆角也包含输入框、按钮与列表，非徽章控件使用桌面同值的控件圆角。FilterChip 支持原生 summary，保留导出键盘路径。ListRow 保留直接子按钮。研判无结果时用紧凑状态与同页来源，保留模型失败和重试原因。

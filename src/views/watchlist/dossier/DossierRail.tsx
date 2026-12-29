@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useRef, type RefObject } from 'react'
 import { Plus } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -27,7 +28,7 @@ export function DossierCreateForm({ title, busy, failure, inputRef, onChange, on
     <form aria-label={t('dossier.newDossier')} aria-busy={busy} onSubmit={(event) => {
       event.preventDefault()
       if (!composing.current && !busy && title.trim()) onSubmit()
-    }} className="min-w-0 space-y-2 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] p-2.5">
+    }} className="min-w-0 space-y-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] p-2.5">
       <input
         ref={inputRef}
         type="text"
@@ -96,7 +97,7 @@ export function DossierRail({
         {failure && <DossierFailureNotice failure={failure} />}
         {phase === 'ready' && rows.length === 0 && (
           <div className="space-y-2 px-2.5 py-3">
-            <p className="gn-ui text-[var(--ink-muted)]">{t(filtered ? 'dossier.emptyFiltered' : 'dossier.emptyList')}</p>
+            <StateLine kind="empty" title={t(filtered ? 'dossier.emptyFiltered' : 'dossier.emptyList')} />
             {filtered && <EditorialButton onClick={() => { onQuery(''); onFilter('all') }}>{t('pulse.clearFilters')}</EditorialButton>}
           </div>
         )}

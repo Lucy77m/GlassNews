@@ -10,7 +10,7 @@ const PAT_KEY = 'github-pat'
 
 export function GitHubPatSettings() {
   const { t } = useI18n()
-  
+
   const masked = useDesktopSettings().credentials[PAT_KEY]?.masked
   const [draft, setDraft] = useState('')
   const [status, setStatus] = useState('')

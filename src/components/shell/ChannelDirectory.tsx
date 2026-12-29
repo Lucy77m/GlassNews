@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, GripVertical, LayoutGrid, Star, StarOff } from 'lucide-react'
 import { enabledNewsstandEntries, resolveChannelAccordion, type ChannelDirectoryModel, type ChannelEntry } from '@/lib/channel-directory'
@@ -72,7 +73,7 @@ export function ChannelDirectory({
         onPointerCancel={options.pinnedArea ? drag.cancel : undefined}
         onLostPointerCapture={options.pinnedArea ? drag.cancel : undefined}
       >
-        <button
+        <EditorialButton
           ref={(node) => {
             if (node && selected) activeRowRef.current = node
           }}
@@ -80,13 +81,13 @@ export function ChannelDirectory({
           aria-current={selected ? 'true' : undefined}
           title={entry.hasError ? entry.status?.lastError ?? t('common.synchronizationException') : entry.label}
           onClick={() => { if (!drag.consumeClick()) onSelect(entry) }}
-          className={cn(
-            'flex h-7 w-full cursor-pointer items-center gap-2 rounded-[var(--r-sm)] px-2 text-left',
-            options.pinnedArea && 'pr-6',
-            selected
-              ? 'gn-nav-current'
-              : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
-          )}
+          variant="plain" className={cn(
+ 'flex h-7 w-full items-center gap-2 rounded-[var(--r-sm)] px-2 text-left',
+ options.pinnedArea && 'pr-6',
+ selected
+ ? 'gn-nav-current'
+ : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
+ )}
         >
           {options.pinnedArea
             ? <GripVertical data-channel-grip="" size={14} aria-hidden className="gn-category-grip shrink-0" />
@@ -97,7 +98,7 @@ export function ChannelDirectory({
               className="size-1.5 shrink-0 rounded-full bg-[var(--vermilion)]" />
           )}
           <span className="gn-meta shrink-0 tabular-nums text-[var(--ink-subtle)]">{entry.itemCount || ''}</span>
-        </button>
+        </EditorialButton>
         {options.pinnedArea && (
           <button type="button" data-channel-pin=""
             aria-label={t('common.unpin2', { label: entry.label })} title={t('common.unpin2', { label: entry.label })}
@@ -122,16 +123,16 @@ export function ChannelDirectory({
           className="gn-meta shrink-0 cursor-pointer text-[var(--accent)] hover:underline">{t('common.manage')}</button>
       </div>
 
-      <button type="button" aria-current={mode === 'overview' ? 'page' : undefined}
+      <EditorialButton type="button" aria-current={mode === 'overview' ? 'page' : undefined}
         onClick={onOpenNewsstand}
-        className={cn('gn-caption mb-1 flex h-[30px] w-full cursor-pointer items-center gap-2 rounded-[var(--r-sm)] px-2.5',
-          mode === 'overview'
-            ? 'gn-nav-current'
-            : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
+        variant="plain" className={cn('gn-caption mb-1 flex h-[30px] w-full items-center gap-2 rounded-[var(--r-sm)] px-2.5',
+ mode === 'overview'
+ ? 'gn-nav-current'
+ : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
         <LayoutGrid size={14} aria-hidden />
         <span className="truncate">{t('common.newsstandOverview')}</span>
         <span className="gn-meta ml-auto shrink-0 tabular-nums text-[var(--ink-subtle)]">{enabledNewsstandEntries(model).length}</span>
-      </button>
+      </EditorialButton>
 
       <div className="mt-1.5 mb-1 flex items-center justify-between px-2.5">
         <span className="gn-meta font-medium text-[var(--ink-subtle)]">{t('common.commonlyUsedPinned')}</span>
@@ -166,15 +167,15 @@ export function ChannelDirectory({
           const cnCount = visible.filter((entry) => entry.region === 'cn').length
           return (
             <div key={category} role="group" aria-label={CATEGORY_LABELS[category]}>
-              <button type="button" aria-expanded={expanded} disabled={searching}
+              <EditorialButton type="button" aria-expanded={expanded} disabled={searching}
                 onClick={() => {
                   setOpen((current) => new Set(current.has(category) ? [] : [category]))
                 }}
-                className="gn-meta flex h-7 w-full cursor-pointer items-center gap-1 px-2 text-left font-medium text-[var(--ink-muted)] disabled:cursor-default">
+                variant="plain" className="gn-meta flex h-7 w-full items-center gap-1 px-2 text-left font-medium text-[var(--ink-muted)] disabled:cursor-default">
                 <ChevronRight size={14} aria-hidden className={cn(expanded && 'rotate-90')} />
                 <span className="truncate">{CATEGORY_LABELS[category]}</span>
                 <span className="tabular-nums text-[var(--ink-subtle)]">· {visible.length}</span>
-              </button>
+              </EditorialButton>
               {expanded && (
                 <div className="space-y-0.5">
                   {visible.map((entry, index) => (

@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useState } from 'react'
 import { useI18n } from '@/i18n/useI18n'
 import { cn } from '@/lib/utils'
@@ -34,17 +35,17 @@ export function CollapsedPeekRail({ position = 'left', items, onOpen, onOpenInNe
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
     >
-      <button
+      <EditorialButton
         type="button"
         aria-label={t('r20.peek.trigger')}
         title={t('r20.peek.trigger')}
         aria-expanded={open}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        className={cn(
-          'h-24 w-2 cursor-pointer rounded-full border border-[var(--rule)] bg-[var(--surface)] transition-colors hover:bg-[var(--accent-soft)]',
-          isLeft ? 'ml-0.5' : 'mr-0.5',
-        )}
+        variant="plain" className={cn(
+ 'h-24 w-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] hover:bg-[var(--accent-soft)]',
+ isLeft ? 'ml-0.5' : 'mr-0.5',
+ )}
       />
       {open && (
         <dialog
@@ -58,7 +59,7 @@ export function CollapsedPeekRail({ position = 'left', items, onOpen, onOpenInNe
           <p className="gn-caption mb-1 px-1 font-semibold text-[var(--ink-muted)]">{t('r20.peek.title')}</p>
           <ul className="max-h-72 space-y-0.5 overflow-y-auto">
             {items.map((item) => (
-              <li key={item.id} className="flex items-start justify-between gap-2 rounded-[var(--r-xs)] px-1 py-1 hover:bg-[var(--surface-subtle)]">
+              <li key={item.id} className="flex items-start justify-between gap-2 rounded-[var(--r-sm)] px-1 py-1 hover:bg-[var(--surface-subtle)]">
                 <button
                   type="button"
                   className="min-w-0 flex-1 cursor-pointer text-left"
@@ -73,18 +74,18 @@ export function CollapsedPeekRail({ position = 'left', items, onOpen, onOpenInNe
                   )}
                 </button>
                 {onOpenInNewTab && (
-                  <button
+                  <EditorialButton
                     type="button"
                     aria-label={t('r20.peek.openInNewTab')}
                     title={t('r20.peek.openInNewTab')}
-                    className="gn-meta shrink-0 cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    variant="plain" className="gn-meta shrink-0 border border-[var(--rule)] px-1.5 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     onClick={() => {
                       onOpenInNewTab(item)
                       setOpen(false)
                     }}
                   >
                     +
-                  </button>
+                  </EditorialButton>
                 )}
               </li>
             ))}

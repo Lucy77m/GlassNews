@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { Languages, Loader2, RefreshCw, Sparkles } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -122,20 +124,20 @@ export function TranslationToolbar({
       {DISPLAY_MODE_OPTIONS.map((opt) => {
         const active = displayMode === opt.value
         return (
-          <button
+          <EditorialButton
             key={opt.value}
             type="button"
             aria-pressed={active}
             onClick={() => setSessionDisplayMode(opt.value)}
-            className={cn(
-              'gn-meta cursor-pointer rounded-[5px] px-2 py-1 font-medium transition-colors whitespace-nowrap',
-              active
-                ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
-                : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
-            )}
+            variant="plain" className={cn(
+ 'gn-meta rounded-[5px] px-2 py-1 font-medium whitespace-nowrap',
+ active
+ ? 'bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[var(--segment-shadow)]'
+ : 'text-[var(--ink-muted)] hover:text-[var(--ink)]',
+ )}
           >
             {opt.label}
-          </button>
+          </EditorialButton>
         )
       })}
     </div>
@@ -149,45 +151,45 @@ export function TranslationToolbar({
         <button type="button" onClick={() => controllerRef.current?.abort()} className="cursor-pointer underline">{t('common.cancel')}</button>
       </span>
     ) : untranslatedCount > 0 ? (
-      <button
+      <EditorialButton
         type="button"
         onClick={() => void handleBatchTranslate(false)}
-        className={cn(
-          'gn-meta inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums whitespace-nowrap',
-          compact ? 'px-2 py-1' : 'px-2.5 py-1',
-        )}
+        variant="plain" className={cn(
+ 'gn-meta inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] tabular-nums whitespace-nowrap',
+ compact ? 'px-2 py-1' : 'px-2.5 py-1',
+ )}
       >
         <Languages size={14} />
         <span>{translateButtonLabel}</span>
-      </button>
+      </EditorialButton>
     ) : (
       <div className="inline-flex flex-wrap items-center gap-1.5">
-        <button
+        <EditorialButton
           type="button"
           title={uncachedLiveCount > 0 ? t('common.theCurrentOneIsA') : t('common.retranslationIssueUsingCurrentTranslation')}
           onClick={() => void handleBatchTranslate(true)}
-          className={cn(
-            'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)] whitespace-nowrap',
-            compact ? 'px-2 py-1' : 'px-2.5 py-1',
-          )}
+          variant="plain" className={cn(
+ 'gn-meta inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] font-medium text-[var(--ink-muted)] hover:border-[var(--accent-border)] hover:text-[var(--accent)] whitespace-nowrap',
+ compact ? 'px-2 py-1' : 'px-2.5 py-1',
+ )}
         >
           <RefreshCw size={14} />
           <span>{uncachedLiveCount > 0 ? t('common.realTimeRetranslation') : t('common.retranslation')}</span>
-        </button>
+        </EditorialButton>
 
         {freeOrSampleCount > 0 && (
-          <button
+          <EditorialButton
             type="button"
             title={t('common.useConfiguredLargeModelsFor')}
             onClick={() => void handleBatchTranslate(true, 'byok-llm')}
-            className={cn(
-              'gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] whitespace-nowrap',
-              compact ? 'px-2 py-1' : 'px-2.5 py-1',
-            )}
+            variant="plain" className={cn(
+ 'gn-meta inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] whitespace-nowrap',
+ compact ? 'px-2 py-1' : 'px-2.5 py-1',
+ )}
           >
             <Sparkles size={14} />
             <span>{t('common.switchToAiRefinedTranslation')}</span>
-          </button>
+          </EditorialButton>
         )}
       </div>
     )
@@ -202,9 +204,9 @@ export function TranslationToolbar({
     >
       {renderLanguageControls()}
 
-      <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium text-[var(--ink-subtle)] whitespace-nowrap">
+      <Badge className="border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-subtle)]">
         {engineBadgeText}
-      </span>
+      </Badge>
 
       {renderTranslationActions()}
       {translationState.saveStatus === 'error' && <span role="alert" className="gn-meta text-[var(--amber)]">{t('common.translationHasBeenGeneratedCache')}{' '}<button type="button" className="cursor-pointer underline" onClick={retryTranslationSave}>{t('common.retrySaving')}</button></span>}

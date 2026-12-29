@@ -1,6 +1,6 @@
 # GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R38 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R38 看得清 · W3 已完成，下一波 W4** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](docs/design/r38/implementation-plan.md)与[验收记录](docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
+**R38 看得清 · W4 已完成，下一波 W5** 从 main@9ff062e 接续。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](docs/design/r38/implementation-plan.md)与[验收记录](docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 ## 1. 冷启动最小读入
 

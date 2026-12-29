@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import type { ArticleDocument } from '@/contracts/backend'
@@ -91,9 +92,9 @@ export function CachedArticlePreview({ hit, query, onBack, onClose }: CachedArti
           <ArrowLeft size={14} aria-hidden />{t('modals.returnSearchResults')}<kbd aria-hidden className="gn-kbd ml-1">Esc</kbd>
         </button>
         <span className="text-[var(--ink-muted)]">{sourceOnly ? t('modals.localSourcesSummary') : t('modals.localTextCachePlainText')}</span>
-        <button type="button" className="gn-icon-btn size-7" aria-label={t('modals.closeSearchPanel')} onClick={onClose}>
+        <EditorialButton type="button" variant="icon" className="size-7" aria-label={t('modals.closeSearchPanel')} onClick={onClose}>
           <X size={14} aria-hidden />
-        </button>
+        </EditorialButton>
       </div>
       {renderArticlePreview()}
     </>

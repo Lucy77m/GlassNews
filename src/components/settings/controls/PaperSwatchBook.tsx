@@ -137,7 +137,7 @@ export function PaperSwatchBook({
                 {active && (
                   <span
                     aria-hidden
-                    className="grid size-4 shrink-0 place-items-center rounded-full text-[var(--surface)]"
+                    className="grid size-4 shrink-0 place-items-center rounded-[var(--r-sm)] text-[var(--surface)]"
                     style={{ backgroundColor: p.accent }}
                   >
                     <Check size={14} strokeWidth={2.75} />

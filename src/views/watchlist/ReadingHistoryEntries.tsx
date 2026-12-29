@@ -64,15 +64,15 @@ export function ReadingHistoryEntries({
                   />
                 </span>
               </button>
-              <button
+              <EditorialButton
                 type="button"
-                className="gn-icon-btn size-7 shrink-0"
+                variant="icon" className="size-7 shrink-0"
                 aria-label={t('r23.history.removeEntry') + ' ' + entry.title}
                 title={t('r23.history.removeEntry')}
                 onClick={() => void onRemove(entry)}
               >
                 <Trash2 size={14} aria-hidden />
-              </button>
+              </EditorialButton>
             </li>
           )
         })}

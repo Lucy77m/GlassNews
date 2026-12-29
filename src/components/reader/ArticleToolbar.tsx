@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { ToastFn } from '@/lib/toast-store'
 import { SegmentedControl } from '@/components/settings/controls/SegmentedControl'
 import { ArrowLeft, ArrowUp, Bookmark, BookmarkCheck, Languages, ListTree, RotateCw, Search } from 'lucide-react'
@@ -153,20 +154,20 @@ function ReaderQuickActions({
   return (
     <div role="group" aria-label={t('common.articleOperation')} className="flex items-center gap-1">
       {!inWebMode && isForeignArticle && settings && (
-        <button data-r30-reader-bilingual="" aria-label={t('common.translate2')} title={bilingualActive ? t('common.showOriginalText') : t('common.translate2')}
-          aria-pressed={bilingualActive} className="gn-icon-btn size-7"
+        <EditorialButton data-r30-reader-bilingual="" aria-label={t('common.translate2')} title={bilingualActive ? t('common.showOriginalText') : t('common.translate2')}
+          aria-pressed={bilingualActive} variant="icon" className="size-7"
           disabled={translatingArticle || loading} onClick={() => {
             if (bilingualActive) setSessionDisplayMode('original')
             else if (showOriginal && titleTranslation) setSessionDisplayMode('bilingual')
             else void handleTranslateArticle()
           }}>
           <Languages size={14} className={bilingualActive ? 'text-[var(--accent)]' : undefined} />
-        </button>
+        </EditorialButton>
       )}
-      <button aria-label={activeSaved ? t('common.cancelFavorites') : t('modals.collect')} title={activeSaved ? t('common.cancelFavorites') : t('modals.collect')}
-        aria-pressed={activeSaved} className="gn-icon-btn size-7" onClick={() => onToggleSave(activeSource)}>
+      <EditorialButton aria-label={activeSaved ? t('common.cancelFavorites') : t('modals.collect')} title={activeSaved ? t('common.cancelFavorites') : t('modals.collect')}
+        aria-pressed={activeSaved} variant="icon" className="size-7" onClick={() => onToggleSave(activeSource)}>
         {activeSaved ? <BookmarkCheck size={14} className="text-[var(--accent)]" /> : <Bookmark size={14} />}
-      </button>
+      </EditorialButton>
       <MoreActions label={t('common.readMore')} readerFlow>
         <ArticleToolbarMenu
           inWebMode={inWebMode} doc={doc} isForeignArticle={isForeignArticle} onOpenAiDesk={onOpenAiDesk}
@@ -232,19 +233,19 @@ function ReaderToolbarMeta({ onBack, sourceStack, backLabel, handleBackNavigatio
   return (
     <div className="gn-meta flex min-w-0 items-center gap-1.5 text-[var(--ink-muted)]">
       {(onBack || sourceStack.length > 1) && (
-        <button type="button" className="gn-icon-btn size-7 shrink-0"
+        <EditorialButton type="button" variant="icon" className="size-7 shrink-0"
           aria-label={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
           title={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
-          onClick={handleBackNavigation}><ArrowLeft size={14} /></button>
+          onClick={handleBackNavigation}><ArrowLeft size={14} /></EditorialButton>
       )}
       {inWebMode && readerWebApi && (
         <>
-          <button type="button" aria-label={t('common.webPageBack')} title={t('common.webPageBack')} className="gn-icon-btn size-7 shrink-0"
-            disabled={clearingWebSession || !webState?.canGoBack} onClick={() => void readerWebApi.goBack()}><ArrowLeft size={14} /></button>
-          <button type="button" aria-label={t('common.refreshWebPage')} title={t('common.refreshWebPage')} className="gn-icon-btn size-7 shrink-0"
-            disabled={clearingWebSession} onClick={() => void readerWebApi.reload()}><RotateCw size={14} className={webState?.loading ? 'animate-spin' : undefined} /></button>
-          <button type="button" aria-label={t('r22.scroll.webTop')} title={t('r22.scroll.webTop')} className="gn-icon-btn size-7 shrink-0"
-            disabled={clearingWebSession} onClick={() => void readerWebApi.scrollToTop()}><ArrowUp size={14} aria-hidden /></button>
+          <EditorialButton type="button" aria-label={t('common.webPageBack')} title={t('common.webPageBack')} variant="icon" className="size-7 shrink-0"
+            disabled={clearingWebSession || !webState?.canGoBack} onClick={() => void readerWebApi.goBack()}><ArrowLeft size={14} /></EditorialButton>
+          <EditorialButton type="button" aria-label={t('common.refreshWebPage')} title={t('common.refreshWebPage')} variant="icon" className="size-7 shrink-0"
+            disabled={clearingWebSession} onClick={() => void readerWebApi.reload()}><RotateCw size={14} className={webState?.loading ? 'animate-spin' : undefined} /></EditorialButton>
+          <EditorialButton type="button" aria-label={t('r22.scroll.webTop')} title={t('r22.scroll.webTop')} variant="icon" className="size-7 shrink-0"
+            disabled={clearingWebSession} onClick={() => void readerWebApi.scrollToTop()}><ArrowUp size={14} aria-hidden /></EditorialButton>
         </>
       )}
       <span className="min-w-0 truncate" title={inWebMode ? pageDomain : formatDateZh(activeSource.publishedAt)}>

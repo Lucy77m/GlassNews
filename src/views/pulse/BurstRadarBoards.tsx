@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BurstRadarHourBucket, BurstRadarItem, BurstRadarSnapshot } from '@/contracts/lifecycle'
 import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { tr } from '@/i18n/runtime'
@@ -28,7 +29,7 @@ export function BurstRadarContent({ loading, error, snapshot, board, onChangeBoa
   if (loading) return (
     <div className="mt-5 grid grid-cols-12 gap-1.5" aria-busy="true">
       {Array.from({ length: 24 }, (_, index) => (
-        <div key={index} className="h-14 animate-pulse rounded-[var(--r-xs)] bg-[var(--surface-tint)]" />
+        <div key={index} className="h-14 animate-pulse rounded-[var(--r-sm)] bg-[var(--surface-tint)]" />
       ))}
     </div>
   )
@@ -86,7 +87,7 @@ export function BurstRadarHeatStrip({ buckets, maxIntensity }: {
             <li
               key={bucket.hourIso}
               title={title}
-              className="flex h-14 flex-col items-center justify-end rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-0.5 py-1"
+              className="flex h-14 flex-col items-center justify-end rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-0.5 py-1"
             >
               <div
                 className="w-full rounded-[3px]"
@@ -122,20 +123,20 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
         <div className="flex flex-wrap gap-1.5">
           {BOARDS.map((entry) => (
-            <button
+            <EditorialButton
               key={entry.key}
               type="button"
               aria-pressed={board === entry.key}
               onClick={() => onChangeBoard(entry.key)}
-              className={cn(
-                'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1 transition-colors',
-                board === entry.key
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
-                  : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-              )}
+              variant="plain" className={cn(
+ 'gn-meta rounded-[var(--r-sm)] border px-2.5 py-1 ',
+ board === entry.key
+ ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
+ : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+ )}
             >
               {entry.label}
-            </button>
+            </EditorialButton>
           ))}
         </div>
         <span className="gn-meta text-[var(--ink-subtle)]">{activeBoard?.hint}</span>
@@ -147,10 +148,10 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
         <ol className="mt-2 divide-y divide-[var(--rule)]">
           {items.map((item, index) => (
             <li key={item.topicId}>
-              <button
+              <EditorialButton
                 type="button"
                 onClick={() => onSelectTopic(item.topicId)}
-                className="flex w-full cursor-pointer items-start gap-3 py-2.5 text-left transition-colors hover:text-[var(--accent)]"
+                variant="link" className="flex w-full items-start gap-3 py-2.5 text-left hover:text-[var(--accent)]"
               >
                 <span className="gn-meta mt-0.5 w-5 shrink-0 text-right tabular-nums text-[var(--ink-subtle)]">
                   {index + 1}
@@ -175,7 +176,7 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
                     )}
                   </span>
                 </span>
-              </button>
+              </EditorialButton>
             </li>
           ))}
         </ol>

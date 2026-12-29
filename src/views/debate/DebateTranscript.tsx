@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { topicHeatScore } from '@/core/r29-source-metrics'
 import { useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
@@ -129,13 +130,13 @@ function DebateRoundSection({
             <article key={msg.id} className="gn-row-py relative">
               <div className="gn-caption flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="gn-meta grid size-6 place-items-center rounded-[var(--r-xs)] bg-[var(--surface-subtle)] font-semibold text-[var(--ink-muted)]">
+                  <span className="gn-meta grid size-6 place-items-center rounded-[var(--r-sm)] bg-[var(--surface-subtle)] font-semibold text-[var(--ink-muted)]">
                     {observerInitial(msg.observerRole)}
                   </span>
                   <strong className="font-semibold text-[var(--ink)]">{msg.observerName}</strong>
-                  <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-medium text-[var(--ink-muted)]">
+                  <Badge className="bg-[var(--surface-subtle)] text-[var(--ink-muted)]">
                     {msg.stanceTag}
-                  </span>
+                  </Badge>
                   {replyTarget && (
                     <span className="gn-meta text-[var(--ink-subtle)]">{t('aiDesk.reply')}{' '}{replyTarget}</span>
                   )}
@@ -143,15 +144,15 @@ function DebateRoundSection({
 
                 <div className="flex items-center gap-1.5 tabular-nums">
                   {msg.citedSourceIds.map((srcId) => (
-                    <button
+                    <EditorialButton
                       key={srcId}
                       type="button"
                       data-source-id={srcId}
                       onClick={() => onJumpSource(srcId)}
-                      className="gn-meta inline-flex min-h-6 cursor-pointer items-center rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] active:scale-95"
+                      variant="plain" className="gn-meta inline-flex min-h-6 items-center bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] active:scale-95"
                     >
                       {formatCitationLabel(srcId, sources)}
-                    </button>
+                    </EditorialButton>
                   ))}
                 </div>
               </div>

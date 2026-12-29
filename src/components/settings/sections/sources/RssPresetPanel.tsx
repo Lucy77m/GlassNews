@@ -1,3 +1,5 @@
+import { StateLine } from '@/components/common/PaneState'
+import { Badge } from '@/components/common/Badge'
 import { useState } from 'react'
 import { Globe2, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -98,7 +100,7 @@ export function RssPresetPanel({
 
       <div className="gn-panel mt-3 divide-y divide-[var(--rule)] overflow-visible px-4">
         {presets.length === 0 ? (
-          <p className="gn-caption py-3 text-[var(--ink-subtle)]">{emptyHint}</p>
+          <StateLine kind="empty" title={emptyHint} />
         ) : (
           presets.map((preset) => {
             const status = syncStatuses.find((item) => sourceUrlKey(item.url) === sourceUrlKey(preset.url))
@@ -110,9 +112,9 @@ export function RssPresetPanel({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="gn-caption font-semibold text-[var(--ink)]">{preset.label}</span>
-                    <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-subtle)]">
+                    <Badge className="border-[var(--rule)] bg-[var(--surface-subtle)] text-[var(--ink-subtle)]">
                       {CATEGORY_LABELS[preset.category]}
-                    </span>
+                    </Badge>
                     <span className="gn-meta truncate font-mono text-[var(--ink-subtle)]">
                       {preset.url}
                     </span>

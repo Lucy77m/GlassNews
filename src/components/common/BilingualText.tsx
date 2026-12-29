@@ -30,7 +30,7 @@ type BilingualTextProps = {
 type TranslationSnapshot = ReturnType<typeof useTranslationKeySnapshot>
 type TextRenderer = (text: string) => ReactNode
 
-const PRIMARY_CLASS = {
+const primaryTypography = {
   title: 'gn-body font-semibold text-[var(--ink)] leading-[1.45]',
   quote: 'gn-prose text-[var(--ink)] leading-[1.65]',
   excerpt: 'gn-ui text-[var(--ink-muted)] leading-[1.65]',
@@ -71,7 +71,7 @@ function CachedBilingualContent({
   snapshot: { mode, pending, error }, entry, reveal, original, variant, quoteWrap, compact = false,
   runSingleTranslate, onOpenSettings, className, renderOriginal, renderTranslated,
 }: BlockPresentation & { entry: TranslationCacheEntry }) {
-  const primaryClass = PRIMARY_CLASS[variant]
+  const primaryClass = primaryTypography[variant]
   const quote = variant === 'quote'
   if (mode === 'original' && !reveal.revealTranslationInline) {
     return <CachedBilingualOriginal className={className} primaryClass={cn(primaryClass, quote && 'font-quote italic')}
@@ -94,7 +94,7 @@ function CachedBilingualContent({
 function BlockBilingualText({ translatable, ...props }: BlockPresentation & { translatable: boolean }) {
   const { original, variant, quoteWrap, className, renderOriginal, runSingleTranslate, onOpenSettings, snapshot } = props
   const { entry, error, pending } = snapshot
-  const primaryOriginalClass = cn(PRIMARY_CLASS[variant], variant === 'quote' && quoteWrap && 'font-quote italic')
+  const primaryOriginalClass = cn(primaryTypography[variant], variant === 'quote' && quoteWrap && 'font-quote italic')
   if (!translatable) return <span data-bilingual-role="original" className={cn(primaryOriginalClass, className)}>{renderText(original, renderOriginal)}</span>
   if (entry) return <CachedBilingualContent {...props} entry={entry} />
   return <UncachedBilingualText {...{ error, pending, original, runSingleTranslate, onOpenSettings, className }}

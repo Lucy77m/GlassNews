@@ -9,7 +9,7 @@ export function EmptyHotspotState({ title, description, onGoRealtime }: {
 }) {
   const { t } = useI18n()
   return (
-    <section className="gn-sheet h-full">
+    <section className="gn-sheet h-full [&_.gn-state-fill]:max-h-60">
       <PaneState kind="empty" title={title}
         action={<EditorialButton variant="primary" onClick={onGoRealtime}>{t('aiDesk.goToLiveHotspots')}</EditorialButton>}>
         {description}

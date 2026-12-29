@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
@@ -91,14 +92,14 @@ export function PersonalCurationRulesPanel({ settings, statuses, focusAnchor }: 
   return (
     <section data-settings-anchor={PERSONAL_CURATION_RULES_ANCHOR} aria-labelledby={sectionId + '-title'}
       className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]" data-r30-personal-curation="">
-      <button type="button" id={sectionId + '-title'} aria-expanded={open} aria-controls={sectionId + '-body'}
+      <EditorialButton type="button" id={sectionId + '-title'} aria-expanded={open} aria-controls={sectionId + '-body'}
         onClick={() => {
           if (open) setDismissedRequest(focusAnchor)
           setManualOpen(!open)
-        }} className="gn-ui flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-[var(--ink)]">
+        }} variant="plain" className="gn-ui flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left text-[var(--ink)]">
         {t('r30.curationRules.title')}
         <ChevronDown size={16} aria-hidden />
-      </button>
+      </EditorialButton>
       <div id={sectionId + '-body'} hidden={!open} className="space-y-4 border-t border-[var(--rule)] px-4 py-3">
         {open && <>
         <p className="gn-caption text-[var(--ink-muted)]">{t('r30.curationRules.description')}</p>
@@ -130,7 +131,7 @@ function RuleGroup({ kind, title, rows, describe }: {
           aria-label={t('r30.curationRules.clearGroupNamed', { group: t(title) })}
           onClick={() => { updateSettings((prev) => clearPersonalRuleGroup(prev, kind)); focusHeading() }}>{t('r30.curationRules.clearGroup')}</EditorialButton>}
       </div>
-      {rows.length === 0 ? <p className="gn-meta text-[var(--ink-muted)]">{t('r30.curationRules.empty')}</p> :
+      {rows.length === 0 ? <StateLine kind="empty" title={t('r30.curationRules.empty')} /> :
         <ul className="divide-y divide-[var(--rule)]">{rows.slice(0, limit).map((rule) => {
           const label = describe(rule)
           return (

@@ -144,8 +144,8 @@ export function GitHubReleasesPane({ releases, pending, onRefresh, onOpenPatSett
       </div>
       <ol className="divide-y divide-[var(--rule)]">
         {releases?.data?.map((release) => <li key={release.id} className="py-3">
-          <button type="button" className="gn-ui cursor-pointer break-words text-left font-semibold text-[var(--accent)] hover:underline"
-            onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</button>
+          <EditorialButton type="button" variant="link" className="gn-ui break-words text-left font-semibold text-[var(--accent)] hover:underline"
+            onClick={() => void adapter.external.openUrl(release.url)}>{release.title}</EditorialButton>
           {release.date && <p className="gn-caption mt-1 text-[var(--ink-subtle)]">{formatRelativeTime(release.date)}</p>}
           {release.notes && <p className="gn-caption mt-1 break-words leading-relaxed text-[var(--ink-muted)]">{release.notes}</p>}
         </li>)}

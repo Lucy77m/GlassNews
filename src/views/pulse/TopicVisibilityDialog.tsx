@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -122,7 +123,7 @@ function BlockedTopicsDialog({ visibility, settings, onClose, onOpenRules }: {
   return (
     <PaperDialog title={t('r35.blocked.title', { count: entries.length })} onClose={onClose} testId="blocked-topics-dialog">
       <p className="gn-caption text-[var(--ink-muted)]">{t('r35.blocked.scope', { count: visibility.scoped.length })}</p>
-      {entries.length === 0 && <p role="status" className="gn-ui text-[var(--ink-muted)]">{t('r35.blocked.empty')}</p>}
+      {entries.length === 0 && <StateLine kind="empty" title={t('r35.blocked.empty')} />}
       {GROUPS.map(({ kind, title, target }) => {
         const rows = entries.filter(({ reasons }) => reasons[0]?.kind === kind)
         return rows.length > 0 && <BlockedGroup key={kind} kind={kind} title={t(title)} rows={rows} settings={settings}

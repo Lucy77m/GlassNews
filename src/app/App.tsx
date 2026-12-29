@@ -28,7 +28,7 @@ export default function App() {
 
 function MainDesktopApp() {
   const { t } = useI18n()
-  
+
   const workspace = useDesktopWorkspace(false)
   const [settingsNav, setSettingsNav] = useState<HTMLDivElement | null>(null)
   const {

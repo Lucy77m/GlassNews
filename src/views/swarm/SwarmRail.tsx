@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { ExternalLink, MessageSquare, Plus, X } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { TextField } from '@/components/common/Field'
@@ -103,12 +104,12 @@ export function SwarmRail({
               <article key={source.id} className="py-2.5">
                 <div className="gn-meta flex items-center justify-between gap-2">
                   <span className="font-semibold text-[var(--ink-muted)]">[{source.id.slice(0, 8)}]</span>
-                  <button
+                  <EditorialButton
                     type="button"
                     onClick={() => void openExternalUrl(source.url)}
-                    className="inline-flex min-h-6 cursor-pointer items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--accent)]"
+                    variant="link" className="inline-flex min-h-6 items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--accent)]"
                   >{t('common.original')}{' '}<ExternalLink size={14} />
-                  </button>
+                  </EditorialButton>
                 </div>
                 <h3 className="gn-caption mt-1 font-semibold leading-[1.5] text-[var(--ink)]">
                   {source.title}
@@ -157,7 +158,7 @@ function renderConclusion({
           {summaryWarning && (
             <p
               role="status"
-              className="gn-meta mt-1.5 rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-1 text-[var(--amber)]"
+              className="gn-meta mt-1.5 rounded-[var(--r-sm)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-2 py-1 text-[var(--amber)]"
             >{t('aiDesk.theOverallRatingHasBeen')}{summaryWarning}
             </p>
           )}
@@ -238,7 +239,7 @@ function renderConclusion({
         </section>
 
         {isFork && (
-          <p className="gn-meta rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-2 py-1.5 text-[var(--ink-subtle)]">{t('aiDesk.whatIsCurrentlyDisplayedIs')}</p>
+          <p className="gn-meta rounded-[var(--r-sm)] bg-[var(--surface-subtle)] px-2 py-1.5 text-[var(--ink-subtle)]">{t('aiDesk.whatIsCurrentlyDisplayedIs')}</p>
         )}
       </div>
     )
@@ -296,7 +297,7 @@ function renderAssumptions({
               <li key={variable.id}>
                 <label
                   className={cn(
-                    'flex cursor-pointer items-start gap-2 rounded-[var(--r-xs)] px-1 py-1 transition-colors',
+                    'flex cursor-pointer items-start gap-2 rounded-[var(--r-sm)] px-1 py-1 transition-colors',
                     checked ? 'bg-[var(--surface-subtle)]' : 'hover:bg-[var(--surface-tint)]/70',
                   )}
                 >
@@ -338,20 +339,20 @@ function renderAssumptions({
         {notes.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5">
             {notes.map((note) => (
-              <span
+              <Badge
                 key={note}
-                className="gn-meta inline-flex items-center gap-1 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] pl-2 font-medium text-[var(--ink)]"
+                className="bg-[var(--surface-subtle)] pl-2 text-[var(--ink)]"
               >
                 <span>+ {note}</span>
-                <button
+                <EditorialButton
                   type="button"
                   aria-label={t('aiDesk.removeCustomCriteria', { note })}
                   onClick={() => onRemoveNote(note)}
-                  className="grid size-6 cursor-pointer place-items-center rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  variant="plain" className="grid size-6 place-items-center rounded-[6px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 >
                   <X size={14} />
-                </button>
-              </span>
+                </EditorialButton>
+              </Badge>
             ))}
           </div>
         )}
@@ -367,7 +368,7 @@ function renderAssumptions({
       <section className="border-t border-[var(--rule)] pt-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('aiDesk.simulateGroupSpeech')}</h2>
-          <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold text-[var(--amber)]">{t('aiDesk.simulationDeductionUnrealSpeech')}</span>
+          <Badge tone="warning" className="font-semibold">{t('aiDesk.simulationDeductionUnrealSpeech')}</Badge>
         </div>
         <div className="mt-2 space-y-2.5">
           {snapshot.syntheticPosts.map((post) => {
@@ -384,12 +385,12 @@ function renderAssumptions({
                 </div>
                 <p className="gn-caption mt-1 leading-[1.6] text-[var(--ink)]">{post.content}</p>
                 {cohort && (
-                  <button
+                  <EditorialButton
                     type="button"
                     onClick={() => onInterview(cohort.id)}
-                    className="gn-meta mt-1 inline-flex min-h-6 cursor-pointer items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                    variant="link" className="gn-meta mt-1 inline-flex min-h-6 items-center gap-1 font-medium text-[var(--accent)] hover:underline"
                   >
-                    <MessageSquare size={14} />{' '}{t('aiDesk.interviewTheGroup')}</button>
+                    <MessageSquare size={14} />{' '}{t('aiDesk.interviewTheGroup')}</EditorialButton>
                 )}
               </article>
             )

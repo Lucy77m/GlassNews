@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -105,7 +106,7 @@ export function ReadingStatsCard() {
       <div>
         <div className="gn-meta mb-1 font-semibold text-[var(--ink-muted)]">{t('r21.stats.noisySources')}</div>
         {shown.noisySources.length === 0 ? (
-          <p className="gn-meta text-[var(--ink-muted)]">{t('r21.stats.noisyEmpty')}</p>
+          <StateLine kind="empty" title={t('r21.stats.noisyEmpty')} />
         ) : (
           <ul className="divide-y divide-[var(--rule)]">
             {shown.noisySources.map((source) => {

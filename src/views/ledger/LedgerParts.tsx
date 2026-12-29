@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { AlertCircle, Clock, PauseCircle } from 'lucide-react'
 import type { CapsuleStatus } from '@/contracts/glassnews'
 import { statusLabel } from '@/lib/format'
@@ -40,15 +41,15 @@ const STATUS_BADGE_STYLE: Record<
 export function StatusBadge({ status }: { status: CapsuleStatus }) {
   const style = STATUS_BADGE_STYLE[status]
   return (
-    <span
+    <Badge
       className={cn(
-        'gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border px-1.5 py-0.5 font-medium leading-none',
+        'gn-meta inline-flex shrink-0 items-center gap-1  border px-1.5 py-0.5 font-medium leading-none',
         style.pillClass,
       )}
     >
       <span aria-hidden>{style.glyph}</span>
       <span>{statusLabel(status)}</span>
-    </span>
+    </Badge>
   )
 }
 export function QueueUrgencyPill({
@@ -62,26 +63,26 @@ export function QueueUrgencyPill({
   if (bucket === 'invalid_date') return <span className="gn-meta text-[var(--vermilion)]">{t('aiDesk.dateAnomaly')}</span>
   if (bucket === 'overdue') {
     return (
-      <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--vermilion-border)] bg-[var(--vermilion-soft)] px-1.5 py-0.5 font-semibold leading-none text-[var(--vermilion)]">
+      <Badge tone="danger" className="shrink-0 font-semibold leading-none">
         <AlertCircle size={14} aria-hidden />
         <span>{t('aiDesk.overdue')}</span>
-      </span>
+      </Badge>
     )
   }
   if (bucket === 'due_today') {
     return (
-      <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--amber-border)] bg-[var(--amber-soft)] px-1.5 py-0.5 font-semibold leading-none text-[var(--amber)]">
+      <Badge tone="warning" className="shrink-0 font-semibold leading-none">
         <Clock size={14} aria-hidden />
         <span>{t('aiDesk.expiresToday')}</span>
-      </span>
+      </Badge>
     )
   }
   if (bucket === 'snoozed') {
     return (
-      <span className="gn-meta inline-flex shrink-0 items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-medium leading-none text-[var(--ink-muted)] tabular-nums">
+      <Badge className="shrink-0 border-[var(--rule)] bg-[var(--surface-subtle)] leading-none text-[var(--ink-muted)] tabular-nums">
         <PauseCircle size={14} aria-hidden />
         <span>{t('aiDesk.postponed')}{snoozedUntil ? t('aiDesk.to', { v0: formatMonthDayZh(snoozedUntil) }) : ''}</span>
-      </span>
+      </Badge>
     )
   }
   return null

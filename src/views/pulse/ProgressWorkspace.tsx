@@ -214,10 +214,10 @@ export function ProgressWorkspace({ settings, mode, category, track, revision, s
       )}
       {!loading && mode === 'catch-up' && !visible.length && <p>{t(excludedOnly ? 'pulse.r16.noExclusions' : 'pulse.r16.empty')}</p>}
       <ul>{visible.map((topic) => <li key={topic.topicId}>
-        <button type="button" className="w-full break-words border-t border-[var(--rule)] py-2 text-start aria-pressed:font-semibold"
+        <EditorialButton type="button" variant="plain" className="w-full break-words border-t border-[var(--rule)] py-2 text-start aria-pressed:font-semibold"
           aria-pressed={topic.topicId === selectedId} disabled={busy} onClick={() => select(topic)}>
           {topic.headline}<span className="gn-meta block">{dateLabel(topic.latestAt)}</span>
-        </button>
+        </EditorialButton>
       </li>)}</ul>
     </aside>
     <ScrollToTopButton scrollRef={rightScrollRef} resetKey={mode + ':' + (selectedId ?? '') + ':' + days + ':' + day} />

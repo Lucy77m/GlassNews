@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Bookmark, Filter, Flame, GitFork, Radio, Scale, Search } from 'lucide-react'
 import type { ContextAction } from '@/components/common/ContextActions'
@@ -50,10 +52,10 @@ function SidebarViewBadge({ count, aiDesk, compact }: { count: number; aiDesk: b
     )} />
   )
   return (
-    <span className={cn(
-      'gn-meta rounded-[var(--r-xs)] px-1.5 py-0.5 font-semibold leading-none',
+    <Badge className={cn(
+      'gn-meta  px-1.5 py-0.5 font-semibold leading-none',
       aiDesk ? 'bg-[var(--amber-soft)] text-[var(--amber)]' : 'bg-[var(--accent-soft)] text-[var(--accent)]',
-    )}>{count}</span>
+    )}>{count}</Badge>
   )
 }
 
@@ -70,19 +72,19 @@ function SidebarViewButton({
 }) {
   const aiDesk = id === 'ai_desk'
   return (
-    <button
+    <EditorialButton
       type="button"
       aria-current={active ? 'page' : undefined}
       aria-label={badgeAria}
       title={collapsed || compactLabel ? badgeAria : undefined}
       onClick={onSelect}
-      className={cn(
-        'group gn-ui relative flex h-[34px] w-full cursor-pointer items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]',
-        collapsed ? 'justify-center px-0' : 'justify-between gap-1 px-2.5',
-        active
-          ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
-          : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
-      )}
+      variant="plain" className={cn(
+ 'group gn-ui relative flex h-[34px] w-full items-center rounded-[var(--r-sm)] border transition-[background-color,border-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]',
+ collapsed ? 'justify-center px-0' : 'justify-between gap-1 px-2.5',
+ active
+ ? 'border-[var(--rule)] bg-[var(--surface)] font-semibold text-[var(--ink)] gn-sidebar-highlight'
+ : 'border-transparent font-medium text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]',
+ )}
     >
       <span className="relative flex min-w-0 items-center gap-2.5">
         <Icon
@@ -107,7 +109,7 @@ function SidebarViewButton({
           </kbd>
         </span>
       )}
-    </button>
+    </EditorialButton>
   )
 }
 
@@ -142,15 +144,15 @@ function SidebarQuickJump({
   const expandedLabelStyle = compactLabel ? 'min-w-0 truncate' : 'max-w-[96px] opacity-100'
   return (
     <div className="mb-3">
-      <button
+      <EditorialButton
         type="button"
         onClick={onOpenCommandPalette}
         aria-label={t('common.openCommandPalette')}
         title={t('common.quickJumpAndCommand', { commandShortcutLabel })}
-        className={cn(
-          'gn-sidebar-highlight gn-caption flex h-8 w-full cursor-pointer items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-subtle)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
-          collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
-        )}
+        variant="plain" className={cn(
+ 'gn-sidebar-highlight gn-caption flex h-8 w-full items-center rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-subtle)] transition-[background-color,border-color,color] duration-150 hover:border-[var(--rule-strong)] hover:bg-[var(--surface)] hover:text-[var(--ink)]',
+ collapsed ? 'justify-center px-0' : 'justify-between px-2.5',
+ )}
       >
         <span className="flex min-w-0 items-center gap-2">
           <Search size={14} className="shrink-0" aria-hidden />
@@ -166,7 +168,7 @@ function SidebarQuickJump({
             {commandShortcutLabel}
           </kbd>
         )}
-      </button>
+      </EditorialButton>
     </div>
   )
 }

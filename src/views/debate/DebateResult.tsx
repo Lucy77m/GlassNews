@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { ExternalLink } from 'lucide-react'
 import { PlatformBadge } from '@/components/common/PlatformBadge'
 import { formatCitationLabel } from '@/lib/editorial-display'
@@ -64,9 +66,9 @@ export function DebateResult({
               <div key={branch.title} className="py-2.5 first:pt-1 last:pb-0">
                 <div className="gn-ui flex items-center justify-between gap-2 font-semibold text-[var(--ink)]">
                   <span>{renderCitations(branch.title, cluster.sources, jumpToSource)}</span>
-                  <span className="gn-meta shrink-0 rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-muted)] tabular-nums">
+                  <Badge className="shrink-0 bg-[var(--surface-subtle)] text-[var(--ink-muted)] tabular-nums">
                     {branch.probabilityRange}
-                  </span>
+                  </Badge>
                 </div>
                 <p className="gn-caption mt-1 leading-[1.55] text-[var(--ink-muted)]">{t('aiDesk.observeTheSignal')}{renderCitations(branch.triggerSignal, cluster.sources, jumpToSource)}
                 </p>
@@ -122,14 +124,14 @@ export function DebateResult({
                   <span className="font-bold text-[var(--accent)] tabular-nums">{formatCitationLabel(src.id, cluster.sources)}</span>
                   <PlatformBadge platform={src.platform} label={src.platform === 'rss' ? src.sourceLabel : undefined} size="sm" />
                 </div>
-                <button
+                <EditorialButton
                   type="button"
                   onClick={() => void openExternalUrl(src.url)}
-                  className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-2 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--accent)]"
+                  variant="plain" className="inline-flex min-h-6 items-center gap-1 px-2 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--accent)]"
                 >
                   <span>{t('common.original')}</span>
                   <ExternalLink size={14} />
-                </button>
+                </EditorialButton>
               </div>
               <h3 className="gn-ui mt-1.5 font-semibold text-[var(--ink)]">{src.title}</h3>
               <p className="gn-caption mt-1 leading-[1.6] text-[var(--ink-muted)]">{src.excerpt}</p>

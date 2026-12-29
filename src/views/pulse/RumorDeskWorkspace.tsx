@@ -142,29 +142,29 @@ export function RumorDeskWorkspace({
         {loadFailed && <p role="alert">{t('common.loadingFailedTryAgain')}</p>}
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('r18.rumor.domainFilter')}>
           {DOMAIN_OPTIONS.map((d) => (
-            <button
+            <EditorialButton
               key={d}
               type="button"
               aria-pressed={domain === d}
               onClick={() => setDomain(d)}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] aria-pressed:border-[var(--accent-border)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]"
+              variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] aria-pressed:border-[var(--accent-border)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]"
             >
               {domainLabel(d)}
-            </button>
+            </EditorialButton>
           ))}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('r18.rumor.stateFilter')}>
           {STATE_OPTIONS.map((s) => (
-            <button
+            <EditorialButton
               key={s}
               type="button"
               aria-pressed={stateFilter === s}
               onClick={() => setStateFilter(s)}
-              className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] aria-pressed:border-[var(--accent-border)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]"
+              variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] aria-pressed:border-[var(--accent-border)] aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent)]"
             >
               {stateLabel(s)}
-            </button>
+            </EditorialButton>
           ))}
         </div>
       </div>
@@ -180,18 +180,18 @@ export function RumorDeskWorkspace({
             <ul className="space-y-1.5">
               {items.map((item) => (
                 <li key={item.topicId}>
-                  <button
+                  <EditorialButton
                     type="button"
                     onClick={() => setSelectedId(item.topicId)}
                     aria-current={selected?.topicId === item.topicId ? 'true' : undefined}
-                    className="w-full cursor-pointer rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-tint)] aria-[current=true]:border-[var(--accent-border)] aria-[current=true]:bg-[var(--accent-soft)]"
+                    variant="plain" className="w-full rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] px-3 py-2.5 text-left hover:bg-[var(--surface-tint)] aria-[current=true]:border-[var(--accent-border)] aria-[current=true]:bg-[var(--accent-soft)]"
                   >
                     <div className="gn-meta flex items-center justify-between gap-2 text-[var(--ink-subtle)]">
                       <span>{domainLabel(item.rumorDomain)} · {stateLabel(item.effectiveState)}</span>
                       <span>{item.independentSourceCount}</span>
                     </div>
                     <div className="gn-body mt-1 line-clamp-2 font-medium text-[var(--ink)]">{item.headline}</div>
-                  </button>
+                  </EditorialButton>
                 </li>
               ))}
             </ul>

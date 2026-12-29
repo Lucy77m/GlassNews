@@ -222,14 +222,14 @@ export function TrackedTopicDetail({
                               onClick={() => onReadSource(src)}
                             >{t('watchlist.read')}</EditorialButton>
                             {/^https?:\/\//i.test(src.url) && (
-                              <button
+                              <EditorialButton
                                 type="button"
                                 aria-label={t('watchlist.openInYourBrowser', { title: src.title })}
                                 onClick={() => void openExternalUrl(src.url)}
-                                className="gn-icon-btn size-7"
+                                variant="icon" className="size-7"
                               >
                                 <ExternalLink size={14} />
-                              </button>
+                              </EditorialButton>
                             )}
                           </div>
                         </div>

@@ -1,13 +1,20 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-/** The only capsule-shaped control: a filter that is either on or off. */
-export function FilterChip({ pressed, icon, className, children, ...button }:
-  Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'aria-pressed'> & { pressed: boolean; icon?: ReactNode }) {
+type FilterChipProps =
+  | ({ as: 'summary' } & ComponentPropsWithRef<'summary'>)
+  | ({ as?: 'button'; pressed?: boolean; icon?: ReactNode } & Omit<ComponentPropsWithRef<'button'>, 'type' | 'aria-pressed'>)
+
+export function FilterChip(props: FilterChipProps) {
+  if (props.as === 'summary') {
+    const { as: Tag, className, ...summary } = props
+    return <Tag {...summary} className={cn('gn-chip', className)} />
+  }
+  const { as: Tag = 'button', pressed, icon, className, children, ...button } = props
   return (
-    <button {...button} type="button" aria-pressed={pressed} className={cn('gn-chip', className)}>
+    <Tag {...button} type="button" aria-pressed={pressed} className={cn('gn-chip', className)}>
       {icon}
       {children}
-    </button>
+    </Tag>
   )
 }

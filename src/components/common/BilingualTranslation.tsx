@@ -1,3 +1,5 @@
+import { Badge } from '@/components/common/Badge'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { ReactNode } from 'react'
 import { Languages, Loader2, RefreshCw, BookOpen } from 'lucide-react'
 import type { TranslationCacheEntry, TranslationDisplayMode, TranslationEngineKind, TranslationErrorCode } from '@/contracts/translation'
@@ -16,9 +18,7 @@ type TranslationPresentationProps = {
 }
 
 const QUIET = 'pointer-events-none opacity-0 transition-opacity group-hover/paragraph:pointer-events-auto group-hover/paragraph:opacity-100 group-focus-within/paragraph:pointer-events-auto group-focus-within/paragraph:opacity-100 motion-reduce:transition-none'
-const ACTION_ROW_CLASS = 'gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]'
-const REVEAL_BUTTON_CLASS = 'cursor-pointer rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
-
+const translationActions = 'gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]'
 function TranslationError({ error, onOpenSettings, inline }: {
   error: DisplayError
   onOpenSettings?: () => void
@@ -41,14 +41,14 @@ export function UncachedBilingualText({
   return (
     <div className={cn('group/paragraph space-y-1.5', className)}>
       <div className={primaryClass}>{original}</div>
-      <div className={cn(ACTION_ROW_CLASS, !pending && !error && QUIET)}>
-        <button type="button" disabled={pending}
+      <div className={cn(translationActions, !pending && !error && QUIET)}>
+        <EditorialButton type="button" disabled={pending}
           onClick={(event) => { event.stopPropagation(); void runSingleTranslate(false) }}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] disabled:cursor-not-allowed disabled:opacity-60"
+          variant="plain" className="inline-flex items-center gap-1 border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 font-medium text-[var(--accent)] hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)] disabled:opacity-60"
         >
           {pending ? <Loader2 size={14} className="animate-spin" /> : <Languages size={14} />}
           <span>{pending ? t('common.translating') : t('common.translate')}</span>
-        </button>
+        </EditorialButton>
         {error && <TranslationError error={error} inline onOpenSettings={onOpenSettings} />}
       </div>
     </div>
@@ -67,13 +67,13 @@ export function CachedBilingualOriginal({
   return (
     <div className={cn('group/paragraph space-y-1.5', className)}>
       <div data-bilingual-role="original" className={primaryClass}>{original}</div>
-      <div data-bilingual-role="controls" className={cn(ACTION_ROW_CLASS, QUIET)}>
-        <button type="button" onClick={(event) => { event.stopPropagation(); onRevealTranslation() }}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
+      <div data-bilingual-role="controls" className={cn(translationActions, QUIET)}>
+        <EditorialButton type="button" onClick={(event) => { event.stopPropagation(); onRevealTranslation() }}
+          variant="plain" className="inline-flex items-center gap-1 border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-0.5 font-medium text-[var(--ink-muted)] hover:border-[var(--accent-border)] hover:text-[var(--accent)]"
         >
           <Languages size={14} />
           <span>{t('common.showTranslation')}</span>
-        </button>
+        </EditorialButton>
       </div>
     </div>
   )
@@ -95,10 +95,10 @@ function TranslationModeAction({
   const originalMode = mode === 'original'
   const action = originalMode ? onCloseTranslation : onToggleOriginal
   const revealLabel = originalRevealed ? t('common.closeTheOriginalText') : t('common.viewOriginalText')
-  return <button type="button" className={REVEAL_BUTTON_CLASS}
+  return <EditorialButton type="button" variant="plain" className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)]"
     onClick={(event) => { event.stopPropagation(); action() }}>
     {originalMode ? t('common.onlyReadTheOriginalText') : revealLabel}
-  </button>
+  </EditorialButton>
 }
 
 function TranslationRetriggers({
@@ -108,21 +108,21 @@ function TranslationRetriggers({
   const fallbackKey = entry.origin === 'sample' ? 'common.realTimeRetranslation' : 'common.retranslation'
   return (
     <>
-      <button type="button" disabled={pending}
+      <EditorialButton type="button" disabled={pending}
         onClick={(event) => { event.stopPropagation(); void runSingleTranslate(true) }}
-        className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] px-1.5 py-0.5 text-[var(--ink-muted)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50"
+        variant="plain" className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[var(--ink-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:opacity-50"
       >
         {pending ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
         <span>{t(pending ? 'common.retranslating' : fallbackKey)}</span>
-      </button>
+      </EditorialButton>
       {(entry.engineTier === 'free' || entry.origin === 'sample') && (
-        <button type="button" disabled={pending} title={t('common.aiRefinedTranslationUsingConfigured')}
+        <EditorialButton type="button" disabled={pending} title={t('common.aiRefinedTranslationUsingConfigured')}
           onClick={(event) => { event.stopPropagation(); void runSingleTranslate(true, 'byok-llm') }}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          variant="plain" className="inline-flex items-center gap-1 border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 font-medium text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] disabled:opacity-50"
         >
           <BookOpen size={14} />
           <span>{t('engine.byok-llm')}</span>
-        </button>
+        </EditorialButton>
       )}
     </>
   )
@@ -133,7 +133,7 @@ function TranslationProvenance({ entry }: { entry: TranslationCacheEntry }) {
   const { origin, engineTier, engineLabel } = entry
   const label = origin === 'sample' || engineTier === 'free' ? engineLabel
     : t(engineTier === 'ai' ? 'common.aiRefinedTranslation' : 'common.translation', { engineLabel })
-  return <span className="rounded-[var(--r-xs)] bg-[var(--surface-subtle)] px-1.5 py-0.5">{label}</span>
+  return <Badge className="bg-[var(--surface-subtle)]">{label}</Badge>
 }
 
 export function CachedBilingualTranslation({
@@ -154,7 +154,7 @@ export function CachedBilingualTranslation({
           quote && 'font-quote italic',
         )}>{original}</div>
       )}
-      <div data-bilingual-role="controls" className={cn(ACTION_ROW_CLASS, !pending && !error && QUIET)}>
+      <div data-bilingual-role="controls" className={cn(translationActions, !pending && !error && QUIET)}>
         <TranslationProvenance entry={controls.entry} />
         <TranslationModeAction {...controls} />
         <TranslationRetriggers entry={controls.entry} pending={pending} runSingleTranslate={runSingleTranslate} />

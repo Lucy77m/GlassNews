@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { Globe, RefreshCw, Wifi } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { SourceAdapterStatus } from '@/contracts/backend'
@@ -80,19 +81,19 @@ export function AdapterCatalogPanel({
                     <span className="gn-caption font-semibold text-[var(--ink)]">
                       {adapter.label}
                     </span>
-                    <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-subtle)]">
+                    <Badge className="border-[var(--rule)] bg-[var(--surface-subtle)] text-[var(--ink-subtle)]">
                       {CATEGORY_LABELS[adapter.defaultCategory]}
-                    </span>
-                    <span
+                    </Badge>
+                    <Badge
                       className={cn(
-                        'gn-meta rounded-[var(--r-xs)] px-1.5 py-0.5',
+                        'gn-meta  px-1.5 py-0.5',
                         adapter.hasFullText
                           ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
                           : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
                       )}
                     >
                       {adapter.hasFullText ? t('settings.fullTextIntensiveReading') : t('settings.hotListIntroduction')}
-                    </span>
+                    </Badge>
                     <span className="gn-meta text-[var(--ink-subtle)]">
                       {adapter.defaultEnabled ? t('settings.coreDefault') : t('settings.extensionOptional')}
                     </span>
@@ -166,7 +167,7 @@ export function AdapterCatalogPanel({
               }}
             >{t('settings.switchToGlobalSource')}</EditorialButton>
           ) : (
-            <span className="gn-meta rounded-[var(--r-xs)] bg-[var(--pine-soft)] px-2 py-0.5 font-medium text-[var(--pine)]">{t('settings.allGlobalSourcesHaveBeen')}</span>
+            <Badge tone="positive" className="px-2">{t('settings.allGlobalSourcesHaveBeen')}</Badge>
           )}
         </div>
 
@@ -187,19 +188,19 @@ export function AdapterCatalogPanel({
                     <span className="gn-caption font-semibold text-[var(--ink)]">
                       {adapter.label}
                     </span>
-                    <span className="gn-meta rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--ink-subtle)]">
+                    <Badge className="border-[var(--rule)] bg-[var(--surface-subtle)] text-[var(--ink-subtle)]">
                       {CATEGORY_LABELS[adapter.defaultCategory]}
-                    </span>
-                    <span
+                    </Badge>
+                    <Badge
                       className={cn(
-                        'gn-meta rounded-[var(--r-xs)] px-1.5 py-0.5',
+                        'gn-meta  px-1.5 py-0.5',
                         adapter.hasFullText
                           ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
                           : 'bg-[var(--surface-subtle)] text-[var(--ink-muted)]',
                       )}
                     >
                       {adapter.hasFullText ? t('settings.fullTextIntensiveReading') : t('settings.communityList')}
-                    </span>
+                    </Badge>
                   </div>
                   <SourceHealthDetails status={status} />
                   <div className="gn-meta mt-0.5 text-[var(--ink-subtle)] tabular-nums">

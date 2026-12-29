@@ -1,3 +1,4 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { useState } from 'react'
 import { GripVertical, Pin, Plus, RotateCcw } from 'lucide-react'
 import { ContextActions, type ContextAction, type ContextAnchor } from '@/components/common/ContextActions'
@@ -61,7 +62,7 @@ export function CategoryNavList({ calmMode, navigation, active, counts, onSelect
         } : undefined}
         onPointerMove={drag.move} onPointerUp={drag.finish} onPointerCancel={drag.cancel}
         onLostPointerCapture={drag.cancel}>
-        <button type="button" data-category-id={id} aria-pressed={selected}
+        <EditorialButton type="button" data-category-id={id} aria-pressed={selected}
           aria-label={calmMode ? label : t('common.hotspotsInTotal', { label, count })}
           title={label}
           onClick={() => { if (!drag.consumeClick()) onSelect(id) }}
@@ -76,18 +77,18 @@ export function CategoryNavList({ calmMode, navigation, active, counts, onSelect
               setMenu({ id, anchor: { x: rect.left, y: rect.bottom, opener: event.currentTarget } })
             }
           } : undefined}
-          className={cn('gn-caption flex h-[30px] w-full cursor-pointer items-center justify-between rounded-[var(--r-sm)] px-2.5',
-            selected ? 'gn-nav-current'
-              : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
+          variant="plain" className={cn('gn-caption flex h-[30px] w-full items-center justify-between rounded-[var(--r-sm)] px-2.5',
+ selected ? 'gn-nav-current'
+ : 'text-[var(--ink-muted)] hover:bg-[var(--surface)]/60 hover:text-[var(--ink)]')}>
           <span className="flex min-w-0 flex-1 items-center gap-1">
             {group && <GripVertical data-category-grip="" size={14} className="gn-category-grip" aria-hidden />}
             <span data-r29-category-label={builtIn ? id : undefined} className="min-w-0 truncate whitespace-nowrap">{visibleLabel}</span>
             {isPinned && <Pin size={14} className="shrink-0" aria-hidden />}
           </span>
           {!calmMode && <span className={cn('gn-meta shrink-0 px-1.5 text-right tabular-nums', group && 'gn-category-count', compactLabels && 'min-w-8')} aria-hidden>{count}</span>}
-        </button>
-        {group && <button type="button" data-category-pin="" className="gn-category-pin gn-icon-btn size-6"
-          aria-label={`${pinLabel}${label}`} title={`${pinLabel}${label}`} onClick={togglePin}><Pin size={14} aria-hidden /></button>}
+        </EditorialButton>
+        {group && <EditorialButton type="button" data-category-pin="" variant="icon" className="gn-category-pin size-6"
+          aria-label={`${pinLabel}${label}`} title={`${pinLabel}${label}`} onClick={togglePin}><Pin size={14} aria-hidden /></EditorialButton>}
       </div>
     )
   }
@@ -127,10 +128,10 @@ export function CategoryNavList({ calmMode, navigation, active, counts, onSelect
       <div className="gn-meta flex items-center justify-between px-2.5 pb-1 text-[var(--ink-subtle)]">
         <span>{t('common.contentClassification')}</span>
         <span className="flex">
-          {canReset && <button type="button" className="gn-icon-btn size-6" aria-label={t('common.restoreDefaultOrder')} title={t('common.restoreDefaultOrder')}
-            onClick={resetOrder}><RotateCcw size={14} /></button>}
-          {onCreate && <button type="button" className="gn-icon-btn size-6" aria-label={t('modals.createANewCustomTopic')} title={t('modals.createANewCustomTopic')}
-            onClick={onCreate}><Plus size={14} /></button>}
+          {canReset && <EditorialButton type="button" variant="icon" className="size-6" aria-label={t('common.restoreDefaultOrder')} title={t('common.restoreDefaultOrder')}
+            onClick={resetOrder}><RotateCcw size={14} /></EditorialButton>}
+          {onCreate && <EditorialButton type="button" variant="icon" className="size-6" aria-label={t('modals.createANewCustomTopic')} title={t('modals.createANewCustomTopic')}
+            onClick={onCreate}><Plus size={14} /></EditorialButton>}
         </span>
       </div>
       {renderCategoryList()}

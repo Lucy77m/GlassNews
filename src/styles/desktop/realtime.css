@@ -57,4 +57,10 @@
       border-color: Highlight;
     }
   }
+
+  /* Desktop GitHub rows share the virtual feed's inset; keep the shared rail rules unchanged. */
+  .gn-feed-row[aria-pressed='true'] {
+    background: var(--sheet);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
 }

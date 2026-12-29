@@ -159,17 +159,17 @@ export function OpticalPerspectiveLens({
               </button>
               <div className="absolute top-2 right-1 flex">
                 {onToggleSaveSource && (
-                  <button type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + source.title}
+                  <EditorialButton type="button" aria-label={(saved ? t('channels.cancelFavorites') : t('channels.collect')) + source.title}
                     onClick={() => onToggleSaveSource(source)}
-                    className={cn('gn-icon-btn gn-row-action size-7', saved && 'opacity-100 text-[var(--accent)]')}>
+                    variant="icon" className={cn(' gn-row-action size-7', saved && 'opacity-100 text-[var(--accent)]')}>
                     {saved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-                  </button>
+                  </EditorialButton>
                 )}
                 {/^(http|https):/i.test(source.url) && (
-                  <button type="button" aria-label={t('pulse.openInBrowser') + source.title}
-                    onClick={() => void openExternalUrl(source.url)} className="gn-icon-btn gn-row-action size-7">
+                  <EditorialButton type="button" aria-label={t('pulse.openInBrowser') + source.title}
+                    onClick={() => void openExternalUrl(source.url)} variant="icon" className="gn-row-action size-7">
                     <ExternalLink size={14} />
-                  </button>
+                  </EditorialButton>
                 )}
               </div>
             </div>
@@ -198,14 +198,14 @@ export function OpticalPerspectiveLens({
             “{metrics.leadCnQuote.text}”
             <div className="gn-meta mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
               <PlatformBadge platform={metrics.leadCnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadCnQuote?.sourceId)?.sourceLabel} size="sm" />
-              <button
+              <EditorialButton
                 type="button"
                 onClick={() => void openExternalUrl(metrics.leadCnQuote!.url)}
-                className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+                variant="plain" className="inline-flex min-h-6 items-center gap-1 bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] tabular-nums"
               >
                 <span>{formatCitationLabel(metrics.leadCnQuote.sourceId, cluster.sources)}</span>
                 <ExternalLink size={14} />
-              </button>
+              </EditorialButton>
             </div>
           </blockquote>}
         </div>
@@ -235,14 +235,14 @@ export function OpticalPerspectiveLens({
             />
             <div className="font-sans-ui gn-meta not-italic mt-2 flex items-center gap-2 text-[var(--ink-subtle)]">
               <PlatformBadge platform={metrics.leadEnQuote.platform} label={cluster.sources.find(s => s.id === metrics.leadEnQuote?.sourceId)?.sourceLabel} size="sm" />
-              <button
+              <EditorialButton
                 type="button"
                 onClick={() => void openExternalUrl(metrics.leadEnQuote!.url)}
-                className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+                variant="plain" className="inline-flex min-h-6 items-center gap-1 bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] tabular-nums"
               >
                 <span>{formatCitationLabel(metrics.leadEnQuote.sourceId, cluster.sources)}</span>
                 <ExternalLink size={14} />
-              </button>
+              </EditorialButton>
             </div>
           </blockquote>}
         </div>
@@ -387,15 +387,15 @@ function StanceList({
                       />
                     )}
                   </div>
-                  <button
+                  <EditorialButton
                     type="button"
                     aria-label={t('pulse.openSourceOriginalText', { sourceId: quote.sourceId })}
                     onClick={() => void openExternalUrl(quote.url)}
-                    className="gn-meta inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 rounded-[var(--r-xs)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft-hover)] tabular-nums"
+                    variant="plain" className="gn-meta inline-flex min-h-6 shrink-0 items-center gap-1 bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] hover:bg-[var(--accent-soft-hover)] tabular-nums"
                   >
                     <span>{t('common.original')}</span>
                     <ExternalLink size={14} />
-                  </button>
+                  </EditorialButton>
                 </div>
               )}
             </div>

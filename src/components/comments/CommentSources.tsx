@@ -1,10 +1,11 @@
+import { EditorialButton } from '@/components/common/EditorialButton'
 import { ExternalLink, Globe, ShieldAlert } from 'lucide-react'
 import type { I18nKey } from '@/i18n'
 import type { CommentNoticeCode, CommentSourceResult, CommentSourceStatus } from '@/contracts/r22'
 import { useI18n } from '@/i18n/useI18n'
 import { openExternalUrl } from '@/lib/format'
 import { type CommentsResult, NOTICE_KEYS, loginPlatformKey } from './comments-model'
-import { SECONDARY_BUTTON_CLASS, CommentsNoticeBanner } from './CommentsHeader'
+import { CommentsNoticeBanner } from './CommentsHeader'
 
 const STATUS_KEYS: Record<CommentSourceStatus, I18nKey> = {
   ok: 'r22.comments.status.ok',
@@ -46,16 +47,16 @@ export function LoginWallCard({
         <p className="gn-meta text-[var(--ink-muted)]">{t('r22.comments.loginWallHint')}</p>
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {onOpenWebMode && (
-            <button type="button" onClick={onOpenWebMode} className={SECONDARY_BUTTON_CLASS}>
+            <EditorialButton type="button" onClick={onOpenWebMode} variant="ghost">
               <ExternalLink size={14} aria-hidden />
               <span>{t('r22.comments.openOriginalPage')}</span>
-            </button>
+            </EditorialButton>
           )}
           {canOpenBrowser && (
-            <button type="button" onClick={() => void openExternalUrl(browserUrl)} className={SECONDARY_BUTTON_CLASS}>
+            <EditorialButton type="button" onClick={() => void openExternalUrl(browserUrl)} variant="ghost">
               <Globe size={14} aria-hidden />
               <span>{t('r22.comments.openInBrowser')}</span>
-            </button>
+            </EditorialButton>
           )}
         </div>
       </div>

@@ -88,15 +88,15 @@ export function ContrastDrawer({
               {cluster.headline}
             </h2>
           </div>
-          <button
+          <EditorialButton
             type="button"
             data-autofocus
             aria-label={t('modals.turnOffBilingualComparison')}
             onClick={onClose}
-            className="gn-icon-btn size-8"
+            variant="icon" className="size-8"
           >
             <X size={16} />
-          </button>
+          </EditorialButton>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] bg-[var(--paper)] px-7 py-2.5">
@@ -107,7 +107,7 @@ export function ContrastDrawer({
               aria-selected={tab === 'framing'}
               onClick={() => setTab('framing')}
               className={cn(
-                'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2.5 py-1 font-medium transition-colors',
+                'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1 font-medium transition-colors',
                 tab === 'framing'
                   ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
@@ -122,7 +122,7 @@ export function ContrastDrawer({
                 aria-selected={tab === 'bilingual'}
                 onClick={() => setTab('bilingual')}
                 className={cn(
-                  'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2.5 py-1 font-medium transition-colors',
+                  'gn-meta cursor-pointer rounded-[var(--r-sm)] border px-2.5 py-1 font-medium transition-colors',
                   tab === 'bilingual'
                     ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'border-[var(--rule)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
@@ -184,7 +184,7 @@ export function ContrastDrawer({
                       {metrics.enSentimentLabel}
                     </span>
                   </div>
-                  <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--track-well)]">
+                  <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-[var(--r-sm)] bg-[var(--track-well)]">
                     <span
                       className="block h-full bg-[var(--accent)]"
                       style={{ width: metrics.cnSharePct === null ? '0%' : `calc(${metrics.cnSharePct}% - 1px)` }}
@@ -344,14 +344,14 @@ function PlatformColumn({
                         />
                       )}
                     </div>
-                    <button
+                    <EditorialButton
                       type="button"
                       aria-label={t('modals.viewSourceOriginalText', { sourceId: quote.sourceId })}
                       onClick={() => void openExternalUrl(quote.url)}
-                      className="gn-icon-btn mt-0.5 size-7 shrink-0 text-[var(--ink-subtle)] hover:text-[var(--accent)]"
+                      variant="icon" className="mt-0.5 size-7 shrink-0 text-[var(--ink-subtle)] hover:text-[var(--accent)]"
                     >
                       <ExternalLink size={14} />
-                    </button>
+                    </EditorialButton>
                   </div>
                 ))}
               </div>

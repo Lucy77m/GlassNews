@@ -402,7 +402,7 @@ function BookmarkletSection({ onToast }: { onToast: ToastFn }) {
           {t('r23.deeplink.bookmarkletCopy')}
         </EditorialButton>
       </div>
-      <code className="mt-2 block max-h-24 overflow-y-auto break-all rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-2 gn-meta font-mono text-[var(--ink)]">
+      <code className="mt-2 block max-h-24 overflow-y-auto break-all rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-2.5 py-2 gn-meta font-mono text-[var(--ink)]">
         {CLIP_BOOKMARKLET}
       </code>
       {copied && (

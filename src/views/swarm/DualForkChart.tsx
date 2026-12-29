@@ -1,3 +1,4 @@
+import { Badge } from '@/components/common/Badge'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import type { SwarmCohortSnapshot } from '@/contracts/glassnews'
 import type { SwarmBacktestPoint } from '@/contracts/swarm'
@@ -311,9 +312,9 @@ function renderChartHeader({
     <div className="gn-meta mb-2 flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="font-semibold text-[var(--ink)]">{t('aiDesk.groupSentimentChangesInThe')}</h2>
-        <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent)] tabular-nums">
+        <Badge tone="accent" className="px-2 font-semibold tabular-nums">
           +{currentHour}{t('aiDesk.hMean')}{' '}{formatSigned(currentSentiment)}
-        </span>
+        </Badge>
       </div>
       {hoverBasePt ? (
         <div
@@ -335,7 +336,7 @@ function renderChartHeader({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="inline-block h-[2px] w-4 rounded-full"
+              className="inline-block h-[2px] w-4 rounded-[var(--r-sm)]"
               style={{ backgroundColor: forkPts ? 'var(--accent)' : 'var(--rule-strong)' }}
             />
             <span className={forkPts ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink-subtle)]'}>

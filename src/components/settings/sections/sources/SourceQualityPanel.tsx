@@ -1,3 +1,4 @@
+import { StateLine } from '@/components/common/PaneState'
 import type { ToastFn } from '@/lib/toast-store'
 import { useRequestScope } from '@/lib/use-request-scope'
 import { useCallback, useEffect, useState } from 'react'
@@ -126,15 +127,15 @@ export function SourceQualityPanel({
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{Math.round(row.primaryClueRatio * 100)}%</td>
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{row.rumorItems}/{row.debunkedCount}</td>
                     <td className="px-2.5 py-1.5">
-                      <button
+                      <EditorialButton
                         type="button"
                         disabled={!key}
                         title={key ? undefined : t('r35.demote.noKey')}
                         onClick={() => { if (key) toggleDemoted(key) }}
-                        className="cursor-pointer disabled:cursor-default disabled:opacity-50 rounded border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                        variant="plain" className="disabled:cursor-default disabled:opacity-50 rounded border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
                       >
                         {isDown ? t('r18.quality.restoreWeight') : t('r18.quality.downweight')}
-                      </button>
+                      </EditorialButton>
                     </td>
                   </tr>
                 )
@@ -143,7 +144,7 @@ export function SourceQualityPanel({
           </table>
         </div>
       ) : (
-        <div className="gn-caption text-[var(--ink-muted)]">{t('r18.quality.empty')}</div>
+        <StateLine kind="empty" title={t('r18.quality.empty')} />
       )}
 
       {report && report.suggestedPrimaryDomains.length > 0 && (
@@ -155,14 +156,14 @@ export function SourceQualityPanel({
                 <span className="font-medium text-[var(--ink)]">{d.domain}</span>
                 <span className="text-[var(--ink-subtle)]">×{d.citedCount}</span>
                 {onDiscoverDomain && (
-                  <button
+                  <EditorialButton
                     type="button"
                     onClick={() => onDiscoverDomain(`https://${d.domain}`)}
-                    className="inline-flex cursor-pointer items-center gap-1 text-[var(--accent)] hover:underline"
+                    variant="link" className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
                   >
                     <Search size={14} />
                     <span>{t('r18.discovery.discoverAction')}</span>
-                  </button>
+                  </EditorialButton>
                 )}
               </div>
             ))}
@@ -177,15 +178,15 @@ export function SourceQualityPanel({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {hiddenTopics.map((id) => (
-              <button
+              <EditorialButton
                 key={id}
                 type="button"
                 onClick={() => restoreHiddenTopic(id)}
-                className="gn-meta inline-flex cursor-pointer items-center gap-1 rounded-[var(--r-xs)] border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                variant="plain" className="gn-meta inline-flex items-center gap-1 border border-[var(--rule)] bg-[var(--surface-tint)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
               >
                 <RotateCcw size={14} />
                 <span className="max-w-[140px] truncate">{id}</span>
-              </button>
+              </EditorialButton>
             ))}
           </div>
         </div>

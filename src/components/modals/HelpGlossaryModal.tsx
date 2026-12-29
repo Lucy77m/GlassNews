@@ -1,3 +1,4 @@
+import { FilterChip } from '@/components/common/FilterChip'
 import { useRef, useState } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { Search, X } from 'lucide-react'
@@ -160,14 +161,14 @@ export function HelpGlossaryModal({
               <h2 className="font-editorial gn-section-title mt-0.5 font-semibold text-[var(--ink)]">{t('modals.instructionsForUseAndTerminology')}</h2>
             </div>
 
-            <button
+            <EditorialButton
               type="button"
               aria-label={t('modals.closeInstructions')}
               onClick={onClose}
-              className="gn-icon-btn size-8"
+              variant="icon" className="size-8"
             >
               <X size={16} />
-            </button>
+            </EditorialButton>
           </div>
 
           <div className="shrink-0 space-y-2 border-b border-[var(--rule)] px-6 py-3">
@@ -187,15 +188,15 @@ export function HelpGlossaryModal({
                 className="gn-caption min-w-0 flex-1 bg-transparent text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-none"
               />
               {query.length > 0 && (
-                <button type="button" className="gn-icon-btn size-6 shrink-0" aria-label={t('r23.settings.clearSearch')}
-                  onClick={() => { filterHelp(''); searchRef.current?.focus() }}><X size={14} aria-hidden="true" /></button>
+                <EditorialButton type="button" variant="icon" className="size-6 shrink-0" aria-label={t('r23.settings.clearSearch')}
+                  onClick={() => { filterHelp(''); searchRef.current?.focus() }}><X size={14} aria-hidden="true" /></EditorialButton>
               )}
             </search>
             {directory.length > 0 && (
               <nav aria-label={t('modals.helpDirectory')} className="flex flex-wrap gap-1.5">
                 {directory.map(item => (
-                  <button key={item.id} type="button" aria-controls={item.id} className="gn-filter-pill"
-                    onClick={() => jumpToSection(item.id)}>{item.title}</button>
+                  <FilterChip key={item.id}  aria-controls={item.id}
+                    onClick={() => jumpToSection(item.id)}>{item.title}</FilterChip>
                 ))}
               </nav>
             )}

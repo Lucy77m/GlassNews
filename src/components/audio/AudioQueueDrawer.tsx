@@ -1,3 +1,6 @@
+import { StateLine } from '@/components/common/PaneState'
+import { EditorialButton } from '@/components/common/EditorialButton'
+import { FilterChip } from '@/components/common/FilterChip'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
@@ -120,7 +123,7 @@ export function AudioQueueDrawer() {
       {loadingRecent ? (
         <p className="gn-meta text-[var(--ink-subtle)]">{t('common.loading')}</p>
       ) : recent.length === 0 ? (
-        <p className="gn-meta text-[var(--ink-subtle)]">{t('r23.audio.recentEmpty')}</p>
+        <StateLine kind="empty" title={t('r23.audio.recentEmpty')} />
       ) : (
         <ul className="space-y-1">
           {recent.map((state) => (
@@ -149,15 +152,15 @@ export function AudioQueueDrawer() {
                   </span>
                 </span>
               </button>
-              <button
+              <EditorialButton
                 type="button"
-                className="gn-icon-btn size-6 shrink-0"
+                variant="icon" className="size-6 shrink-0"
                 aria-label={t('r23.audio.removeRecent')}
                 title={t('r23.audio.removeRecent')}
                 onClick={() => void removeRecent(state.audioUrl)}
               >
                 <Trash2 size={14} aria-hidden />
-              </button>
+              </EditorialButton>
             </li>
           ))}
         </ul>
@@ -184,8 +187,7 @@ export function AudioQueueDrawer() {
       </div>
       {!snapshot.active ? (
         <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2.5">
-          <p className="gn-caption text-[var(--ink)]">{t('r23.audio.queueEmpty')}</p>
-          <p className="gn-meta mt-1 text-[var(--ink-muted)]">{t('r23.audio.queueEmptyHint')}</p>
+          <StateLine kind="empty" title={t('r23.audio.queueEmpty')}>{t('r23.audio.queueEmptyHint')}</StateLine>
         </div>
       ) : isPodcast ? (
         <div className="rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-2.5">
@@ -205,44 +207,44 @@ export function AudioQueueDrawer() {
                 key={segment.id}
                 className="flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface-tint)] px-1.5 py-1"
               >
-                <button
+                <EditorialButton
                   type="button"
                   aria-current={isCurrent ? 'true' : undefined}
                   title={t('r23.audio.jumpTo')}
                   onClick={() => audio.jumpTo(index)}
-                  className={`min-w-0 flex-1 truncate px-1 text-left gn-caption ${isCurrent ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink)]'}`}
+                  variant="link" className={`min-w-0 flex-1 truncate px-1 text-left gn-caption ${isCurrent ? 'font-semibold text-[var(--accent)]' : 'text-[var(--ink)]'}`}
                 >
                   {index + 1}. {segment.text}
-                </button>
-                <button
+                </EditorialButton>
+                <EditorialButton
                   type="button"
-                  className="gn-icon-btn size-6 shrink-0"
+                  variant="icon" className="size-6 shrink-0"
                   aria-label={t('r23.audio.moveUp')}
                   title={t('r23.audio.moveUp')}
                   disabled={index === 0}
                   onClick={() => audio.moveSegment(index, -1)}
                 >
                   <ArrowUp size={14} aria-hidden />
-                </button>
-                <button
+                </EditorialButton>
+                <EditorialButton
                   type="button"
-                  className="gn-icon-btn size-6 shrink-0"
+                  variant="icon" className="size-6 shrink-0"
                   aria-label={t('r23.audio.moveDown')}
                   title={t('r23.audio.moveDown')}
                   disabled={index === snapshot.segments.length - 1}
                   onClick={() => audio.moveSegment(index, 1)}
                 >
                   <ArrowDown size={14} aria-hidden />
-                </button>
-                <button
+                </EditorialButton>
+                <EditorialButton
                   type="button"
-                  className="gn-icon-btn size-6 shrink-0"
+                  variant="icon" className="size-6 shrink-0"
                   aria-label={t('r23.audio.removeSegment')}
                   title={t('r23.audio.removeSegment')}
                   onClick={() => audio.removeSegment(index)}
                 >
                   <X size={14} aria-hidden />
-                </button>
+                </EditorialButton>
               </li>
             )
           })}
@@ -268,25 +270,25 @@ export function AudioQueueDrawer() {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {snapshot.active && (
-            <button
+            <EditorialButton
               type="button"
-              className="gn-icon-btn size-7"
+              variant="icon" className="size-7"
               aria-label={snapshot.state === 'playing' ? t('r20.audio.pause') : t('r20.audio.resume')}
               title={snapshot.state === 'playing' ? t('r20.audio.pause') : t('r20.audio.resume')}
               onClick={() => audio.toggle()}
             >
               {snapshot.state === 'playing' ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
-            </button>
+            </EditorialButton>
           )}
-          <button
+          <EditorialButton
             type="button"
-            className="gn-icon-btn size-7"
+            variant="icon" className="size-7"
             aria-label={t('common.close')}
             title={t('common.close')}
             onClick={() => setOpen(false)}
           >
             <X size={14} aria-hidden />
-          </button>
+          </EditorialButton>
         </div>
       </header>
 
@@ -299,15 +301,15 @@ export function AudioQueueDrawer() {
           </h3>
           <div className="gn-pill-strip" role="group" aria-label={t('r23.audio.sleepTimer')}>
             {BROADSHEET_SLEEP_MODES.map((mode) => (
-              <button
+              <FilterChip
                 key={mode}
-                type="button"
-                aria-pressed={sleepMode === mode}
+
+                pressed={sleepMode === mode}
                 onClick={() => audio.setSleepTimer(mode)}
-                className={sleepMode === mode ? 'gn-filter-pill gn-filter-pill-active' : 'gn-filter-pill'}
+
               >
                 {t(SLEEP_LABEL_KEYS[mode])}
-              </button>
+              </FilterChip>
             ))}
           </div>
           {sleepEndsAt ? (

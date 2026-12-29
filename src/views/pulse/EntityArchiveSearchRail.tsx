@@ -1,3 +1,4 @@
+import { FilterChip } from '@/components/common/FilterChip'
 import type { RefObject } from 'react'
 import { Download, Search, Sparkles, X } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
@@ -41,17 +42,17 @@ export function EntityArchiveSearchRail({
             <p className="gn-meta font-semibold text-[var(--ink-subtle)]">{t('r23.entity.candidates')}</p>
             <div className="flex flex-wrap gap-1.5">
               {candidateEntities.map((name) => (
-                <button
+                <EditorialButton
                   key={name}
                   type="button"
                   onClick={() => selectEntity(name)}
-                  className={cn(
-                    'gn-meta cursor-pointer rounded-[var(--r-xs)] border px-2 py-1 transition-colors',
-                    entity === name
-                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
-                  )}
-                >{name}</button>
+                  variant="plain" className={cn(
+ 'gn-meta border px-2 py-1 ',
+ entity === name
+ ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+ : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+ )}
+                >{name}</EditorialButton>
               ))}
             </div>
           </div>
@@ -61,12 +62,12 @@ export function EntityArchiveSearchRail({
             <p className="gn-meta font-semibold text-[var(--ink-subtle)]">{t('r23.entity.hotEntities')}</p>
             <div className="flex flex-wrap gap-1.5">
               {hotEntities.map((name) => (
-                <button
+                <EditorialButton
                   key={name}
                   type="button"
                   onClick={() => selectEntity(name)}
-                  className="gn-meta cursor-pointer rounded-[var(--r-xs)] border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] transition-colors hover:text-[var(--ink)]"
-                >{name}</button>
+                  variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                >{name}</EditorialButton>
               ))}
             </div>
           </div>
@@ -90,9 +91,9 @@ export function EntityArchiveSearchRail({
             className="gn-watchlist-search-input"
           />
           {query && (
-            <button type="button" aria-label={t('common.close')} onClick={() => onQueryChange('')} className="gn-icon-btn size-5">
+            <EditorialButton type="button" aria-label={t('common.close')} onClick={() => onQueryChange('')} variant="icon" className="size-5">
               <X size={14} aria-hidden />
-            </button>
+            </EditorialButton>
           )}
         </div>
         <div className="flex items-center gap-1.5">
@@ -101,15 +102,15 @@ export function EntityArchiveSearchRail({
           </EditorialButton>
           <div className="gn-pill-strip" role="group" aria-label={t('r23.entity.days30')}>
             {([7, 30] as const).map((value) => (
-              <button
+              <FilterChip
                 key={value}
-                type="button"
-                aria-pressed={days === value}
+
+                pressed={days === value}
                 onClick={() => onDaysChange(value)}
-                className={days === value ? 'gn-filter-pill gn-filter-pill-active' : 'gn-filter-pill'}
+
               >
                 {value === 7 ? t('r23.entity.days7') : t('r23.entity.days30')}
-              </button>
+              </FilterChip>
             ))}
           </div>
         </div>
