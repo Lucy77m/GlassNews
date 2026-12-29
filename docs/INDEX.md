@@ -1,5 +1,7 @@
 # GlassNews 文档索引（深度设计 · 历史归档 · ADR）
 
+**R41 开工 · 仅桌面 · 7d69253**。授权两轮探针后调源与重锁、入口合并与旧断言等价迁移、十个 schema 壳清理和无引用脚本归档。按波从简检查，W0/W6/W7 双构建，W7 全量。冻结移动与核心，零发布。下文旧阶段冲突处以 R41 为准。[brief](design/r41/brief.md) · [spec-handoff](design/r41/spec-handoff.md) · [implementation-plan](design/r41/implementation-plan.md) · [acceptance](design/r41/acceptance.md) · [ADR](adr/r41-slimming-entry-consolidation-and-source-quality.md)
+
 > 由 `AGENTS.md` 瘦身迁出的完整文档导航（2026-12-21，R29 W0）。新窗口冷启动仍只先读 [AGENTS.md](../AGENTS.md)、[plans/SPEC.md](../plans/SPEC.md)、[plans/CURRENT.md](../plans/CURRENT.md)；本页按任务定向翻查。
 
 ## 总设计与产品基线

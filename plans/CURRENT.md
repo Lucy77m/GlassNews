@@ -1,4 +1,6 @@
-# GlassNews 当前开发状态 · Stage R40 · 有颜色，有手感（仅桌面，W0–W6 已完成并本地收口）
+# GlassNews 当前开发状态 · Stage R41
+
+**R41 开工 · 仅桌面 · 7d69253**。授权两轮探针后调源与重锁、入口合并与旧断言等价迁移、十个 schema 壳清理和无引用脚本归档。按波从简检查，W0/W6/W7 双构建，W7 全量。冻结移动与核心，零发布。下文旧阶段冲突处以 R41 为准。[brief](../docs/design/r41/brief.md) · [spec-handoff](../docs/design/r41/spec-handoff.md) · [implementation-plan](../docs/design/r41/implementation-plan.md) · [acceptance](../docs/design/r41/acceptance.md) · [ADR](../docs/adr/r41-slimming-entry-consolidation-and-source-quality.md)
 
 **R40 有颜色，有手感 · W0–W6 已完成并本地收口。** 起点 `main@f5e27d4`，仅桌面前端，零发布。九项：来源字标、专题刊头与竖向传播路线、热力大图、报摊、头版、按钮质感、搜索、空页面、动效，外加五套新配色。[简报](../docs/design/r40/brief.md) · [设计交接](../docs/design/r40/spec-handoff.md) · [实施计划](../docs/design/r40/implementation-plan.md) · [验收表](../docs/design/r40/acceptance.md) · [ADR](../docs/adr/r40-desktop-papers-and-texture.md)。
 
