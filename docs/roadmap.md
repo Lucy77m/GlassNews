@@ -1,6 +1,6 @@
-# GlassNews 分阶段演进路线图（Roadmap · `v0.1.2` 桌面 / Stage R35）
+# GlassNews 分阶段演进路线图（Roadmap · `v0.1.2` 桌面 / Stage R36）
 
-> 更新日期：2026-12-27（R32 已发布 `v0.1.2` 桌面版；R33–R35 为纯桌面端本地开发并已收口，移动端暂停冻结直至用户指令解冻，严格零发布）
+> 更新日期：2026-12-29（R32 已发布 `v0.1.2` 桌面版；R33–R35 为纯桌面端本地开发并已收口，移动端暂停冻结直至用户指令解冻，严格零发布）
 > 坚持 **Zero-AI First**：先让免费实时热点与正文阅读真正好用，再按需增强可选 AI 研判/推演。完整历史证据见 [R0–R11 归档](../plans/archive/HISTORY_R0_R11.md) 与 [R12–R27 / Mobile A1–A5 归档](../plans/archive/HISTORY_R12_R27.md)，现行进度见 [CURRENT.md](../plans/CURRENT.md)。
 
 ```mermaid
@@ -38,7 +38,7 @@ flowchart LR
 
 ## 现行阶段
 
-R35 已本地收口，下一阶段待用户指令，进度见 [CURRENT.md](../plans/CURRENT.md)。移动端继续冻结，严格零发布。
+[R36](design/r36/brief.md) 推进中，围绕本地资料检索、中英别名与原文定位，进度见 [CURRENT.md](../plans/CURRENT.md)。移动端继续冻结，严格零发布。
 
 ## 后续待规划项（需用户另行指令）
 

@@ -37,6 +37,7 @@
 - R33 正文抽取提质 × 旧机性能瘦身 × 冷静阅读 × 分发收口（仅桌面） → [交接](design/r33/spec-handoff.md) · [简报](design/r33/brief.md) · [实施计划](design/r33/implementation-plan.md) · [验收](design/r33/acceptance.md)
 - R34 多视角报道对照 × PDF/.eml 多格式精读 × 知识回流闭环（仅桌面） → [交接](design/r34/spec-handoff.md) · [简报](design/r34/brief.md) · [实施计划](design/r34/implementation-plan.md) · [验收](design/r34/acceptance.md)
 - R35 少看噪声，并且知道为什么（仅桌面） → [交接](design/r35/spec-handoff.md) · [简报](design/r35/brief.md) · [实施计划](design/r35/implementation-plan.md) · [验收](design/r35/acceptance.md)
+- R36 找回资料，读到原句（仅桌面） → [交接](design/r36/spec-handoff.md) · [简报](design/r36/brief.md) · [实施计划](design/r36/implementation-plan.md) · [验收](design/r36/acceptance.md)
 
 ## Mobile Stage A1–A5
 
@@ -55,6 +56,7 @@
 - R33 → [正文抽取提质与桌面性能及分发收口](adr/r33-reading-extraction-and-desktop-performance.md)
 - R34 → [多视角报道对照、PDF/.eml 多格式精读与知识回流闭环](adr/r34-framing-multiformat-and-knowledge-loop.md)
 - R35 → [可解释的个人信噪比](adr/r35-explainable-signal.md)
+- R36 → [离线检索个人资料](adr/r36-local-library-search.md)
 
 ## 归档、红线与工具
 

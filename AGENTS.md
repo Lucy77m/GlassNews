@@ -1,10 +1,10 @@
-# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R35 · 移动 A1–A5 沿用 v0.1.1 冻结）
+# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R36 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
 ## 1. 冷启动最小读入
 
 先读本页、[规范](plans/SPEC.md)、[当前进度](plans/CURRENT.md)。
 
-**R35（纯桌面：可解释的个人信噪比）**：起点 `main@ff74d63`（R34 本地收口后；R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`）。[R35 简报](docs/design/r35/brief.md) · [R35 计划](docs/design/r35/implementation-plan.md) · [R35 验收](docs/design/r35/acceptance.md) · [R35 ADR](docs/adr/r35-explainable-signal.md) · [R34 验收](docs/design/r34/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）；**严格零发布**（禁 push/tag/Release/上游 PR，`signpath-release.yml` 保持 `.example`）。SQLite v25 / Backup v4 / MCP 51·9·7 不变，仅增 1 个 `r35:rule-backtest`。先核对 CURRENT 进度。
+**R36（纯桌面，找回资料，读到原句）** 从 `main@0d36011` 接续。R35 已本地收口，R32 `v0.1.2` 已发布，Android 沿用 `v0.1.1`。[简报](docs/design/r36/brief.md) · [交接](docs/design/r36/spec-handoff.md) · [计划](docs/design/r36/implementation-plan.md) · [验收](docs/design/r36/acceptance.md) · [ADR](docs/adr/r36-local-library-search.md) · [R35 验收](docs/design/r35/acceptance.md)。**移动端绝对冻结**（`src/mobile/`、`android/`、`src/core/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守共享核心与首屏预算）。**严格零发布**（禁 push/tag/Release/上游 PR，`signpath-release.yml` 保持 `.example`）。SQLite v25 / Backup v4 / MCP 51·9·7 与既有 IPC 名保持不变，不加依赖，不改聚类词典。先核对 CURRENT 进度。
 
 ## 2. 项目硬红线（不可违背）
 
@@ -16,7 +16,7 @@
 6. **Tailwind v4 与工程护栏**：`globals.css` 顶层禁未分层 `*`/`button` 重置；新样式全入 `@layer gn-components`；禁单文件堆全站视图或压缩 CSS；React Doctor 干净受跟踪源码 0 errors/security/a11y、桌面≤10/总≤17，原仓单列、不改配置或加抑制，一律 `--no-telemetry --no-supply-chain --no-score --no-cache`，官方分 `NOT_RUN`。
 7. **Local-First 隐私**：Electron 主进程单栈（TS + `node:sqlite` WAL + `net.fetch`），零 Python/uv、零注册/云/遥测；事实论断回溯真实 `SourceItem` ID 与原链，模拟标「模拟推演 · 非真实发言」；密钥/Token 仅存 `safeStorage`，禁入 settings/SQLite/日志/备份/MCP。
 8. **`4+1` 与真实信源**：实时热点/平台与频道/GitHub 开源/关注与收藏 + 可选 AI 研判台；GitHub 仅桌面桥接显示；新源先实网探针 100% 通过后锁表（`tests/fixtures/sources-probe.json`）；默认 27/56 源、11 套默认全关源包、99 条精选报刊目录、12 路评论源不擅改。
-9. **持久层与发版基线**：SQLite **v25**（R34 升级：v13–v24→v25 幂等迁移 + 迁移前 pre-v25 快照，兼容列出 pre-v23/24/25）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；桌面版本 `0.1.2`（Android 沿用 `0.1.1`），保留既有 266 个 IPC 名零删改（R34 仅新增 5 个受控 `r34:*` 桌面通道）；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；正式发布须走 R32 打包、跨平台 CI 与校验清单复核。
+9. **持久层与发版基线**：SQLite **v25**（R34 升级：v13–v24→v25 幂等迁移 + 迁移前 pre-v25 快照，兼容列出 pre-v23/24/25）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；桌面版本 `0.1.2`（Android 沿用 `0.1.1`），保留既有 IPC 名零删改（含 R34 的 5 个 `r34:*` 与 R35 的 `r35:rule-backtest`）；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；正式发布须走 R32 打包、跨平台 CI 与校验清单复核。
 10. **核心行数上限**：`electron/main.ts ≤ 350`、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 420`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；W3 拆后锁 `DossierWorkspace.tsx ≤ 380`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
 
 R31 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/R25/R26 语料。Ollama 免密、不探端口；拖放只导允许文件或预填公开链接。共享变量既有值不改，桌面新样式入 `src/styles/desktop/`。R33/R34 主进程解析（含桌面专属 `unpdf` MIT + `postal-mime` MIT-0）只入 `electron/backend/`，不入 `src/core/` 或 `src/mobile/`；`main.ts` 守 ≤315 行；Windows 实窗统一大写 `D:\GlassNews` 严格串行、禁改旧脚本，各波本地提交不发布。

@@ -1,6 +1,6 @@
-# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R35）
+# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R36）
 
-> 2026-12-27。R32 已完成 `v0.1.2` 桌面发版（Android 沿用 `v0.1.1`），R33、R34 已本地收口；现行 **Stage R35** 为纯桌面端「少看噪声，并且知道为什么」，从 `main@ff74d63` 接续，**移动端绝对冻结**、**严格零发布**。[当前状态](CURRENT.md)，[R35 验收](../docs/design/r35/acceptance.md)，[R34 验收](../docs/design/r34/acceptance.md)，[R33 验收](../docs/design/r33/acceptance.md)，[R32 验收](../docs/design/r32/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
+> 2026-12-29。R32 已发布 `v0.1.2` 桌面版（Android 沿用 `v0.1.1`），R33–R35 已本地收口。现行 **Stage R36** 为纯桌面端「找回资料，读到原句」，起点 `main@0d36011`，**移动端绝对冻结**、**严格零发布**。[当前状态](CURRENT.md)，[R36 验收](../docs/design/r36/acceptance.md)，[R35 验收](../docs/design/r35/acceptance.md)，[R34 验收](../docs/design/r34/acceptance.md)，[R33 验收](../docs/design/r33/acceptance.md)，[R32 验收](../docs/design/r32/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
 > 版本：桌面 `0.1.2` / Android `0.1.1`；桌面 SQLite **v25**（迁移前留 pre-v25 快照）；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
 
 ## 目标受众与产品第一原则
@@ -16,7 +16,7 @@
 - **双网络与源包**：默认「纯国内直连」27 源，显式「全球全源」共 56 源；`cn-direct` / `global` 双轨，11 套**默认全关**源包（`ai-research`/`macro-markets`/`dev-security`/`east-asia-jp-kr`/`rumors-signals`/`cn-tech-indie`/`cn-business-macro`/`cn-culture-community`/`global-tech-engineering`/`global-security-infra`/`global-world-design-gaming`），内置 99 条静态只读报刊目录；新增/调整源须两轮实网探针 100% 通过后锁 `tests/fixtures/sources-probe.json`。
 - **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑）、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 8`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
 - **MIT 开源保洁**：只收 MIT/Apache-2.0/ISC/BSD（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 与登录墙爬虫；字体 OFL（Android MPL-2.0 仅原样 PSL 数据），见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)；原貌网页隔离 `persist:reader-web`。
-- **持久层**：SQLite **v25**（R34 升级：v13–v24 幂等迁移 + 迁移前 pre-v25 快照，兼容列 pre-v23/24/25）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留既有 266 个 IPC 名零删改，R34 仅新增 5 个受控 `r34:*` 桌面通道；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）。
+- **持久层**：SQLite **v25**（R34 升级：v13–v24 幂等迁移 + 迁移前 pre-v25 快照，兼容列 pre-v23/24/25）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留既有 IPC 名零删改，含 R34 的 5 个受控 `r34:*` 桌面通道与 R35 的 `r35:rule-backtest`；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）。
 - **设置兼容**：`SettingsV1` 仅带默认值可选扩展（含 R29 `reading.aiCircleIncludeBroadMentions`、R33 `reading.customSiteSelectors`/`desktop.lowLoadMode`/`reading.calmMode`、R34 `reading.showDailyReviewInBriefing` 默认 `true`），旧 `settings.json` 与备份 v4 可读。
 
 ## 移动 A1–A5 冻结摘要
@@ -25,14 +25,17 @@
 - Android 精确 7 项权限（省略 `android.permission.`）：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`；末项仅用户主动 LAN 配对/私有 WebDAV 按需申请，启动与后台不弹窗，拒绝后提示停止；清单与 APK/AAB 双核对。
 - 禁系统备份与明文流量；严格 CSP（default/script/connect 仅 self，object/frame none，禁内联/eval）；LAN 直传核对临时 HTTPS 指纹；保险箱仅接受 `webdav-sync-secret:`/`sync-passphrase:`/`byok-api-key:`/`feed-sync-secret:`（后缀 1–80 ASCII 字母数字点下划线连字符）；密钥/口令/令牌/Cookie/会话禁入普通备份、同步明文、日志、诊断；离线正文/图片/评论缓存/阅读历史不进工作台备份；加密迁移独立白名单与防重放。详见 [A5 验收](../docs/design/mobile-a5/acceptance.md)。
 
-## Stage R35 现行门槛（从 `ff74d63` 接续）
+## Stage R36 现行门槛（从 `0d36011` 接续）
 
 - **范围与冻结**：纯桌面 W0–W5 分波本地提交。**移动端绝对冻结**（`src/mobile/`、`android/` 0 diff，禁 Gradle/APK/模拟器，仅 `pnpm build:mobile` 守 0 Node/Electron/新依赖与首屏 ≤819,200 B）。**严格零发布**（禁 push/tag/Release/上游 PR，`.example` 不激活）。冻结资产（`liquid-glass/`、`themes.css`、`palette.ts`、`sources-probe.json`、`artifacts/r28/`、R17/R24/R25/R26 语料、默认 27/56 源 / 11 源包 / 99 目录 / 12 评论源）0 改动。
-- **契约**：SQLite **v25**、Backup **v4**、MCP **51/9/7** 不变；既有 IPC 名零删改，仅增只读 `r35:rule-backtest`；`main.ts ≤ 315`；不新增 npm 包，CMap 数据须附许可并登记。
-- **信噪比底线**：过滤与解释共用同一判定；偏好只认明确点击、只分三档、只调实时热点顺序、不隐藏内容、默认空时顺序不变；试跑只读且零副作用，热度/生命周期条件标为估算；旧降权标签须用户确认后才生效。
-- **验收**：新样式入 `src/styles/desktop/*.css`（≤380 行）`@layer gn-components`，0 新增玻璃宿主；单测 `--maxWorkers=1`、`test:perf` 单跑；实窗统一大写 `D:\GlassNews` 严格串行，`pnpm test:e2e:100` 为 100% 缩放口径，150% 的 1px 失败单列 `WARN_NOT_MET`；旧脚本除已授权的版本号与 R30 拖放断言外禁改。详见 [R35 计划](../docs/design/r35/implementation-plan.md)。
+- **契约**：SQLite **v25**、Backup **v4**、MCP **51/9/7** 不变；既有 IPC 名零删改，不新增 IPC 名，`src/core/` 和聚类词典只读；`main.ts ≤ 315`；不新增 npm 包，CMap 数据须附许可并登记。
+- **知识库**：Ctrl+K 个人范围隔离热榜与历史，原词优先，别名来源可见，可只查原词。历史回流排除自身，零命中不占位。证据只取已保存资料，正文定位用实际匹配词，无新增联网和模型请求。详见 [R36 交接](../docs/design/r36/spec-handoff.md)。
+- **R35 信噪比底线**：过滤与解释共用同一判定；偏好只认明确点击、只分三档、只调实时热点顺序、不隐藏内容、默认空时顺序不变；试跑只读且零副作用，热度/生命周期条件标为估算；旧降权标签须用户确认后才生效。
+- **验收**：新样式入 `src/styles/desktop/*.css`（≤380 行）`@layer gn-components`，0 新增玻璃宿主；单测 `--maxWorkers=1`、`test:perf` 单跑；实窗统一大写 `D:\GlassNews` 严格串行，`pnpm test:e2e:100` 为 100% 缩放口径，150% 的 1px 失败单列 `WARN_NOT_MET`；旧脚本禁改。详见 [R36 计划](../docs/design/r36/implementation-plan.md)。
 
-## Stage R31 / R33 / R34 已收口基线摘要
+## Stage R31 / R33–R35 已收口基线摘要
+
+- **R35（`0d36011` 收口）** 真实来源降权、中文 PDF 进程隔离、可解释的过滤与排序、只读试跑和三档偏好。见 [R35 验收](../docs/design/r35/acceptance.md)。
 
 - **R34（`44df128` 收口）**：SQLite v25、五维中性多视角对照（`unknown` 时间不伪造、转载折叠、禁政治标签）与按需 AI 分歧简报（真实 `[S#]`）、PDF（≤20 MB，禁云端 OCR）/`.eml`（≤5 MB）入 `local-doc://` 精读舱、历史回流（0 命中不占位）、高亮回顾 `[1,3,7,14,30]` 天、副驾驶四档范围；5 个 `r34:*` 通道；`unpdf`（MIT）与 `postal-mime`（MIT-0）仅桌面主进程。明细见 [R34 验收](../docs/design/r34/acceptance.md) 与 [ADR](../docs/adr/r34-framing-multiformat-and-knowledge-loop.md)。
 - **R33（`f8a755e` 收口）**：正文多候选打分与单域名选择器、5 项默认性能优化（桌面入口 -42.3%）、轻负载与冷静阅读模式、包清单 `v0.1.2` 同步脚本与日语精校，均守 SQLite v24 / 266 IPC / 移动端 0 diff；明细见 [R33 验收](../docs/design/r33/acceptance.md) 与 [R33 ADR](../docs/adr/r33-reading-extraction-and-desktop-performance.md)。
