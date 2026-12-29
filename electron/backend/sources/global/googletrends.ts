@@ -1,3 +1,4 @@
+import { canonicalizeArticleUrl } from '../../source-canonical'
 import type { SourceAdapter } from '../types'
 import { getText } from '../cn/helpers'
 import { parseFeedXml } from '../../feed-parser'
@@ -12,12 +13,16 @@ export const googletrendsAdapter: SourceAdapter = {
   region: 'en',
   async fetchItems(ctx) {
     const xml = await getText('https://trends.google.com/trending/rss?geo=US', ctx)
+    const seen = new Set<string>()
     return Array.from(xml.matchAll(/<item\b[^]*?<\/item>/gi)).flatMap(([block], i) => {
       const entry = parseFeedXml(block)[0]
       if (!entry) return []
+      const url = canonicalizeArticleUrl(entry.url)
+      if (seen.has(url)) return []
+      seen.add(url)
       const heatRaw = block.match(/<ht:approx_traffic>([^<]+)/i)?.[1]
       return [{
-        ...entry, sourceRank: i + 1, heatRaw,
+        ...entry, url, sourceRank: i + 1, heatRaw,
         engagementScore: Number(heatRaw?.replace(/\D/g, '') || 0),
       }]
     })

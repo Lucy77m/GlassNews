@@ -1,3 +1,4 @@
+import { cleanBatch } from './source-hygiene'
 import './dom-parser-node'
 import { recordObservationRun, recordTopicObservations, type ObservedSource } from './observation-history'
 import type { BackendAdapterSyncResult, BackendFeedSource, BackendSyncAllOptions, BackendSyncAllResult, BackendSyncProgress, BackendSyncResult, BackendSyncStatus, BackendTopicRefreshResult, FeedSubscription, SourceAdapterStatus } from '../../src/contracts/backend'
@@ -12,7 +13,7 @@ import { requestAdapterItems, requestRssFeed } from './source-requests'
 import { ensureAdapterState, ensureFeedState, isSourceInCooldown, readSourceHealth, recordSourceHealth, resetSourceBackoff, sourceTelemetry } from './source-health'
 import { getAdapterById, listRegisteredAdapters } from './sources/registry'
 import type { AdapterContext } from './sources/types'
-import { normalizeUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
+import { normalizeFeedUrl, safeUrl, resolveSensitivityThreshold, type FeedSyncMeta, sourceFromEntry, sourceFromRawItem, db, runWithConcurrency, savePublisherBatch } from './source-utils'
 import { loadMatchCandidates, reconcileEmbeddingReranks, saveSource, updateMetrics, getBackendTopicDetail, type EmbeddingReconcileOptions } from './topic-store'
 import { EMBEDDING_DEFAULT_MAX_CALLS_PER_SYNC, EmbeddingRerankQuota } from './embedding-rerank-runtime'
 import { captureAdapterBoard, recordAdapterBoardObservation, type BoardObservation } from './lifecycle'
@@ -96,7 +97,7 @@ export function hasRunningSync(){ return running.size > 0 }
 export function syncBackendFeed(...args:Parameters<typeof fetchFeed>) {
   const rawUrl = args[0].trim()
   let key = rawUrl
-  try { key = normalizeUrl(safeUrl(rawUrl).toString()) } catch { /* fetchFeed returns the existing invalid-URL result */ }
+  try { key = normalizeFeedUrl(safeUrl(rawUrl).toString()) } catch { /* fetchFeed returns the existing invalid-URL result */ }
   return once('rss:' + key, () => fetchFeed(...args), args[2]?.shouldCancel)
 }
 async function fetchFeed(
@@ -113,7 +114,7 @@ async function fetchFeed(
   }
   let canonical: string
   try {
-    canonical = normalizeUrl(safeUrl(normalized).toString())
+    canonical = normalizeFeedUrl(safeUrl(normalized).toString())
   } catch (error) {
     return {
       ok: false,
@@ -148,7 +149,7 @@ async function fetchFeed(
   try {
     const etag = typeof state?.etag === 'string' ? state.etag : undefined
     const lastModified = typeof state?.last_modified === 'string' ? state.last_modified : undefined
-    const { response, entries } = await requestRssFeed(canonical, {
+    const { response, entries: incoming } = await requestRssFeed(canonical, {
       fetchImpl: routeFetch, timeoutMs: options.timeoutMs, retries: options.retries, etag, lastModified,
     }, 30)
     if (shouldCancel() || !database.isOpen) return canceled
@@ -169,6 +170,7 @@ async function fetchFeed(
         routeUsed: tracker.routeUsed, switchedFrom: tracker.switchedFrom,
       }
     }
+    const entries = cleanBatch(incoming, 'rss')
     if (!entries.length) throw new Error('未解析到 RSS/Atom 条目')
     const outcome = savePublisherBatch(() => {
       let imported = 0
@@ -349,7 +351,8 @@ async function fetchAdapter(
     }
     const guarded = guardRawItems(adapter.id, rawItems)
     blockedDomainCount = guarded.blockedDomainCount
-    if (guarded.items.length === 0) {
+    const cleaned = cleanBatch(guarded.items, adapter.id)
+    if (cleaned.length === 0) {
       throw new Error(`${adapter.label} 未解析到条目（域名白名单拦截 ${blockedDomainCount} 条异常链接）`)
     }
 
@@ -364,7 +367,7 @@ async function fetchAdapter(
       database.prepare('DELETE FROM current_board WHERE platform=?').run(adapter.id)
       const observations: BoardObservation[] = []
       const history: ObservedSource[] = []
-      for (const raw of guarded.items) {
+      for (const raw of cleaned) {
         const source = sourceFromRawItem(
           raw,
           adapter.id,

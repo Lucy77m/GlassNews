@@ -45,7 +45,7 @@ export function requestRssFeed(url: string, options: NetRequestOptions = {}, max
       response = await fetchFeed(DEFAULT_BROWSER_UA)
     }
     signal.throwIfAborted()
-    return { response, entries: response.notModified ? [] : parseFeedXml(response.text, { maxEntries }) }
+    return { response, entries: response.notModified ? [] : parseFeedXml(response.text, { maxEntries, geo: new URL(url).searchParams.get('geo') ?? undefined }) }
   }, options.signal)
 }
 

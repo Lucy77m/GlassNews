@@ -21,7 +21,7 @@ export const thepaperAdapter: SourceAdapter = {
   defaultEnabled: true,
   hasFullText: true,
   async fetchItems(ctx) {
-    const payload = await getJson(THEPAPER_HOT_URL, ctx, {
+    const payload = await getJson(THEPAPER_HOT_URL, { ...ctx, retries: ctx?.retries ?? 0 }, {
       Referer: 'https://www.thepaper.cn/',
     })
     const list = asArray(asRecord(asRecord(payload).data).hotNews)
@@ -44,7 +44,7 @@ export const thepaperAdapter: SourceAdapter = {
         title,
         excerpt: [section, heatRaw].filter(Boolean).join(' · ') || '澎湃新闻热榜',
         url,
-        publishedAt: toIsoTimestamp(row.pubTimeLong ?? row.pubTime, ctx?.now),
+        publishedAt: toIsoTimestamp(row.pubTimeLong ?? row.trackPublishTime ?? row.publishTime ?? row.pubTime, ctx?.now),
         sourceRank: idx + 1,
         heatRaw,
         engagementScore: normalizeRankEngagement(idx + 1, praiseTimes),

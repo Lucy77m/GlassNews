@@ -139,7 +139,22 @@ function pickPublishedAt(block: string): string {
   return firstRaw
 }
 
-export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: number } = {}): FeedEntry[] {
+function trendArticle(block: string, link: string, title: string, geo: string) {
+  if (!/^https?:\/\/trends\.google\.com\//i.test(link)) return
+  const news = [...block.matchAll(/<ht:news_item>[^]*?<\/ht:news_item>/gi)].map(([item]) => ({
+    url: tagValue(item, 'news_item_url'),
+    text: [tagValue(item, 'news_item_source'), tagValue(item, 'news_item_title')].filter(Boolean).join(' · '),
+  }))
+  const fallback = new URL('https://trends.google.com/trends/explore')
+  fallback.searchParams.set('geo', geo)
+  fallback.searchParams.set('q', title)
+  return {
+    url: news.find(item => isSafePublicCommentRssUrl(item.url))?.url || fallback.href,
+    excerpt: news.map(item => item.text).filter(Boolean).join(' ｜ '),
+  }
+}
+
+export function parseFeedXml(xml: string, { maxEntries = 60, geo = 'US' }: { maxEntries?: number; geo?: string } = {}): FeedEntry[] {
   const entries: FeedEntry[] = []
   if (maxEntries <= 0) return entries
   for (const match of xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)) {
@@ -159,12 +174,15 @@ export function parseFeedXml(xml: string, { maxEntries = 60 }: { maxEntries?: nu
         ? decodeHtmlEntities(longestRaw)
         : longestRaw
     const contentHtml = normalizedRawHtml ? normalizedRawHtml.slice(0, 60_000) : undefined
-    const excerpt = tagValue(block, 'description') || tagValue(block, 'summary') || tagValue(block, 'encoded') || tagValue(block, 'content')
-    const url = atomLink(block)
-    const id = tagValue(block, 'guid') || tagValue(block, 'id') || url
+    const link = atomLink(block)
+    const trend = trendArticle(block, link, title, geo)
+    const excerpt = trend?.excerpt || tagValue(block, 'description') || tagValue(block, 'summary') || tagValue(block, 'encoded') || tagValue(block, 'content')
+    const url = trend?.url || link
+    const id = trend?.url || tagValue(block, 'guid') || tagValue(block, 'id') || url
     if (title && (url || id)) {
       const audio = extractEntryAudio(block)
       const commentRssUrl = extractCommentRss(block)
+      if (trend && entries.some(entry => entry.url === url)) continue
       entries.push({
         id,
         title,

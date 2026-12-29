@@ -5,7 +5,7 @@ import { DEFAULT_CN_RSS_PRESETS, DEFAULT_GLOBAL_RSS_PRESETS } from '../../src/co
 import { isPackSourceDisabled, SOURCE_PACKS } from '../../src/contracts/source-packs'
 import { classifyNetError, SOURCE_HEALTH_HINT } from './net-client'
 import { adapterTimePolicy, resolveReportTime } from './time-provenance'
-import { hash, normalizeUrl, runWithConcurrency, safeUrl, db } from './source-utils'
+import { hash, normalizeFeedUrl, runWithConcurrency, safeUrl, db } from './source-utils'
 import { requestAdapterItems, requestRssFeed } from './source-requests'
 import { listRegisteredAdapters } from './sources/registry'
 import { captureDatabaseCancellation, type DbRow } from './database'
@@ -237,7 +237,7 @@ export async function probeBackendSources(
   ]
   const canonical = (raw?: string) => {
     if (!raw) return undefined
-    try { return normalizeUrl(safeUrl(raw).toString()) } catch { return undefined }
+    try { return normalizeFeedUrl(safeUrl(raw).toString()) } catch { return undefined }
   }
   const singleUrl = scope === 'single' && request.targetType === 'rss' ? canonical(request.feedUrl) : undefined
   if (singleUrl && request.feedUrl && !feeds.some((feed) => canonical(feed.url) === singleUrl)) {

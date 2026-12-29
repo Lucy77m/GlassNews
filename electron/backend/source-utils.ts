@@ -13,12 +13,15 @@ export function hash(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, 20)
 }
 
-export function normalizeUrl(raw: string): string {
+export function normalizeFeedUrl(raw: string): string {
   const parsed = new URL(raw.trim())
   parsed.hash = ''
   parsed.hostname = parsed.hostname.toLowerCase()
   return parsed.toString()
 }
+
+import { canonicalizeArticleUrl as normalizeUrl } from './source-canonical'
+export { normalizeUrl }
 
 export function safeUrl(raw: string): URL {
   return safeImageUrl(raw)
