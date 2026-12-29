@@ -1,6 +1,6 @@
 # R40 有颜色，有手感 · 验收表
 
-状态：规划完成，未开工。对应[实施计划](implementation-plan.md)。
+状态：W1 完成，按授权自行看图。对应[实施计划](implementation-plan.md)。
 
 这轮按用户要求从简：**主要靠看图，机器只守底线。** 没测的写 `NOT_RUN`，这不算没完成。
 
@@ -51,7 +51,8 @@
 
 | 文件 | 改了什么 | 为什么 |
 | --- | --- | --- |
-| 待填 | | |
+| tests/design-tokens.test.ts | 增加桌面色表和 CSS 两个色值入口 | 共享五套保持字节不变 |
+| tests/r15-charcoal-theme.test.ts | 核对窗口返回的 isDark | 不再用底色判断明暗 |
 
 ## 已知并接受
 

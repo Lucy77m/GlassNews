@@ -4,7 +4,7 @@ import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type { SearchHit, SearchQueryResult } from '@/contracts/r8'
 import type { ViewId } from '@/lib/workspace-filters'
 import type { SettingsSectionId } from '@/settings/schema'
-import { type PaperThemeId } from '@/styles/palette'
+import type { PaperChoice } from '@/settings/desk-paper'
 
 
 
@@ -32,7 +32,7 @@ export type PaletteCommandItemOptions = {
   clusters: TopicCluster[]
   activeClusterId: string
   view: ViewId
-  paperTheme: PaperThemeId
+  paperTheme: PaperChoice
   focusMode: boolean
   rightRailCollapsed: boolean
   canOpenContrast: boolean
@@ -48,7 +48,7 @@ export type PaletteCommandItemOptions = {
     topicId?: string
   }) => void
   onSelectView: (view: ViewId) => void
-  onSelectPaperTheme: (theme: PaperThemeId) => void
+  onSelectPaperTheme: (theme: PaperChoice) => void
   onSyncAll?: () => void
   onToggleNetworkMode?: () => void
   onToggleFocusMode: () => void

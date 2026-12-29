@@ -35,6 +35,7 @@ import { r34 } from './r34'
 import { r35 } from './r35'
 import { r36 } from './r36'
 import { r37 } from './r37'
+import { r40 } from './r40'
 
 export const zhCN = {
   ...common,
@@ -74,6 +75,7 @@ export const zhCN = {
   ...r35,
   ...r36,
   ...r37,
+  ...r40,
 } as const
 
 export type I18nKey = keyof typeof zhCN

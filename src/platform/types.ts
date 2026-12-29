@@ -231,6 +231,9 @@ export interface GlassNewsDesktopBridge {
     paperTheme?: string
     followSystemDark?: boolean
     preferredLightTheme?: string
+    deskPaper?: string
+    deskLightPaper?: string
+    deskNightPaper?: string
   }) => Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
   setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>
   openUserDataDir?: () => Promise<boolean>
@@ -449,6 +452,9 @@ export interface PlatformAdapter {
       paperTheme?: string
       followSystemDark?: boolean
       preferredLightTheme?: string
+      deskPaper?: string
+      deskLightPaper?: string
+      deskNightPaper?: string
     }): Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
     setLinuxLogin?(mode: 'off' | 'visible' | 'hidden'): Promise<boolean>
     openUserDataDir?(): Promise<boolean>

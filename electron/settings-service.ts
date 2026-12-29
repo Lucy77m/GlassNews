@@ -415,46 +415,37 @@ function systemPrefersDark(override?: boolean): boolean {
   }
 }
 
+const DESK_WINDOW_COLORS = {
+  'amethyst-dusk': { fallback: 'studio-white', canvas: '#F4E8F0', ink: '#22163A' },
+  'peach-teal': { fallback: 'newsprint-burgundy', canvas: '#FBEADD', ink: '#10272D' },
+  'navy-ivory': { fallback: 'ivory-carbon', canvas: '#F8F2E4', ink: '#15172F' },
+  'fuji-dawn': { fallback: 'studio-white', canvas: '#EDE0E2', ink: '#1C2338' },
+  'aubergine-butter': { fallback: 'charcoal-ink', canvas: '#21121F', ink: '#F7EFE4' },
+} satisfies Record<string, { fallback: keyof typeof WINDOW_THEME_COLORS; canvas: string; ink: string }>
+
 export function resolveWindowThemeColors(
   rawSettings: unknown,
   systemDarkOverride?: boolean,
-): { canvas: string; ink: string } {
-  const lightFallback = WINDOW_THEME_COLORS['studio-white']
-  if (!rawSettings || typeof rawSettings !== 'object' || Array.isArray(rawSettings)) {
-    return lightFallback
-  }
-  const appObj = (rawSettings as Record<string, unknown>).appearance
-  if (!appObj || typeof appObj !== 'object' || Array.isArray(appObj)) {
-    return lightFallback
-  }
-  const rec = appObj as Record<string, unknown>
-  const followSystemDark = rec.followSystemDark === true
-  if (followSystemDark && systemPrefersDark(systemDarkOverride)) {
-    return WINDOW_THEME_COLORS['charcoal-ink']
-  }
-  const preferredLight =
-    typeof rec.preferredLightTheme === 'string' &&
-    rec.preferredLightTheme in WINDOW_THEME_COLORS &&
-    rec.preferredLightTheme !== 'charcoal-ink'
-      ? rec.preferredLightTheme
-      : undefined
-  if (followSystemDark && preferredLight) {
-    return WINDOW_THEME_COLORS[preferredLight as keyof typeof WINDOW_THEME_COLORS]
-  }
-  const rawPaper = followSystemDark && rec.paperTheme === 'charcoal-ink' ? 'studio-white' : rec.paperTheme
-  const paperTheme = typeof rawPaper === 'string' ? rawPaper : ''
-  if (paperTheme) {
-    if (paperTheme in WINDOW_THEME_COLORS) {
-      return WINDOW_THEME_COLORS[paperTheme as keyof typeof WINDOW_THEME_COLORS]
-    }
-    if (paperTheme in LEGACY_WINDOW_THEME_MAP) {
-      return WINDOW_THEME_COLORS[LEGACY_WINDOW_THEME_MAP[paperTheme]]
-    }
-  }
-  if (preferredLight) {
-    return WINDOW_THEME_COLORS[preferredLight as keyof typeof WINDOW_THEME_COLORS]
-  }
-  return lightFallback
+) {
+  const appearance = (rawSettings as { appearance?: unknown } | null)?.appearance
+  const rec = (appearance && typeof appearance === 'object' ? appearance : {}) as Record<string, unknown>
+  const auto = rec.followSystemDark === true
+  const dark = auto && systemPrefersDark(systemDarkOverride)
+  const choice = auto ? (dark ? rec.deskNightPaper : rec.deskLightPaper) : rec.deskPaper
+  const desk = typeof choice === 'string' && Object.hasOwn(DESK_WINDOW_COLORS, choice)
+    ? DESK_WINDOW_COLORS[choice as keyof typeof DESK_WINDOW_COLORS] : undefined
+  const isTheme = (id: unknown): id is keyof typeof WINDOW_THEME_COLORS =>
+    typeof id === 'string' && Object.hasOwn(WINDOW_THEME_COLORS, id)
+  const preferred = isTheme(rec.preferredLightTheme) && rec.preferredLightTheme !== 'charcoal-ink'
+    ? rec.preferredLightTheme : undefined
+  const raw = rec.paperTheme
+  const manual = isTheme(raw) ? raw
+    : typeof raw === 'string' && Object.hasOwn(LEGACY_WINDOW_THEME_MAP, raw)
+      ? LEGACY_WINDOW_THEME_MAP[raw] : preferred ?? 'studio-white'
+  const light = preferred ?? (manual === 'charcoal-ink' ? 'studio-white' : manual)
+  const id = auto ? (dark ? 'charcoal-ink' : light) : manual
+  const { canvas, ink } = desk?.fallback === id ? desk : WINDOW_THEME_COLORS[id]
+  return { canvas, ink, isDark: id === 'charcoal-ink' }
 }
 
 export function getSettingsPath(): string {

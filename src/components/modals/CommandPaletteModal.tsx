@@ -6,7 +6,7 @@ import type { SavedSearch } from '@/contracts/r23'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import type { ViewId } from '@/lib/workspace-filters'
-import type { PaperThemeId } from '@/styles/palette'
+import type { PaperChoice } from '@/settings/desk-paper'
 import type { SettingsSectionId } from '@/settings/schema'
 import { consumePaletteIntent } from '@/lib/palette-intent'
 import { tr } from '@/i18n/runtime'
@@ -25,7 +25,7 @@ export type CommandPaletteModalProps = {
   clusters: TopicCluster[]
   activeClusterId: string
   view: ViewId
-  paperTheme: PaperThemeId
+  paperTheme: PaperChoice
   focusMode: boolean
   rightRailCollapsed: boolean
   canOpenContrast?: boolean
@@ -36,7 +36,7 @@ export type CommandPaletteModalProps = {
   onSelectCluster: (id: string) => void | Promise<void>
   onSelectSource?: (hit: { url: string; title: string; platform?: Platform; sourceLabel?: string; topicId?: string }) => void
   onSelectView: (view: ViewId) => void
-  onSelectPaperTheme: (theme: PaperThemeId) => void
+  onSelectPaperTheme: (theme: PaperChoice) => void
   onSyncAll?: () => void
   onToggleNetworkMode?: () => void
   onToggleFocusMode: () => void

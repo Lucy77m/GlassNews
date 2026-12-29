@@ -86,7 +86,7 @@ export function SplitWorkspace({
     <div
       ref={rootRef}
       data-rail-position={railPosition}
-      className={cn('relative flex h-full flex-col overflow-hidden bg-[var(--canvas)]', className)}
+      className={cn('relative flex h-full flex-col overflow-hidden', className)}
     >
       <SplitTopBand topLeft={topLeft} topRight={topRight} padMain={padMain} layout={layout} />
 

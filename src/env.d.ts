@@ -238,7 +238,7 @@ interface GlassNewsDesktopApi {
   r22?: import('./contracts/r22').R22Bridge
   lanTransfer?: import('./contracts/lan-transfer').LanTransferBridge
   getRuntimeCapabilities?: () => Promise<DesktopRuntimeCapabilities>
-  syncWindowTheme?: (appearance: unknown) => Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
+  syncWindowTheme?: (appearance: Partial<import('./settings/schema').DesktopSettingsV1['appearance']>) => Promise<{ ok: boolean; canvas?: string; ink?: string; isDark?: boolean }>
   setLinuxLogin?: (mode: 'off' | 'visible' | 'hidden') => Promise<boolean>
   openUserDataDir?: () => Promise<boolean>
   openLogsDir?: () => Promise<boolean>

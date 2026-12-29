@@ -1,3 +1,4 @@
+import type { DeskPaperId } from './desk-paper'
 import type { NetworkMode, Platform, TopicCategory } from '@/contracts/glassnews'
 import type {
   DeepLTier,
@@ -120,6 +121,9 @@ export interface SettingsV1<Sort extends 'heat' | 'latest' | 'gap' = 'heat' | 'g
     /** 跟随系统亮色时使用的亮色纸面（默认 studio-white，不含 charcoal-ink）。 */
     preferredLightTheme?: Exclude<PaperThemeId, 'charcoal-ink'>
     paperTheme: PaperThemeId
+    deskPaper?: DeskPaperId
+    deskLightPaper?: DeskPaperId
+    deskNightPaper?: DeskPaperId
     sansFont: 'inter' | 'system-sans'
     serifFont: 'newsreader' | 'system-serif' | 'same-as-sans'
     fontScale: 0.92 | 1 | 1.08 | 1.18

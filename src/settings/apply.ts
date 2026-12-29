@@ -1,3 +1,5 @@
+import { resolveDeskPaper } from './desk-paper'
+import { DESK_PAPERS } from '@/styles/desk-papers'
 import { getPaperPalette, getPaperTheme, PAPER_THEME_IDS, type PaperThemeId } from '@/styles/palette'
 import type { DesktopSettingsV1 as SettingsV1 } from './schema'
 import { resolveUiLocale } from '@/i18n/types'
@@ -57,6 +59,11 @@ export function resolveMotionAttr(
   return 'system'
 }
 
+export function currentPaper(appearance: SettingsV1['appearance']) {
+  const dark = detectSystemPrefersDark()
+  return resolveDeskPaper(appearance, dark) ?? resolveEffectivePaperTheme({ appearance }, dark)
+}
+
 export function applySettingsToDocument(
   settings: SettingsV1,
   doc: DocumentLike | undefined = typeof document !== 'undefined' ? document : undefined,
@@ -68,6 +75,9 @@ export function applySettingsToDocument(
   const locale = resolveUiLocale(preference, detectSystemLocale())
   const prefersDark = options?.prefersDark ?? detectSystemPrefersDark()
   const paperTheme = resolveEffectivePaperTheme(settings, prefersDark)
+  const desk = resolveDeskPaper(settings.appearance, prefersDark)
+  if (desk) root.dataset.deskPaper = desk
+  else delete root.dataset.deskPaper
   const dark = getPaperTheme(paperTheme).isDark
   const dataset = {
     paper: paperTheme,
@@ -87,7 +97,7 @@ export function applySettingsToDocument(
     '--font-scale': String(settings.appearance.fontScale),
     '--leading-body': String(settings.appearance.bodyLeading),
     '--measure-body': String(settings.appearance.measureCh) + 'ch',
-    '--glass-surface': getPaperPalette(paperTheme).sheet,
+    '--glass-surface': desk ? DESK_PAPERS[desk].sheet : getPaperPalette(paperTheme).sheet,
   }
   for (const [name, value] of Object.entries(styles)) {
     if (root.style.getPropertyValue?.(name) !== value) root.style.setProperty(name, value)

@@ -51,7 +51,7 @@ function ChannelsNewsstandPane({ model, feed }: {
   } = model
   const { handleSyncFolder, handleMarkFolderRead } = feed
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--canvas)] p-2.5 pt-1 pb-3">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden p-2.5 pt-1 pb-3">
       {directoryOpen && (
         <div className="mb-2 max-h-[52%] shrink-0 overflow-y-auto rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)] p-2.5">
           <div className="mb-1.5 flex justify-end">

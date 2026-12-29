@@ -78,7 +78,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
 
   return (
     <header
-      className="app-drag-region relative z-20 flex h-[var(--gn-titlebar-h)] shrink-0 items-center justify-between gap-4 bg-[var(--canvas)] pl-5 select-none"
+      className="app-drag-region relative z-20 flex h-[var(--gn-titlebar-h)] shrink-0 items-center justify-between gap-4 pl-5 select-none"
       style={{
         paddingRight: hasWinControls
           ? 'max(20px, calc(var(--gn-win-controls-safe) - max(0px, (100vw - var(--gn-shell-max-w)) / 2)))'

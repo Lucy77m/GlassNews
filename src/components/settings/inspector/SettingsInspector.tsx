@@ -25,7 +25,8 @@ import {
   type SlotKey,
 } from '@/settings/schema'
 import type { CredentialSummaryView } from '@/settings/store'
-import { getPaperTheme } from '@/styles/palette'
+import { paperSpec } from '@/styles/desk-papers'
+import { currentPaper } from '@/settings/apply'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -221,7 +222,7 @@ function BroadsheetProofCard({
   const { t } = useI18n()
 
   const effective = { ...settings.appearance, ...previewAppearance }
-  const activePaper = getPaperTheme(effective.paperTheme)
+  const activePaper = paperSpec(currentPaper(effective))
   const targetCluster = !sample && liveCluster ? liveCluster : SAMPLE_CLUSTER
   const theme = getClusterCategoryTheme(targetCluster)
   const metrics = computeRegionMetrics(targetCluster)

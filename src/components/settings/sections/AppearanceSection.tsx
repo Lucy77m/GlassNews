@@ -1,10 +1,11 @@
 import type { ReadingPresetId } from '@/settings/schema'
 import { cn } from '@/lib/utils'
-import { applyPreviewAppearance, applySettingsToDocument, resolveEffectivePaperTheme } from '@/settings/apply'
+import { applyPreviewAppearance, applySettingsToDocument, currentPaper } from '@/settings/apply'
 import { DEFAULT_SETTINGS, detectActivePreset } from '@/settings/defaults'
 import { READING_PRESETS, type DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { updateSettings } from '@/settings/store'
-import { getPaperTheme } from '@/styles/palette'
+import { paperSpec } from '@/styles/desk-papers'
+import { choosePaper } from '@/settings/desk-paper'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { SelectField } from '@/components/common/Field'
 import { useI18n } from '@/i18n/useI18n'
@@ -50,8 +51,8 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
     onPreviewChange(null)
   }
 
-  const effectivePaperTheme = resolveEffectivePaperTheme(settings)
-  const activePaper = getPaperTheme(effectivePaperTheme)
+  const effectivePaperTheme = currentPaper(a)
+  const activePaper = paperSpec(effectivePaperTheme)
 
   return (
     <div className="space-y-6">
@@ -81,11 +82,11 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
           <div className="flex items-center gap-2.5">
             <span className="gn-meta font-medium text-[var(--accent)]">{t('settings.current')}{activePaper.label} · {activePaper.inkLabel}
             </span>
-            {a.paperTheme !== d.paperTheme && (
+            {(a.deskPaper || a.followSystemDark || a.paperTheme !== d.paperTheme) && (
               <EditorialButton
                 variant="ghost"
                 size="sm"
-                onClick={() => patchAppearance({ paperTheme: d.paperTheme })}
+                onClick={() => patchAppearance(choosePaper(d, d.paperTheme))}
               >{t('common.restoreDefault')}</EditorialButton>
             )}
           </div>
@@ -93,14 +94,8 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
 
         <PaperSwatchBook
           value={effectivePaperTheme}
-          onChange={(paperTheme) =>
-            patchAppearance({
-              paperTheme,
-              ...(paperTheme !== 'charcoal-ink' ? { preferredLightTheme: paperTheme } : {}),
-              ...(a.followSystemDark ? { followSystemDark: false } : {}),
-            })
-          }
-          onPreviewStart={(paperTheme) => startPreview({ paperTheme, ...(a.followSystemDark ? { followSystemDark: false } : {}) })}
+          onChange={(id) => patchAppearance(choosePaper(a, id))}
+          onPreviewStart={(id) => startPreview(choosePaper(a, id))}
           onPreviewEnd={stopPreview}
         />
         <div className="mt-3 border-b border-[var(--rule)]">
@@ -108,20 +103,12 @@ export function AppearanceSection({ settings, onPreviewChange }: AppearanceSecti
             label={t('settings.automaticallySwitchBetweenDarkAnd')}
             description={t('settings.offByDefaultAfterTurning')}
             modified={a.followSystemDark === true}
-            onReset={() => patchAppearance({ followSystemDark: false })}
+            onReset={() => patchAppearance(choosePaper(a, effectivePaperTheme))}
           >
             <EditorialToggle
               checked={a.followSystemDark === true}
               ariaLabel={t('settings.automaticallySwitchBetweenDarkAnd')}
-              onChange={(checked) => {
-                const preferredLightTheme =
-                  a.paperTheme === 'charcoal-ink' ? (a.preferredLightTheme ?? 'studio-white') : a.paperTheme
-                patchAppearance({
-                  followSystemDark: checked,
-                  preferredLightTheme,
-                  paperTheme: a.paperTheme === 'charcoal-ink' ? 'studio-white' : a.paperTheme,
-                })
-              }}
+              onChange={(checked) => patchAppearance(choosePaper(a, effectivePaperTheme, checked))}
             />
           </SettingRow>
         </div>

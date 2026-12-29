@@ -168,7 +168,7 @@ function LedgerNotebook({
   const filterOptions = useMemo(() => buildLedgerFilterOptions(bucketCounts), [bucketCounts])
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[var(--canvas)]">
+    <div className="flex h-full flex-col overflow-hidden">
       {selected?.id && selectedBucket === 'invalid_date' && <div role="alert" className="gn-caption flex flex-wrap items-center gap-2 bg-[var(--amber-soft)] px-5 py-2">
         <label htmlFor="ledger-correct-date">{t('aiDesk.theOriginalExpirationTimeCannot')}</label>
         <input id="ledger-correct-date" type="datetime-local" className="gn-input px-2 py-1" value={correctedDueAt} onChange={(event) => setCorrectedDueAt(event.target.value)} />

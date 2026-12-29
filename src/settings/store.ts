@@ -103,6 +103,9 @@ function syncNativeWindowTheme(settings: SettingsV1): void {
   try {
     void desktop.syncWindowTheme({
       paperTheme: settings.appearance.paperTheme,
+      deskPaper: settings.appearance.deskPaper,
+      deskLightPaper: settings.appearance.deskLightPaper,
+      deskNightPaper: settings.appearance.deskNightPaper,
       followSystemDark: settings.appearance.followSystemDark === true,
       preferredLightTheme: settings.appearance.preferredLightTheme ?? 'studio-white',
     }).catch(() => {})

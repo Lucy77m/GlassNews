@@ -30,7 +30,7 @@ export function hasSectionModifications(
       const a = settings.appearance
       const d = DEFAULT_SETTINGS.appearance
       return (
-        a.paperTheme !== d.paperTheme ||
+        a.paperTheme !== d.paperTheme || Boolean(a.deskPaper) ||
         a.sansFont !== d.sansFont ||
         a.serifFont !== d.serifFont ||
         a.fontScale !== d.fontScale ||

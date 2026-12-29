@@ -7,7 +7,8 @@ import type { TranslationTargetLang } from '@/contracts/translation'
 import { cn } from '@/lib/utils'
 import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import { WebWatchPickerModal } from '@/components/settings/sections/sources/WebWatchPickerModal'
-import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
+import { deskOptics } from '@/styles/desk-papers'
+import type { PaperThemeId } from '@/styles/palette'
 import { useI18n } from '@/i18n/useI18n'
 import { type CaptureSubmitHandler, type CapturePanelProps } from './capture-types'
 
@@ -193,7 +194,7 @@ function CapturePanel(props: CapturePanelProps) {
       <GlassCard
         tint={0.72}
         blur={10}
-        optics={getLightGlassCardOptics(paperTheme)}
+        optics={deskOptics(paperTheme)}
         className={cn(
           exiting ? 'animate-modal-out' : 'animate-modal-in',
           compactCapture

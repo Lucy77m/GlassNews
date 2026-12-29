@@ -204,7 +204,7 @@ export function SettingsOverlay({
       role="region"
       aria-label={t('shell.settings')}
       className={cn(
-        'absolute inset-0 z-20 overflow-hidden bg-[var(--canvas)]',
+        'absolute inset-0 z-20 overflow-hidden gn-shell-backdrop',
         exiting ? 'animate-overlay-out pointer-events-none' : 'animate-overlay-in',
       )}
     >

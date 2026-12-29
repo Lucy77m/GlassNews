@@ -35,6 +35,7 @@ import { r34 } from './r34'
 import { r35 } from './r35'
 import { r36 } from './r36'
 import { r37 } from './r37'
+import { r40 } from './r40'
 import type { Messages } from '../zh-CN'
 
 export const jaJP: Messages = {
@@ -75,4 +76,5 @@ export const jaJP: Messages = {
   ...r35,
   ...r36,
   ...r37,
+  ...r40,
 }

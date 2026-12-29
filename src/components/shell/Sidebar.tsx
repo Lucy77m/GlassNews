@@ -121,7 +121,7 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
     <aside
       aria-label={t('common.mainWorkspaceNavigation')}
       className={cn(
-        'flex h-full shrink-0 flex-col border-r border-[var(--rule)] bg-[var(--sidebar)] text-[var(--ink)] select-none overflow-hidden',
+        'flex h-full shrink-0 flex-col border-r border-[var(--rule)] gn-sidebar text-[var(--ink)] select-none overflow-hidden',
         collapsed ? 'w-[56px]' : 'w-[220px]',
       )}
     >

@@ -189,7 +189,7 @@ export function registerDesktopIpc(ctx: MainIpcContext): void {
     if (ctx.mainWindow && !ctx.mainWindow.isDestroyed()) {
       ctx.mainWindow.setBackgroundColor(colors.canvas)
     }
-    return { ok: true, canvas: colors.canvas, ink: colors.ink, isDark: colors.canvas === '#131312' }
+    return { ok: true, canvas: colors.canvas, ink: colors.ink, isDark: colors.isDark }
   })
 
   ipcMain.handle('shortcut:get', () => ctx.activeCaptureShortcut)

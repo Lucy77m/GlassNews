@@ -1,7 +1,7 @@
 import { Bookmark, Flame, GitFork, Radio, Scale } from 'lucide-react'
 import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import { getPlatformAdapter } from '@/platform'
-import { PAPER_THEMES } from '@/styles/palette'
+import { paperChoices } from '@/styles/desk-papers'
 import { useI18n } from '@/i18n/useI18n'
 import { type CommandItem, type PaletteCommandItemOptions } from './palette-types'
 
@@ -113,7 +113,7 @@ export function paletteNavigation(options: PaletteCommandItemOptions, t: ReturnT
     viewItems.splice(viewItems.findIndex((item) => item.id === 'view-github'), 1)
   }
 
-  const themeItems: CommandItem[] = PAPER_THEMES.map((spec) => ({
+  const themeItems: CommandItem[] = paperChoices().map((spec) => ({
     id: `theme-${spec.id}`,
     group: 'themes',
     label: t('modals.paper', { label: spec.label, inkLabel: spec.inkLabel }),

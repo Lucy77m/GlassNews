@@ -188,7 +188,7 @@ export function AppShell({
   const resetDomain = useCallback(() => onDomainFilterChange('all'), [onDomainFilterChange])
 
   return (
-    <div className="relative flex h-screen w-screen justify-center overflow-hidden bg-[var(--canvas)] text-[var(--ink)]">
+    <div className="relative flex h-screen w-screen justify-center overflow-hidden gn-shell-backdrop text-[var(--ink)]">
       <div aria-hidden className="app-drag-region fixed inset-x-0 top-0 z-0 h-[var(--gn-titlebar-h)]" />
 
       <div className="gn-desktop-shell relative z-10 flex h-full w-full max-w-[var(--gn-shell-max-w)] overflow-hidden">
@@ -254,13 +254,13 @@ export function AppShell({
               fallback={!settingsOpen && view === 'realtime' ? quickSetup : null} />} />
           </div>
 
-          <div className="relative min-h-0 flex-1 overflow-hidden bg-[var(--canvas)]">
+          <div className="relative min-h-0 flex-1 overflow-hidden">
             <main
               ref={mainRef}
               aria-hidden={settingsOpen || anyOverlay || undefined}
               data-background-hidden={settingsOpen || hasBlockingModal ? 'true' : undefined}
               className={cn(
-                'h-full overflow-hidden bg-[var(--canvas)]',
+                'h-full overflow-hidden',
                 settingsOpen && 'invisible pointer-events-none',
               )}
             >

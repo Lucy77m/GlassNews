@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 import { getPlatformAdapter } from '@/platform'
 import { formatExportFilename } from '@/settings/defaults'
 import type { PaperThemeId, DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
-import { getExportLightOptics } from '@/styles/palette'
+import { deskOptics } from '@/styles/desk-papers'
 import { useI18n } from '@/i18n/useI18n'
 
 type ExportPreviewModalProps = {
@@ -202,7 +202,7 @@ export function ExportPreviewModal({
         <GlassCard
           tint={0.78}
           blur={10}
-          optics={getExportLightOptics(paperTheme)}
+          optics={deskOptics(paperTheme, true)}
           className={cn(
             'flex max-h-[calc(100vh-84px)] w-[min(860px,94vw)] flex-col rounded-[var(--r-xl)] text-[var(--ink)]',
             exiting ? 'animate-modal-out' : 'animate-modal-in',

@@ -7,6 +7,7 @@ const hook = registerHooks({
     return next(bare ? name + '.ts' : name, context)
   },
 })
+const { isDeskPaper, DESK_PAPER_FALLBACK } = await import('../../src/settings/desk-paper.ts')
 const { withR39Window, applyR39Settings } = await import('../../e2e/helpers/r39-dense-fixture.ts')
 const { openR30View } = await import('../../e2e/helpers/r30-windows-fixture.ts')
 hook.deregister()
@@ -51,7 +52,9 @@ await withR39Window({ size, paperTheme: paper }, async fixture => {
       await page.getByRole('tab', { name: /^本地文档/ }).first().click()
     },
   }
-  if (language !== 'zh-CN') await applyR39Settings(fixture, { appearance: { language } })
+  if (language !== 'zh-CN' || isDeskPaper(paper)) await applyR39Settings(fixture, {
+    appearance: { language, deskPaper: paper, paperTheme: DESK_PAPER_FALLBACK[paper] ?? paper },
+  })
   for (const [i, key] of pages.entries()) {
     if (i) await page.reload({ waitUntil: 'domcontentloaded' })
     await actions.front()

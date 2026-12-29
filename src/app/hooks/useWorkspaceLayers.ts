@@ -4,7 +4,8 @@ import { useCallback, useEffect } from 'react'
 import { showToast } from '@/lib/toast-store'
 import { probeLiquidGlass } from '@/lib/liquid-glass-probe'
 import { updateSettings } from '@/settings/store'
-import { getPaperTheme, type PaperThemeId } from '@/styles/palette'
+import { choosePaper, type PaperChoice } from '@/settings/desk-paper'
+import { paperSpec } from '@/styles/desk-papers'
 import { useWorkspaceOverlayState } from './useWorkspaceOverlayState'
 import type { WorkspaceBase } from './workspace-base'
 
@@ -56,12 +57,12 @@ export function useWorkspaceLayers({ store, overlays, nav }: Pick<WorkspaceBase,
     settingsOpen, setSettingsOpen, recovery: persistence.recovery, view, channelMode,
   })
 
-  const handleSelectPaperTheme = (nextTheme: PaperThemeId) => {
+  const handleSelectPaperTheme = (nextTheme: PaperChoice) => {
     updateSettings((s) => ({
       ...s,
-      appearance: { ...s.appearance, paperTheme: nextTheme },
+      appearance: { ...s.appearance, ...choosePaper(s.appearance, nextTheme) },
     }))
-    const spec = getPaperTheme(nextTheme)
+    const spec = paperSpec(nextTheme)
     showToast(t('common.switchedTo', { label: spec.label, inkLabel: spec.inkLabel }), 'success')
   }
 

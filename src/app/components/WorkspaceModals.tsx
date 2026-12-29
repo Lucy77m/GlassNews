@@ -1,5 +1,5 @@
 import { getPlatformAdapter } from '@/platform'
-import { resolveEffectivePaperTheme } from '@/settings/apply'
+import { currentPaper, resolveEffectivePaperTheme } from '@/settings/apply'
 import { debateSessionFromRun } from '@/lib/debate-session'
 import { requestPulseTopicReading } from '@/lib/pulse-view-intent'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -272,7 +272,7 @@ function PaletteLayer(props: WorkspaceModalsProps) {
       clusters={props.filteredClusters.length > 0 ? props.filteredClusters : props.keywordFiltered.visible}
       activeClusterId={props.activeCluster?.id ?? ''}
       view={props.view}
-      paperTheme={resolveEffectivePaperTheme(props.settings)}
+      paperTheme={currentPaper(props.settings.appearance)}
       focusMode={props.focusMode}
       rightRailCollapsed={props.rightRailCollapsed}
       canOpenContrast={props.activeClusterHasBilingual}

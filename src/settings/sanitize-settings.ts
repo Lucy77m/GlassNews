@@ -1,3 +1,4 @@
+import { isDeskPaper } from './desk-paper'
 declare const __GN_MOBILE_WEB_PACKAGE_VERSION__: string | undefined
 
 import { sanitizeSiteSelectors } from './sanitize-preferences'
@@ -89,6 +90,9 @@ export function sanitizeSettings(input: unknown): SettingsV1 {
         return resolved === 'charcoal-ink' ? 'studio-white' : resolved
       })(),
       paperTheme: resolvePaperThemeId(app.paperTheme),
+      ...(isDeskPaper(app.deskPaper) && { deskPaper: app.deskPaper }),
+      ...(isDeskPaper(app.deskLightPaper) && app.deskLightPaper !== 'aubergine-butter' && { deskLightPaper: app.deskLightPaper }),
+      ...(app.deskNightPaper === 'aubergine-butter' && { deskNightPaper: app.deskNightPaper }),
       sansFont: pickOne(app.sansFont, ['inter', 'system-sans'] as const, DEFAULT_SETTINGS.appearance.sansFont),
       serifFont: pickOne(
         app.serifFont,

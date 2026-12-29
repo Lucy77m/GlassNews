@@ -5,7 +5,8 @@ import { Search, X } from 'lucide-react'
 import { GlassCard } from '@/components/liquid-glass'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
-import { getLightGlassCardOptics, type PaperThemeId } from '@/styles/palette'
+import { deskOptics } from '@/styles/desk-papers'
+import type { PaperThemeId } from '@/styles/palette'
 import { EditorialButton } from '../common/EditorialButton'
 import type { I18nKey } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
@@ -149,7 +150,7 @@ export function HelpGlossaryModal({
         <GlassCard
           tint={0.78}
           blur={10}
-          optics={getLightGlassCardOptics(paperTheme)}
+          optics={deskOptics(paperTheme)}
           className={cn(
             'flex max-h-[calc(100vh-84px)] w-[min(720px,92vw)] flex-col rounded-[var(--r-xl)] text-[var(--ink)]',
             exiting ? 'animate-modal-out' : 'animate-modal-in',

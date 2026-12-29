@@ -131,23 +131,23 @@ describe('R15 暖炭黑墨（charcoal-ink）第 5 套纸面', () => {
 
   it('resolves Electron window colors with followSystemDark and preferredLightTheme', () => {
     expect(resolveWindowThemeColors({ appearance: { paperTheme: 'charcoal-ink' } }, false)).toEqual({
-      canvas: '#131312', ink: '#ECE8E0',
+      canvas: '#131312', ink: '#ECE8E0', isDark: true,
     })
     expect(resolveWindowThemeColors({ appearance: { followSystemDark: true, preferredLightTheme: 'stone-pine' } }, true)).toEqual({
-      canvas: '#131312', ink: '#ECE8E0',
+      canvas: '#131312', ink: '#ECE8E0', isDark: true,
     })
     expect(resolveWindowThemeColors({ appearance: { followSystemDark: true, preferredLightTheme: 'stone-pine', paperTheme: 'studio-white' } }, false)).toEqual({
-      canvas: '#EDEFEC', ink: '#141916',
+      canvas: '#EDEFEC', ink: '#141916', isDark: false,
     })
     // 未开启跟随时系统暗色不改变亮色窗口底色
     expect(resolveWindowThemeColors({ appearance: { paperTheme: 'studio-white' } }, true)).toEqual({
-      canvas: '#F3F4F6', ink: '#111214',
+      canvas: '#F3F4F6', ink: '#111214', isDark: false,
     })
     // 跟随系统但未设置 preferredLightTheme 时回退 studio-white
     expect(resolveWindowThemeColors({ appearance: { followSystemDark: true, paperTheme: 'charcoal-ink' } }, false)).toEqual({
-      canvas: '#F3F4F6', ink: '#111214',
+      canvas: '#F3F4F6', ink: '#111214', isDark: false,
     })
-    expect(resolveWindowThemeColors(null)).toEqual({ canvas: '#F3F4F6', ink: '#111214' })
+    expect(resolveWindowThemeColors(null)).toEqual({ canvas: '#F3F4F6', ink: '#111214', isDark: false })
   })
 
   it('sanitizes appearace defaults safely for old settings and backups', () => {

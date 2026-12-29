@@ -1,14 +1,16 @@
+import { Fragment } from 'react'
+import { paperChoices } from '@/styles/desk-papers'
 import { useState } from 'react'
 import { onRovingKeyDown } from '@/lib/roving-keys'
 import { Check, Moon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { PAPER_THEMES, type PaperThemeId } from '@/styles/palette'
+import type { PaperChoice } from '@/settings/desk-paper'
 import { useI18n } from '@/i18n/useI18n'
 
 type PaperSwatchBookProps = {
-  value: PaperThemeId
-  onChange: (value: PaperThemeId) => void
-  onPreviewStart?: (value: PaperThemeId) => void
+  value: PaperChoice
+  onChange: (value: PaperChoice) => void
+  onPreviewStart?: (value: PaperChoice) => void
   onPreviewEnd?: () => void
 }
 
@@ -19,9 +21,9 @@ export function PaperSwatchBook({
   onPreviewEnd,
 }: PaperSwatchBookProps) {
   const { t } = useI18n()
-  const [previewValue, setPreviewValue] = useState<PaperThemeId | null>(null)
+  const [previewValue, setPreviewValue] = useState<PaperChoice | null>(null)
 
-  const beginPreview = (id: PaperThemeId) => {
+  const beginPreview = (id: PaperChoice) => {
     setPreviewValue(id)
     onPreviewStart?.(id)
   }
@@ -38,16 +40,17 @@ export function PaperSwatchBook({
       role="radiogroup"
       aria-label={t('modals.paperAndInk')}
       onKeyDown={onRovingKeyDown}
-      className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-5"
+      className="gn-swatches mt-3 grid gap-2.5"
     >
-      {PAPER_THEMES.map((theme) => {
+      {paperChoices().map((theme, index) => {
         const active = theme.id === value
         const previewing = theme.id === previewValue
         const p = theme.palette
 
         return (
+          <Fragment key={theme.id}>
+          {index % 5 === 0 && <div className="gn-caption col-span-full font-semibold">{t(index ? 'r40.color' : 'r40.classic')}</div>}
           <button
-            key={theme.id}
             type="button"
             role="radio"
             aria-checked={active}
@@ -76,11 +79,11 @@ export function PaperSwatchBook({
               aria-hidden
               className="flex h-[58px] items-stretch gap-1.5 rounded-[var(--r-sm)] border p-1.5"
               style={{
-                backgroundColor: p.canvas,
+                background: 'canvasPaint' in theme ? theme.canvasPaint : p.canvas,
                 borderColor: p.rule,
               }}
             >
-              <div className="flex w-3 shrink-0 flex-col justify-between py-0.5">
+              <div style={{ background: 'sidebarPaint' in theme ? theme.sidebarPaint : undefined }} className="flex w-3 shrink-0 flex-col justify-between py-0.5">
                 <span
                   className="block h-1.5 w-full rounded-[2px]"
                   style={{ backgroundColor: p.surface, border: `1px solid ${p.rule}` }}
@@ -138,7 +141,7 @@ export function PaperSwatchBook({
                   <span
                     aria-hidden
                     className="grid size-4 shrink-0 place-items-center rounded-[var(--r-sm)] text-[var(--surface)]"
-                    style={{ backgroundColor: p.accent }}
+                    style={{ backgroundColor: p.accent, color: p.surface }}
                   >
                     <Check size={14} strokeWidth={2.75} />
                   </span>
@@ -150,6 +153,7 @@ export function PaperSwatchBook({
               </div>
             </div>
           </button>
+          </Fragment>
         )
       })}
     </div>

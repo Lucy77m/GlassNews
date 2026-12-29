@@ -31,7 +31,7 @@ export function RailColumn({
     <aside
       aria-label={ariaLabel}
       className={cn(
-        'flex h-full min-h-0 flex-col overflow-hidden bg-[var(--canvas)] px-3 pt-1 pb-3',
+        'flex h-full min-h-0 flex-col overflow-hidden px-3 pt-1 pb-3',
         className,
       )}
     >
