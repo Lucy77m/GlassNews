@@ -251,7 +251,7 @@ export function OpticalPerspectiveLens({
   )
 
   return (
-    <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="pt-6">
+    <section aria-label={hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')} className="gn-topic-lenses pt-6">
       <h2 className="sr-only">{hasBilingual ? t('pulse.comparisonOfChineseAndEnglish') : t('pulse.multiSourceContextAndOriginal')}</h2>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <SegmentedControl compact ariaLabel={t('pulse.perspectiveSwitch')} value={mode} onChange={setMode} options={options} />

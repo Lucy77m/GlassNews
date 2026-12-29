@@ -137,7 +137,6 @@ function LiveWireTopicButton({
       }}
       className={cn(
         read && 'gn-feed-row-read', keyboardCursor && 'outline outline-1 -outline-offset-1 outline-[var(--accent)]')}>
-      {!calm && <span className="gn-meta mt-0.5 w-6 shrink-0 text-[var(--ink-subtle)] tabular-nums">{rank}</span>}
       <span className="min-w-0 flex-1">
         <ListTitleText text={cluster.headline} settings={settings} className="gn-wire-title" />
         <span className={cn('gn-meta mt-1 flex items-center gap-1.5 text-[var(--ink-subtle)]', read && 'opacity-75')} title={[rank, metadata, cluster.sources.length + t('pulse.source')].filter(Boolean).join(' · ')}>
@@ -147,6 +146,8 @@ function LiveWireTopicButton({
           <span className="ml-auto shrink-0 tabular-nums">{cluster.sources.length}{t('pulse.source')}</span>
         </span>
       </span>
+      {/* Keep the headline first in the accessible name while the rank leads visually. */}
+      {!calm && <span className="gn-meta order-first mt-0.5 w-6 shrink-0 text-[var(--ink-subtle)] tabular-nums">{rank}</span>}
       {read && <span className="sr-only">{t('modals.read')}</span>}
     </ListRow>
   )

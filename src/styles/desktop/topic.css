@@ -1,0 +1,110 @@
+@layer gn-components {
+  .gn-topic-summary .gn-prose {
+    font-size: var(--text-ui);
+  }
+
+  .gn-topic-summary > .gn-topic-lenses {
+    padding-top: 16px;
+  }
+
+  .gn-topic-trend > dialog {
+    inset-inline: 0 auto;
+  }
+
+  .gn-topic-spread {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 16px;
+    padding: 10px 12px;
+    background: var(--surface-tint);
+    border-radius: var(--r-md);
+    color: var(--ink-muted);
+  }
+
+  .gn-spread-heat {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    width: 8.5em;
+  }
+
+  .gn-topic-spread ol {
+    flex: 1 1 180px;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
+    row-gap: 8px;
+  }
+
+  .gn-topic-spread li {
+    position: relative;
+    min-width: 0;
+  }
+
+  .gn-topic-spread li > button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    min-height: 28px;
+    padding-inline: 4px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  /* Reserve the offset line while local observations load. */
+  .gn-topic-spread[data-multiple="true"] li > button {
+    min-height: calc(13px + 2lh);
+  }
+
+  .gn-topic-spread li > button > span {
+    max-width: 100%;
+  }
+
+  .gn-topic-spread li > button:is(:hover, [aria-expanded="true"]) {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .gn-topic-spread[data-multiple="true"] li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset: 5px 0 auto 0;
+    border-top: 1px solid var(--rule-strong);
+    pointer-events: none;
+  }
+
+  .gn-spread-dot {
+    position: relative;
+    width: 7px;
+    height: 7px;
+    margin: 2px 0 4px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--surface-tint);
+  }
+
+  .gn-topic-spread[data-multiple="false"] li > button {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .gn-spread-detail {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1 0 100%;
+    min-width: 0;
+    gap: 8px;
+    border-top: 1px solid var(--rule);
+    padding-top: 8px;
+  }
+
+  .gn-spread-detail svg {
+    min-width: 0;
+  }
+}

@@ -34,7 +34,7 @@ export function TemperatureSpectrumBar({
       aria-label={t('common.openSTemperatureDifferenceComparison', { headline: cluster.headline })}
       variant="plain" className={cn("group rounded-[var(--r-sm)] text-left hover:bg-[var(--surface-tint)]/75", compact ? "w-full px-1 py-0.5" : "-m-2 w-[calc(100%+1rem)] p-2")}
     >
-      <div className="gn-meta flex items-center justify-between gap-2 whitespace-nowrap tabular-nums">
+      <div className={cn('gn-meta flex items-center justify-between gap-2 whitespace-nowrap tabular-nums', compact && 'flex-wrap')}>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[var(--ink-muted)]">
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
           {isLead ? t('common.chineseVolume') : t('common.chinese')}{' '}
@@ -55,11 +55,10 @@ export function TemperatureSpectrumBar({
         {compact && <span className="shrink-0 font-medium text-[var(--accent)] group-hover:underline">{t('common.fullScreenComparison')}</span>}
       </div>
 
-      {!compact && <>
       <div
         className={cn(
           'mt-2 flex w-full overflow-hidden rounded-[var(--r-sm)] bg-[var(--track-well)]',
-          isLead ? 'h-2.5' : 'h-2',
+          compact ? 'h-1' : isLead ? 'h-2.5' : 'h-2',
         )}
       >
         <span
@@ -72,14 +71,13 @@ export function TemperatureSpectrumBar({
         />
       </div>
 
-      <div className="gn-caption mt-2 flex items-center justify-between gap-2">
+      {!compact && <div className="gn-caption mt-2 flex items-center justify-between gap-2">
         <span className="truncate text-[var(--ink-muted)]">{cluster.temperatureGapLabel}</span>
         <span className="inline-flex shrink-0 items-center gap-0.5 font-medium text-[var(--accent)] group-hover:underline">
           <span>{isLead ? t('common.details') : t('common.control')}</span>
           <ChevronRight size={14} />
         </span>
-      </div>
-      </>}
+      </div>}
     </EditorialButton>
   )
 }

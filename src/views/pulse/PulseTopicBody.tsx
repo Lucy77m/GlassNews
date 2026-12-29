@@ -1,3 +1,4 @@
+import { RankSparklinePopover } from '@/components/pulse/RankSparklinePopover'
 import { CoverageBlindspotStrip } from '@/components/pulse/CoverageBlindspotStrip'
 import { MenuItem } from '@/components/common/MoreActions'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
@@ -55,7 +56,12 @@ function PulseArticleReader({ model, rail, leadCluster, article }: PulseTopicBod
   const toggleWatch = () => onSetTrackingStatus(leadCluster.id, watching ? 'untracked' : 'watching')
   return (
     <ReaderTabDeck
-      coverage={<CoverageBlindspotStrip key={leadCluster.id} topicId={leadCluster.id} variant="badge" />}
+      coverage={<>
+        <CoverageBlindspotStrip key={leadCluster.id} topicId={leadCluster.id} variant="badge" />
+        {!settings.reading.calmMode && leadCluster.sparkline24h.length > 0 && (
+          <RankSparklinePopover className="gn-topic-trend" points={leadCluster.sparkline24h.map(heat => ({ heat }))} />
+        )}
+      </>}
       topicMetrics={{ heatIndex: leadCluster.heatIndex, sourceUrls: leadCluster.sources.map((item) => item.url) }}
       source={article}
       startInPureMode={leadCluster.sources.length === 1}
