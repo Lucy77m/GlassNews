@@ -21,6 +21,7 @@ export function MeasuredVirtualList<T>({
   getKey, renderRow, onVisibleRangeChange, measurementKey, measurementSession, measureIdentity = identityOf,
 }: VirtualListProps<T>) {
   const listRef = useRef<HTMLDivElement>(null)
+  const [scrollMissing, setScrollMissing] = useState(false)
   const [range, setRange] = useState<VisibleRange>({ start: 0, end: FALLBACK_ROWS - 1 })
   const [cache, setCache] = useState(() => measurementSession?.cache ?? ({
     width: 0, key: measurementKey, rows: new Map<Key, Measurement>(),
@@ -46,6 +47,12 @@ export function MeasuredVirtualList<T>({
   useLayoutEffect(() => {
     const scroll = scrollRef.current
     const list = listRef.current
+    if (!scroll) {
+      // On the first commit a parent's scroll ref attaches after this effect. Run once more to
+      // measure, and leave the scroll position to the page, which restores its own.
+      focus.current = false
+      setScrollMissing(true)
+    }
     if (!enabled || !scroll || !list) return
     const relativeTop = () => scroll.getBoundingClientRect().top - list.getBoundingClientRect().top
     const before = previous.current
@@ -106,7 +113,7 @@ export function MeasuredVirtualList<T>({
       observer.disconnect()
       scroll.removeEventListener('scroll', read)
     }
-  }, [enabled, offsets, scrollRef, cache, measurementKey, items, selectedIndex, selectedKey, getKey, range, measurementSession, measureIdentity])
+  }, [enabled, offsets, scrollRef, cache, measurementKey, items, selectedIndex, selectedKey, getKey, range, measurementSession, measureIdentity, scrollMissing])
 
   const visible = useMemo(() => enabled && items.length
     ? { start: range.start, end: Math.min(items.length - 1, range.end) }
