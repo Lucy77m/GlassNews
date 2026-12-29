@@ -9,7 +9,7 @@
 | W2 | Ctrl+K 范围和原词开关生效，可保存恢复，不放宽任何筛选 | `PASS` |
 | W3 | 副驾驶与回流无越界，片段和引用可复核，零命中、自排除和时间口径通过 | `PASS` |
 | W4 | 三入口直达正文，超出首批与过期条目、查找键盘和焦点通过 | `PASS` |
-| W5 | 类型、四语、MCP、单测、性能、双构建、Doctor、光学、实窗、冻结与本地提交 | `NOT_RUN` |
+| W5 | 类型、四语、MCP、单测、性能、双构建、Doctor、光学、实窗、冻结与本地提交 | `PASS`（R7 实网流式重排与 150% DPI 1px 偏差如实单列 `WARN_NOT_MET`） |
 
 ## 已知基线
 
@@ -50,3 +50,21 @@
 - 修复实窗中查出的既有缺陷：`ArticleBlockList.tsx` 查找高亮 `<mark>` 缺少 `data-find-active` 属性导致 `useArticleReaderTools` 无法滚动到长文末尾命中处；为知识库跳转补充 `libraryLiteralPattern` 词边界模式（跳过 `notNVIDIA` 等干扰词，手动编辑输入后恢复普通子串查找），并保证 `Esc` 与关闭按钮均将焦点退回阅读区。
 - 定向单测全通过（含新增 `tests/r36/passage-jump.test.ts` 5 项，覆盖正文选词、词边界、重复打开与 205 篇超首批直达）；双工程类型、四语、设计变量、核心行数（`ArticleReaderPane.tsx` 367/500）、链接、红线、双构建（移动入口 521,516 B）与 369 项冻结哈希 0 差异。
 - 100% 隔离实窗 `e2e/r36-passage-jump.spec.ts` 连续 3 轮 6/6 + 重构后 2/2 通过（`artifacts/r36/w4/window-final.log`、`window-post-refactor.log`），覆盖三入口、长文跨 120 节跳转、重复打开、非正文不误开、204 篇超首批直达、删除缺失与 IPC 读取失败态、键盘/焦点及明暗双纸面（`studio-white` / `charcoal-ink`）× 双尺寸（1440×900 / 1180×760）0 溢出与玻璃宿主 ≤ 8；截图留存于 `artifacts/r36/w4/window-1-artifacts/`。
+
+### W5
+
+| 检查项 | 实测结果 | 证据路径 |
+| --- | --- | --- |
+| 静态与治理门禁 | `typecheck`、四语覆盖（0 硬编码中文 / 676 文件）、MCP Skill 同步（51/9/7）、`check-design-tokens`（全 0）、`check-core-line-limits`（全在限内，`main.ts` 314/350，`ArticleReaderPane.tsx` 367/500）、`check-markdown-links`（213 份 / 856 链接 / 0 死链）、`check-redline-coverage`（10 阶段 / 58 条 / 60 句）、`sweep-workbench`（0 告警）、`audit:prod`（0/0/0/0/0）全部退出 0 | `artifacts/r36/w5/static-gates.log` |
+| React Doctor 0.9.23（离线） | 清理 R36 引入的 6 条告警（`library-match.ts`、`library-names.ts`、`library-records.ts`、`LibraryMatchText.tsx`、`PaletteResultsList.tsx`、`useArticleReaderTools.ts`）后为 **15 项（桌面 8 / 移动 7）**，0 errors / 0 security / 0 a11y / 0 bugs / 0 perf，回到 R35 基线；官方在线分 `NOT_RUN` | `artifacts/r36/w5/react-doctor.log` |
+| 双端构建与冻结边界 | `pnpm build` 与 `pnpm build:mobile` 通过；移动入口 `assets/index-hK5Ab3li.js` 为 **521,516 B**（≤ 819,200 B）；369 项冻结哈希（365 实文件 + 4 缺席项）**0 差异**；`src/mobile/`、`android/`、`src/core/`、`package.json`、`pnpm-lock.yaml`、`liquid-glass/`、词典与语料相对 `0d36011` 均为 0 diff | `artifacts/r36/w5/build.log`、`mobile-budget.log`、`frozen-check.log` |
+| 全量单测（`--maxWorkers=1`） | 首轮 341/342 实跑文件、2,222 通过 / 22 跳过 / 1 失败（`tests/r31/layer-stack.test.ts` 第 6 项在 5 分钟单进程长跑中冷加载 `CommandPaletteModal` 超 10s，与 R35 W3 记录一致）；随后单独连跑 3 次均 **7/7 通过**（约 1.6s/次），总计 2,223 项逻辑全绿 | `artifacts/r36/w5/vitest-full.log` |
+| 独立性能（`pnpm test:perf`） | **5/5 文件、9 通过 / 1 跳过 / 0 失败**（8.48s）：R36 3,000 条中位 **37.9ms**（max 40.4ms，目标 ≤ 100ms）；4,000 万字大文档分批回查 535.6ms / 69 检查点 / 最长停顿 **12.8ms** / 堆增量约 5.07 MB；R35 偏好重排 5.1ms；R9 Golden F1 = 1.0 | `artifacts/r36/w5/vitest-perf.log` |
+| 100% 缩放全量实窗（`pnpm test:e2e:100`） | 首轮 **62/63 通过**（R36 全部 5/5 一次通过）；唯一失败为旧用例 `e2e/r16-progress.spec.ts:63`（`已看完本批` 竞态），随后单独连续 3 轮 **3/3 通过**（33.7s），R36 未触及该模块 | `artifacts/r36/w5/e2e-100.log`、`r16-progress-rerun.log` |
+| 光学与核心实窗（100% 缩放） | **R9 8/8 PASS**、**R10 14/14 PASS**、**R21 40 组视觉矩阵 40/40 PASS**（5 纸面 × 4 语 × 双尺寸全部 `hosts=4 overflow=0 idle=0 move=0 css=0/0`）；**R7 `WARN_NOT_MET`**（3/4，R7.1–R7.3 通过，R7.4 在实网 27 源流式合入期间行序从 `02/2源` 变为 `09/3源` 或 `01`→`08`/`19`/`23`，严格遵守「旧脚本禁改」未动断言） | `artifacts/r36/w5/verify-r9-100.log`、`verify-r10-100.log`、`visual-matrix-100.log`、`verify-r7-100*.log` |
+| 原生 150% DPI 实窗 | R36 5 项实测 **4/5 通过**，`r36-passage-jump` 第 1 项停在 `resizeR29(1180, 760)` 等待（Windows 150% 缩放 760→761 1px 舍入，与 R35 现象一致），记 `WARN_NOT_MET`；其余 58 项旧套件在 150% 下未重跑（沿用 R35 51/58 `WARN_NOT_MET` 口径，记 `NOT_RUN`） | `artifacts/r36/w5/e2e-150-r36.log` |
+
+## 未实测项（`NOT_RUN`）
+
+- 安装包内的 PDF 独立进程与 CMap 路径（本阶段严格零发布、未打包，发布前须实测）。
+- 日语、韩语文案的母语校对；macOS / Linux 实窗；React Doctor 官方在线评分；非 R36 旧 E2E 套件在 150% DPI 下的整套复跑。

@@ -1,6 +1,6 @@
 import { Languages } from 'lucide-react'
 import { FilterChip } from '@/components/common/FilterChip'
-import { LIBRARY_KIND_LABELS } from '@/components/common/LibraryMatchText'
+import { LIBRARY_KIND_LABELS } from '@/components/common/library-kind-labels'
 import { LIBRARY_KINDS, asLibraryKind, type LibraryFiltersInput } from '@/contracts/library-match'
 import { useI18n } from '@/i18n/useI18n'
 

@@ -22,10 +22,11 @@ const FULL_NAME_TYPES = new Set(['company', 'person', 'organization', 'universit
 
 function nameGroups(entity: BilingualEntity): string[][] {
   if (entity.type === 'project') {
+    const zhSet = new Set(entity.zh)
     return REVIEWED_NAMES.flatMap((row) => {
       const en = entity.en.find((word) => row.startsWith(word + ' '))
       if (!en) return []
-      const zh = row.slice(en.length + 1).split(' ').filter((word) => entity.zh.includes(word))
+      const zh = row.slice(en.length + 1).split(' ').filter((word) => zhSet.has(word))
       return zh.length ? [[en, ...zh]] : []
     })
   }

@@ -21,6 +21,26 @@ export interface LibraryRecord {
 
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 
+function parseJsonObject(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+function parseJsonArray(raw: string): unknown[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
 function tags(value: unknown) {
   return Array.isArray(value) ? value.filter((item) => typeof item === 'string').join(' ') : ''
 }
@@ -93,7 +113,7 @@ function* dossiers(db: DatabaseSync, includeDrafts: boolean): Generator<LibraryR
   for (const row of rows) {
     const title = text(row.title)
     const fields: TextField[] = [
-      ['note', text(row.angle_note)], ['title', title], ['tag', tags(JSON.parse(text(row.tags_json) || '[]'))],
+      ['note', text(row.angle_note)], ['title', title], ['tag', tags(parseJsonArray(text(row.tags_json) || '[]'))],
     ]
     if (includeDrafts) fields.push(['draft', text(row.draft_markdown)])
     yield {
@@ -106,7 +126,8 @@ function* dossiers(db: DatabaseSync, includeDrafts: boolean): Generator<LibraryR
 function* savedArticles(db: DatabaseSync): Generator<LibraryRecord> {
   const state = db.prepare('SELECT payload, updated_at FROM workspace_state WHERE id = 1').get()
   if (!state?.payload) return
-  const saved: unknown = JSON.parse(text(state.payload))?.savedArticles
+  const parsed = parseJsonObject(text(state.payload))
+  const saved = parsed?.savedArticles
   if (!Array.isArray(saved)) return
   const seen = new Set<string>()
   for (const article of saved) {

@@ -19,6 +19,30 @@ interface ActiveIndexState {
   index: number
 }
 
+function resolveFindSnapshot(
+  findIntent: ReaderFindIntent | null | undefined,
+  manualFind: ManualFindOverride | null,
+  loading: boolean,
+  hasBlocks: boolean,
+) {
+  const intentQuery = findIntent?.query.trim() ?? ''
+  const intentRequestId = findIntent?.requestId ?? 0
+  const intentActive = Boolean(
+    intentQuery && !loading && hasBlocks && manualFind?.forRequestId !== intentRequestId,
+  )
+  const findOpen = intentActive || (manualFind?.open ?? false)
+  const findQuery = intentActive ? intentQuery : (manualFind?.query ?? '')
+  const findMatchBoundary = intentActive
+    ? Boolean(findIntent?.matchBoundary)
+    : (manualFind?.matchBoundary ?? false)
+  const findFocusNonce = intentActive ? intentRequestId : 0
+  return { intentQuery, intentRequestId, intentActive, findOpen, findQuery, findMatchBoundary, findFocusNonce }
+}
+
+function wrapMatchIndex(index: number, count: number): number {
+  return count > 0 ? ((index % count) + count) % count : 0
+}
+
 function buildFindSpanMaps(findMatches: readonly ArticleFindMatch[], activeIndex: number) {
   const findSpansByBlock = new Map<number, FindMatchSpan[]>()
   const listFindSpansByBlock = new Map<number, Map<number, FindMatchSpan[]>>()
@@ -59,32 +83,17 @@ function useReaderFindState({
   const [activeIndexState, setActiveIndexState] = useState<ActiveIndexState>({ key: '', index: 0 })
   const lastJumpedRequestRef = useRef(0)
 
-  const intentQuery = findIntent?.query.trim() ?? ''
-  const intentRequestId = findIntent?.requestId ?? 0
-  const intentActive = Boolean(
-    intentQuery && !loading && doc?.blocks.length && manualFind?.forRequestId !== intentRequestId,
-  )
+  const snapshot = resolveFindSnapshot(findIntent, manualFind, loading, Boolean(doc?.blocks.length))
+  const { intentQuery, intentRequestId, intentActive, findOpen, findQuery, findMatchBoundary, findFocusNonce } = snapshot
 
-  const findOpen = intentActive || (manualFind?.open ?? false)
-  const findQuery = intentActive ? intentQuery : (manualFind?.query ?? '')
-  const findMatchBoundary = intentActive
-    ? Boolean(findIntent?.matchBoundary)
-    : (manualFind?.matchBoundary ?? false)
-  const findFocusNonce = intentActive ? intentRequestId : 0
-
-  const findMatches = useMemo(
-    () => (
-      findOpen && findQuery.trim() && doc?.blocks
-        ? findMatchesInBlocks(doc.blocks, findQuery, findMatchBoundary ? { matchBoundary: true } : undefined)
-        : []
-    ),
-    [doc?.blocks, findMatchBoundary, findOpen, findQuery],
-  )
+  const findMatches = useMemo(() => {
+    if (!findOpen || !findQuery.trim() || !doc?.blocks) return []
+    return findMatchesInBlocks(doc.blocks, findQuery, findMatchBoundary ? { matchBoundary: true } : undefined)
+  }, [doc?.blocks, findMatchBoundary, findOpen, findQuery])
 
   const activeKey = `${intentActive ? intentRequestId : 0}:${findQuery}`
   const findActiveIndex = activeIndexState.key === activeKey ? activeIndexState.index : 0
-  const safeFindActiveIndex =
-    findMatches.length > 0 ? ((findActiveIndex % findMatches.length) + findMatches.length) % findMatches.length : 0
+  const safeFindActiveIndex = wrapMatchIndex(findActiveIndex, findMatches.length)
 
   const setFindActiveIndex = useCallback(
     (updater: number | ((prev: number) => number)) => {

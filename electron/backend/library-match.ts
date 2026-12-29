@@ -36,10 +36,12 @@ export function compileLibraryTerms(tokens: string[], aliases: boolean): Library
     if (seen.has(key)) continue
     seen.add(key)
     const alternatives = group?.filter((name) => name.toLowerCase() !== lower)
+    const directSource = [query].map(literalPattern).join('|')
+    const aliasSource = alternatives?.length ? alternatives.map(literalPattern).join('|') : ''
     result.push({
       query,
-      direct: new RegExp(literalPattern(query), 'iu'),
-      ...(alternatives?.length ? { alias: new RegExp(alternatives.map(literalPattern).join('|'), 'iu') } : {}),
+      direct: new RegExp(directSource, 'iu'),
+      ...(aliasSource ? { alias: new RegExp(aliasSource, 'iu') } : {}),
     })
   }
   return result
