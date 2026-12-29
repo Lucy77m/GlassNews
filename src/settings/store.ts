@@ -229,35 +229,42 @@ export function updateSettings(updater: (prev: SettingsV1) => SettingsV1): void 
   commitSettings(updater({ ...state.settings, sessionMemory }), true)
 }
 
-export function resetSection(section: SettingsSectionId): void {
+/** 用户亲手积累的规则在「信源与质量」栏管理，恢复阅读默认值时保留。 */
+function resetReading(reading: SettingsV1['reading'], defaults: SettingsV1['reading']): SettingsV1['reading'] {
+  return {
+    ...defaults,
+    hiddenTopicIds: reading.hiddenTopicIds,
+    restoredTopicIds: reading.restoredTopicIds,
+    interests: reading.interests,
+    interestsPaused: reading.interestsPaused,
+    categoryExclusions: reading.categoryExclusions,
+    customSiteSelectors: reading.customSiteSelectors,
+  }
+}
+
+/** 恢复一栏的默认值。「数据与维护」没有可整栏恢复的设置，不提供入口。 */
+export function resetSection(section: Exclude<SettingsSectionId, 'diagnostics'>): void {
   const defaults = cloneDefaultSettings()
   updateSettings((prev) => {
     if (section === 'appearance') {
-      return { ...prev, appearance: defaults.appearance }
-    }
-    if (section === 'agent') {
-      return { ...prev, agentApi: defaults.agentApi }
-    }
-    if (section === 'automation') {
-      return { ...prev, automation: defaults.automation }
-    }
-    if (section === 'reading') {
+      const { engine, targetLang, displayMode, style, autoTranslateOnOpen, autoTranslateListTitles,
+        includeInMarkdownExport, customGlossary } = defaults.translation
       return {
         ...prev,
-        reading: defaults.reading,
-        export: defaults.export,
+        appearance: defaults.appearance,
+        motion: defaults.motion,
+        reading: resetReading(prev.reading, defaults.reading),
+        translation: { ...prev.translation, engine, targetLang, displayMode, style, autoTranslateOnOpen,
+          autoTranslateListTitles, includeInMarkdownExport, customGlossary },
+      }
+    }
+    if (section === 'automation') {
+      return {
+        ...prev,
+        shortcuts: defaults.shortcuts,
         reminders: defaults.reminders,
-        translation: {
-          ...prev.translation,
-          engine: defaults.translation.engine,
-          targetLang: defaults.translation.targetLang,
-          displayMode: defaults.translation.displayMode,
-          style: defaults.translation.style,
-          autoTranslateOnOpen: defaults.translation.autoTranslateOnOpen,
-          autoTranslateListTitles: defaults.translation.autoTranslateListTitles,
-          includeInMarkdownExport: defaults.translation.includeInMarkdownExport,
-          customGlossary: defaults.translation.customGlossary,
-        },
+        export: defaults.export,
+        agentApi: defaults.agentApi,
       }
     }
     if (section === 'byok') {
@@ -271,15 +278,9 @@ export function resetSection(section: SettingsSectionId): void {
         },
       }
     }
-    if (section === 'sources') {
-      return { ...prev, sources: defaults.sources }
-    }
-    if (section === 'shortcuts') {
-      return { ...prev, shortcuts: defaults.shortcuts }
-    }
-    return { ...prev, motion: defaults.motion }
+    return { ...prev, sources: defaults.sources }
   })
-  if (section === 'shortcuts') {
+  if (section === 'automation') {
     void applyGlobalCaptureShortcut(DEFAULT_SETTINGS.shortcuts.globalCapture)
   }
 }

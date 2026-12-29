@@ -31,7 +31,7 @@ function toDocument(content: Parameters<typeof renderToStaticMarkup>[0]) {
 function makeSettings(section: ComponentProps<typeof SettingsOverlay>['section'] = 'appearance') {
   const props: ComponentProps<typeof SettingsOverlay> = {
     section, settings: freshSettings(), credentials: {}, storageBackend: 'local-storage', shortcutStatus: { activeAccelerator: '' },
-    cluster: null, probe: null, onSectionChange: noOp, onRefreshProbe: noOp, onOpenContrast: noOp, onClose: noOp,
+    cluster: null, probe: null, onSectionChange: noOp, onOpenContrast: noOp, onClose: noOp,
     onToast: noOp, onSyncAll: noOp, onSyncAdapter: noOp, onSyncFeeds: noOp, syncingAll: false,
     syncingAdapterId: null, syncingFeeds: false, syncStatuses: [], adapterStatuses: [],
   }
@@ -88,12 +88,12 @@ describe('R29 Japanese Windows layout', () => {
     expect(custom.title).toBe(originalName)
     expect(custom.textContent).toContain(originalName)
   })
-  it('renders eight nonshrinking horizontal settings tabs with complete accessible names', () => {
+  it('renders five nonshrinking horizontal settings tabs with complete accessible names', () => {
     useTestPlatform()
     const doc = makeSettings()
     const labels = desktopCompactLabels(locale, 'win32')!
     const tabs = Array.from(doc.querySelectorAll('[data-r29-settings-tab-label]'))
-    expect(tabs).toHaveLength(8)
+    expect(tabs).toHaveLength(5)
     expect(tabs[0].closest('button')?.getAttribute('aria-selected')).toBe('true')
     for (const { id } of SETTINGS_SECTIONS) {
       const tab = tabs.find(item => item.getAttribute('data-r29-settings-tab-label') === id)!
@@ -122,7 +122,7 @@ describe('R29 Japanese Windows layout', () => {
     useTestPlatform('linux')
     const doc = makeSettings()
     expect(doc.querySelector('[data-r29-settings-tab-label=appearance]')?.textContent)
-      .toBe(translate(locale, 'section.appearance'))
+      .toBe(translate(locale, SETTINGS_SECTION_I18N_KEYS.appearance))
     expect(doc.querySelector('[data-ja-compact-setting]')).toBeNull()
   })
 })

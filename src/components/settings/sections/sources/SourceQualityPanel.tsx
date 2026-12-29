@@ -11,21 +11,45 @@ import { restoreDemotedSource } from '@/settings/source-demotion'
 import { updateSettings } from '@/settings/store'
 import { applyEditorialCurationRule } from '@/lib/editorial-curation'
 import { LegacyDownweightNotice } from './LegacyDownweightNotice'
+import { averageQualityRates } from './source-health-insights'
 import { useI18n } from '@/i18n/useI18n'
+
+const COLLAPSED_ROWS = 6
+const GRADE_LEVEL = { A: 'healthy', B: 'slow', C: 'failing' } as const
+
+function QualitySummary({ report }: { report: SourceQualityReport }) {
+  const { t } = useI18n()
+  const { readability, wall } = averageQualityRates(report.sources)
+  const percent = (value: number | null) => value === null ? '—' : `${Math.round(value * 100)}%`
+  return (
+    <dl className="gn-source-health-summary gn-meta" data-quality-summary="">
+      {(['A', 'B', 'C'] as const).map((grade) => (
+        <div key={grade} className="gn-source-health-badge" data-level={GRADE_LEVEL[grade]} data-quality-grade={grade}>
+          <dt>{t('r41.quality.gradeOf', { grade })}</dt><dd>{report.summary?.[grade] ?? 0}</dd>
+        </div>
+      ))}
+      <div><dt>{t('r41.quality.readability')}</dt><dd>{percent(readability)}</dd></div>
+      <div><dt>{t('r41.quality.wall')}</dt><dd>{percent(wall)}</dd></div>
+    </dl>
+  )
+}
 
 export function SourceQualityPanel({
   settings,
   onDiscoverDomain,
   onToast,
+  onLoaded,
 }: {
   settings: SettingsV1
   onDiscoverDomain?: (url: string) => void
   onToast?: ToastFn
+  onLoaded?: (sources: SourceQualityReport['sources']) => void
 }) {
   const { t } = useI18n()
   const bridge = getProvenanceBridge()
   const [report, setReport] = useState<SourceQualityReport | null>(null)
   const [loading, setLoading] = useState(false)
+  const [showAll, setShowAll] = useState(false)
 
   const requests = useRequestScope(bridge)
   const load = useCallback(async () => {
@@ -34,13 +58,15 @@ export function SourceQualityPanel({
     setLoading(true)
     try {
       const result = await bridge.getSourceQuality(30)
-      if (current()) setReport(result)
+      if (!current()) return
+      setReport(result)
+      onLoaded?.(result.sources)
     } catch {
       if (current()) setReport(null)
     } finally {
       requests.finish(setLoading, current)
     }
-  }, [requests, bridge])
+  }, [requests, bridge, onLoaded])
 
   useEffect(() => {
     void load()
@@ -49,6 +75,7 @@ export function SourceQualityPanel({
   if (!bridge) return null
 
   const labelKeys = report?.labelKeys ?? {}
+  const rows = [...(report?.sources ?? [])].sort((a, b) => (a.qualityScore ?? 101) - (b.qualityScore ?? 101))
   const demoted = new Set(settings.sources.demotedSources ?? [])
   const hiddenTopics = settings.reading.hiddenTopicIds ?? []
 
@@ -86,12 +113,15 @@ export function SourceQualityPanel({
 
       {report && <LegacyDownweightNotice settings={settings} labelKeys={labelKeys} />}
 
+      {report && report.sources.length > 0 && <QualitySummary report={report} />}
+
       {report && report.sources.length > 0 ? (
         <div className="overflow-x-auto rounded-[var(--r-sm)] border border-[var(--rule)]">
           <table className="w-full text-left gn-meta">
             <thead className="border-b border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]">
               <tr>
                 <th className="px-2.5 py-1.5 font-medium">{t('r18.quality.colSource')}</th>
+                <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r41.quality.grade')}</th>
                 <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r18.quality.colItems')}</th>
                 <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r18.quality.colReprint')}</th>
                 <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r18.quality.colPrimary')}</th>
@@ -100,7 +130,7 @@ export function SourceQualityPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--rule)]">
-              {report.sources.slice(0, 15).map((row) => {
+              {rows.slice(0, showAll ? undefined : COLLAPSED_ROWS).map((row) => {
                 const label = row.sourceLabel || row.platform
                 const key = Object.hasOwn(labelKeys, label) ? labelKeys[label] : undefined
                 const isDown = key !== undefined && demoted.has(key)
@@ -122,6 +152,13 @@ export function SourceQualityPanel({
                         )}
                       </div>
                     </td>
+                    <td className="px-2.5 py-1.5 tabular-nums">
+                      {row.qualityGrade ? (
+                        <span className="gn-source-health-badge" data-level={GRADE_LEVEL[row.qualityGrade]}>
+                          {row.qualityGrade}{row.qualityScore !== undefined && ` ${Math.round(row.qualityScore)}`}
+                        </span>
+                      ) : '—'}
+                    </td>
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{row.totalItems}</td>
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{Math.round(row.reprintRatio * 100)}%</td>
                     <td className="px-2.5 py-1.5 tabular-nums text-[var(--ink-muted)]">{Math.round(row.primaryClueRatio * 100)}%</td>
@@ -142,6 +179,12 @@ export function SourceQualityPanel({
               })}
             </tbody>
           </table>
+          {rows.length > COLLAPSED_ROWS && (
+            <EditorialButton variant="plain" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}
+              className="gn-meta w-full border-t border-[var(--rule)] py-1.5 text-center text-[var(--accent)] hover:bg-[var(--surface-tint)]">
+              {showAll ? t('r41.quality.showLess') : t('r41.quality.showAll', { count: rows.length })}
+            </EditorialButton>
+          )}
         </div>
       ) : (
         <StateLine kind="empty" title={t('r18.quality.empty')} />

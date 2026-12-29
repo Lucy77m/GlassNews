@@ -95,16 +95,17 @@ function createDb(now = NOW): DatabaseSync {
 }
 
 describe('R23 W2 · settings cross-section search index', () => {
-  it('covers all eight settings sections with searchable entries', () => {
+  it('covers all five settings sections with searchable entries', () => {
     const sections = new Set(SETTINGS_SEARCH_ENTRIES.map((entry) => entry.section))
-    expect(SETTINGS_SECTIONS).toHaveLength(8)
+    expect(SETTINGS_SECTIONS).toHaveLength(5)
     for (const section of SETTINGS_SECTIONS) {
       expect(sections.has(section.id)).toBe(true)
     }
     expect(SETTINGS_SEARCH_ENTRIES.length).toBeGreaterThanOrEqual(35)
     for (const entry of SETTINGS_SEARCH_ENTRIES) {
       expect(entry.aliases.trim().length).toBeGreaterThan(0)
-      expect(entry.anchor.startsWith(`${entry.section}-`)).toBe(true)
+      // Anchors kept their old names when eight pages became five; the live test in r29 checks where each one is mounted.
+      expect(entry.anchor).toMatch(/^(appearance|reading|sources|byok|automation|agent|shortcuts|diagnostics)-/)
     }
   })
 

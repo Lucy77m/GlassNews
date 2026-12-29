@@ -3,6 +3,8 @@ import type { ToastFn } from '@/lib/toast-store'
 import type { PlatformStorageBackend } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import type { CredentialSummaryView } from '@/settings/store'
+import { SettingsCollapsibleGroup } from '../controls/SettingsCollapsibleGroup'
+import type { SettingsFocusAnchor } from '../useSettingsFocusAnchor'
 import { ModelBudgets } from './ModelBudgets'
 import { ProviderListSection } from './byok/ProviderListSection'
 import { SlotSettingsSection } from './byok/SlotSettingsSection'
@@ -14,9 +16,10 @@ type ByokSectionProps = {
   credentials: Record<string, CredentialSummaryView>
   storageBackend: PlatformStorageBackend
   onToast: ToastFn
+  focusAnchor?: SettingsFocusAnchor
 }
 
-export function ByokSection({ settings, credentials, storageBackend, onToast }: ByokSectionProps) {
+export function ByokSection({ settings, credentials, storageBackend, onToast, focusAnchor }: ByokSectionProps) {
   const { t } = useI18n()
   return (
     <div className="space-y-7">
@@ -27,12 +30,16 @@ export function ByokSection({ settings, credentials, storageBackend, onToast }: 
           {storageBackend === 'electron-ipc'
             ? t('settings.apiKeysAreStoredEncrypted')
             : t('settings.currentlyInBrowserPreviewMode')}
+          <p>{t('r41.settings.zeroAi')}</p>
         </div>
       </div>
       <ProviderListSection settings={settings} credentials={credentials} storageBackend={storageBackend} onToast={onToast} />
       <SlotSettingsSection settings={settings} />
       <TranslationEngineSection settings={settings} credentials={credentials} storageBackend={storageBackend} onToast={onToast} />
-      <ModelBudgets byok={settings.byok} />
+      <SettingsCollapsibleGroup groupId="byok-more" focusAnchor={focusAnchor}
+        title={t('r41.settings.budgets')} description={t('r41.settings.budgetsHint')}>
+        <ModelBudgets byok={settings.byok} />
+      </SettingsCollapsibleGroup>
     </div>
   )
 }

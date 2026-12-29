@@ -224,6 +224,16 @@ export function AutomationPushSection({
     }
   }
 
+  /** 原来由整栏「恢复默认」清空，合并后单独给出，免得恢复快捷键时误删规则。 */
+  const clearAll = async () => {
+    if (!await requestConfirm({
+      title: t('r41.settings.clearRulesTitle'),
+      body: t('r41.settings.clearRulesBody', { rules: automation.rules.length, channels: automation.webhooks.length }),
+      confirmLabel: t('r41.settings.clearRules'), danger: true,
+    })) return
+    patchAutomation(emptyAutomation)
+  }
+
   const runRulesNow = async () => {
     if (!desktop?.automationRunRulesNow) {
       onToast?.(t('settings.onlyDesktopSupportsRunningRules'), 'warning')
@@ -244,8 +254,8 @@ export function AutomationPushSection({
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('section.automation')}</h2>
-        <p className="gn-body text-[var(--ink-muted)]">{t('settings.ifThenAutomatedRulesAnd')}</p>
+        <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('section.automation')}</h2>
+        <p className="gn-meta text-[var(--ink-muted)]">{t('settings.ifThenAutomatedRulesAnd')}</p>
       </header>
 
       <section className="space-y-3">
@@ -318,6 +328,12 @@ export function AutomationPushSection({
       {renderWebhookChannels({ t, setChannelModal, automation, busyChannelId, testChannel, deleteChannel })}
 
       {renderDeliveryHistory({ t, locale, refreshDeliveries, deliveries, failed: deliveriesFailed, channels: automation.webhooks })}
+
+      {automation.rules.length + automation.webhooks.length > 0 && (
+        <div className="flex justify-end">
+          <EditorialButton variant="ghost" size="sm" onClick={() => void clearAll()}>{t('r41.settings.clearRules')}</EditorialButton>
+        </div>
+      )}
 
       <ScheduleTimelineEditor />
       <SmtpDeliveryCard />

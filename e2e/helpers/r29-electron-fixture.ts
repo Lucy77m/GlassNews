@@ -103,7 +103,7 @@ export async function withR29Window(
     delete (env as NodeJS.ProcessEnv).ELECTRON_RENDERER_URL
     delete (env as NodeJS.ProcessEnv).ELECTRON_RUN_AS_NODE
     app = await electron.launch({
-      args: ['.', '--user-data-dir=' + dir],
+      args: ['.', '--user-data-dir=' + dir, '--force-device-scale-factor=1'],
       chromiumSandbox: process.platform === 'linux',
       locale,
       timeout: 45_000,

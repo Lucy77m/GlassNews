@@ -102,14 +102,15 @@ test('R39 settings align search, content and footer in every category', async ()
     for (const [width, height] of [[1180, 760], [1440, 900], [1920, 1080]] as const) {
       await resizeR30(fixture, width, height)
       const rights = new Set<number>()
-      for (const id of ['agent', 'automation', 'appearance']) {
+      for (const id of ['automation', 'sources', 'appearance']) {
         await page.locator(`[data-r29-settings-tab-label="${id}"]`).click()
         const body = await edges(region.locator(`[data-settings-anchor="section-${id}"]`))
         expect((await edges(region.locator('.gn-focus-frame').first())).left).toBe(body.left)
         expect((await edges(region.getByRole('button', { name: '仅看已修改项' }))).right).toBe(body.right)
         expect((await edges(region.locator('[role=status]').last())).left).toBe(body.left)
         expect((await edges(region.getByRole('button', { name: '完成 (Esc)' }))).right).toBe(body.right)
-        rights.add(body.right)
+        // The preview column only sits next to appearance; the other categories share one centred width.
+        if (id !== 'appearance') rights.add(body.right)
       }
       expect(rights.size).toBe(1)
     }
@@ -119,9 +120,11 @@ test('R39 settings align search, content and footer in every category', async ()
     expect(Math.abs(await middle(heading) - await middle(toggle))).toBeLessThanOrEqual(2)
     await toggle.click()
     await expect(region.getByRole('button', { name: '切至示例短文' })).toHaveCount(0)
-    // Other categories keep their own overview tabs; the sample switch stays with the preview.
+    // Only this category has something to preview; the others give the whole width to the form.
     await page.locator('[data-r29-settings-tab-label="byok"]').click()
-    await region.getByRole('radio', { name: '版面预览' }).or(region.getByRole('tab', { name: '版面预览' })).first().click()
-    await expect(region.getByRole('button', { name: '切至示例短文' })).toBeVisible()
+    await expect(region.locator('[data-settings-anchor="byok-providers"]')).toBeVisible()
+    await expect(heading).toHaveCount(0)
+    await page.locator('[data-r29-settings-tab-label="appearance"]').click()
+    await expect(heading).toBeVisible()
   })
 })

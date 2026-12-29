@@ -48,7 +48,7 @@ describe('R31 W1 custom shortcuts survive loading, saving and restarting', () =>
 })
 
 describe('R31 W1 page reset only claims what it resets', () => {
-  it('names the motion settings on the diagnostics page and leaves the others alone', async () => {
+  it('restores reading, translation and motion with the look, and keeps the rules readers built up', async () => {
     const store = await boot(null)
     const { cloneDefaultSettings } = await import('@/settings/constants')
     const { resetScope } = await import('@/settings/reset-scope')
@@ -56,30 +56,40 @@ describe('R31 W1 page reset only claims what it resets', () => {
     store.updateSettings((previous) => ({
       ...previous,
       motion: { ...previous.motion, mode: 'off' },
+      reading: { ...previous.reading, calmMode: true, hiddenTopicIds: ['kept-topic'], categoryExclusions: { ai: ['kept'] } },
       updates: { ...previous.updates, autoCheckOnStartup: !defaults.updates?.autoCheckOnStartup },
+      export: { ...previous.export, defaultFormat: 'markdown' },
     } as DesktopSettingsV1))
     const before = store.getSettingsSnapshot().settings
-    store.resetSection('diagnostics')
+    store.resetSection('appearance')
     const after = store.getSettingsSnapshot().settings
     expect(after.motion).toEqual(defaults.motion)
+    expect(after.reading.calmMode).toBe(false)
+    expect(after.reading.hiddenTopicIds).toEqual(['kept-topic'])
+    expect(after.reading.categoryExclusions).toEqual({ ai: ['kept'] })
     expect(after.updates).toEqual(before.updates)
-    expect(resetScope('diagnostics')).toEqual({ label: 'r31.settings.motionOnly', kept: 'r31.settings.diagnosticsKept' })
-    expect(resetScope('appearance')).toEqual({})
+    expect(after.export).toEqual(before.export)
+    expect(resetScope('appearance')).toEqual({ kept: 'r41.settings.appearanceKept' })
+    expect(resetScope('diagnostics')).toBeNull()
   })
 
-  it('says that the briefing schedule and vault are kept when the reading page is restored', async () => {
+  it('says that rules, push channels, the briefing schedule and vault are kept on the productivity page', async () => {
     const store = await boot(null)
     const { resetScope } = await import('@/settings/reset-scope')
     store.updateSettings((previous) => ({
       ...previous,
       briefing: { ...previous.briefing, enabled: !previous.briefing.enabled },
       vault: { ...previous.vault, articlesDir: 'my-articles' },
-    }))
+      automation: { rules: [{ id: 'kept-rule' }], webhooks: [] },
+      shortcuts: { ...previous.shortcuts, keymap: { openCopilot: ALT } },
+    } as unknown as DesktopSettingsV1))
     const before = store.getSettingsSnapshot().settings
-    store.resetSection('reading')
+    store.resetSection('automation')
     const after = store.getSettingsSnapshot().settings
     expect(after.briefing).toEqual(before.briefing)
     expect(after.vault).toEqual(before.vault)
-    expect(resetScope('reading')).toEqual({ kept: 'r31.settings.readingKept' })
+    expect(after.automation).toEqual(before.automation)
+    expect(after.shortcuts.keymap?.openCopilot).not.toBe(ALT)
+    expect(resetScope('automation')).toEqual({ kept: 'r41.settings.automationKept' })
   })
 })

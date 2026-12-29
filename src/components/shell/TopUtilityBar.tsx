@@ -26,6 +26,8 @@ type TopUtilityBarProps = {
   onExitFocusMode?: () => void
   settingsOpen?: boolean
   settingsSectionLabel?: string
+  /** 设置页只有「外观与阅读」栏带右侧预览，其他栏不给收起按钮。 */
+  settingsPreview?: boolean
   contrastOpen?: boolean
   onCloseSettings?: () => void
   onOpenContrast: () => void
@@ -50,7 +52,8 @@ export const TopUtilityBar = memo(function TopUtilityBar({
   focusMode = false,
   onExitFocusMode,
   settingsOpen = false,
-  settingsSectionLabel = tr('section.appearance'),
+  settingsSectionLabel = tr('r41.settings.appearance'),
+  settingsPreview = true,
   contrastOpen = false,
   onCloseSettings,
   onOpenContrast,
@@ -91,7 +94,7 @@ export const TopUtilityBar = memo(function TopUtilityBar({
       <UtilityActions cluster={cluster} onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail}
         onSyncAll={onSyncAll} onOpenContrast={onOpenContrast}
         onOpenCapture={onOpenCapture} onOpenExport={onOpenExport}
-        t={t} settingsOpen={settingsOpen} rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel}
+        t={t} settingsOpen={settingsOpen} settingsPreview={settingsPreview} rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel}
         toggleShortcutHint={toggleShortcutHint} syncing={syncing} syncHint={syncHint} comparable={comparable} refreshable={refreshable && Boolean(onSyncAll)}
         contrastOpen={contrastOpen} railControl={!leftRail && showRailToggle ? railToggleControl : null} />
     </header>
@@ -216,6 +219,7 @@ type UtilityActionsProps = Pick<TopUtilityBarProps,
   'onOpenCapture' | 'onOpenExport'> & {
   t: ReturnType<typeof useI18n>['t']
   settingsOpen: boolean
+  settingsPreview: boolean
   rightRailCollapsed: boolean
   toggleActionLabel: string
   toggleShortcutHint: string
@@ -236,8 +240,8 @@ function UtilityRefresh({ onSyncAll, syncing, syncHint, t }: Pick<UtilityActions
   )
 }
 
-function UtilitySettings({ onCloseSettings, onToggleRightRail, rightRailCollapsed, toggleActionLabel, toggleShortcutHint, t }: Pick<UtilityActionsProps,
-  'onCloseSettings' | 'onToggleRightRail' | 'rightRailCollapsed' | 'toggleActionLabel' | 'toggleShortcutHint' | 't'>) {
+function UtilitySettings({ onCloseSettings, onToggleRightRail, settingsPreview, rightRailCollapsed, toggleActionLabel, toggleShortcutHint, t }: Pick<UtilityActionsProps,
+  'onCloseSettings' | 'onToggleRightRail' | 'settingsPreview' | 'rightRailCollapsed' | 'toggleActionLabel' | 'toggleShortcutHint' | 't'>) {
   return (
     <>
       {onCloseSettings && (
@@ -247,16 +251,20 @@ function UtilitySettings({ onCloseSettings, onToggleRightRail, rightRailCollapse
           <GlassButtonGroupSeparator />
         </>
       )}
-      <GlassButtonGroupItem
-        aria-expanded={!rightRailCollapsed}
-        aria-label={toggleActionLabel}
-        title={`${toggleActionLabel} (${toggleShortcutHint})`}
-        className="!px-0 w-7"
-        onClick={onToggleRightRail}
-      >
-        <PanelRight size={14} aria-hidden />
-      </GlassButtonGroupItem>
-      <GlassButtonGroupSeparator />
+      {settingsPreview && (
+        <>
+          <GlassButtonGroupItem
+            aria-expanded={!rightRailCollapsed}
+            aria-label={toggleActionLabel}
+            title={`${toggleActionLabel} (${toggleShortcutHint})`}
+            className="!px-0 w-7"
+            onClick={onToggleRightRail}
+          >
+            <PanelRight size={14} aria-hidden />
+          </GlassButtonGroupItem>
+          <GlassButtonGroupSeparator />
+        </>
+      )}
     </>
   )
 }
@@ -272,14 +280,14 @@ function UtilityMore({ cluster, inGroup, showCapture, onOpenCapture, onOpenExpor
 }
 
 function UtilityActions({ cluster, onCloseSettings, onToggleRightRail, onSyncAll, onOpenContrast,
-  onOpenCapture, onOpenExport, t, settingsOpen, rightRailCollapsed,
+  onOpenCapture, onOpenExport, t, settingsOpen, settingsPreview, rightRailCollapsed,
   toggleActionLabel, toggleShortcutHint, syncing, syncHint, comparable, refreshable, contrastOpen, railControl }: UtilityActionsProps) {
   const showCapture = !settingsOpen && !comparable && !refreshable && Boolean(cluster)
   const hasPageAction = refreshable || comparable || showCapture
   return (
     <div className="app-no-drag flex shrink-0 items-center gap-2">
       <GlassCapsule aria-label={t('common.topBarTools')} tempo="quick" material="tinted" size="sm" tint={0.48} className="gn-tinted-capsule">
-        {settingsOpen && <UtilitySettings onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail} t={t}
+        {settingsOpen && <UtilitySettings onCloseSettings={onCloseSettings} onToggleRightRail={onToggleRightRail} t={t} settingsPreview={settingsPreview}
           rightRailCollapsed={rightRailCollapsed} toggleActionLabel={toggleActionLabel} toggleShortcutHint={toggleShortcutHint} />}
         {refreshable && (
           <UtilityRefresh onSyncAll={onSyncAll} syncing={syncing} syncHint={syncHint} t={t} />

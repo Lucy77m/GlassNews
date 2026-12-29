@@ -29,7 +29,7 @@ export function hasSectionModifications(
     case 'appearance': {
       const a = settings.appearance
       const d = DEFAULT_SETTINGS.appearance
-      return (
+      if (
         a.paperTheme !== d.paperTheme || Boolean(a.deskPaper) ||
         a.sansFont !== d.sansFont ||
         a.serifFont !== d.serifFont ||
@@ -39,21 +39,19 @@ export function hasSectionModifications(
         a.density !== d.density ||
         a.sidebarDefault !== d.sidebarDefault ||
         a.rightRailDefault !== d.rightRailDefault ||
-        a.startupView !== d.startupView
-      )
-    }
-    case 'reading': {
+        a.startupView !== d.startupView ||
+        settings.motion.mode !== DEFAULT_SETTINGS.motion.mode
+      ) {
+        return true
+      }
       const r = settings.reading
       const dr = DEFAULT_SETTINGS.reading
       const t = settings.translation
       const dt = DEFAULT_SETTINGS.translation
-      const e = settings.export
-      const de = DEFAULT_SETTINGS.export
-      const rem = settings.reminders
-      const drem = DEFAULT_SETTINGS.reminders
       return (
         r.defaultLens !== dr.defaultLens ||
         r.liveWireSort !== dr.liveWireSort ||
+        (r.preferEditorialOverHotboard ?? false) !== (dr.preferEditorialOverHotboard ?? false) ||
         r.defaultDomain !== dr.defaultDomain ||
         r.swarmStepHour !== dr.swarmStepHour ||
         r.autoWebViewOnFallback !== dr.autoWebViewOnFallback ||
@@ -70,16 +68,7 @@ export function hasSectionModifications(
         (r.includeDeepLinkInExports ?? true) !== (dr.includeDeepLinkInExports ?? true) ||
         (r.onboardingDismissed ?? false) !== (dr.onboardingDismissed ?? false) ||
         (r.readerFontFamily ?? 'serif') !== (dr.readerFontFamily ?? 'serif') ||
-        (r.readerMeasure ?? 'standard') !== (dr.readerMeasure ?? 'standard') ||
-        e.defaultFormat !== de.defaultFormat ||
-        e.posterScale !== de.posterScale ||
-        e.includeSourceFooter !== de.includeSourceFooter ||
-        e.filenameTemplate !== de.filenameTemplate ||
-        rem.inAppDueBanner !== drem.inAppDueBanner ||
-        rem.desktopNotifications !== drem.desktopNotifications ||
-        rem.notifyOnStartup !== drem.notifyOnStartup ||
-        rem.onlyPinnedTopics !== drem.onlyPinnedTopics ||
-        rem.mutedUntil !== drem.mutedUntil
+        (r.readerMeasure ?? 'standard') !== (dr.readerMeasure ?? 'standard')
       )
     }
     case 'byok': {
@@ -108,9 +97,6 @@ export function hasSectionModifications(
       }
       return JSON.stringify(b.providers) !== JSON.stringify(db.providers)
     }
-    case 'agent': {
-      return JSON.stringify(settings.agentApi ?? {}) !== JSON.stringify(DEFAULT_SETTINGS.agentApi ?? {})
-    }
     case 'sources': {
       const s = settings.sources
       const ds = DEFAULT_SETTINGS.sources
@@ -126,18 +112,33 @@ export function hasSectionModifications(
         JSON.stringify(s.enabledAdapters) !== JSON.stringify(ds.enabledAdapters)
       )
     }
-    case 'shortcuts':
-      return settings.shortcuts.globalCapture !== DEFAULT_SETTINGS.shortcuts.globalCapture
     case 'diagnostics':
       return (
-        settings.motion.mode !== DEFAULT_SETTINGS.motion.mode ||
         (settings.desktop.enableProtocolHandler ?? true) !==
           (DEFAULT_SETTINGS.desktop.enableProtocolHandler ?? true) ||
         JSON.stringify(settings.backup?.autoBackup ?? {}) !==
           JSON.stringify(DEFAULT_SETTINGS.backup?.autoBackup ?? {})
       )
-    case 'automation':
-      return JSON.stringify(settings.automation ?? { rules: [], webhooks: [] }) !==
-        JSON.stringify(DEFAULT_SETTINGS.automation ?? { rules: [], webhooks: [] })
+    case 'automation': {
+      const e = settings.export
+      const de = DEFAULT_SETTINGS.export
+      const rem = settings.reminders
+      const drem = DEFAULT_SETTINGS.reminders
+      return (
+        e.defaultFormat !== de.defaultFormat ||
+        e.posterScale !== de.posterScale ||
+        e.includeSourceFooter !== de.includeSourceFooter ||
+        e.filenameTemplate !== de.filenameTemplate ||
+        rem.inAppDueBanner !== drem.inAppDueBanner ||
+        rem.desktopNotifications !== drem.desktopNotifications ||
+        rem.notifyOnStartup !== drem.notifyOnStartup ||
+        rem.onlyPinnedTopics !== drem.onlyPinnedTopics ||
+        rem.mutedUntil !== drem.mutedUntil ||
+        settings.shortcuts.globalCapture !== DEFAULT_SETTINGS.shortcuts.globalCapture ||
+        JSON.stringify(settings.agentApi ?? {}) !== JSON.stringify(DEFAULT_SETTINGS.agentApi ?? {}) ||
+        JSON.stringify(settings.automation ?? { rules: [], webhooks: [] }) !==
+          JSON.stringify(DEFAULT_SETTINGS.automation ?? { rules: [], webhooks: [] })
+      )
+    }
   }
 }

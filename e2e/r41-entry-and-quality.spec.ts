@@ -69,4 +69,51 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1180, height: 760 }])
       await shot(page, name('channels'))
     })
   })
+
+  test(`R41 settings hold five columns and old entries still land at ${size.width}`, async () => {
+    await withR39Window({ size }, async fixture => {
+      const { page } = fixture
+      const name = (key: string) => `settings-${key}-${size.width}`
+      const region = page.getByRole('region', { name: '设置', exact: true })
+      const tab = (id: string) => page.locator(`[data-r29-settings-tab-label="${id}"]`)
+      const preview = region.getByRole('heading', { name: '版面实时预览' })
+
+      await page.keyboard.press('Control+,')
+      await expect(page.locator('[data-r29-settings-tab-label]')).toHaveCount(5)
+      for (const [id, groups] of [['appearance', 1], ['sources', 3], ['byok', 1], ['automation', 1], ['diagnostics', 3]] as const) {
+        await tab(id).click()
+        const headers = region.locator('[data-settings-group] > button')
+        await expect(headers).toHaveCount(groups)
+        await expect(region.locator('[data-settings-group] > button[aria-expanded="true"]')).toHaveCount(0)
+        await expect(preview).toHaveCount(id === 'appearance' ? 1 : 0)
+        await guard(page)
+        await shot(page, name(id))
+        for (const header of await headers.all()) await header.click()
+        await expect(region.locator('[data-settings-group] > button[aria-expanded="true"]')).toHaveCount(groups)
+        await guard(page)
+        if (SHOTS) {
+          await region.locator('[data-settings-group]').first().scrollIntoViewIfNeeded()
+          await shot(page, name(id + '-open'))
+        }
+      }
+
+      // 信源栏首屏：网络与场景预设、质量总览、体检
+      await tab('sources').click()
+      await expect(region.locator('[data-scene-presets]')).toBeVisible()
+      await expect(region.getByTestId('source-quality-panel')).toBeVisible()
+      await expect(region.locator('[data-quality-grade]')).toHaveCount(3)
+      await page.keyboard.press('Escape')
+      await expect(region).toHaveCount(0)
+
+      // 命令面板里的旧栏名落到新栏，并展开所在的折叠组
+      for (const [query, id, anchor] of [['快捷键', 'shortcuts', 'shortcuts-capture'], ['agent mcp', 'agent', 'agent-mcp'], ['阅读历史', 'reading', 'reading-defaults']] as const) {
+        await page.keyboard.press('Control+k')
+        await page.getByRole('dialog').getByRole('textbox').or(page.getByRole('dialog').getByRole('combobox')).first().fill(query)
+        await page.locator(`#command-action-setting-${id}`).click()
+        await expect(region.locator(`[data-settings-anchor="${anchor}"]`)).toBeInViewport()
+        await page.keyboard.press('Escape')
+        await expect(region).toHaveCount(0)
+      }
+    })
+  })
 }

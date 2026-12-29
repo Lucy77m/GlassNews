@@ -11,12 +11,15 @@ import { cloneDefaultSettings } from '@/settings/constants'
 import { flushSettings, getSettingsSnapshot, updateSettings, useDesktopSettings } from '@/settings/store'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter, type PlatformAdapter } from '@/platform'
 import { sourceUrlKey } from '@/lib/source-url-key'
+import { requestConfirm } from '@/lib/confirm-store'
 import { SourceHealthCheckupPanel, SourceHealthDetails, useSourceHealth } from '@/components/settings/sections/sources/SourceHealthCheckupPanel'
 import { buildProbeRequest } from '@/components/settings/sections/sources/source-health-probe'
 import {
   disableObservedRss, observedSourceRows, summarizeObservedSources,
 } from '@/components/settings/sections/sources/source-health-insights'
 import { fixtureSystemUiLocale } from '../helpers/system-ui-locale'
+
+vi.mock('@/lib/confirm-store', async (original) => ({ ...await original<object>(), requestConfirm: vi.fn(async () => false) }))
 
 const now = Date.parse('2026-12-21T15:00:00Z')
 const delayed = new Date(now + 15 * 60_000).toISOString()
@@ -179,7 +182,7 @@ describe('R30 health panel interactions on isolated DOM and platform fixture', (
     vi.useRealTimers()
   })
 
-  it('renders cooling rows without probing on mount, and only changes failed RSS on the explicit click', async () => {
+  it('renders cooling rows without probing on mount, and only changes failed RSS on a confirmed click', async () => {
     await act(() => root.render(h(Panel)))
     expect(group('cooling').textContent).toContain('Exact RSS')
     expect(group('cooling').textContent).toContain('Fixture Weibo')
@@ -187,10 +190,14 @@ describe('R30 health panel interactions on isolated DOM and platform fixture', (
     expect(group('failures').textContent).toContain('429')
     expect(host.querySelector('[data-glass-host]')).toBeNull()
     expect(fixtureProbe).not.toHaveBeenCalled()
-    const disable = textButton('停用反复失败的 RSS（1）')
+    const disable = textButton('停用停更与连续失败的源（1）')
     expect(disable).toBeDefined()
     expect(getSettingsSnapshot().settings.sources.cnRssPresets[0].enabled).toBe(true)
-    await act(() => disable.click())
+    await act(async () => { disable.click() })
+    expect(vi.mocked(requestConfirm).mock.calls[0][0].body).toContain('Exact RSS (连续失败)')
+    expect(getSettingsSnapshot().settings.sources.cnRssPresets[0].enabled).toBe(true)
+    vi.mocked(requestConfirm).mockResolvedValueOnce(true)
+    await act(async () => { disable.click() })
     const saved = getSettingsSnapshot().settings.sources
     expect(saved.cnRssPresets[0].enabled).toBe(false)
     expect(saved.enabledAdapters.weibo).toBe(true)

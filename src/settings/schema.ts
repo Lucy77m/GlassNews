@@ -33,13 +33,14 @@ export type { PaperThemeId } from '@/styles/palette'
 
 export type SettingsSectionId =
   | 'appearance'
-  | 'reading'
-  | 'byok'
   | 'sources'
+  | 'byok'
   | 'automation'
-  | 'agent'
-  | 'shortcuts'
   | 'diagnostics'
+
+/** 旧版单独成栏、已并入其他栏的设置；旧入口仍可用这些名字打开。 */
+export type LegacySettingsSectionId = 'reading' | 'agent' | 'shortcuts'
+export type SettingsTargetId = SettingsSectionId | LegacySettingsSectionId
 
 export type ProviderKind = 'openai-compatible' | 'anthropic' | 'ollama'
 
@@ -382,14 +383,11 @@ export const READING_PRESETS: ReadingPreset[] = [
 ]
 
 export const SETTINGS_SECTIONS: Array<{ id: SettingsSectionId; label: string }> = [
-  { id: 'appearance', get label() { return tr('section.appearance') } },
-  { id: 'reading', get label() { return tr('section.reading') } },
-  { id: 'byok', get label() { return tr('section.byok') } },
-  { id: 'sources', get label() { return tr('section.sources') } },
-  { id: 'automation', get label() { return tr('section.automation') } },
-  { id: 'agent', get label() { return tr('section.agent') } },
-  { id: 'shortcuts', get label() { return tr('section.shortcuts') } },
-  { id: 'diagnostics', get label() { return tr('section.diagnostics') } },
+  { id: 'appearance', get label() { return tr('r41.settings.appearance') } },
+  { id: 'sources', get label() { return tr('r41.settings.sources') } },
+  { id: 'byok', get label() { return tr('r41.settings.byok') } },
+  { id: 'automation', get label() { return tr('r41.settings.automation') } },
+  { id: 'diagnostics', get label() { return tr('r41.settings.diagnostics') } },
 ]
 
 export const DEFAULT_CAPTURE_SHORTCUT = 'CommandOrControl+Shift+G'

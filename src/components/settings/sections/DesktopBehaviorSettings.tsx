@@ -11,7 +11,7 @@ import { updateSettings } from '@/settings/store'
 import { SegmentedControl } from '../controls/SegmentedControl'
 import { SettingRow } from '../SettingRow'
 import { useI18n } from '@/i18n/useI18n'
-import { ClipperCompanionCard } from './ClipperCompanionCard'
+import { useProtocolStatus } from './useProtocolStatus'
 
 interface DesktopBehaviorProps {
   settings: DesktopSettingsV1
@@ -23,7 +23,7 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
 
   const [capabilities, setCapabilities] = useState<DesktopRuntimeCapabilities | null>(null)
   const desktop = getPlatformAdapter().desktop
-  const [protocolStatus, setProtocolStatus] = useState<DeepLinkProtocolStatus | null>(null)
+  const [protocolStatus, setProtocolStatus] = useProtocolStatus()
   useEffect(() => {
     let active = true
     void desktop?.getRuntimeCapabilities?.().then((value) => {
@@ -31,20 +31,6 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
     }).catch(() => { /* Do not offer desktop integration before capabilities are known. */ })
     return () => { active = false }
   }, [desktop])
-  useEffect(() => {
-    const deepLink = getR23Bridge()?.deepLink
-    if (!deepLink) return
-    let active = true
-    void deepLink
-      .getStatus()
-      .then((status) => {
-        if (active && status) setProtocolStatus(status)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [])
 
   if (!desktop) return null
   const trayEnabled = capabilities?.trayEnabled === true
@@ -203,12 +189,6 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
           {protocolStatus.registered ? t('r23.deeplink.registered') : t('r23.deeplink.notRegistered')}
         </p>
       )}
-
-      <ClipperCompanionCard
-        settings={settings}
-        protocolStatus={protocolStatus}
-        onToast={onToast}
-      />
     </section>
   )
 }

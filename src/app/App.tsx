@@ -73,6 +73,7 @@ function MainDesktopApp() {
     handleToggleRightRail,
     openSourcesSettings,
     settingsSectionLabel,
+    settingsSection,
   } = workspace
   const drop = useWindowDropImport({
     enabled: getPlatformAdapter().desktop?.platform === 'win32',
@@ -149,6 +150,7 @@ function MainDesktopApp() {
       onOpenSourcesSettings={openSourcesSettings}
       settingsOpen={settingsOpen}
       settingsSectionLabel={settingsSectionLabel}
+      settingsPreview={settingsSection === 'appearance'}
       hasDrawer={hasDrawer}
       hasBlockingModal={hasBlockingModal || localDropOpen}
       contrastOpen={drawer?.kind === 'contrast'}
@@ -244,7 +246,6 @@ function DesktopSettingsLayer({ workspace, settingsNav }: { settingsNav: HTMLDiv
     probe={probe}
     rightRailCollapsed={settingsRailCollapsed}
     exiting={settingsPresence.exiting}
-    onRefreshProbe={refreshProbe}
     onOpenContrast={() => {
       if (activeCluster) {
         setDrawer({ kind: 'contrast', clusterId: activeCluster.id })

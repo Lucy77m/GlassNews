@@ -53,7 +53,6 @@ export function ReadingDefaultsSection({ settings }: { settings: SettingsV1 }) {
 
   return (
     <>
-      <TtsAudioSettings />
       <section data-settings-anchor="reading-defaults" aria-label={t('settings.readingAndViewDefault')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.readingAndViewDefaults')}</h2>
 
@@ -62,6 +61,11 @@ export function ReadingDefaultsSection({ settings }: { settings: SettingsV1 }) {
             modified={r.calmMode} onReset={() => patchReading({ calmMode: false })}>
             <EditorialToggle ariaLabel={t('r33.calm')} checked={Boolean(r.calmMode)}
               onChange={calmMode => patchReading({ calmMode })} />
+          </SettingRow>
+          <SettingRow label={t('r41.depth')} description={t('r41.settings.depthHint')}
+            modified={r.preferEditorialOverHotboard} onReset={() => patchReading({ preferEditorialOverHotboard: false })}>
+            <EditorialToggle ariaLabel={t('r41.depth')} checked={Boolean(r.preferEditorialOverHotboard)}
+              onChange={preferEditorialOverHotboard => patchReading({ preferEditorialOverHotboard })} />
           </SettingRow>
           <SettingRow
             label={t('r34.review.settingLabel')}

@@ -14,7 +14,7 @@ export function useWorkspaceLayers({ store, overlays, nav }: Pick<WorkspaceBase,
   const { t } = useI18n()
   const { persistence } = store
   const {
-    topicEditor, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, drawer,
+    topicEditor, setSettingsRailCollapsed, settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, openSettingsTarget, drawer,
     setDrawer, commandPaletteOpen, quickCaptureOpen, exportOpen, helpOpen, briefingOpen, setProbe,
   } = overlays
   const { view, channelMode } = nav
@@ -27,13 +27,11 @@ export function useWorkspaceLayers({ store, overlays, nav }: Pick<WorkspaceBase,
 
   useEffect(() => {
     const openAudioSettings = () => {
-      setDrawer(null)
-      setSettingsSection('reading')
-      setSettingsOpen(true)
+      openSettingsTarget('reading-tts')
     }
     window.addEventListener('gn:open-audio-settings', openAudioSettings)
     return () => window.removeEventListener('gn:open-audio-settings', openAudioSettings)
-  }, [setDrawer, setSettingsOpen, setSettingsSection])
+  }, [openSettingsTarget])
 
   const refreshProbe = useCallback(() => {
     setProbe(probeLiquidGlass())

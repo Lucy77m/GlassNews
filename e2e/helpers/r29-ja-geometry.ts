@@ -51,9 +51,9 @@ export async function assertR29JaSettingsGeometry(page: Page) {
   await waitForJapaneseFont(page)
   const tabs = page.locator('[data-r29-settings-tab-label]')
   const rows = page.locator('[data-ja-compact-setting]')
-  await expect(tabs).toHaveCount(8)
+  await expect(tabs).toHaveCount(5)
   // Scroll only the tab strip when needed. Every tab must be fully readable once brought into view.
-  for (let i = 0; i < 8; i += 1) {
+  for (let i = 0; i < 5; i += 1) {
     const tab = tabs.nth(i)
     await tab.scrollIntoViewIfNeeded()
     await assertSingleLineLabels(tab, 'settings tab ' + (i + 1))

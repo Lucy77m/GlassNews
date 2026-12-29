@@ -119,9 +119,10 @@ test('R39 every page fits in four languages and at 90 and 130 percent', async ()
         expect.soft(squeezed, `${language} ${uiScale} ${label}`).toEqual([])
       }
       await page.keyboard.press('Control+,')
-      for (const id of ['appearance', 'reading', 'byok', 'sources', 'automation', 'agent', 'shortcuts', 'diagnostics']) {
+      for (const id of ['appearance', 'sources', 'byok', 'automation', 'diagnostics']) {
         await page.locator(`[data-r29-settings-tab-label="${id}"]`).click()
         await page.locator(`[data-settings-anchor="section-${id}"]`).waitFor()
+        for (const group of await page.locator('[data-settings-group] > button[aria-expanded="false"]').all()) await group.click()
         await fits('settings-' + id)
       }
       await page.keyboard.press('Escape')

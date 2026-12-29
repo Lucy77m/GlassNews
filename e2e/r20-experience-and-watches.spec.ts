@@ -211,8 +211,8 @@ test('R20 experience: tabs, split drag/reset, audio bar, copilot local evidence,
 
       // 6) Settings: visual web watch wizard (SSRF guard + recipe import + save) and search watch creation persist.
       await page.keyboard.press('Control+,')
-      await page.getByRole('tab', { name: '信源管理' }).click()
-      await page.getByRole('button', { name: /第三方同步与监测源/ }).click()
+      await page.getByRole('tab', { name: '信源与质量' }).click()
+      await page.getByRole('button', { name: /高级采集与同步/ }).click()
       const webSection = page.getByRole('region', { name: '可视化网页监测（无脚本）' })
       await webSection.scrollIntoViewIfNeeded()
       await webSection.getByRole('button', { name: '新建网页监测' }).click()

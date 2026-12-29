@@ -3,7 +3,7 @@ import type { LibraryKind, LibraryMatch } from '@/contracts/library-match'
 import type { NetworkMode, Platform, TopicCluster } from '@/contracts/glassnews'
 import type { SearchHit, SearchQueryResult } from '@/contracts/r8'
 import type { ViewId } from '@/lib/workspace-filters'
-import type { SettingsSectionId } from '@/settings/schema'
+import type { SettingsTargetId } from '@/settings/schema'
 import type { PaperChoice } from '@/settings/desk-paper'
 
 
@@ -63,7 +63,7 @@ export type PaletteCommandItemOptions = {
   onOpenCapture: () => void
   onOpenExport: () => void
   onOpenSettings: () => void
-  onOpenSettingsSection?: (section: SettingsSectionId) => void
+  onOpenSettingsSection?: (section: SettingsTargetId) => void
   onSelectDossier?: (id: string) => void
   onSelectLocalDoc?: (id: string, url?: string, findTerm?: string) => void
   onOpenHelp: () => void

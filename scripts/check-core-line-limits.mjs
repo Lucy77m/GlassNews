@@ -31,7 +31,8 @@ const LIMITS = [
   ['electron/backend-service.ts', 250],
   ['src/app/App.tsx', 450],
   ['src/components/reader/ArticleReaderPane.tsx', 500],
-  ['src/components/settings/sections/SourcesSection.tsx', 420],
+  ['src/components/settings/sections/SourcesSection.tsx', 320],
+  ['src/components/settings/inspector/SettingsInspector.tsx', 220],
   ['src/views/swarm/SwarmView.tsx', 380],
   ['src/views/watchlist/dossier/DossierWorkspace.tsx', 380],
   ...['DesktopWorkspace', 'WorkspaceNavigation', 'WorkspaceLayers', 'WorkspaceReading', 'WorkspaceData']

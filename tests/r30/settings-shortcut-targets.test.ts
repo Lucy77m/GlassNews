@@ -59,13 +59,14 @@ describe('R30 shared GitHub PAT and Copilot model settings shortcuts', () => {
           shortcutStatus: { activeAccelerator: '' },
           cluster: null,
           probe: null,
-          onRefreshProbe: noop, onOpenContrast: noop, onClose: noop, onToast: noop,
+          onOpenContrast: noop, onClose: noop, onToast: noop,
           onSyncAll: noop, onSyncAdapter: noop, onSyncFeeds: noop,
           syncingAll: false, syncingAdapterId: null, syncingFeeds: false, syncStatuses: [], adapterStatuses: [],
         }))
     }
     async function click(id: string) {
       await act(() => { (host.querySelector('#' + id) as unknown as HTMLButtonElement).click() })
+      await act(() => vi.dynamicImportSettled())
       await act(() => vi.advanceTimersByTimeAsync(20))
     }
 

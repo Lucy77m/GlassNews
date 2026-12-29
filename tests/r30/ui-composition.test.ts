@@ -4,7 +4,9 @@ import { parseHTML } from 'linkedom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BilingualText } from '@/components/common/BilingualText'
 import { SubfilterBar } from '@/components/common/SubfilterBar'
-import { CustomRssAndToolsPanel } from '@/components/settings/sections/sources/CustomRssAndToolsPanel'
+import { CustomRssSubscriptions } from '@/components/settings/sections/sources/CustomRssSubscriptions'
+import { SourceKeywordFilters } from '@/components/settings/sections/sources/SourceKeywordFilters'
+import { SourceProxySetting } from '@/components/settings/sections/sources/SourceProxySetting'
 import { SidebarSourceStatus } from '@/components/shell/SidebarSourceStatus'
 import type { SourceAdapterStatus } from '@/contracts/backend'
 import type { TranslationBatchRequest, TranslationBatchResponse } from '@/contracts/translation'
@@ -199,8 +201,11 @@ describe('R30 renderer responsibility splits preserve behavior', () => {
     const onSyncFeeds = vi.fn()
     function Fixture() {
       const settings = useDesktopSettings().settings
-      return h(CustomRssAndToolsPanel, { settings, onSyncFeeds, syncingFeeds: false, syncStatuses: [],
-        onToast: noop, onProbe, probing: false })
+      const { sources } = settings
+      return h('div', null,
+        h(SourceKeywordFilters, { sources }),
+        h(SourceProxySetting, { customProxyUrl: sources.customProxyUrl }),
+        h(CustomRssSubscriptions, { sources, onSyncFeeds, syncingFeeds: false, syncStatuses: [], onProbe, probing: false }))
     }
     await act(() => {
       updateSettings(() => ({

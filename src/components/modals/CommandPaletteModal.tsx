@@ -8,7 +8,7 @@ import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { cn } from '@/lib/utils'
 import type { ViewId } from '@/lib/workspace-filters'
 import type { PaperChoice } from '@/settings/desk-paper'
-import type { SettingsSectionId } from '@/settings/schema'
+import type { SettingsTargetId } from '@/settings/schema'
 import { consumePaletteIntent } from '@/lib/palette-intent'
 import { tr } from '@/i18n/runtime'
 import { useI18n } from '@/i18n/useI18n'
@@ -47,7 +47,7 @@ export type CommandPaletteModalProps = {
   onOpenCapture: () => void
   onOpenExport: () => void
   onOpenSettings: () => void
-  onOpenSettingsSection?: (section: SettingsSectionId) => void
+  onOpenSettingsSection?: (section: SettingsTargetId) => void
   onSelectDossier?: (id: string) => void
   onSelectLocalDoc?: (id: string, url?: string, findTerm?: string) => void
   onOpenHelp: () => void

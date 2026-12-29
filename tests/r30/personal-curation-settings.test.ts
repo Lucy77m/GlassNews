@@ -12,7 +12,7 @@ import {
   clearPersonalRuleGroup, personalRuleRows, removePersonalRule,
 } from '@/components/settings/sections/sources/personal-curation-rules'
 import { SETTINGS_SEARCH_ENTRIES } from '@/components/settings/settings-search-index'
-import { groupForSourcesAnchor } from '@/components/settings/sections/sources/useSourcesAccordion'
+import { settingsGroupForAnchor } from '@/components/settings/settings-navigation-map'
 import { r30CurationSettings as zh } from '@/i18n/locales/zh-CN/r30-curation-settings'
 import { r30CurationSettings as en } from '@/i18n/locales/en-US/r30-curation-settings'
 import { r30CurationSettings as ja } from '@/i18n/locales/ja-JP/r30-curation-settings'
@@ -84,7 +84,7 @@ describe('R30 personal rules persisted by optional desktop SettingsV1', () => {
   it('maps the real desktop settings search to a live accordion and preserves all four sets of placeholders', () => {
     const hit = SETTINGS_SEARCH_ENTRIES.find((candidate) => candidate.id === 'sources-personal-curation')
     expect(hit).toMatchObject({ section: 'sources', anchor: 'sources-personal-curation', requires: 'desktop' })
-    expect(groupForSourcesAnchor(hit?.anchor)).toBe('platforms')
+    expect(settingsGroupForAnchor(hit?.anchor)).toBe('sources-rules')
     for (const set of [en, ja, ko]) {
       expect(Object.keys(set)).toEqual(Object.keys(zh))
       for (const key of Object.keys(zh) as Array<keyof typeof zh>) {

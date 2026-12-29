@@ -310,9 +310,9 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     expect(legacy.reminders.mutedUntil).toBe('')
 
     const modified = cloneDefaultSettings()
-    expect(hasSectionModifications(modified, 'reading')).toBe(false)
+    expect(hasSectionModifications(modified, 'automation')).toBe(false)
     modified.reminders.desktopNotifications = true
-    expect(hasSectionModifications(modified, 'reading')).toBe(true)
+    expect(hasSectionModifications(modified, 'automation')).toBe(true)
   })
 
   it('sanitizes translation settings safely and tracks reading/byok translation modifications', () => {
@@ -355,13 +355,13 @@ describe('GlassNews settings schema, safety, and invariants', () => {
     expect(sanitizeSettings({ version: 1, translation: { engine: 'deepl' } }).translation.engine).toBe('free-direct')
 
     const modReading = cloneDefaultSettings()
-    expect(hasSectionModifications(modReading, 'reading')).toBe(false)
+    expect(hasSectionModifications(modReading, 'appearance')).toBe(false)
     modReading.translation.targetLang = 'ja'
-    expect(hasSectionModifications(modReading, 'reading')).toBe(true)
+    expect(hasSectionModifications(modReading, 'appearance')).toBe(true)
 
     const modReadingWeb = cloneDefaultSettings()
     modReadingWeb.reading.autoWebViewOnFallback = true
-    expect(hasSectionModifications(modReadingWeb, 'reading')).toBe(true)
+    expect(hasSectionModifications(modReadingWeb, 'appearance')).toBe(true)
 
     const modByok = cloneDefaultSettings()
     expect(hasSectionModifications(modByok, 'byok')).toBe(false)

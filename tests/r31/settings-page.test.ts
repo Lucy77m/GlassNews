@@ -213,18 +213,18 @@ describe('R31 W4 mail delivery', () => {
 })
 
 describe('R31 W4 settings page', () => {
-  it('keeps eight settings tabs in a single scrollable row without a sidebar', async () => {
+  it('keeps five settings tabs in a single scrollable row without a sidebar', async () => {
     const { SettingsOverlay: Overlay } = await import('@/components/settings/SettingsOverlay')
     const props = {
       section: 'appearance', settings: cloneDefaultSettings(), credentials: {}, storageBackend: 'local-storage', shortcutStatus: { activeAccelerator: '' },
-      cluster: null, probe: null, onSectionChange: noop, onRefreshProbe: noop, onOpenContrast: noop, onClose: noop, onToast: noop, onSyncAll: noop,
+      cluster: null, probe: null, onSectionChange: noop, onOpenContrast: noop, onClose: noop, onToast: noop, onSyncAll: noop,
       onSyncAdapter: noop, onSyncFeeds: noop, syncingAll: false, syncingAdapterId: null, syncingFeeds: false, syncStatuses: [], adapterStatuses: [],
     } as unknown as ComponentProps<typeof SettingsOverlay>
     const { document: page } = parseHTML('<html><body>' + renderToStaticMarkup(h(Overlay, props)) + '</body></html>')
     const tabs = page.querySelector('[role="tablist"]')!
     expect(tabs.classList.contains('flex-nowrap')).toBe(true)
     expect(tabs.classList.contains('overflow-x-auto')).toBe(true)
-    expect(tabs.querySelectorAll('[role="tab"]')).toHaveLength(8)
+    expect(tabs.querySelectorAll('[role="tab"]')).toHaveLength(5)
   })
 
   it('offers "restore default" only for a shortcut that differs from its own default', async () => {

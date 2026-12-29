@@ -23,7 +23,7 @@ test('R31 W1.1 a recorded shortcut survives view changes and a real restart', as
   await withR30Window({}, async (fixture) => {
     await fixture.page.keyboard.press('Control+,')
     const dialog = fixture.page.getByRole('region', { name: '设置', exact: true })
-    await fixture.page.getByRole('tab', { name: /快捷键/ }).click()
+    await fixture.page.getByRole('tab', { name: /效率与连接/ }).click()
     const anchor = dialog.locator('[data-settings-anchor="shortcuts-keymap"]')
     const row = anchor.locator('div.py-2\\.5').filter({ hasText: '打开本地情报副驾驶' })
     await row.getByRole('button', { name: '录制' }).click()

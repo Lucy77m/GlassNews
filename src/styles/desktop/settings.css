@@ -19,10 +19,11 @@
   }
 
   .gn-settings-bar[data-centered] {
-    --edge: max(var(--gn-pane-x), calc((100% - 830px) / 2));
+    --edge: max(var(--gn-pane-x), calc((100% - 850px) / 2));
   }
 
-  [data-settings-anchor^='section-'] > div > section:first-child > .gn-settings-row:first-child {
+  [data-settings-anchor^='section-'] > div > section:first-child > .gn-settings-row:first-child,
+  [data-settings-anchor^='section-'] > div > div:first-child > section:first-child > .gn-settings-row:first-child {
     padding-top: 0 !important;
   }
 

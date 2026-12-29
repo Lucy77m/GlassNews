@@ -48,3 +48,29 @@ W3 由 Codex 起稿，额度停止后由 Claude 接手收尾。`front-page.ts` 8
 - tests/r30/editorial-context-menu.test.ts，去掉已移除的入参
 - e2e/r38-chrome-budget.spec.ts、r39-workspaces.spec.ts、r39-papers.spec.ts、r19-creator-dossier.spec.ts、r21-ecosystem-and-polish.spec.ts、r16-progress.spec.ts、helpers/r30-curation-reading.ts，选择器改到四组与分段，R38 侧栏项数由 6 改 4
 - e2e/r16-progress.spec.ts 在 R39 改掉「7 / 30 天趋势」标签后已失效，本轮只改入口选择器，未修，记 WARN_NOT_MET
+
+## W5 设置页
+
+- 8 栏并成 5 栏：外观与阅读、信源与质量、AI 与模型、效率与连接、数据与维护。旧栏名 `reading`、`shortcuts`、`agent` 经 `settings-navigation-map.ts` 落到新栏的对应位置，命令面板与听读引擎入口照旧可用。
+- 低频内容收进 9 个默认折叠组，首次展开才挂载。搜索或旧入口定位到组内时先展开再滚动。
+- 信源栏首屏直出网络与场景预设、质量总览、体检、核心平台与默认 RSS。总览给出 A/B/C 数量、正文可读率、付费墙率和逐源评分，默认列评级最低的 6 个。没有阅读样本时显示「—」，不写 0%。
+- 「停用停更与连续失败的源」改为先确认，确认框列出源名和原因。范围是停更超 30 天或连续失败 3 次的 RSS，不动核心平台。
+- 右侧预览只在外观与阅读栏出现，其他栏表单居中，最宽 840px。`SettingsInspector.tsx` 674 行减到 157 行，`SourcesSection.tsx` 303 行，两项上限已写进行数检查。
+- 除外观栏外，各栏按需加载。
+- 「恢复本页默认」的范围随栏位重划。外观与阅读栏保留兴趣倾向、隐藏话题、分类移出和正文规则；效率与连接栏保留自动化规则、推送渠道、快报计划与笔记库，原来的清空规则改为组内单独按钮并二次确认；数据与维护栏没有可整栏恢复的设置，不再显示按钮。
+- G2 实窗五栏的折叠态与展开态在 1440×900 和 1180×760 通过，无横向溢出，玻璃宿主不超过 5。截图存本机 artifacts/r41/g2。
+
+旧测试改动。
+
+- tests/r29/settings-focus、r29/ja-desktop-layout、r31/settings-page、r23-settings-and-search，栏数由 8 改 5。逐项核对真实锚点的用例改为先展开全部折叠组再查，覆盖面不减；锚点前缀断言改为允许旧前缀，归属由新用例核对
+- tests/r29/settings-focus，折叠跳转用例的目标由体检改为关键词规则，因为体检已移到首屏
+- tests/r29/settings-inspector-context，摘要卡按方案删除，对应三条用例改为只有外观栏有预览、数据栏无整栏恢复；五个导航键的断言改查快捷键页
+- tests/r31/settings-shortcuts-and-reset、tests/settings，按新的恢复范围与栏位改写，新增保留个人规则的断言
+- tests/r30/personal-curation-settings、r30/settings-shortcut-targets、r30/ui-composition、r37/capture-confirm，改组件位置与分组名
+- tests/r30/source-health-checkup、r26-w1-regressions，停用问题源加了确认，新增取消后不变的断言
+- tests/r22-mcp-and-skill，目录计数改对桌面目录，承接 W2
+- e2e/r20、r21、r29、r31、r33、r35、r37、r38、r39-papers、r39-workspaces 与 helpers/r29-ja-geometry，改栏名、栏数，并先展开所在折叠组。r29 的场景快配重开改为在设置信源栏核对常驻预设，承接 W4
+- e2e/helpers/r29-electron-fixture，固定 100% 缩放，与 R30 夹具一致；本机为 150% 时原夹具的尺寸断言无法成立
+- e2e/r38-chrome-budget 选题单入口补上 W4 遗漏的一处；e2e/r39-workspaces 右缘对齐改为在无预览的栏之间比较，外观栏仍逐项核对自身对齐
+
+W5 改动涉及的 10 个实窗用例文件共 33 条，首轮 24 过 9 败，9 条均为用例侧原因，修后单独重跑全过，产品代码未因此改动。tests/r31/layer-stack 命令面板一条在并行时失败过一次，单独重跑两次通过，留待 W7 全量核对。

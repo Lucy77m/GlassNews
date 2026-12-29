@@ -3,6 +3,7 @@ import type { Root } from 'react-dom/client'
 import { parseHTML } from 'linkedom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SettingsOverlay } from '@/components/settings/SettingsOverlay'
+import { settingsGroupForAnchor } from '@/components/settings/settings-navigation-map'
 import { SETTINGS_SEARCH_ENTRIES, searchSettings } from '@/components/settings/settings-search-index'
 import { SETTINGS_SECTION_I18N_KEYS, translate } from '@/i18n'
 import { createBrowserPlatformAdapter, resetPlatformAdapter, setPlatformAdapter, type PlatformAdapter } from '@/platform'
@@ -81,7 +82,7 @@ async function renderSettings(start: SettingsSectionId, desktop = true, patch?: 
       cluster: null,
       probe: null,
       rightRailCollapsed: true,
-      onRefreshProbe: noop,
+      
       onOpenContrast: noop,
       onClose: noop,
       onToast: noop,
@@ -96,6 +97,12 @@ async function renderSettings(start: SettingsSectionId, desktop = true, patch?: 
     })
   }
   await act(() => root.render(createElement(Fixture)))
+  await settle()
+}
+
+/** Every page but the first loads on demand. */
+async function settle() {
+  await act(() => vi.dynamicImportSettled())
 }
 
 function pane() {
@@ -105,6 +112,7 @@ function pane() {
 async function selectTab(section: SettingsSectionId) {
   const index = SETTINGS_SECTIONS.findIndex(item => item.id === section)
   await act(() => host.querySelectorAll<HTMLButtonElement>('[role="tab"]')[index].click())
+  await settle()
 }
 
 async function fillSearch(term: string) {
@@ -144,21 +152,22 @@ async function pressSearchKey(key: string) {
 }
 
 async function advance(ms = 16) {
+  await settle()
   await act(() => vi.advanceTimersByTimeAsync(ms))
 }
 
 describe('R29 W4 settings search positioning', () => {
   it.each([
     ['language', 'appearance', 'appearance-language'],
-    ['TTS', 'reading', 'reading-tts'],
+    ['TTS', 'appearance', 'reading-tts'],
     ['API key', 'byok', 'byok-providers'],
     ['SMTP', 'automation', 'automation-smtp'],
-    ['门控', 'agent', 'agent-gates'],
+    ['门控', 'automation', 'agent-gates'],
     ['关心词', 'sources', 'sources-keywords'],
-    ['键盘速览', 'shortcuts', 'shortcuts-keymap'],
+    ['键盘速览', 'automation', 'shortcuts-keymap'],
     ['脱敏', 'diagnostics', 'diagnostics-bundle'],
   ] as const)('jumps %s to the visible %s setting from another tab', async (query, section, anchor) => {
-    await renderSettings(section === 'appearance' ? 'reading' : 'appearance')
+    await renderSettings(section === 'appearance' ? 'byok' : 'appearance')
     await chooseSearchResult(query, section === 'sources')
     await advance()
 
@@ -167,15 +176,20 @@ describe('R29 W4 settings search positioning', () => {
     const target = pane().querySelector<HTMLElement>(`[data-settings-anchor="${anchor}"]`)
     expect(target?.dataset.settingsFocusHighlight).toBe('pulse')
     expect(scrolls).toEqual([{ anchor, hidden: false, options: { behavior: 'smooth', block: 'start', inline: 'nearest' } }])
-    if (section === 'sources') {
-      expect(target?.closest('[data-sources-group="platforms"]')?.querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
+    const group = settingsGroupForAnchor(anchor)
+    if (group) {
+      expect(target?.closest(`[data-settings-group="${group}"]`)?.querySelector('button')?.getAttribute('aria-expanded')).toBe('true')
     }
   })
 
-  it('mounts a unique real target for every indexed result across all eight tabs', async () => {
+  it('mounts a unique real target for every indexed result across all five tabs, inside folded groups too', async () => {
     await renderSettings('appearance')
     for (const { id } of SETTINGS_SECTIONS) {
       await selectTab(id)
+      for (const header of pane().querySelectorAll<HTMLButtonElement>('[data-settings-group] > button')) {
+        if (header.getAttribute('aria-expanded') === 'false') await act(() => header.click())
+      }
+      await settle()
       const anchors = [...pane().querySelectorAll<HTMLElement>('[data-settings-anchor]')]
         .map((node) => node.dataset.settingsAnchor)
       const indexed = SETTINGS_SEARCH_ENTRIES.filter(entry => entry.section === id)
@@ -208,7 +222,7 @@ describe('R29 W4 settings search positioning', () => {
   it('keeps modified-only navigation and filtering on the same keyboard selection', async () => {
     await renderSettings('sources', true, (settings) => {
       settings.appearance.density = 'compact'
-      settings.reading.frontPageDefault = 'article'
+      settings.byok.debateMaxRounds = settings.byok.debateMaxRounds === 2 ? 3 : 2
     })
     const modifiedFilter = [...host.querySelectorAll<HTMLButtonElement>('button')]
       .find(button => button.textContent === translate('zh-CN', 'r23.settings.modifiedOnly'))!
@@ -220,7 +234,7 @@ describe('R29 W4 settings search positioning', () => {
     expect(options()[1]?.getAttribute('aria-selected')).toBe('true')
     await pressSearchKey('Enter')
     await advance()
-    expect(scrolls.map(call => call.anchor)).toEqual(['section-reading'])
+    expect(scrolls.map(call => call.anchor)).toEqual(['section-byok'])
 
     await fillSearch('SMTP')
     expect(options()).toHaveLength(0)
@@ -235,17 +249,17 @@ describe('R29 W4 settings search positioning', () => {
     expect(modifiedFilter.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('repeats the collapsed health jump without leaving a stale pulse when navigating away', async () => {
+  it('repeats the collapsed keyword-rules jump without leaving a stale pulse when navigating away', async () => {
     await renderSettings('sources')
     for (let repetition = 0; repetition < 2; repetition++) {
-      const header = host.querySelector<HTMLButtonElement>('[data-sources-group="health"] button')!
+      const header = host.querySelector<HTMLButtonElement>('[data-settings-group="sources-rules"] button')!
       if (header.getAttribute('aria-expanded') === 'true') await act(() => header.click())
       expect(header.getAttribute('aria-expanded')).toBe('false')
-      await chooseSearchResult('信源体检')
+      await chooseSearchResult('关心词')
       await advance()
       expect(header.getAttribute('aria-expanded')).toBe('true')
     }
-    expect(scrolls.map(call => [call.anchor, call.hidden])).toEqual([['sources-health', false], ['sources-health', false]])
+    expect(scrolls.map(call => [call.anchor, call.hidden])).toEqual([['sources-keywords', false], ['sources-keywords', false]])
     await selectTab('appearance')
     await selectTab('sources')
     await advance()

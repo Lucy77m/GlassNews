@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { migrateDatabase } from '../electron/backend/database'
 import { buildSourceQualityReport } from '../electron/backend/source-quality'
 import { clustering as desktopXlingual, compareLanguages, XLINGUAL_LEXICON_SIZE } from '../electron/backend/clustering-xlingual'
@@ -27,6 +27,9 @@ function insertSource(db: DatabaseSync, id: string, platform: string, sourceLabe
     VALUES (?, ?, ?, 'cn', 'fixture title', 'fixture excerpt', ?, ?, 'neutral', ?, '{}', ?)
   `).run(id, `https://example.test/${id}`, platform, NOW, NOW, `hash-${id}`, sourceLabel)
 }
+
+// The reader's yes in the confirm dialog; saying no is covered by tests/r30/source-health-checkup.test.ts.
+vi.mock('@/lib/confirm-store', async (original) => ({ ...await original<object>(), requestConfirm: async () => true }))
 
 describe('R26 W1 source-quality error_kind regression', () => {
   it('reads consecutive failures and error_kind from source_adapters_state and feeds', () => {
@@ -83,7 +86,7 @@ describe('R26 W1 SourceHealthCheckupPanel disableFailures regression', () => {
     return captured!
   }
 
-  it('mutes failed global presets only in global network mode without throwing on undefined global', () => {
+  it('mutes failed global presets only in global network mode without throwing on undefined global', async () => {
     const defaults = cloneDefaultSettings()
     const globalUrl = 'https://example.test/global-feed.xml'
     const globalSources = {
@@ -94,7 +97,7 @@ describe('R26 W1 SourceHealthCheckupPanel disableFailures regression', () => {
     updateSettings((previous) => ({ ...previous, sources: globalSources }))
     const globalProbe = probeHealth(globalSources, [{ feedId: 'g1', url: globalUrl, consecutiveFailures: 3 }])
     expect(globalProbe.api.failedCount).toBe(1)
-    expect(() => globalProbe.api.disableFailures()).not.toThrow()
+    await expect(globalProbe.api.disableFailures()).resolves.toBeUndefined()
     const afterGlobal = readSettings()
     expect(afterGlobal.sources.globalRssPresets.find((preset) => preset.url === globalUrl)?.enabled).toBe(false)
 
@@ -108,7 +111,7 @@ describe('R26 W1 SourceHealthCheckupPanel disableFailures regression', () => {
     updateSettings((previous) => ({ ...previous, sources: cnSources }))
     const cnProbe = probeHealth(cnSources, [{ feedId: 'c1', url: cnUrl, consecutiveFailures: 4 }])
     expect(cnProbe.api.failedCount).toBe(1)
-    expect(() => cnProbe.api.disableFailures()).not.toThrow()
+    await expect(cnProbe.api.disableFailures()).resolves.toBeUndefined()
     const afterCn = readSettings()
     expect(afterCn.sources.cnRssPresets.find((preset) => preset.url === cnUrl)?.enabled).toBe(false)
     expect(afterCn.sources.globalRssPresets.find((preset) => preset.url === globalUrl)?.enabled).toBe(true)

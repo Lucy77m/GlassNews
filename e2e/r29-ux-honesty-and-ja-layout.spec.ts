@@ -14,9 +14,7 @@ const JA_CATEGORY_TITLES = {
   hot: '総合ランキング', society: '社会とくらし', sports: 'スポーツ', tech: 'テクノロジー',
 }
 const JA_SETTINGS_TITLES = {
-  agent: 'Agent と MCP', appearance: '版面とタイポグラフィ', automation: 'ルールと通知',
-  byok: 'モデル設定', diagnostics: '詳細と診断', reading: '読書とエクスポート',
-  shortcuts: 'ショートカット', sources: 'ソース管理',
+  appearance: '外観と閲覧', automation: '効率と連携', byok: 'AI とモデル', diagnostics: 'データと保守', sources: 'ソースと品質',
 }
 
 const hotspotRail = (page: Page) => page.getByRole('complementary', { name: '实时热点列表' })
@@ -37,6 +35,13 @@ async function openArticle(page: Page, title: string) {
 async function openSettings(page: Page) {
   await page.keyboard.press('Control+,')
   await expect(page.locator('[data-r29-settings-tab-label="appearance"]')).toBeVisible()
+}
+
+/** The strip does not come back once dismissed; its presets stay available in the source settings. */
+async function presetsInSettings(page: Page) {
+  await openSettings(page)
+  await page.locator('[data-r29-settings-tab-label="sources"]').click()
+  await expect(page.locator('[data-scene-presets]')).toBeVisible()
 }
 
 async function measureText(label: Locator) {
@@ -86,7 +91,7 @@ async function assertTextGeometry(label: Locator, name: string, expectedTitle: s
   return measureText(label)
 }
 
-test('R29 P16: isolated unclean → language notice → quick setup; category use collapses and top menu reopens', async () => {
+test('R29 P16: isolated unclean → language notice → quick setup; category use collapses and settings keep the presets', async () => {
   await withR29Window({ locale: 'ja-JP', unclean: true, topics: 3 }, async (_app, page) => {
     await onlyBanner(page, BANNERS[0])
     await expect(page.locator(BANNERS[0])).toContainText('前回は異常終了しました')
@@ -97,9 +102,7 @@ test('R29 P16: isolated unclean → language notice → quick setup; category us
     await page.locator('button[data-category-id="tech"]').click()
     await expect(page.locator('button[data-category-id="tech"]')).toHaveAttribute('aria-pressed', 'true')
     await onlyBanner(page)
-    await page.getByRole('button', { name: 'トップバーのその他の操作' }).click()
-    await page.locator('[data-reopen-quick-setup]').click()
-    await onlyBanner(page, BANNERS[2])
+    await presetsInSettings(page)
   })
 })
 
@@ -112,9 +115,7 @@ test('R29 P16: two distinct cached articles hide the onboarding strip without ap
     await onlyBanner(page, BANNERS[2])
     await openArticle(page, FIXTURE_TITLES[1])
     await onlyBanner(page)
-    await page.getByRole('button', { name: '顶栏更多' }).click()
-    await page.locator('[data-reopen-quick-setup]').click()
-    await onlyBanner(page, BANNERS[2])
+    await presetsInSettings(page)
   })
 })
 
@@ -293,8 +294,8 @@ test('R29 P14: empty voice list injected at the Web Speech boundary; honest stat
     await moreTopics.click()
     await expect(rail.getByText(/^热点\s*202$/)).toBeVisible()
     await bar.getByRole('button', { name: '切换听读引擎', exact: true }).click()
-    await expect(page.locator('[data-r29-settings-tab-label="reading"]').locator('..')).toHaveAttribute('aria-selected', 'true')
+    await expect(page.locator('[data-r29-settings-tab-label="appearance"]').locator('..')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('combobox', { name: '听读引擎' })).toHaveValue('system')
-    await info.attach('Pagination action after injected empty Web Speech list', { body: JSON.stringify({ rows: [200, 202], switchEngine: 'reading/system' }), contentType: 'application/json' })
+    await info.attach('Pagination action after injected empty Web Speech list', { body: JSON.stringify({ rows: [200, 202], switchEngine: 'appearance/system' }), contentType: 'application/json' })
   })
 })

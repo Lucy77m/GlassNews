@@ -130,9 +130,9 @@ async function pingBridge(port: number, token: string): Promise<number> {
   }
 }
 
-async function openDiagnosticsSettings(page: Page) {
+async function openClipperSettings(page: Page) {
   await page.keyboard.press('Control+,')
-  const tab = page.locator('[data-r29-settings-tab-label="diagnostics"]')
+  const tab = page.locator('[data-r29-settings-tab-label="automation"]')
   await expect(tab).toBeVisible({ timeout: 15_000 })
   await tab.click()
   await expect(page.locator('[data-settings-anchor="diagnostics-clipper-companion"]')).toBeVisible({ timeout: 15_000 })
@@ -221,7 +221,7 @@ test('R37 W3 clip confirmation stays zero-write before confirm and closes read-l
     await page.waitForTimeout(300)
 
     // 2) 设置页伴侣卡：协议/扩展说明、端口、默认关闭开关、复制/重置口令
-    await openDiagnosticsSettings(page)
+    await openClipperSettings(page)
     const card = page.locator('[data-settings-anchor="diagnostics-clipper-companion"]')
     await expect(card).toContainText('浏览器离线扩展')
     await expect(card).toContainText('Chromium / Edge')
@@ -354,7 +354,7 @@ test('R37 W3 clip confirmation stays zero-write before confirm and closes read-l
     expect(afterDossier.saved.some((item) => item.url === dossierUrl)).toBe(false)
 
     // 5) 重置口令即时吊销旧配对；复制新口令可继续访问；关闭开关后立即停止监听
-    await openDiagnosticsSettings(page)
+    await openClipperSettings(page)
     const liveCard = page.locator('[data-settings-anchor="diagnostics-clipper-companion"]')
     await expect(liveCard.locator('[data-r37-bridge-status]')).toContainText(`127.0.0.1:${port}`)
     expect(await pingBridge(port, firstToken)).toBe(200)

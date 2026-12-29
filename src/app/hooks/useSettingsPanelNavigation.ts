@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type SetStateAction } from 'react'
 import { leaveUnsaved } from '@/lib/unsaved-guard'
-import type { SettingsSectionId } from '@/settings/schema'
+import type { SettingsSectionId, SettingsTargetId } from '@/settings/schema'
+import { resolveSettingsTarget } from '@/components/settings/settings-navigation-map'
 import type { SettingsFocusAnchor } from '@/components/settings/useSettingsFocusAnchor'
 
 export interface SettingsFocusRequest extends SettingsFocusAnchor {
@@ -13,6 +14,7 @@ export const SETTINGS_SHORTCUT_TARGETS = {
   interests: { section: 'sources', anchor: 'sources-interests' },
   'personal-curation': { section: 'sources', anchor: 'sources-personal-curation' },
   'source-keywords': { section: 'sources', anchor: 'sources-keywords' },
+  'reading-tts': { section: 'appearance', anchor: 'reading-tts' },
   'automation-rules': { section: 'automation', anchor: 'automation-rules' },
 } as const satisfies Record<string, Omit<SettingsFocusRequest, 'nonce'>>
 
@@ -48,9 +50,11 @@ export function useSettingsPanelNavigation() {
     return open === prev.open && (open || !prev.request) ? prev
       : { ...prev, open, request: open ? prev.request : undefined }
   }), [go])
-  const setSettingsSection = useCallback((value: SetStateAction<SettingsSectionId>) => go((prev) => {
-    const section = stateValue(value, prev.section)
-    return section === prev.section && !prev.request ? prev : { ...prev, section, request: undefined }
+  /** Old section names still work: they open the column that took them over, at the matching place. */
+  const setSettingsSection = useCallback((value: SetStateAction<SettingsTargetId>) => go((prev) => {
+    const { section, anchor } = resolveSettingsTarget(stateValue(value, prev.section))
+    if (!anchor && section === prev.section && !prev.request) return prev
+    return { ...prev, section, request: anchor ? { section, anchor, nonce: ++nonce.current } : undefined }
   }), [go])
   const openAtSettingsTarget = useCallback((target: SettingsShortcutTarget) => {
     const request = { ...SETTINGS_SHORTCUT_TARGETS[target], nonce: ++nonce.current }

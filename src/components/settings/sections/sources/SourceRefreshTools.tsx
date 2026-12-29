@@ -6,8 +6,6 @@ import { updateSettings } from '@/settings/store'
 import { SettingRow } from '../../SettingRow'
 import { SegmentedControl } from '../../controls/SegmentedControl'
 import { ReclusterButton } from './ReclusterButton'
-import { SourceProxySetting } from './SourceProxySetting'
-import { SourceRssHubSettings } from './SourceRssHubSettings'
 
 export function SourceRefreshTools({
   sources: s, onRefresh, onToast,
@@ -82,9 +80,6 @@ export function SourceRefreshTools({
         <SettingRow label={t('settings.localHotspotRecalculation')} description={t('settings.reorganizeRecentHotTopicsAccording')}>
           <ReclusterButton sensitivity={s.clusterSensitivity} onRefresh={onRefresh} onToast={onToast} />
         </SettingRow>
-
-        <SourceProxySetting customProxyUrl={s.customProxyUrl} />
-        <SourceRssHubSettings sources={s} />
       </div>
     </section>
   )

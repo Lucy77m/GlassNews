@@ -84,14 +84,11 @@ export const VIEW_I18N_KEYS = {
 } as const satisfies Record<string, keyof Messages>
 
 export const SETTINGS_SECTION_I18N_KEYS = {
-  appearance: 'section.appearance',
-  reading: 'section.reading',
-  byok: 'section.byok',
-  sources: 'section.sources',
-  automation: 'section.automation',
-  agent: 'section.agent',
-  shortcuts: 'section.shortcuts',
-  diagnostics: 'section.diagnostics',
+  appearance: 'r41.settings.appearance',
+  sources: 'r41.settings.sources',
+  byok: 'r41.settings.byok',
+  automation: 'r41.settings.automation',
+  diagnostics: 'r41.settings.diagnostics',
 } as const satisfies Record<string, keyof Messages>
 
 export { isUiLocale, isLanguagePreference, resolveUiLocale, LOCALE_HTML_LANG }

@@ -11,12 +11,12 @@ import { SETTINGS_SECTIONS, type SettingsSectionId, type DesktopSettingsV1 as Se
 import { SettingsSearchBar, type SettingsSearchTarget } from './SettingsSearchBar'
 
 export function SettingsOverlayNavigation({
-  settingsNav, section, settings, rightRailCollapsed, onSectionChange, onSearchSelect,
+  settingsNav, section, settings, centered, onSectionChange, onSearchSelect,
 }: {
   settingsNav?: HTMLDivElement | null
   section: SettingsSectionId
   settings: SettingsV1
-  rightRailCollapsed: boolean
+  centered: boolean
   onSectionChange: (section: SettingsSectionId) => void
   onSearchSelect: (target: SettingsSearchTarget) => void
 }) {
@@ -39,7 +39,7 @@ export function SettingsOverlayNavigation({
     const activeTab = tabRefs.current[section]
     if (activeTab) ro.observe(activeTab)
     return () => ro.disconnect()
-  }, [section, rightRailCollapsed, locale, settingsNav])
+  }, [section, centered, locale, settingsNav])
 
   const tabs = (
       <div
@@ -90,7 +90,7 @@ export function SettingsOverlayNavigation({
       </div>
   )
   return (
-    <div data-centered={(settingsNav && rightRailCollapsed) || undefined} className="gn-settings-bar shrink-0 border-b border-[var(--rule)] py-2">
+    <div data-centered={(settingsNav && centered) || undefined} className="gn-settings-bar shrink-0 border-b border-[var(--rule)] py-2">
       {settingsNav ? createPortal(tabs, settingsNav) : tabs}
       <div className={settingsNav ? undefined : 'mt-2'}>
         <SettingsSearchBar settings={settings} onSelect={onSearchSelect} />

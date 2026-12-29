@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Activity, ShieldAlert } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Activity } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
@@ -13,7 +13,11 @@ import { SettingRow } from '../SettingRow'
 import { QuickSetupStrip } from '@/components/pulse/QuickSetupStrip'
 import { GitHubPatSettings } from './GitHubPatSettings'
 import { AdapterCatalogPanel } from './sources/AdapterCatalogPanel'
-import { CustomRssAndToolsPanel } from './sources/CustomRssAndToolsPanel'
+import { CustomRssSubscriptions } from './sources/CustomRssSubscriptions'
+import { SourceKeywordFilters } from './sources/SourceKeywordFilters'
+import { SourceProxySetting } from './sources/SourceProxySetting'
+import { SourceRefreshTools } from './sources/SourceRefreshTools'
+import { SourceRssHubSettings } from './sources/SourceRssHubSettings'
 import { RssPresetPanel } from './sources/RssPresetPanel'
 import { SourceHealthCheckupPanel, useSourceHealth } from './sources/SourceHealthCheckupPanel'
 import { SourceConnectivityDialog } from './sources/SourceConnectivityDialog'
@@ -24,9 +28,9 @@ import { SourceQualityPanel } from './sources/SourceQualityPanel'
 import { FeedSyncOpmlPanel } from './r21/R21SourcesPanels'
 import { SearchWatchPanel } from './sources/SearchWatchPanel'
 import { WebWatchPickerModal } from './sources/WebWatchPickerModal'
-import { SourcesAccordionGroup } from './sources/SourcesAccordionGroup'
-import { useSourcesAccordion } from './sources/useSourcesAccordion'
-import type { SettingsFocusAnchor } from '../useSettingsFocusAnchor'
+import type { SourceQualityMetric } from '@/contracts/provenance'
+import { SettingsCollapsibleGroup } from '../controls/SettingsCollapsibleGroup'
+import { useSettingsFocusAnchor, type SettingsFocusAnchor } from '../useSettingsFocusAnchor'
 import { useI18n } from '@/i18n/useI18n'
 import { getPlatformAdapter } from '@/platform'
 import { InterestRulesPanel } from './sources/InterestRulesPanel'
@@ -68,8 +72,11 @@ export function SourcesSection({
   const [category, setCategory] = useState<TopicCategory>('all')
   const [connectivityOpen, setConnectivityOpen] = useState(false)
   const [webWatchOpen, setWebWatchOpen] = useState(false)
-  const [discoverSeedUrl, setDiscoverSeedUrl] = useState('')
-  const { openGroups, toggleGroup } = useSourcesAccordion(focusAnchor)
+  const [quality, setQuality] = useState<SourceQualityMetric[]>()
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  /** 质量面板里点「发现订阅」：带着网址展开并跳到订阅发现。 */
+  const [seed, setSeed] = useState<SettingsFocusAnchor & { url: string }>()
+  useSettingsFocusAnchor(rootRef, seed)
   const distribution = [
     ...[...CN_ADAPTER_CATALOG, ...GLOBAL_ADAPTER_CATALOG].map(a => ({
       category: a.defaultCategory, enabled: s.enabledAdapters[a.id] ?? a.defaultEnabled,
@@ -144,32 +151,19 @@ export function SourcesSection({
   ).length
 
   const { health, probing, runProbe, disableFailures, failedCount, canProbe } = useSourceHealth({
-    sources: s, adapterStatuses, syncStatuses, onToast, onRefresh,
+    sources: s, adapterStatuses, syncStatuses, quality, onToast, onRefresh,
   })
   const onProbeFeed = canProbe ? (url: string) => {
     void runProbe({ scope: 'single', targetType: 'rss', feedUrl: url })
   } : undefined
 
   return (
-    <div className="space-y-5">
-      <div className="gn-caption flex items-start gap-2.5 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-3 leading-[1.6] text-[var(--ink-muted)]">
-        <ShieldAlert size={16} className="mt-0.5 shrink-0 text-[var(--accent)]" />
-        <div>
-          <strong className="font-semibold text-[var(--ink)]">{t('settings.dualNetworkModeZeroKeys')}</strong>{t('settings.enabledByDefault')}{' '}{enabledCnAdapterCount}{' '}{t('settings.domesticDirectlyConnectedCoreSources')}{' '}{CN_ADAPTER_CATALOG.length}{' '}{t('settings.verifiedAfterSwitchingToGlobal')}</div>
-      </div>
-
-      <div role="group" aria-label={t('settings.sourceClassificationDistribution')} className="flex flex-wrap gap-2">
-        <span className="gn-meta py-1">{t('settings.enabledTotal')}</span>
-        {(Object.keys(CATEGORY_LABELS) as TopicCategory[]).map(id => {
-          const rows = distribution.filter(row => id === 'all' || row.category === id)
-          return <EditorialButton key={id} aria-pressed={category === id} onClick={() => setCategory(id)}
-            variant="plain" className="gn-meta rounded border border-[var(--rule)] px-2 py-1 aria-pressed:bg-[var(--accent-soft)]">
-            {CATEGORY_LABELS[id]} {rows.filter(r => r.enabled).length}/{rows.length}
-          </EditorialButton>
-        })}
-      </div>
+    <div ref={rootRef} className="space-y-5">
       <section data-settings-anchor="sources-network" aria-label={t('settings.networkMode')}>
         <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.networkModeAndAccessPolicy')}</h2>
+        <p className="gn-meta mt-2 text-[var(--ink-muted)]">
+          {t('settings.dualNetworkModeZeroKeys')}{t('settings.enabledByDefault')}{' '}{enabledCnAdapterCount}{' '}{t('settings.domesticDirectlyConnectedCoreSources')}{' '}{CN_ADAPTER_CATALOG.length}{' '}{t('settings.verifiedAfterSwitchingToGlobal')}
+        </p>
         <div>
           <SettingRow
             label={t('settings.currentNetworkMode')}
@@ -213,44 +207,64 @@ export function SourcesSection({
         </div>
       </section>
 
-      <SourcesAccordionGroup groupId="discovery" title={t('r23.sources.groupDiscovery')} description={t('r23.sources.groupDiscoveryDesc')}
-        open={openGroups.discovery} onToggle={() => toggleGroup('discovery')}>
+      <div data-settings-anchor="sources-health" className="space-y-4">
+        <SourceQualityPanel settings={settings} onToast={onToast} onLoaded={setQuality}
+          onDiscoverDomain={(url) => setSeed((prev) => ({ anchor: 'sources-discovery', nonce: (prev?.nonce ?? 0) + 1, url }))} />
+        <SourceHealthCheckupPanel health={health} probing={probing} canProbe={canProbe}
+          failedCount={failedCount} onDisableFailures={() => void disableFailures()} onProbe={runProbe} />
+      </div>
+
+      <div data-settings-anchor="sources-platforms" className="space-y-5">
+        <div role="group" aria-label={t('settings.sourceClassificationDistribution')} className="flex flex-wrap gap-2">
+          <span className="gn-meta py-1">{t('settings.enabledTotal')}</span>
+          {(Object.keys(CATEGORY_LABELS) as TopicCategory[]).map(id => {
+            const rows = distribution.filter(row => id === 'all' || row.category === id)
+            return <EditorialButton key={id} aria-pressed={category === id} onClick={() => setCategory(id)}
+              variant="plain" className="gn-meta rounded border border-[var(--rule)] px-2 py-1 aria-pressed:bg-[var(--accent-soft)]">
+              {CATEGORY_LABELS[id]} {rows.filter(r => r.enabled).length}/{rows.length}
+            </EditorialButton>
+          })}
+        </div>
+        <AdapterCatalogPanel s={s} category={category} adapterStatuses={adapterStatuses}
+          syncingAll={syncingAll} syncingAdapterId={syncingAdapterId} onSyncAll={onSyncAll}
+          onSyncAdapter={onSyncAdapter} onSwitchNetworkMode={onSwitchNetworkMode} probing={probing}
+          onProbe={canProbe ? (adapterId) => void runProbe({ scope: 'single', targetType: 'adapter', adapterId }) : undefined} />
+        <RssPresetPanel ariaLabel={t('settings.domesticSelectionAndAiOfficial')} title={t('settings.domesticSelectionAndAiOfficial2')}
+          emptyHint={t('settings.theDomesticSelectedRssDefaults')} namePlaceholder={t('settings.mediaNameSuchAsAi')}
+          presets={s.cnRssPresets.filter(p => category === 'all' || p.category === category)} syncStatuses={syncStatuses}
+          onProbe={onProbeFeed} probing={probing} onToggle={(id, enabled) => togglePreset('cnRssPresets', id, enabled)}
+          onAdd={(label, url, c) => addPreset('cnRssPresets', label, url, c)} onRemove={(id) => removePreset('cnRssPresets', id)}
+          onReset={() => resetPresets('cnRssPresets', DEFAULT_CN_RSS_PRESETS)} />
+        <RssPresetPanel ariaLabel={t('settings.overseasMainstreamOfficialPublicRss')} title={t('settings.overseasAndGlobalAiOfficial')}
+          emptyHint={t('settings.theOverseasOfficialRssDefaults')} namePlaceholder={t('settings.mediaNameSuchAsOpenai')}
+          presets={s.globalRssPresets.filter(p => category === 'all' || p.category === category)} syncStatuses={syncStatuses}
+          onProbe={onProbeFeed} probing={probing} onToggle={(id, enabled) => togglePreset('globalRssPresets', id, enabled)}
+          onAdd={(label, url, c) => addPreset('globalRssPresets', label, url, c)} onRemove={(id) => removePreset('globalRssPresets', id)}
+          onReset={() => resetPresets('globalRssPresets', DEFAULT_GLOBAL_RSS_PRESETS)} />
+        <CustomRssSubscriptions sources={s} onSyncFeeds={onSyncFeeds} syncingFeeds={syncingFeeds}
+          syncStatuses={syncStatuses} probing={probing} onProbe={onProbeFeed} />
+        <SourceRefreshTools sources={s} onRefresh={onRefresh} onToast={onToast} />
+      </div>
+
+      <SettingsCollapsibleGroup groupId="sources-discovery" focusAnchor={focusAnchor} jump={seed}
+        title={t('r23.sources.groupDiscovery')} description={t('r23.sources.groupDiscoveryDesc')}>
         <div data-settings-anchor="sources-packs"><SourcePacksPanel settings={settings} adapterStatuses={adapterStatuses} onSwitchNetworkMode={onSwitchNetworkMode} onToast={onToast}
           probing={probing} onProbe={canProbe ? (request) => void runProbe(request) : undefined} /></div>
         <div data-settings-anchor="sources-directory"><SourceDirectoryPanel settings={settings} onToast={onToast} /></div>
         <div data-settings-anchor="sources-discovery">
-          <FeedDiscoveryPanel key={discoverSeedUrl || 'default'} settings={settings} initialUrl={discoverSeedUrl} onToast={onToast} />
+          <FeedDiscoveryPanel key={seed?.url || 'default'} settings={settings} initialUrl={seed?.url ?? ''} onToast={onToast} />
         </div>
-      </SourcesAccordionGroup>
+      </SettingsCollapsibleGroup>
 
-      <SourcesAccordionGroup groupId="platforms" title={t('r23.sources.groupPlatforms')} description={t('r23.sources.groupPlatformsDesc')}
-        open={openGroups.platforms} onToggle={() => toggleGroup('platforms')}>
-        <div data-settings-anchor="sources-platforms" className="space-y-6">
-          <AdapterCatalogPanel s={s} category={category} adapterStatuses={adapterStatuses}
-            syncingAll={syncingAll} syncingAdapterId={syncingAdapterId} onSyncAll={onSyncAll}
-            onSyncAdapter={onSyncAdapter} onSwitchNetworkMode={onSwitchNetworkMode} probing={probing}
-            onProbe={canProbe ? (adapterId) => void runProbe({ scope: 'single', targetType: 'adapter', adapterId }) : undefined} />
-          <RssPresetPanel ariaLabel={t('settings.domesticSelectionAndAiOfficial')} title={t('settings.domesticSelectionAndAiOfficial2')}
-            emptyHint={t('settings.theDomesticSelectedRssDefaults')} namePlaceholder={t('settings.mediaNameSuchAsAi')}
-            presets={s.cnRssPresets.filter(p => category === 'all' || p.category === category)} syncStatuses={syncStatuses}
-            onProbe={onProbeFeed} probing={probing} onToggle={(id, enabled) => togglePreset('cnRssPresets', id, enabled)}
-            onAdd={(label, url, c) => addPreset('cnRssPresets', label, url, c)} onRemove={(id) => removePreset('cnRssPresets', id)}
-            onReset={() => resetPresets('cnRssPresets', DEFAULT_CN_RSS_PRESETS)} />
-          <RssPresetPanel ariaLabel={t('settings.overseasMainstreamOfficialPublicRss')} title={t('settings.overseasAndGlobalAiOfficial')}
-            emptyHint={t('settings.theOverseasOfficialRssDefaults')} namePlaceholder={t('settings.mediaNameSuchAsOpenai')}
-            presets={s.globalRssPresets.filter(p => category === 'all' || p.category === category)} syncStatuses={syncStatuses}
-            onProbe={onProbeFeed} probing={probing} onToggle={(id, enabled) => togglePreset('globalRssPresets', id, enabled)}
-            onAdd={(label, url, c) => addPreset('globalRssPresets', label, url, c)} onRemove={(id) => removePreset('globalRssPresets', id)}
-            onReset={() => resetPresets('globalRssPresets', DEFAULT_GLOBAL_RSS_PRESETS)} />
-          <CustomRssAndToolsPanel settings={settings} onSyncFeeds={onSyncFeeds} syncingFeeds={syncingFeeds}
-            syncStatuses={syncStatuses} onToast={onToast} onRefresh={onRefresh} probing={probing} onProbe={onProbeFeed} />
-          {getPlatformAdapter().desktop && <InterestRulesPanel settings={settings} focusAnchor={focusAnchor} />}
-          {getPlatformAdapter().desktop && <PersonalCurationRulesPanel settings={settings} statuses={adapterStatuses} focusAnchor={focusAnchor} />}
-        </div>
-      </SourcesAccordionGroup>
+      <SettingsCollapsibleGroup groupId="sources-rules" focusAnchor={focusAnchor}
+        title={t('r41.settings.rules')} description={t('r41.settings.rulesHint')}>
+        <SourceKeywordFilters sources={s} />
+        {getPlatformAdapter().desktop && <InterestRulesPanel settings={settings} focusAnchor={focusAnchor} />}
+        {getPlatformAdapter().desktop && <PersonalCurationRulesPanel settings={settings} statuses={adapterStatuses} focusAnchor={focusAnchor} />}
+      </SettingsCollapsibleGroup>
 
-      <SourcesAccordionGroup groupId="sync" title={t('r23.sources.groupSync')} description={t('r23.sources.groupSyncDesc')}
-        open={openGroups.sync} onToggle={() => toggleGroup('sync')}>
+      <SettingsCollapsibleGroup groupId="sources-advanced" focusAnchor={focusAnchor}
+        title={t('r41.settings.advancedSources')} description={t('r41.settings.advancedSourcesHint')}>
         <div data-settings-anchor="sources-github-pat"><GitHubPatSettings /></div>
         <div data-settings-anchor="sources-sync"><FeedSyncOpmlPanel /></div>
         <div data-settings-anchor="sources-web-watch">
@@ -267,26 +281,22 @@ export function SourcesSection({
           </section>
         </div>
         <div data-settings-anchor="sources-search-watch"><SearchWatchPanel /></div>
-      </SourcesAccordionGroup>
-
-      <SourcesAccordionGroup groupId="health" title={t('r23.sources.groupHealth')} description={t('r23.sources.groupHealthDesc')}
-        open={openGroups.health} onToggle={() => toggleGroup('health')}>
-        <div data-settings-anchor="sources-health" className="space-y-4">
-          <SourceQualityPanel settings={settings} onDiscoverDomain={(url) => setDiscoverSeedUrl(url)} onToast={onToast} />
-          <SourceHealthCheckupPanel health={health} probing={probing} canProbe={canProbe}
-            failedCount={failedCount} onDisableFailures={disableFailures} onProbe={runProbe} />
+        <section aria-label={t('r41.settings.connectivity')}>
+          <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('r41.settings.connectivity')}</h2>
+          <SourceProxySetting customProxyUrl={s.customProxyUrl} />
+          <SourceRssHubSettings sources={s} />
           <div className="flex justify-end">
             <EditorialButton variant="secondary" size="sm" icon={<Activity size={14} />}
               onClick={() => setConnectivityOpen(true)} disabled={!canProbe}>
               {t('connectivity.open')}
             </EditorialButton>
           </div>
-          {connectivityOpen && (
-            <SourceConnectivityDialog settings={settings} onClose={() => setConnectivityOpen(false)} onToast={onToast} />
-          )}
-        </div>
-      </SourcesAccordionGroup>
+        </section>
+      </SettingsCollapsibleGroup>
 
+      {connectivityOpen && (
+        <SourceConnectivityDialog settings={settings} onClose={() => setConnectivityOpen(false)} onToast={onToast} />
+      )}
       <WebWatchPickerModal open={webWatchOpen} onClose={() => setWebWatchOpen(false)} onToast={onToast} />
     </div>
   )

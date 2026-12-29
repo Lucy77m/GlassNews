@@ -5,12 +5,14 @@ import type { LiquidGlassProbe } from '@/lib/liquid-glass-probe'
 import type { PlatformStorageBackend } from '@/platform'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
+import { useI18n } from '@/i18n/useI18n'
+import { SettingsCollapsibleGroup } from '../controls/SettingsCollapsibleGroup'
+import type { SettingsFocusAnchor } from '../useSettingsFocusAnchor'
 import { DesktopBehaviorSettings } from './DesktopBehaviorSettings'
 import { DbDiagnosticsPanel, LocalSyncPanel } from './r21/R21DiagnosticsPanels'
 import { LanMobileTransferCard } from './LanMobileTransferCard'
 import { UpdatesSettingsSection } from './optics/UpdatesSettingsSection'
 import { StorageMaintenanceSection } from './optics/StorageMaintenanceSection'
-import { MotionSettingsSection } from './optics/MotionSettingsSection'
 import { BackupRestoreSection } from './optics/BackupRestoreSection'
 import { DiagnosticsInfoSection } from './optics/DiagnosticsInfoSection'
 import { DangerZoneSection } from './optics/DangerZoneSection'
@@ -22,6 +24,7 @@ type OpticsDiagnosticsSectionProps = {
   credentialCount: number
   onToast: ToastFn
   onRefreshBackend?: () => Promise<unknown>
+  focusAnchor?: SettingsFocusAnchor
 }
 
 export function OpticsDiagnosticsSection({
@@ -31,7 +34,9 @@ export function OpticsDiagnosticsSection({
   credentialCount,
   onToast,
   onRefreshBackend,
+  focusAnchor,
 }: OpticsDiagnosticsSectionProps) {
+  const { t } = useI18n()
   const [meta, setMeta] = useState<DesktopDiagnosticsMeta | null>(null)
   const unlistedVault = credentialCount === 0 && meta?.credentialVaultPresent === true
 
@@ -52,19 +57,27 @@ export function OpticsDiagnosticsSection({
     <div className="space-y-7">
       <DesktopBehaviorSettings settings={settings} onToast={onToast} />
       <UpdatesSettingsSection settings={settings} meta={meta} onToast={onToast} />
-      <StorageMaintenanceSection settings={settings} onToast={onToast} onRefreshBackend={onRefreshBackend} />
-      <MotionSettingsSection settings={settings} />
       <BackupRestoreSection onToast={onToast} />
-      <DiagnosticsInfoSection settings={settings} meta={meta} probe={probe} storageBackend={storageBackend} onToast={onToast} />
-      <DangerZoneSection
-        credentialCount={credentialCount}
-        unlistedVault={unlistedVault}
-        onVaultCleared={() => setMeta((prev) => prev && { ...prev, credentialVaultPresent: false })}
-        onToast={onToast}
-      />
-      <LocalSyncPanel />
-      <LanMobileTransferCard />
-      <DbDiagnosticsPanel />
+      <StorageMaintenanceSection settings={settings} onToast={onToast} onRefreshBackend={onRefreshBackend} />
+      <SettingsCollapsibleGroup groupId="diagnostics-transfer" focusAnchor={focusAnchor}
+        title={t('r41.settings.transfer')} description={t('r41.settings.transferHint')}>
+        <LocalSyncPanel />
+        <LanMobileTransferCard />
+      </SettingsCollapsibleGroup>
+      <SettingsCollapsibleGroup groupId="diagnostics-runtime" focusAnchor={focusAnchor}
+        title={t('r41.settings.runtime')} description={t('r41.settings.runtimeHint')}>
+        <DiagnosticsInfoSection settings={settings} meta={meta} probe={probe} storageBackend={storageBackend} onToast={onToast} />
+        <DbDiagnosticsPanel />
+      </SettingsCollapsibleGroup>
+      <SettingsCollapsibleGroup groupId="diagnostics-danger" focusAnchor={focusAnchor}
+        title={t('r41.settings.danger')} description={t('r41.settings.dangerHint')}>
+        <DangerZoneSection
+          credentialCount={credentialCount}
+          unlistedVault={unlistedVault}
+          onVaultCleared={() => setMeta((prev) => prev && { ...prev, credentialVaultPresent: false })}
+          onToast={onToast}
+        />
+      </SettingsCollapsibleGroup>
     </div>
   )
 }

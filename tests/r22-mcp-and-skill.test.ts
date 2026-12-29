@@ -28,7 +28,7 @@ import type {
   ExternalComment,
   TopicDiscussionsResult,
 } from '../src/contracts/r22'
-import { SOURCE_DIRECTORY } from '../src/contracts/source-directory'
+import { SOURCE_DIRECTORY } from '../src/contracts/desktop-source-directory'
 
 class CaptureWriter {
   text = ''

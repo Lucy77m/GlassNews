@@ -18,14 +18,11 @@ export const jaDesktopNavigation = {
     sports: 'スポーツ',
   },
   settings: {
-    appearance: '外観',
-    reading: '読書・出力',
-    byok: 'モデル',
+    appearance: '外観・閲覧',
     sources: 'ソース',
-    automation: 'ルール・通知',
-    agent: 'Agent/MCP',
-    shortcuts: 'キー操作',
-    diagnostics: '診断',
+    byok: 'AI・モデル',
+    automation: '効率・連携',
+    diagnostics: 'データ',
   },
   quickJump: 'クイック検索',
 } as const

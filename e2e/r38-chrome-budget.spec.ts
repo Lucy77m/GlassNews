@@ -53,16 +53,16 @@ async function contrast(element: Locator) {
 async function settings(page: Page) {
   await page.keyboard.press('Control+,')
   const labels = page.locator(nav)
-  await expect(labels).toHaveCount(8)
+  await expect(labels).toHaveCount(5)
   for (const expanded of [true, false]) {
-    await expect(page.locator('[data-settings-sidebar] ' + nav)).toHaveCount(expanded ? 8 : 0)
+    await expect(page.locator('[data-settings-sidebar] ' + nav)).toHaveCount(expanded ? 5 : 0)
     await settled(page)
     const rows = await labels.evaluateAll(nodes => nodes.map(node => {
       const box = node.getBoundingClientRect()
       return { y: Math.round(box.top), lines: Math.round(box.height / parseFloat(getComputedStyle(node).lineHeight)) }
     }))
     expect(rows.every(row => row.lines === 1)).toBe(true)
-    expect(new Set(rows.map(row => row.y)).size).toBe(expanded ? 8 : 1)
+    expect(new Set(rows.map(row => row.y)).size).toBe(expanded ? 5 : 1)
     await audit(page)
     await page.getByRole('button', { name: expanded ? '折叠导航边栏' : '展开导航边栏', exact: true }).click()
   }
@@ -159,7 +159,8 @@ test('R38 actual desktop zoom includes dossier and CSS controls', async () => {
         if (view === 'realtime') await openR30FixtureArticle(fixture)
         await audit(page)
         if (view === 'watchlist') {
-          await page.getByRole('tab', { name: /^选题单/ }).click()
+          await page.getByRole('tab', { name: /^高亮与选题单/ }).click()
+          await page.locator('[data-watch-segments]').getByRole('radio', { name: '选题单', exact: true }).click()
           const create = page.getByRole('button', { name: '新建选题单', exact: true }).first()
           await expect(create).toBeVisible()
           const sizes = await create.evaluate(el => [parseFloat(getComputedStyle(el).fontSize), el.getBoundingClientRect().height, devicePixelRatio])

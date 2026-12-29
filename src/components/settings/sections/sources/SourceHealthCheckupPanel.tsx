@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
+import type { SourceQualityMetric } from '@/contracts/provenance'
+import { requestConfirm } from '@/lib/confirm-store'
 import type { SourceErrorKind, SourceHealthLevel, SourceHealthProbeResult } from '@/contracts/r9'
 import { getPlatformAdapter } from '@/platform'
 import type { DesktopSettingsV1 } from '@/settings/schema'
@@ -13,7 +15,7 @@ import { useRequestScope } from '@/lib/use-request-scope'
 import { buildProbeRequest, singleProbeRequestFor, type ProbeAction } from './source-health-probe'
 import {
   disableObservedRss, observedSourceRows, sourceCooldownAt, sourceHealthFeedLabel, sourceHealthLevel,
-  summarizeObservedSources, type SourceHealthInsights,
+  staleRssKeys, summarizeObservedSources, type SourceHealthInsights,
 } from './source-health-insights'
 
 type Status = SourceAdapterStatus | BackendSyncStatus
@@ -128,12 +130,15 @@ function useSourceHealthProbe(sources: Sources, lists: ReturnType<typeof buildSy
   return { report, probing, canProbe, runProbe }
 }
 
+const NO_METRICS: SourceQualityMetric[] = []
+
 export function useSourceHealth({
-  sources, adapterStatuses, syncStatuses, onToast, onRefresh,
+  sources, adapterStatuses, syncStatuses, quality = NO_METRICS, onToast, onRefresh,
 }: {
   sources: Sources
   adapterStatuses: SourceAdapterStatus[]
   syncStatuses: BackendSyncStatus[]
+  quality?: SourceQualityMetric[]
   onToast: ToastFn
   onRefresh?: () => Promise<unknown>
 }) {
@@ -143,15 +148,26 @@ export function useSourceHealth({
   const now = useHealthClock(Math.max(0, ...rows.map((row) => sourceCooldownAt(row.status))))
   const insights = useMemo(() => summarizeObservedSources(rows, now), [rows, now])
   const { report, ...probe } = useSourceHealthProbe(sources, lists, onToast, onRefresh)
-  function disableFailures() {
-    const keys = insights.repeatedlyFailingRss
+  const problems = useMemo(() => new Map([
+    ...[...staleRssKeys(rows, quality, report?.items)].map((key) => [key, 'r41.issue.stale'] as const),
+    ...[...insights.repeatedlyFailingRss].map((key) => [key, 'r41.issue.failures'] as const),
+  ]), [rows, quality, report, insights])
+  async function disableFailures() {
+    const keys = new Set(problems.keys())
+    const labels = rows.filter((row) => keys.has(row.key)).map((row) => `${row.label} (${t(problems.get(row.key)!)})`)
+    const listed = labels.slice(0, 8).join(' · ') + (labels.length > 8 ? ' …' : '')
+    if (!await requestConfirm({
+      title: t('r41.quality.disableTitle', { count: keys.size }),
+      body: `${listed} — ${t('r41.quality.disableHelp')}`,
+      confirmLabel: t('r41.quality.disableConfirm'), danger: true,
+    })) return
     const { changed } = disableObservedRss(getSettingsSnapshot().settings.sources, keys)
     if (!changed) return
     updateSettings((previous) => ({ ...previous, sources: disableObservedRss(previous.sources, keys).sources }))
     onToast(t('r30.sourceHealth.disabledRss', { count: changed }), 'success')
   }
   const health: PanelHealth = { counts: insights.counts, report, insights }
-  return { health, ...probe, disableFailures, failedCount: insights.repeatedlyFailingRss.size }
+  return { health, ...probe, disableFailures, failedCount: problems.size }
 }
 
 export function SourceHealthCheckupPanel({
@@ -178,9 +194,9 @@ export function SourceHealthCheckupPanel({
         <EditorialButton variant="ghost" size="sm" disabled={!canProbe || probing || retryCount === 0}
           onClick={() => void onProbe({ scope: 'failed-only' })}>{t('r30.sourceHealth.retryAll')}</EditorialButton>
         {failedCount > 0 && <EditorialButton variant="ghost" size="sm" disabled={!canProbe || probing}
-          onClick={onDisableFailures}>{t('r30.sourceHealth.disableRss', { count: failedCount })}</EditorialButton>}
+          onClick={onDisableFailures}>{t('r41.quality.disable', { count: failedCount })}</EditorialButton>}
       </div>
-      {failedCount > 0 && <p className="gn-meta text-[var(--ink-muted)]">{t('r30.sourceHealth.disableRssHelp')}</p>}
+      {failedCount > 0 && <p className="gn-meta text-[var(--ink-muted)]">{t('r41.quality.disableHelp')}</p>}
       <p role="status" className="gn-meta text-[var(--ink-muted)]">
         {probing ? t('settings.detectingSource') : report?.error ?? (!canProbe ? t('settings.sourcePhysicalExaminationIsAvailable') : '')}
       </p>

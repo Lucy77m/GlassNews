@@ -19,7 +19,7 @@ export function SettingsOverlayFooter({
   const { t } = useI18n()
   const { saveStatus, saveError } = useSettingsSaveStatus()
   const scope = resetScope(section)
-  const resetLabel = t(scope.label ?? SETTINGS_SECTION_I18N_KEYS[section])
+  const resetLabel = t(SETTINGS_SECTION_I18N_KEYS[section])
 
   return (
     <div data-centered={centered || undefined} className="gn-settings-bar gn-meta flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--rule)] bg-[var(--surface-tint)]/75 py-3 text-[var(--ink-muted)]">
@@ -28,7 +28,7 @@ export function SettingsOverlayFooter({
       </span>
 
       <div className="flex flex-wrap items-center gap-2.5">
-        {confirmReset ? (
+        {scope && (confirmReset ? (
           <div className="flex items-center gap-1.5">
             <span className="gn-meta text-[var(--vermilion)]">{t('common.recover')}{resetLabel}{t('settings.default')}{scope.kept && <> · {t(scope.kept)}</>}</span>
             <EditorialButton
@@ -49,7 +49,7 @@ export function SettingsOverlayFooter({
             icon={<RotateCcw size={14} />}
             onClick={() => onConfirmResetChange(true)}
           >{t('settings.restoreTheDefaultOfThis')}</EditorialButton>
-        )}
+        ))}
 
         <EditorialButton variant="primary" size="sm" onClick={onClose}>{t('settings.doneEsc')}</EditorialButton>
       </div>

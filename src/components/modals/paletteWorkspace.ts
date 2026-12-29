@@ -1,9 +1,10 @@
 import { updateSettings } from '@/settings/store'
 import { Activity, Archive, BookOpen, CloudDownload, Database, FileText, FolderOpen, Gauge, History, Keyboard, ListTree, MessageSquare, Play, Radio, Settings } from 'lucide-react'
-import type { I18nKey } from '@/i18n'
+import { SETTINGS_SECTION_I18N_KEYS, type I18nKey } from '@/i18n'
+import { resolveSettingsTarget } from '@/components/settings/settings-navigation-map'
 import { showToast } from '@/lib/toast-store'
 import { getR21Bridge } from '@/platform/r21-bridge'
-import type { SettingsSectionId } from '@/settings/schema'
+import type { SettingsTargetId } from '@/settings/schema'
 import { openCopilotDrawer } from '@/components/drawers/copilot-open'
 import { getBroadsheetAudio } from '@/lib/broadsheet-audio'
 import { requestPulseViewMode, requestWeeklyReview } from '@/lib/pulse-view-intent'
@@ -13,7 +14,7 @@ import { useI18n } from '@/i18n/useI18n'
 import { type CommandItem, type PaletteCommandItemOptions } from './palette-types'
 
 /* i18n-exempt-start: local search synonyms stay Chinese */
-const SETTINGS_SECTION_ACTION_KEYS: Array<{ section: SettingsSectionId; label: I18nKey; keywords: string }> = [
+const SETTINGS_SECTION_ACTION_KEYS: Array<{ section: SettingsTargetId; label: I18nKey; keywords: string }> = [
   { section: 'appearance', label: 'r23.palette.setting.appearance', keywords: 'settings 设置 外观 纸面 字体 语言 主题 appearance paper theme' },
   { section: 'reading', label: 'r23.palette.setting.reading', keywords: 'settings 设置 阅读 导出 翻译 头版 阅读历史 reading export' },
   { section: 'byok', label: 'r23.palette.setting.byok', keywords: 'settings 设置 模型 密钥 api key 预算 provider byok' },
@@ -42,7 +43,7 @@ export function paletteWorkspace(options: PaletteCommandItemOptions, t: ReturnTy
   } = options
     /* i18n-exempt-start: local full-text search synonym keywords stay Chinese */
     const trimmedQuery = query.trim()
-  const openSettingsSection = (section: SettingsSectionId) => {
+  const openSettingsSection = (section: SettingsTargetId) => {
     onClose()
     if (onOpenSettingsSection) onOpenSettingsSection(section)
     else onOpenSettings()
@@ -263,7 +264,7 @@ export function paletteWorkspace(options: PaletteCommandItemOptions, t: ReturnTy
       id: `action-setting-${entry.section}`,
       group: 'actions',
       label: t(entry.label),
-      subtitle: t('r23.settings.jumpTo', { section: t(`section.${entry.section}` as I18nKey) }),
+      subtitle: t('r23.settings.jumpTo', { section: t(SETTINGS_SECTION_I18N_KEYS[resolveSettingsTarget(entry.section).section]) }),
       keywords: `settings 设置 ${entry.keywords}`,
       icon: Settings,
       run: () => openSettingsSection(entry.section),

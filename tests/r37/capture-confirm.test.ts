@@ -556,7 +556,7 @@ describe('R37 W3 · clipper companion card, search index and frozen budgets', ()
   it('registers the searchable settings entry, keeps four-locale parity and respects CSS/line budgets', () => {
     const entry = SETTINGS_SEARCH_ENTRIES.find((item) => item.id === 'diagnostics-clipper-companion')
     expect(entry).toMatchObject({
-      section: 'diagnostics',
+      section: 'automation',
       anchor: 'diagnostics-clipper-companion',
       requires: 'desktop',
       titleKey: 'r37.companion.title',
@@ -597,8 +597,9 @@ describe('R37 W3 · clipper companion card, search index and frozen budgets', ()
       expect(routing).toContain(needle)
     }
     const behavior = readFileSync(resolve(ROOT, 'src/components/settings/sections/DesktopBehaviorSettings.tsx'), 'utf8')
-    expect(behavior).toContain('<ClipperCompanionCard')
-    expect(behavior).not.toContain('const CLIP_BOOKMARKLET')
+    const column = readFileSync(resolve(ROOT, 'src/components/settings/sections/AutomationColumn.tsx'), 'utf8')
+    expect(column).toContain('<ClipperCompanionCard')
+    for (const source of [behavior, column]) expect(source).not.toContain('const CLIP_BOOKMARKLET')
     const css = readFileSync(resolve(ROOT, 'src/styles/desktop/r37-capture.css'), 'utf8')
     expect(css.split(/\r?\n/).length).toBeLessThanOrEqual(380)
     expect(css).toContain('@layer gn-components')

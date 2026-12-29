@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState, type RefObject } from 'react'
 import type { ToastFn } from '@/lib/toast-store'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -14,19 +14,23 @@ import { SETTINGS_SECTION_I18N_KEYS } from '@/i18n'
 import { useI18n } from '@/i18n/useI18n'
 import { type CredentialSummaryView, resetSection } from '@/settings/store'
 import { SettingsInspector } from './inspector/SettingsInspector'
-import { AppearanceSection } from './sections/AppearanceSection'
-import { ByokSection } from './sections/ByokSection'
-import { OpticsDiagnosticsSection } from './sections/OpticsDiagnosticsSection'
-import { ReadingExportSection } from './sections/ReadingExportSection'
-import { ShortcutsSection } from './sections/ShortcutsSection'
-import { SourcesSection } from './sections/SourcesSection'
-import { AgentAccessSection } from './sections/AgentAccessSection'
-import { AutomationPushSection } from './sections/AutomationPushSection'
+import { AppearanceColumn } from './sections/AppearanceColumn'
 import type { SettingsSearchTarget } from './SettingsSearchBar'
 import { SettingsOverlayNavigation } from './SettingsOverlayNavigation'
 import { SettingsOverlayFooter } from './SettingsOverlayFooter'
 import { useSettingsFocusAnchor, type SettingsFocusAnchor } from './useSettingsFocusAnchor'
 import type { SettingsFocusRequest } from '@/app/hooks/useSettingsPanelNavigation'
+
+const SourcesSection = lazy(() => import('./sections/SourcesSection').then((m) => ({ default: m.SourcesSection })))
+const ByokSection = lazy(() => import('./sections/ByokSection').then((m) => ({ default: m.ByokSection })))
+const AutomationColumn = lazy(() => import('./sections/AutomationColumn').then((m) => ({ default: m.AutomationColumn })))
+const OpticsDiagnosticsSection = lazy(() => import('./sections/OpticsDiagnosticsSection').then((m) => ({ default: m.OpticsDiagnosticsSection })))
+
+/** Sits next to the page content so it only looks for the anchor once a lazily loaded page is there. */
+function SettingsFocusTarget({ scrollRef, target }: { scrollRef: RefObject<HTMLElement | null>; target?: SettingsFocusAnchor }) {
+  useSettingsFocusAnchor(scrollRef, target)
+  return null
+}
 
 type SettingsOverlayProps = {
   section: SettingsSectionId
@@ -41,7 +45,6 @@ type SettingsOverlayProps = {
   settingsNav?: HTMLDivElement | null
   rightRailCollapsed?: boolean
   exiting?: boolean
-  onRefreshProbe: () => void
   onOpenContrast: () => void
   onClose: () => void
   onToast: ToastFn
@@ -69,7 +72,6 @@ export function SettingsOverlay({
   probe,
   settingsNav, rightRailCollapsed = false,
   exiting = false,
-  onRefreshProbe,
   onOpenContrast,
   onClose,
   onToast,
@@ -102,8 +104,10 @@ export function SettingsOverlay({
   const matchingExternal = externalFocusRequest?.section === section ? externalFocusRequest : undefined
   const matchingSearch = searchTarget?.section === section ? searchTarget : undefined
   const focusAnchor = !exiting ? matchingExternal ?? matchingSearch : undefined
-  useSettingsFocusAnchor(settingsScrollRef, focusAnchor)
 
+  const showPreview = section === 'appearance'
+  const centered = rightRailCollapsed || !showPreview
+  const scope = resetScope(section)
   const currentSectionLabel = t(SETTINGS_SECTION_I18N_KEYS[section])
   const credentialCount = Object.values(credentials).filter((c) => c.configured).length
 
@@ -123,22 +127,21 @@ export function SettingsOverlay({
   const resetCurrentSection = () => {
     setPreviewAppearance(null)
     setConfirmReset(false)
+    if (section === 'diagnostics') return
     resetSection(section)
-    const { label, kept } = resetScope(section)
-    const restored = t('settings.defaultSettingsRestored', { currentSectionLabel: label ? t(label) : currentSectionLabel })
-    onToast(kept ? `${restored} · ${t(kept)}` : restored, 'success')
+    const restored = t('settings.defaultSettingsRestored', { currentSectionLabel })
+    onToast(scope?.kept ? `${restored} · ${t(scope.kept)}` : restored, 'success')
   }
 
   const renderSettingsContent = () => (
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div ref={settingsScrollRef} data-settings-scroll="" className="@container/settings min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-[var(--gn-pane-x)] pt-5 pb-[var(--gn-pane-b)]">
       <ErrorBoundary key={section}>
-      <div data-settings-anchor={`section-${section}`} className={cn(rightRailCollapsed && 'mx-auto w-full max-w-[820px]')}>
+      <div data-settings-anchor={`section-${section}`} className={cn(centered && 'mx-auto w-full max-w-[840px]')}>
+        <Suspense fallback={<p role="status" className="gn-caption text-[var(--ink-muted)]">{t('common.loading')}</p>}>
         {section === 'appearance' && (
-          <AppearanceSection settings={settings} onPreviewChange={setPreviewAppearance} />
+          <AppearanceColumn settings={settings} onPreviewChange={setPreviewAppearance} focusAnchor={focusAnchor} />
         )}
-
-        {section === 'reading' && <ReadingExportSection settings={settings} />}
 
         {section === 'byok' && (
           <ByokSection
@@ -146,15 +149,10 @@ export function SettingsOverlay({
             credentials={credentials}
             storageBackend={storageBackend}
             onToast={onToast}
+            focusAnchor={focusAnchor}
           />
         )}
 
-        {section === 'agent' && (
-          <AgentAccessSection settings={settings} onToast={onToast} />
-        )}
-        {section === 'automation' && (
-          <AutomationPushSection settings={settings} onToast={onToast} />
-        )}
         {section === 'sources' && (
           <SourcesSection
             settings={settings}
@@ -173,12 +171,13 @@ export function SettingsOverlay({
           />
         )}
 
-        {section === 'shortcuts' && (
-          <ShortcutsSection
+        {section === 'automation' && (
+          <AutomationColumn
             settings={settings}
             shortcutStatus={shortcutStatus}
             storageBackend={storageBackend}
             onToast={onToast}
+            focusAnchor={focusAnchor}
           />
         )}
 
@@ -190,8 +189,11 @@ export function SettingsOverlay({
             credentialCount={credentialCount}
             onToast={onToast}
             onRefreshBackend={onRefreshBackend}
+            focusAnchor={focusAnchor}
           />
         )}
+        <SettingsFocusTarget scrollRef={settingsScrollRef} target={focusAnchor} />
+        </Suspense>
       </div>
       </ErrorBoundary>
     </div>
@@ -220,7 +222,7 @@ export function SettingsOverlay({
             <SettingsOverlayNavigation settingsNav={settingsNav}
               section={section}
               settings={settings}
-              rightRailCollapsed={rightRailCollapsed}
+              centered={centered}
               onSectionChange={selectSection}
               onSearchSelect={handleSearchSelect}
             />
@@ -229,7 +231,7 @@ export function SettingsOverlay({
 
             <SettingsOverlayFooter
               section={section}
-              centered={rightRailCollapsed}
+              centered={centered}
               confirmReset={confirmReset}
               onConfirmResetChange={setConfirmReset}
               onReset={resetCurrentSection}
@@ -237,21 +239,14 @@ export function SettingsOverlay({
             />
           </section>
         }
-        rail={
+        rail={showPreview ? (
           <SettingsInspector
-            section={section}
             settings={settings}
             previewAppearance={previewAppearance}
             cluster={cluster}
-            credentials={credentials}
-            storageBackend={storageBackend}
-            shortcutStatus={shortcutStatus}
-            probe={probe}
-            adapterStatuses={adapterStatuses}
-            onRefreshProbe={onRefreshProbe}
             onOpenContrast={onOpenContrast}
           />
-        }
+        ) : null}
       />
     </div>
   )

@@ -57,6 +57,7 @@ type AppShellProps = {
   onOpenSourcesSettings: () => void
   settingsOpen?: boolean
   settingsSectionLabel?: string
+  settingsPreview?: boolean
   hasDrawer?: boolean
   hasBlockingModal?: boolean
   contrastOpen?: boolean
@@ -113,6 +114,7 @@ export function AppShell({
   onOpenSourcesSettings,
   settingsOpen = false,
   settingsSectionLabel,
+  settingsPreview,
   hasDrawer = false,
   hasBlockingModal = false,
   contrastOpen = false,
@@ -239,6 +241,7 @@ export function AppShell({
               onExitFocusMode={onExitFocusMode}
               settingsOpen={settingsOpen}
               settingsSectionLabel={settingsSectionLabel}
+              settingsPreview={settingsPreview}
               contrastOpen={contrastOpen}
               onCloseSettings={onCloseSettings}
               onOpenContrast={onOpenContrast}
