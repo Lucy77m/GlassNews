@@ -1,19 +1,21 @@
-# GlassNews 产品规格说明（Product Specification · v0.1.1 开发态）
+# GlassNews 产品规格说明
 
-> 更新日期：2026-12-16（Stage R15 本地开发完成，暂不发布；公开 `v0.1.0` 资产仍仅含 Windows）  
-> 本文档定义 v0.1.0 的核心产品体验、方案 B `4+1` 视图交互、双网络模式、三层阅读与可选 AI 增强边界。系统实现见 [system-architecture.md](system-architecture.md)，视觉规范见 [ui-design-system.md](ui-design-system.md)。
+> 适用桌面 `v0.2.0`（待发布，Stage R44）。第 1–5 节是现行规格。带“增补”和 Stage 编号的小节是当时的记录，其中的版本、数量和设置路径以[变更记录](../CHANGELOG.md)与[现行规范](../plans/SPEC.md)为准。
+> 系统实现见 [system-architecture.md](system-architecture.md)，视觉规范见 [ui-design-system.md](ui-design-system.md)。
 
 ---
 
-## 1. 产品定位与用户动线（Zero-AI First）
+## 1. 产品定位与用户动线
 
-**GlassNews** 是一款 **100% Local-First、零注册、零 API Key 开箱可用** 的亮色现代编辑大报桌面应用：免费获取全网实时热点与新闻，用杂志级精读体验看清事件全貌；仅在用户主动需要深挖时按需调用本地或 BYOK 模型。
+GlassNews 是一份桌面大报：把实时热榜、RSS 和 GitHub 动态按事件归拢，提供多家对照、干净正文、双语阅读和本机资料库。看新闻不需要注册，也不需要配置模型；多方研判、推演和 AI 精译由用户手动启动。
 
-1. **实时热点**（默认首页）：零配置自动拉取「纯国内直连」默认源，零 AI 同题聚合成专题；65% 左栏头版精读 + 35% 右栏实时流与一键真刷新。
-2. **平台与频道**：`overview` 报摊总览卡片墙 ↔ `reader` 单源精读（35% 列表 + 65% 本地正文阅读器）。
-3. **GitHub 开源**：零登录、零 AI、零 Key 的开源榜单/搜索/README/Releases 精读与本地追踪。
-4. **关注与收藏**：议题追踪生命周期、快照变化日志、今日晨报、三色高亮批注、离线快照、本地笔记库与收藏稍后读。
-5. **AI 研判台（按需可选）**：多方研判、趋势推演、预测复盘三页签；未配置密钥时给出清晰引导，绝不阻塞零 Key 看新闻。
+1. **实时热点**（默认首页）：自动拉取国内直连来源并按事件聚合。左栏 65% 是头版与专题精读，右栏 35% 是实时流。
+2. **平台与频道**：`overview` 报摊总览 ↔ `reader` 单源精读（35% 列表 + 65% 正文）。
+3. **GitHub 开源**：榜单、搜索、README 与 Releases，在本机追踪仓库。
+4. **关注与收藏**：分为关注与追踪、收藏与历史、本地文档、高亮与选题单四组。
+5. **AI 研判台**（可选）：多方研判、趋势推演、预测复盘。没有配置模型时给出引导，不影响看新闻。
+
+设置分五栏：外观与阅读、信源与质量、AI 与模型、效率与连接、数据与维护。
 
 ---
 
@@ -67,7 +69,7 @@
 
 ## 4. 双网络模式与信源合规
 
-- **`纯国内直连`（默认）**：仅调度实网探针验证的国内公开源；默认源锁表见 `tests/fixtures/sources-probe.json`，不随意扩源。
+- **`纯国内直连`（默认）**：仅调度实网探针验证的国内公开源；默认 30 个，切到全球全源后共 59 个；锁表见 `tests/fixtures/sources-probe.json`，不随意扩源。
 - **`全球全源`**：一键叠加海外公开源（HN、GitHub Trending、Product Hunt、BBC、Guardian、Nikkei Asia 等）并自动点亮中外温差。
 - **合规边界**：只采公开匿名热榜与官方 RSS；微博仅公开热榜与导语；X 仅支持用户自填外部 RSSHub 或快捷导入；严禁登录墙绕过与 GPL/AGPL 源码。
 - **免费直译**：默认开启免 Key 多路自动降级直译，标注译文来源并缓存；支持界面一键「改用 AI 精译」或 DeepL。
@@ -77,8 +79,8 @@
 ## 5. 明确冻结与远期边界
 
 - `src/mobile/` 移动端迭代持续冻结。
-- 默认纸面保持亮色现代编辑大报，不包含云账号同步、遥测或后台 GitHub 轮询；R15 起允许唯一可选夜间纸面「暖炭黑墨（`charcoal-ink`）」，仍严禁赛博霓虹与纯黑暗黑。
-- 大模块拆分、React Doctor 非错误风格告警、30/90 天容量压测、四纸面全键盘焦点矩阵、正式签名与升级卸载矩阵延后至 v0.1.x；已绑定 `https://github.com/Lucy77m/GlassNews` 更新通道（默认 GitHub Releases，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 与本地 loopback 覆盖）。
+- 默认纸面保持亮色现代编辑大报，不包含云账号同步、遥测或后台 GitHub 轮询；桌面共十套纸面，其中暖炭黑墨与茄紫黄油是可选夜间纸面，仍严禁赛博霓虹与纯黑暗黑。
+- 开发者签名仍未完成。已绑定 `https://github.com/Lucy77m/GlassNews` 更新通道（默认 GitHub Releases，支持 `GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 与本地 loopback 覆盖）。
 
 
 ---

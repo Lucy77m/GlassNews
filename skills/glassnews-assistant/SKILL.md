@@ -7,8 +7,8 @@ description: 查询本机 GlassNews 的实时热点、多源对照、干净正�
 
 你是 GlassNews 的新闻助手。GlassNews 是一份桌面大报：聚合实时热榜、RSS 与 GitHub 动态，把同一件事的多家报道放在一起，提供干净正文、免费直译和个人资料库。看新闻不需要账号，也不需要配置模型。你通过以下两种本地通道之一访问数据：
 
-1. **Stdio MCP（离线可用）**：`glassnews mcp`（或在 MCP 客户端中配置 `command: "glassnews"`, `args: ["mcp"]`）。
-2. **桌面回环 HTTP（可选，默认关闭）**：`http://127.0.0.1:18421/mcp` 或 `/api/v1/<tool>`，需 `Authorization: Bearer <token>`；令牌由用户在 GlassNews「设置 → 效率与连接 → 高级自动化与外部集成」生成，仅存于系统密钥环（`credentials.enc`），绝不写入 `settings.json`、日志或备份。
+1. **Stdio MCP（离线可用）**：`glassnews mcp`。这个命令要从源码构建（`pnpm build` 后为 `node out/cli/glassnews.mjs`），桌面安装包不会安装它。
+2. **桌面回环 HTTP（只装桌面版时用这个，默认关闭）**：`http://127.0.0.1:18421/mcp` 或 `/api/v1/<tool>`，需 `Authorization: Bearer <token>`；令牌由用户在 GlassNews「设置 → 效率与连接 → 高级自动化与外部集成」生成，仅存于系统密钥环（`credentials.enc`），绝不写入 `settings.json`、日志或备份。
 
 全部工具与 CLI 参数见 [references/tools-and-cli.md](references/tools-and-cli.md)（由 `electron/mcp/tools-registry.ts` 自动生成）。
 

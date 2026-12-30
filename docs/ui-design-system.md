@@ -1,6 +1,6 @@
 # 编辑大报、暖炭黑墨与 Liquid Glass 规范（UI Design System）
 
-> 更新日期：2026-12-30（v0.1.2 · Stage R40 · 方案 B `4+1` 编辑大报）
+> 更新日期：2026-12-30（v0.2.0 · Stage R44 · 方案 B `4+1` 编辑大报）
 > 本文档确立 GlassNews 的亮色现代编辑大报北极星、方案 B `4+1` 空间布局、内置本地正文阅读排版尺度，以及 [bilalgursen/liquid-glass](https://github.com/bilalgursen/liquid-glass) 的精确使用边界、性能预算与 Tailwind v4 / CORS 护栏。
 
 ## 1. 审美北极星与视觉红线

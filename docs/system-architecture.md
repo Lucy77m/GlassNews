@@ -1,7 +1,7 @@
-# 系统架构、Electron 单栈与数据契约（System Architecture · v0.1.1 开发态）
+# 系统架构、Electron 单栈与数据契约
 
-> 更新日期：2026-12-16（Stage R15 本地开发完成，暂不发布）  
-> 本文档定义 GlassNews 的 **Zero-AI First + 100% Local-First** 技术架构、Electron 主进程单栈、SQLite 增量契约（R14 基线 v14，现行 **v23**，见文末 R18–R24 增补）、双网络模式与可选 BYOK 路由边界。
+> 适用桌面 `v0.2.0`（待发布，Stage R44）：SQLite **v25**、Backup **v4**、MCP **51 工具 / 9 资源 / 7 提示词**，默认来源国内 30 个、全球合计 59 个。
+> 带 Stage 或“增补”标记的小节是当时的记录，其中的版本与数量以[现行规范](../plans/SPEC.md)为准。
 
 ---
 
@@ -66,7 +66,7 @@ flowchart TD
 
 ---
 
-## 4. SQLite v14 数据契约
+## 4. SQLite 数据契约（v14 起的核心表）
 
 - **核心新闻**：`sources`（来源、分类、AI 标签、热度、`source_label`、`network_tier`、`culture_tags_json`）、`topics`（专题、摘要、分类、`is_ai_related`、`ai_tags_json`、`has_debate`、`has_swarm`）、`topic_sources`、`topic_snapshots`、`topic_changes`、`article_cache`。
 - **采集与健康**：`feeds`、`feed_sources`（独立订阅归属）、`current_board`（最近成功榜单）、`source_adapters_state`（遥测/条件请求验证值/冷却）。
@@ -193,7 +193,13 @@ SQLite v15 增量记录来源观测、事件进展、确认与排除。备份 v4
 
 SQLite v16 增量新增 `report_revisions`（事件/来源/观测序号/标题/公开导语/时间依据/内容键）与 `report_revision_stats` 触发器汇总，并为 `sources` 增加 `time_basis` / `source_updated_at`、为 `topic_observations` 增加 `excerpt` / `time_basis`。适配器时间策略集中在 `electron/backend/time-provenance.ts`；版本写入见 `report-history.ts`；确定性差异引擎见 `report-diff.ts`；主进程头版服务 `front-page.ts` 经 `electron/ipc/front-page-ipc.ts` 暴露只读 `backend:get-front-page-overview` / `backend:get-report-difference`，preload 挂载 `frontPage` 桥。不新增 AI 调用与外部网络请求，备份保持 v4。
 
-## Stage R18–R24 持久层与恢复契约（现行基线 v23）
+## R29 与 R34 持久层（现行基线 v25）
+
+- **v24**：`sources` / `topics` 增加 `ai_circle_tier`；`search_index_docs.fts_rowid` 让删除按主键定位。
+- **v25**：重建 `local_imported_docs`，保留全部旧行，格式扩展到 PDF 与 `.eml`，增加作者、发布时间、页数和来源信息；`article_highlights` 增加间隔回顾字段。
+- v13–v24 的旧库都能直接升级。迁移前保存 `pre-v25` 快照，滚动保留 2 份。
+
+## Stage R18–R24 持久层与恢复契约（当时基线 v23）
 
 - 增量迁移链：v17 溯源/传闻 → v18 选题单 → v19 网页监测/搜索源/副驾驶 → v20 生态同步/播客/周报/向量缓存 → v21 外部评论缓存与双轨源包列 → v22 阅读历史/已存搜索/纠偏/本地导入文档 → **v23 `stability_events`（≤500）与 `health_snapshots`（≤400）**；所有旧库 v13–v22 幂等升级。
 - 启动顺序：`recoverPendingRestore()` → `prepareDatabase()`（迁移前快照 / `quick_check` / 损坏库恢复对话 / 失败标记）→ 崩溃守卫与哨兵 → 后台同步与 IPC。损坏库经用户确认恢复最近自动备份后保留当前损坏副本并**继续启动**；迁移失败回退 v22 快照后退出并在下次启动重试迁移。

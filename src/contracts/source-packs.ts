@@ -59,7 +59,7 @@ export const PACK_ADAPTER_SPECS: Record<'hf_papers' | 'polymarket' | 'zhihu_dail
 }
 
 /**
- * 11 套默认全部关闭的可选专业情报源包；绝不改变默认 27 / 56 源开箱集。
+ * 11 套默认全部关闭的可选专业情报源包；绝不改变默认源表开箱集。
  * networkMode 为 'cn-direct' 的源包在两种网络模式下启用即生效；'global' 源包仅在「全球全源」模式下并入同步，绝不静默切换用户网络模式。
  * 所有条目均经过实网只读探针 100% 通过后锁定（tests/fixtures/sources-probe.json）。
  */

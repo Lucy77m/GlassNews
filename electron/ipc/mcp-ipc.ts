@@ -1,6 +1,5 @@
 import { app, ipcMain } from 'electron'
 import { randomBytes } from 'node:crypto'
-import { isAbsolute } from 'node:path'
 import { AGENT_TOKEN_CREDENTIAL_KEY, type AgentApiStatus, type AgentClientKind } from '../../src/contracts/agent'
 import { readDecryptedCredential, readStoredSettings, saveCredential } from '../settings-service'
 import { GlassNewsCoreService } from '../mcp/core-service'
@@ -8,42 +7,8 @@ import { startLoopbackAgentServer, type LoopbackServerHandle } from '../mcp/loop
 import type { MainIpcContext } from './types'
 import { sanitizeAgentPatch, readNormalizedAgentSettings, writeAgentPatchToSettings } from './agent-settings'
 import { createDesktopActions } from './agent-actions'
+import { buildAgentClientConfig } from './agent-client-config'
 import { registerShutdownTask } from '../shutdown'
-
-export function buildAgentClientConfig(kind: AgentClientKind, port: number, token: string, cliPath = 'glassnews'): string {
-  const url = `http://127.0.0.1:${port}/mcp`
-  if (kind === 'claude-desktop') {
-    return JSON.stringify({
-      mcpServers: {
-        glassnews: {
-          command: 'npx',
-          args: ['-y', 'mcp-remote', url, '--header', `Authorization: Bearer ${token}`],
-        },
-      },
-    }, null, 2)
-  }
-  if (kind === 'cursor') {
-    return JSON.stringify({
-      mcpServers: {
-        glassnews: { url, headers: { Authorization: `Bearer ${token}` } },
-      },
-    }, null, 2)
-  }
-  if (kind === 'codex') {
-    return `[mcp_servers.glassnews]\ncommand = "${cliPath}"\nargs = ["mcp"]\nenv = { GLASSNEWS_DATA_DIR = "${app.getPath('userData').replace(/\\/g, '\\\\')}", GLASSNEWS_AGENT_PORT = "${port}", GLASSNEWS_AGENT_TOKEN = "${token}" }\n`
-  }
-  return JSON.stringify({
-    mcpServers: {
-      glassnews: {
-        transport: 'streamable-http',
-        url,
-        headers: { Authorization: `Bearer ${token}` },
-        command: cliPath,
-        args: ['mcp'],
-      },
-    },
-  }, null, 2)
-}
 
 export function registerMcpIpc(ctx: MainIpcContext): void {
   let server: LoopbackServerHandle | null = null
@@ -153,8 +118,7 @@ export function registerMcpIpc(ctx: MainIpcContext): void {
     if (!token) return { ok: false, error: '尚未生成 Agent 令牌，请先开启本地 Agent 与 MCP 端点。' }
     const settings = readNormalizedAgentSettings(readStoredSettings())
     const port = server?.ok ? server.port : settings.port
-    const cliPath = isAbsolute(process.execPath) ? 'glassnews' : 'glassnews'
-    return { ok: true, kind, text: buildAgentClientConfig(kind, port, token, cliPath) }
+    return { ok: true, kind, text: buildAgentClientConfig(kind, port, token) }
   })
 
   ipcMain.handle('mcp:open-endpoint-info', () => {

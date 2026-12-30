@@ -161,11 +161,11 @@ The clipper doesn’t read cookies or browse in the background. See the [extensi
 
 ### MCP and command line
 
-1. Open **Settings → Productivity & Connections → Advanced Automation & Integrations**.
-2. Copy the ready-made configuration for Claude Desktop, Cursor, Codex or OpenClaw.
-3. Paste it into that client and restart. Then ask: “Which stories are several outlets covering today?”
+1. Open **Settings → Productivity & Connections → Advanced Automation & Integrations** and enable the local loopback endpoint.
+2. Choose Claude Desktop, Cursor, Codex or OpenClaw and copy the config with your token. Claude Desktop also needs Node.js.
+3. Paste it into that client, restart it and keep GlassNews running. Then ask: “Which stories are several outlets covering today?”
 
-There are 51 tools, 9 resources and 7 prompts. Read tools work right away. Writing, pushing and model calls are off until you allow each one. See the [Agent Skill](skills/glassnews-assistant/SKILL.md) for commands and tools (in Chinese).
+There are 51 tools, 9 resources and 7 prompts. Read tools work right away. Writing, pushing and model calls are off until you allow each one. See the [Agent Skill](skills/glassnews-assistant/SKILL.md) for the tool list (in Chinese). The installers do not include the `glassnews` command. [Build from source](#dev), then run `node out/cli/glassnews.mjs`.
 
 <a id="architecture" name="architecture"></a>
 ## Architecture

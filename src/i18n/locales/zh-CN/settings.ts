@@ -8,7 +8,7 @@ export const settings = {
   'agent.client.openclaw': 'OpenClaw',
   'agent.copied': '已复制 {client} 配置片段（含令牌，请勿分享）',
   'agent.copyConfig': '复制带令牌配置',
-  'agent.copyConfigHint': '按需组装完整令牌，界面只显示掩码；复制后请妥善保管。',
+  'agent.copyConfigHint': '使用前先启用上面的端点，并保持 GlassNews 运行。Claude Desktop 还需要安装 Node.js。配置里带完整令牌，请妥善保管。',
   'agent.desc': '允许本机 Agent 读取 GlassNews 资料。写入和调用 AI 默认关闭，需经你确认。令牌仅在系统密钥环中加密保存，不进入设置、日志或备份。',
   'agent.enabled': '启用本地回环端点',
   'agent.noDesktop': '本地 Agent 端点仅在桌面客户端可用。',

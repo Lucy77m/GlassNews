@@ -9,7 +9,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'agent.client.openclaw': 'OpenClaw',
   'agent.copied': '{client} 設定スニペットをコピーしました（トークンを含むため共有しないでください）',
   'agent.copyConfig': 'トークン付き設定をコピー',
-  'agent.copyConfigHint': '完全なトークンは必要なときだけ組み立て、画面にはマスクだけを表示します。コピー後は安全に保管してください。',
+  'agent.copyConfigHint': '先に上のエンドポイントを有効にし、GlassNews を起動したままにしてください。Claude Desktop には Node.js も必要です。コピーした設定には完全なトークンが含まれるため、安全に保管してください。',
   'agent.desc': 'この端末のエージェントに資料の読み取りを許可します。書き込みと AI 実行は初期設定でオフで、確認が必要です。トークンは OS のキーチェーンにのみ保存し、設定やログ、バックアップには含めません。',
   'agent.enabled': 'ローカルループバック端点を有効化',
   'agent.noDesktop': 'ローカル Agent 端点はデスクトップ版でのみ利用できます。',

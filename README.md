@@ -161,11 +161,11 @@ Firefox 请打开 `about:debugging#/runtime/this-firefox`，用「临时载入�
 
 ### MCP 与命令行
 
-1. 打开「设置 → 效率与连接 → 高级自动化与外部集成」。
-2. 为 Claude Desktop、Cursor、Codex 或 OpenClaw 复制现成配置。
-3. 粘贴到对应客户端，重启后就能问：“今天有哪些事被多家媒体同时报道？”
+1. 打开「设置 → 效率与连接 → 高级自动化与外部集成」，启用本地回环端点。
+2. 选择 Claude Desktop、Cursor、Codex 或 OpenClaw，复制带令牌的配置。Claude Desktop 还需要安装 Node.js。
+3. 粘贴到对应客户端并重启，保持 GlassNews 运行，就能问：“今天有哪些事被多家媒体同时报道？”
 
-共有 51 个工具、9 个资源和 7 个提示词。读取类工具可以直接使用；写入、推送和模型调用默认关闭，需要你分别允许。命令行与工具清单见 [Agent Skill](skills/glassnews-assistant/SKILL.md)。
+共有 51 个工具、9 个资源和 7 个提示词。读取类工具可以直接使用；写入、推送和模型调用默认关闭，需要你分别允许。工具清单见 [Agent Skill](skills/glassnews-assistant/SKILL.md)。`glassnews` 命令行不随安装包提供，需要[从源码构建](#dev)，再运行 `node out/cli/glassnews.mjs`。
 
 <a id="architecture" name="architecture"></a>
 ## 技术架构

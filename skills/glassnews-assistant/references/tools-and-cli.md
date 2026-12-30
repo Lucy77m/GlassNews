@@ -111,6 +111,7 @@
 
 ## CLI 传输与统一 JSON 信封
 
+- `glassnews` 命令需从源码构建：`pnpm build` 后运行 `node out/cli/glassnews.mjs <子命令>`。桌面安装包不会安装这个命令，只装了桌面版时请用下面的 HTTP 端点。
 - `glassnews mcp`：启动 Stdio MCP（JSON-RPC 2.0 逐行）；关闭桌面窗口后仍可只读查询本地 SQLite 与免费直译。
 - 所有子命令支持 `--format json|table|plain`；`json` 输出统一信封 `{ "ok": boolean, "data": any, "error": { "code": string, "message": string } | null }`。
 - 全局参数：`--data-dir <dir>`、`--port <loopbackPort>`、`--token <bearer>`；也读取 `GLASSNEWS_DATA_DIR`、`GLASSNEWS_AGENT_PORT`、`GLASSNEWS_AGENT_TOKEN`。

@@ -9,7 +9,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'agent.client.openclaw': 'OpenClaw',
   'agent.copied': '{client} 설정 조각을 복사했습니다 (토큰 포함, 공유하지 마세요)',
   'agent.copyConfig': '토큰 포함 설정 복사',
-  'agent.copyConfigHint': '전체 토큰은 요청 시에만 조합되며 화면에는 마스크만 표시됩니다. 복사한 내용은 안전하게 보관하세요.',
+  'agent.copyConfigHint': '먼저 위의 엔드포인트를 켜고 GlassNews를 실행해 두세요. Claude Desktop에는 Node.js도 필요합니다. 복사한 설정에는 전체 토큰이 들어 있으니 안전하게 보관하세요.',
   'agent.desc': '이 기기의 에이전트가 자료를 읽을 수 있습니다. 쓰기와 AI 실행은 기본적으로 꺼져 있으며 확인이 필요합니다. 토큰은 시스템 키체인에만 저장되며 설정, 로그, 백업에 포함되지 않습니다.',
   'agent.enabled': '로컬 루프백 엔드포인트 사용',
   'agent.noDesktop': '로컬 Agent 엔드포인트는 데스크톱 앱에서만 사용할 수 있습니다.',

@@ -9,7 +9,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'agent.client.openclaw': 'OpenClaw',
   'agent.copied': 'Copied {client} config snippet (contains token, keep it private)',
   'agent.copyConfig': 'Copy config with token',
-  'agent.copyConfigHint': 'The full token is assembled only on demand; the UI shows a mask by default. Keep copied snippets private.',
+  'agent.copyConfigHint': 'Turn on the endpoint above first and keep GlassNews running. Claude Desktop also needs Node.js. The copied config contains your full token, so keep it private.',
   'agent.desc': 'Let agents on this computer read your GlassNews data. Writes and AI actions are off by default and require confirmation. Tokens stay in the system keychain, outside settings, logs and backups.',
   'agent.enabled': 'Enable local loopback endpoint',
   'agent.noDesktop': 'The local Agent endpoint is only available in the desktop app.',
