@@ -46,6 +46,10 @@ export function parsePdfInProcess(buffer: Buffer, options: PdfProcessOptions): P
     signal?.addEventListener('abort', cancel, { once: true })
     child.on('message', finish)
     child.on('exit', () => finish({ ok: false, error: PDF_CRASH_ERROR }))
-    child.postMessage({ bytes: new Uint8Array(buffer), cMapDir })
+    try {
+      child.postMessage({ bytes: new Uint8Array(buffer), cMapDir })
+    } catch {
+      finish({ ok: false, error: PDF_CRASH_ERROR })
+    }
   })
 }

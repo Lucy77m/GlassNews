@@ -14,6 +14,7 @@ import { validatePublicArticleUrl } from './public-url'
 import { deleteSearchDoc, upsertSearchDoc } from './search-index'
 import {
   decodeLocalDocBytes,
+  MAX_LOCAL_EML_BYTES,
   MAX_LOCAL_PDF_BYTES,
   parseEmlDocument,
   parsePdfDocument,
@@ -587,7 +588,12 @@ export async function importLocalDocAsync(
   if (typeof input?.content !== 'string') return { ok: false, error: '文档内容无效' }
 
   const encoding = input.encoding === 'base64' ? 'base64' : 'utf8'
-  const decoded = decodeLocalDocBytes(input.content, encoding)
+  const limit = format === 'pdf'
+    ? { bytes: MAX_LOCAL_PDF_BYTES, error: 'PDF 文档超过 20 MB 上限' }
+    : format === 'eml'
+      ? { bytes: MAX_LOCAL_EML_BYTES, error: '邮件文档超过 5 MB 上限' }
+      : { bytes: MAX_LOCAL_DOC_BYTES, error: '本地文档超过 5 MB 上限' }
+  const decoded = decodeLocalDocBytes(input.content, encoding, limit)
   if (!decoded.ok) return { ok: false, error: decoded.error }
   const buffer = decoded.buffer
   const byteSize = buffer.byteLength

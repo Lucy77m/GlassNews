@@ -7,7 +7,7 @@ vi.mock('electron', () => ({ app: { getPath: () => tmpdir(), getVersion: () => '
 
 import { migrateDatabase } from '../../electron/backend/database'
 import { getLocalDoc, importLocalDocAsync, listLocalDocs } from '../../electron/backend/local-doc-importer'
-import { parsePdfDocument, SCANNED_PDF_ERROR } from '../../electron/backend/local-doc-parsers'
+import { decodeLocalDocBytes, MAX_LOCAL_PDF_BYTES, parsePdfDocument, SCANNED_PDF_ERROR } from '../../electron/backend/local-doc-parsers'
 import { pdfCMapOptions, resolvePdfCMapDir } from '../../electron/backend/pdf-cmaps'
 import {
   parsePdfInProcess, PDF_CANCELLED_ERROR, PDF_CRASH_ERROR, PDF_TIMEOUT_ERROR, type PdfParseChild,
@@ -33,6 +33,44 @@ class FakeChild extends EventEmitter implements PdfParseChild {
 }
 
 afterEach(() => { vi.useRealTimers() })
+
+describe('本地导入边界', () => {
+  it('拒绝错误补位，并保留可省略补位和换行的合法输入', () => {
+    for (const content of ['YQ=', 'YQ===', 'YWJj==', 'YWJjZ==']) {
+      expect(decodeLocalDocBytes(content, 'base64')).toEqual({ ok: false, error: '文档 Base64 编码无效' })
+    }
+    for (const content of ['YQ', 'YQ==', 'Y\nQ==']) {
+      expect(decodeLocalDocBytes(content, 'base64')).toEqual({ ok: true, buffer: Buffer.from('a') })
+    }
+  })
+
+  it('超限 PDF 在启动解析进程前拒绝，边界大小仍可交给解析器', async () => {
+    const db = memoryDb()
+    const parsePdf = vi.fn(async () => ({ ok: false as const, error: '已进入解析器' }))
+    try {
+      const load = (bytes: number) => importLocalDocAsync({
+        fileName: 'limit.pdf', encoding: 'base64', content: Buffer.alloc(bytes).toString('base64'),
+      }, db, { parsePdf })
+      expect((await load(MAX_LOCAL_PDF_BYTES + 1)).error).toContain('20 MB')
+      expect(parsePdf).not.toHaveBeenCalled()
+      expect((await load(MAX_LOCAL_PDF_BYTES)).error).toBe('已进入解析器')
+      expect(parsePdf).toHaveBeenCalledOnce()
+      expect(listLocalDocs(db)).toEqual([])
+    } finally {
+      db.close()
+    }
+  })
+
+  it('解析进程发送失败时立即结束子进程并清除超时计时器', async () => {
+    vi.useFakeTimers()
+    const child = new FakeChild()
+    child.postMessage = () => { throw new Error('closed') }
+    await expect(parsePdfInProcess(Buffer.from('pdf'), { fork: () => child }))
+      .resolves.toEqual({ ok: false, error: PDF_CRASH_ERROR })
+    expect(child.kill).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
 
 describe('中文 PDF 预定义编码', () => {
   it.each([

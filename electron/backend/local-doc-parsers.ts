@@ -48,18 +48,26 @@ export type ParseDocOutcome =
 export function decodeLocalDocBytes(
   content: string,
   encoding: 'utf8' | 'base64' = 'utf8',
+  limit?: { bytes: number; error: string },
 ): { ok: true; buffer: Buffer } | { ok: false; error: string } {
   if (typeof content !== 'string') return { ok: false, error: '文档内容无效' }
   if (encoding === 'base64') {
     const cleaned = content.replace(/\s+/g, '')
     if (!cleaned) return { ok: false, error: '文档内容为空' }
-    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned) || cleaned.length % 4 === 1) {
+    const padding = cleaned.endsWith('==') ? 2 : cleaned.endsWith('=') ? 1 : 0
+    const remainder = cleaned.length % 4
+    if (remainder === 1 || (padding && remainder !== 0) || !/^[A-Za-z0-9+/]*={0,2}$/.test(cleaned)) {
       return { ok: false, error: '文档 Base64 编码无效' }
+    }
+    // Check the exact decoded length before allocating the buffer or copying it to a worker.
+    if (limit && Math.floor(cleaned.length * 3 / 4) - padding > limit.bytes) {
+      return { ok: false, error: limit.error }
     }
     const buffer = Buffer.from(cleaned, 'base64')
     if (buffer.byteLength === 0) return { ok: false, error: '文档内容为空' }
     return { ok: true, buffer }
   }
+  if (limit && Buffer.byteLength(content, 'utf8') > limit.bytes) return { ok: false, error: limit.error }
   const buffer = Buffer.from(content, 'utf8')
   if (buffer.byteLength === 0) return { ok: false, error: '文档内容为空' }
   return { ok: true, buffer }
