@@ -1,6 +1,6 @@
 # GlassNews 文档索引（深度设计 · 历史归档 · ADR）
 
-**R43 缺陷修复与代码精修 · W0–W8 已完成并本地收口。** 起点 `main@e697c74`，仅桌面，零发布。38 项审查结论修好 36 项，收藏对外同步（20）等用户决定，移动出站队列（36）因冻结只登记。放开桌面主进程、现有 IPC 与 MCP 处理逻辑、v25 内数据操作、备份恢复、扩展源文件与四语文案；冻结移动、核心、玻璃库、主题与依赖。下文旧阶段冲突处以 R43 为准。[brief](design/r43/brief.md) · [spec-handoff](design/r43/spec-handoff.md) · [implementation-plan](design/r43/implementation-plan.md) · [acceptance](design/r43/acceptance.md) · [ADR](adr/r43-data-safety-and-honest-results.md)
+**R43 缺陷修复与代码精修 · W0–W8 已完成并本地收口。** 起点 `main@e697c74`，仅桌面，零发布。38 项审查结论修好 36 项，收藏同步到 FreshRSS / Miniflux（20）经用户决定不做，移动出站队列（36）因冻结只登记。放开桌面主进程、现有 IPC 与 MCP 处理逻辑、v25 内数据操作、备份恢复、扩展源文件与四语文案；冻结移动、核心、玻璃库、主题与依赖。下文旧阶段冲突处以 R43 为准。[brief](design/r43/brief.md) · [spec-handoff](design/r43/spec-handoff.md) · [implementation-plan](design/r43/implementation-plan.md) · [acceptance](design/r43/acceptance.md) · [ADR](adr/r43-data-safety-and-honest-results.md)
 
 > 由 `AGENTS.md` 瘦身迁出的完整文档导航（2026-12-21，R29 W0）。新窗口冷启动仍只先读 [AGENTS.md](../AGENTS.md)、[plans/SPEC.md](../plans/SPEC.md)、[plans/CURRENT.md](../plans/CURRENT.md)；本页按任务定向翻查。
 

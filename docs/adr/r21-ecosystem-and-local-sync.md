@@ -10,6 +10,7 @@
 ## 决策
 
 1. **FreshRSS / Miniflux 双向同步（可选账号，零配置默认关闭）**
+   - R43 更正：桌面只同步已读，收藏不同步，用户决定不再补做，见 [R43 ADR](r43-data-safety-and-honest-results.md)。
    - `feed-sync-protocols.ts` 纯 TS 实现 Google Reader API（`ClientLogin` / `subscription/list` / `stream/contents/reading-list` / `token` / `edit-tag`）与 Miniflux v1 REST（`X-Auth-Token` 或 Basic；`/v1/categories`、`/v1/feeds`、`/v1/entries`、`PUT /v1/entries`、`PUT /v1/entries/:id/bookmark`）；
    - `feed-sync-engine.ts` 通过 `ingestWatchItems()` 入库（保留真实 `publishedAt` 与音频 enclosure），分类映射 `feed_groups`；本地已读/收藏先写 `feed_sync_outbox`，同步先 flush outbox 再拉远端，支持断网重放与单账号隔离容错；启用账号并入 `syncBackendAll`；
    - 凭据仅经 `safeStorage` 存 `feed-sync-secret:<accountId>`，纳入 `isProtectedVaultKey()`、脱敏与备份剥离。

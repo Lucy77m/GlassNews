@@ -2,7 +2,7 @@
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 
-**R43 缺陷修复与代码精修 · W0–W8 已完成并本地收口。** 起点 `main@e697c74`，仅桌面，零发布。38 项审查结论修好 36 项，收藏对外同步（20）等用户决定，移动出站队列（36）因冻结只登记。放开桌面主进程、现有 IPC 与 MCP 处理逻辑、v25 内数据操作、备份恢复、扩展源文件与四语文案；冻结移动、核心、玻璃库、主题与依赖。下文旧阶段冲突处以 R43 为准。[brief](../docs/design/r43/brief.md) · [spec-handoff](../docs/design/r43/spec-handoff.md) · [implementation-plan](../docs/design/r43/implementation-plan.md) · [acceptance](../docs/design/r43/acceptance.md) · [ADR](../docs/adr/r43-data-safety-and-honest-results.md)
+**R43 缺陷修复与代码精修 · W0–W8 已完成并本地收口。** 起点 `main@e697c74`，仅桌面，零发布。38 项审查结论修好 36 项，收藏同步到 FreshRSS / Miniflux（20）经用户决定不做，移动出站队列（36）因冻结只登记。放开桌面主进程、现有 IPC 与 MCP 处理逻辑、v25 内数据操作、备份恢复、扩展源文件与四语文案；冻结移动、核心、玻璃库、主题与依赖。下文旧阶段冲突处以 R43 为准。[brief](../docs/design/r43/brief.md) · [spec-handoff](../docs/design/r43/spec-handoff.md) · [implementation-plan](../docs/design/r43/implementation-plan.md) · [acceptance](../docs/design/r43/acceptance.md) · [ADR](../docs/adr/r43-data-safety-and-honest-results.md)
 
 | 波次 | 交付 | 状态 |
 | --- | --- | --- |
@@ -18,7 +18,7 @@
 
 **R43 收口结果** 单测 2,554 通过、22 跳过、0 失败。隔离实窗 84 条，首轮 81 通过，3 条旧用例修正入口后通过。双构建、类型、四语、巡检通过，React Doctor 桌面 10、总 17，冻结目录 0 差异。未推送，未发布。未测项见[验收记录](../docs/design/r43/acceptance.md)。
 
-- 等用户决定：收藏要不要真正同步到自托管服务（20）。
+- 不做：收藏同步到 FreshRSS / Miniflux（20）。用户不用这两个软件，2026-12-30 决定。自己几台 GlassNews 之间的收藏走“跨设备同步”，不受影响。
 - 移动端解冻后要修：出站队列会丢掉最后一次选择（36），复现步骤在验收记录的 W7。
 - 后续改代码要注意：列“当前专题”的新查询要加 `electron/backend/merged-topics.ts` 的 `withoutMergedTopics`；会入库文章的测试要用 `getDatabase()` 加临时目录，否则会在仓库根目录建出 `glassnews.db`。
 
