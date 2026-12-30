@@ -1,5 +1,6 @@
 import {hasActiveInterview} from '../swarm-ipc'
 import { flushWindow } from '../../flush-window'
+import { hasRunningFeedSync } from '../../backend/feed-sync-engine'
 import { hasRunningSync } from '../../backend/sync-engine'
 import { isAnySyncLeaseInFlight } from '../../sync-coordinator'
 import { resolveLegacyTopics,migrateLegacyTopics } from '../../backend/topic-identity'
@@ -189,7 +190,7 @@ export function registerR8WorkbenchIpc(ctx: MainIpcContext): void {
 
   ipcMain.handle('backup:import-file', async () => {
     if(hasActiveInterview()) return {ok:false,error:"请等待访谈结束后恢复"}
-    if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight || hasRunningSync() || isAnySyncLeaseInFlight()) {
+    if (ctx.backupRestoreInFlight || ctx.backgroundSyncInFlight || hasRunningSync() || hasRunningFeedSync() || isAnySyncLeaseInFlight()) {
       return {
         ok: false,
         error: '后台正在同步热点数据，请稍候片刻再恢复备份',

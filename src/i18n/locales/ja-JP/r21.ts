@@ -106,7 +106,7 @@ export const r21 = {
   'r21.smtp.testSent': 'テストメールを送信しました',
   'r21.smtp.testFailed': 'テストメールの送信に失敗しました',
   'r21.feedSync.title': 'セルフホスト同期（FreshRSS / Miniflux）',
-  'r21.feedSync.desc': '既読とスターの双方向同期は任意です。設定しなくてもローカル機能はすべて利用できます。認証情報は OS キーチェーンのみに保存します。',
+  'r21.feedSync.desc': '任意の機能です。既読は双方向で同期しますが、サーバー側で未読に戻しても、この端末には反映されません。スターはまだ同期しません。設定しなくてもローカル機能はすべて利用できます。認証情報は OS キーチェーンのみに保存します。',
   'r21.feedSync.provider': 'サービス種別',
   'r21.feedSync.freshrss': 'FreshRSS',
   'r21.feedSync.miniflux': 'Miniflux',

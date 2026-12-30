@@ -172,16 +172,14 @@ export function resolveBatchOfflineUrls(
       .slice(0, 50)
   }
   const limit = Math.min(50, Math.max(1, Math.floor(request.limit ?? 20)))
-  const rows = safeAll<{ url: string }>(
-    db,
-    `SELECT s.url FROM sources s
-     WHERE NOT EXISTS (
-       SELECT 1 FROM read_items r WHERE r.item_key = 'url:' || s.url
-     )
-     ORDER BY s.engagement_score DESC, s.published_at DESC LIMIT ?`,
-    limit,
-  )
-  return rows.map((r) => String(r.url ?? '')).filter((url) => /^https?:\/\//i.test(url))
+  const read = new Set(safeAll<{ item_key: string }>(db, "SELECT item_key FROM read_items WHERE kind = 'url'").map((row) => row.item_key))
+  const urls: string[] = []
+  for (const { url } of db.prepare('SELECT url FROM sources ORDER BY engagement_score DESC, published_at DESC').iterate()) {
+    const address = String(url ?? '')
+    if (/^https?:\/\//i.test(address) && !read.has(`url:${address}`) && !read.has(toUrlReadKey(address))) urls.push(address)
+    if (urls.length === limit) break
+  }
+  return urls
 }
 
 /** R21 一键停用死链源：连续失败 ≥ 3 次的适配器与 RSS 订阅停用（本地可恢复）。 */

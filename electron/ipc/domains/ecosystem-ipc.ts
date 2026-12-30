@@ -132,6 +132,8 @@ export function registerR21EcosystemIpc(ctx: MainIpcContext): void {
     syncFeedSyncAccount(getDatabase(), bounded(id, 120), {
       readSecret: (accountId) => readFeedSyncSecret(accountId),
       now: new Date(),
+      bypassCooldown: true,
+      shouldCancel: () => ctx.isQuitting || ctx.backupRestoreInFlight,
     }),
   )
 

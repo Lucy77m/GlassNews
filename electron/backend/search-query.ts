@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { SearchDocKind, SearchHit, SearchQueryInput, SearchQueryResult } from '../../src/contracts/r8'
+import { toUrlReadKey } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
 import { libraryQueryResult, planLibraryQuery } from './library-query'
 import { searchLibrary } from './library-search'
@@ -93,8 +94,10 @@ export function querySearchIndex(
     filterParams.push(pattern, pattern, pattern)
   }
   if (operators.unread) {
+    // Stored addresses keep their original spelling, read keys do not.
+    db.function('gn_read_key', { deterministic: true, directOnly: true }, (url) => toUrlReadKey(String(url)))
     whereClauses.push(
-      "NOT EXISTS (SELECT 1 FROM read_items r WHERE r.item_key = ('topic:' || d.entity_id) OR r.item_key = ('url:' || COALESCE(d.url, '')))",
+      "NOT EXISTS (SELECT 1 FROM read_items r WHERE r.item_key IN ('topic:' || d.entity_id, 'url:' || COALESCE(d.url, ''), gn_read_key(COALESCE(d.url, ''))))",
     )
   }
   if (operators.has === 'comment') {

@@ -13,7 +13,7 @@ import type {
 } from '../../src/contracts/r21'
 import { FEED_SYNC_PROVIDERS } from '../../src/contracts/r21'
 import { toUrlReadKey } from '../../src/lib/read-state-keys'
-import type { DbRow } from './database'
+import { captureDatabaseCancellation, getDatabaseRevision, type DbRow } from './database'
 import { ingestWatchItems } from './external-watch-ingest'
 import {
   createFeedSyncClient,
@@ -22,6 +22,13 @@ import {
   type FeedSyncFetchImpl,
   type RemoteItem,
 } from './feed-sync-protocols'
+import {
+  countUnqueuedReadChanges,
+  dropSupersededIntents,
+  nextIntent,
+  pendingReadItems,
+  retryUnqueuedReadChanges,
+} from './feed-sync-outbox'
 import { markReadItems } from './read-state'
 import { hash, normalizeUrl } from './source-utils'
 import { checkSafeSelfHostedUrl } from './url-safety'
@@ -33,7 +40,13 @@ export interface FeedSyncSyncOptions {
   now?: Date
   limit?: number
   timeoutMs?: number
+  /** Set for a sync the user asked for. Automatic runs wait for the cooldown to end. */
+  bypassCooldown?: boolean
+  shouldCancel?: () => boolean
 }
+
+const UNQUEUED_ERROR = '有已读变化没有写入同步队列，下次同步会重试'
+const MAX_SENT_PER_SYNC = 200
 
 function safeIdPart(raw: string): string {
   return createHash('sha256').update(raw).digest('hex').slice(0, 12)
@@ -43,7 +56,15 @@ function isProvider(value: unknown): value is FeedSyncProvider {
   return typeof value === 'string' && (FEED_SYNC_PROVIDERS as readonly string[]).includes(value)
 }
 
-function mapAccountRow(row: DbRow, hasSecret: boolean): FeedSyncAccount {
+/** Groups named by this account's sync. Account ids never contain a colon. */
+function countSyncedGroups(db: DatabaseSync, accountId: string): number {
+  const prefix = `sync:${accountId}:`
+  const row = db.prepare("SELECT COUNT(*) AS n FROM feed_groups WHERE source = 'sync' AND substr(id, 1, ?) = ?").get(prefix.length, prefix)
+  return Number(row?.n ?? 0)
+}
+
+function mapAccountRow(db: DatabaseSync, row: DbRow, hasSecret: boolean): FeedSyncAccount {
+  const lastError = countUnqueuedReadChanges(db) > 0 ? UNQUEUED_ERROR : row.last_error
   return {
     id: String(row.id ?? ''),
     provider: isProvider(row.provider) ? row.provider : 'freshrss',
@@ -55,7 +76,9 @@ function mapAccountRow(row: DbRow, hasSecret: boolean): FeedSyncAccount {
     hasSecretConfigured: hasSecret,
     ...(row.last_synced_at == null ? {} : { lastSyncedAt: String(row.last_synced_at) }),
     ...(row.last_success_at == null ? {} : { lastSuccessAt: String(row.last_success_at) }),
-    ...(row.last_error == null ? {} : { lastError: String(row.last_error) }),
+    ...(lastError == null ? {} : { lastError: String(lastError) }),
+    ...(row.cooldown_until == null ? {} : { cooldownUntil: String(row.cooldown_until) }),
+    syncedGroupCount: countSyncedGroups(db, String(row.id ?? '')),
     consecutiveFailures: Number(row.consecutive_failures ?? 0),
     itemCount: Number(row.item_count ?? 0),
     createdAt: String(row.created_at ?? ''),
@@ -70,7 +93,7 @@ export function listFeedSyncAccounts(
   const rows = db
     .prepare('SELECT * FROM feed_sync_accounts ORDER BY updated_at DESC, id ASC')
     .all() as DbRow[]
-  return rows.map((row) => mapAccountRow(row, options.hasSecret?.(String(row.id ?? '')) ?? false))
+  return rows.map((row) => mapAccountRow(db, row, options.hasSecret?.(String(row.id ?? '')) ?? false))
 }
 
 export function getFeedSyncAccount(
@@ -80,7 +103,7 @@ export function getFeedSyncAccount(
 ): FeedSyncAccount | null {
   const row = db.prepare('SELECT * FROM feed_sync_accounts WHERE id = ?').get(accountId) as DbRow | undefined
   if (!row) return null
-  return mapAccountRow(row, options.hasSecret?.(accountId) ?? false)
+  return mapAccountRow(db, row, options.hasSecret?.(accountId) ?? false)
 }
 
 export function saveFeedSyncAccount(
@@ -162,8 +185,10 @@ function syncRemoteGroups(
   account: FeedSyncAccount,
   client: FeedSyncClient,
   nowIso: string,
+  assertCurrent: () => void,
 ): Promise<number> {
   return client.listSubscriptions().then(({ feeds, categories }) => {
+    assertCurrent()
     let count = 0
     const feedsByCategory = new Map<string, typeof feeds>()
     for (const feed of feeds) {
@@ -207,43 +232,41 @@ function syncRemoteGroups(
   })
 }
 
+class SyncCanceled extends Error {}
+
 async function flushOutbox(
   db: DatabaseSync,
   accountId: string,
   client: FeedSyncClient,
-): Promise<{ flushed: number; error?: string }> {
-  const rows = db
-    .prepare(
-      'SELECT id, remote_id, action, attempts FROM feed_sync_outbox WHERE account_id = ? ORDER BY created_at ASC, id ASC LIMIT 200',
-    )
-    .all(accountId) as DbRow[]
-  let flushed = 0
-  const flushRow = async (index: number): Promise<{ flushed: number; error?: string } | null> => {
-    if (index >= rows.length) return null
-    const row = rows[index]
-    const id = String(row.id ?? '')
-    const remoteId = String(row.remote_id ?? '')
-    const action = String(row.action ?? '')
-    if (!id || !remoteId) return flushRow(index + 1)
+  assertCurrent: () => void,
+  onSent: () => void,
+): Promise<string | undefined> {
+  dropSupersededIntents(db, accountId)
+  // The queue is read again before every request, so a choice changed meanwhile is never sent.
+  const sendNext = async (left: number): Promise<string | undefined> => {
+    const intent = left > 0 ? nextIntent(db, accountId) : null
+    if (!intent) return undefined
+    const { id, remoteId, action } = intent
     try {
       if (action === 'mark_read') await client.markRead(remoteId, true)
       else if (action === 'mark_unread') await client.markRead(remoteId, false)
       else if (action === 'star') await client.markStarred(remoteId, true)
       else if (action === 'unstar') await client.markStarred(remoteId, false)
-      db.prepare('DELETE FROM feed_sync_outbox WHERE id = ?').run(id)
-      flushed += 1
     } catch (error) {
+      assertCurrent()
       const message = error instanceof Error ? error.message : String(error)
       db.prepare('UPDATE feed_sync_outbox SET attempts = attempts + 1, last_error = ? WHERE id = ?').run(
         message.slice(0, 300),
         id,
       )
-      return { flushed, error: `同步出站队列失败：${message}` }
+      return `同步出站队列失败：${message}`
     }
-    return flushRow(index + 1)
+    onSent()
+    assertCurrent()
+    db.prepare('DELETE FROM feed_sync_outbox WHERE id = ?').run(id)
+    return sendNext(left - 1)
   }
-  const failed = await flushRow(0)
-  return failed ?? { flushed }
+  return sendNext(MAX_SENT_PER_SYNC)
 }
 
 function localSourceIdForItem(db: DatabaseSync, item: RemoteItem): string | null {
@@ -279,10 +302,46 @@ function recordAccountFailure(
   ).run(nowIso, message.slice(0, 300), failures, cooldownUntil, nowIso, account.id)
 }
 
-export async function syncFeedSyncAccount(
+/** Changes whenever the account now means something else: edited, disabled, deleted or created again. */
+function accountIdentity(db: DatabaseSync, accountId: string): string {
+  const row = db
+    .prepare('SELECT provider, base_url, username, enabled, allow_lan_self_hosted, created_at FROM feed_sync_accounts WHERE id = ?')
+    .get(accountId)
+  return row ? JSON.stringify(row) : ''
+}
+
+const running = new WeakMap<DatabaseSync, Map<string, Promise<FeedSyncSyncResult>>>()
+let runningCount = 0
+
+/** A restore waits for these, like for every other sync. */
+export function hasRunningFeedSync(): boolean {
+  return runningCount > 0
+}
+
+/** Background and manual syncs of one account share a single run, so nothing is sent twice. */
+export function syncFeedSyncAccount(
   db: DatabaseSync,
   accountId: string,
   options: FeedSyncSyncOptions = {},
+): Promise<FeedSyncSyncResult> {
+  const runs = running.get(db) ?? new Map<string, Promise<FeedSyncSyncResult>>()
+  running.set(db, runs)
+  const key = `${getDatabaseRevision()}:${accountId}:${accountIdentity(db, accountId)}`
+  const existing = runs.get(key)
+  if (existing) return existing
+  runningCount += 1
+  const run = runFeedSync(db, accountId, options).finally(() => {
+    runs.delete(key)
+    runningCount -= 1
+  })
+  runs.set(key, run)
+  return run
+}
+
+async function runFeedSync(
+  db: DatabaseSync,
+  accountId: string,
+  options: FeedSyncSyncOptions,
 ): Promise<FeedSyncSyncResult> {
   const now = options.now ?? new Date()
   const nowIso = now.toISOString()
@@ -300,12 +359,23 @@ export async function syncFeedSyncAccount(
   }
   if (!account) return { ...baseResult, error: '同步账号不存在' }
   if (!account.enabled) return { ...baseResult, skippedReason: 'disabled' }
+  const canceled = captureDatabaseCancellation(options.shouldCancel)
+  if (canceled()) return { ...baseResult, skippedReason: 'canceled' }
+  // Before credentials are read and before any request.
+  if (!options.bypassCooldown && account.cooldownUntil && Date.parse(account.cooldownUntil) > now.getTime()) {
+    return { ...baseResult, skippedReason: 'cooldown' }
+  }
   const rawSecret =
     options.secret !== undefined
       ? options.secret
       : (options.readSecret?.(accountId) ?? null)
   if (!rawSecret) return { ...baseResult, skippedReason: 'missing_secret' }
 
+  const identity = accountIdentity(db, accountId)
+  /** Checked after every wait, before anything is written. */
+  const assertCurrent = () => {
+    if (canceled() || !db.isOpen || accountIdentity(db, accountId) !== identity) throw new SyncCanceled()
+  }
   let client: FeedSyncClient
   try {
     client = createFeedSyncClient(account.provider, {
@@ -322,14 +392,17 @@ export async function syncFeedSyncAccount(
   }
 
   try {
-    const flushResult = await flushOutbox(db, accountId, client)
-    if (flushResult.error) {
-      recordAccountFailure(db, account, flushResult.error, nowIso)
-      return { ...baseResult, flushedOutbox: flushResult.flushed, error: flushResult.error }
+    const unqueued = retryUnqueuedReadChanges(db, nowIso)
+    const flushError = await flushOutbox(db, accountId, client, assertCurrent, () => { baseResult.flushedOutbox += 1 })
+      ?? (unqueued > 0 ? UNQUEUED_ERROR : undefined)
+    if (flushError) {
+      recordAccountFailure(db, account, flushError, nowIso)
+      return { ...baseResult, error: flushError }
     }
 
-    const groups = await syncRemoteGroups(db, account, client, nowIso)
+    const groups = await syncRemoteGroups(db, account, client, nowIso, assertCurrent)
     const remoteItems = await client.listItems({ limit: options.limit ?? 100 })
+    assertCurrent()
     const ingest = ingestWatchItems({
       boardKey: `feedsync:${accountId}`,
       sourceLabel: account.name || account.provider,
@@ -359,13 +432,15 @@ export async function syncFeedSyncAccount(
          synced_at = excluded.synced_at`,
     )
     const readKeys: string[] = []
+    const changedHere = pendingReadItems(db, accountId)
     let markedStarred = 0
     for (const item of remoteItems) {
       const localSourceId = localSourceIdForItem(db, item)
       if (!localSourceId) continue
       upsertMap.run(accountId, item.remoteId, localSourceId, item.read ? 'read' : 'unread', nowIso)
-      if (item.read) {
-        const key = toUrlReadKey(item.url)
+      if (item.read && !changedHere.has(item.remoteId)) {
+        // Same address as the stored article, so the app shows it as read.
+        const key = toUrlReadKey(normalizeUrl(item.url))
         if (key) readKeys.push(key)
       }
       if (item.starred) markedStarred += 1
@@ -385,7 +460,7 @@ export async function syncFeedSyncAccount(
       ok: true,
       accountId,
       provider: account.provider,
-      flushedOutbox: flushResult.flushed,
+      flushedOutbox: baseResult.flushedOutbox,
       imported: ingest.imported,
       updated: ingest.updated,
       markedRead: readKeys.length,
@@ -393,6 +468,11 @@ export async function syncFeedSyncAccount(
       groups,
     }
   } catch (error) {
+    try {
+      assertCurrent()
+    } catch {
+      return { ...baseResult, skippedReason: 'canceled' }
+    }
     const message = error instanceof Error ? error.message : String(error)
     recordAccountFailure(db, account, message, nowIso)
     return { ...baseResult, error: message }

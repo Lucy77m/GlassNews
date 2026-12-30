@@ -106,7 +106,7 @@ export const r21 = {
   'r21.smtp.testSent': 'Test email delivered',
   'r21.smtp.testFailed': 'Test email failed',
   'r21.feedSync.title': 'Self-hosted feed sync (FreshRSS / Miniflux)',
-  'r21.feedSync.desc': 'Optional two-way read and starred sync. Everything works locally without configuring it. Credentials live only in the OS keychain.',
+  'r21.feedSync.desc': 'Optional. Read state syncs both ways, but items marked unread on the server stay read here. Starred items do not sync yet. Everything works locally without configuring it. Credentials live only in the OS keychain.',
   'r21.feedSync.provider': 'Provider',
   'r21.feedSync.freshrss': 'FreshRSS',
   'r21.feedSync.miniflux': 'Miniflux',

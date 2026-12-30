@@ -526,6 +526,8 @@ export async function syncBackendAll(
       __watchKind: 'feed_sync',
       result: await syncFeedSyncAccount(watchDatabase, id, {
         readSecret: options.feedSyncSecretLookup,
+        bypassCooldown: options.bypassCooldown === true,
+        shouldCancel,
         fetchImpl: options.fetchImpl as unknown as import('./feed-sync-protocols').FeedSyncFetchImpl | undefined,
         now: options.now,
         timeoutMs: options.timeoutMs,
@@ -570,6 +572,8 @@ export async function syncBackendAll(
         imported: fsResult.imported,
         updated: fsResult.updated,
         clusters: clientsCount,
+        ...(fsResult.skippedReason ? { skipped: true } : {}),
+        ...(fsResult.skippedReason === 'cooldown' ? { skippedReason: 'cooldown' as const } : {}),
         ...(fsResult.error ? { error: fsResult.error } : {}),
       })
       continue

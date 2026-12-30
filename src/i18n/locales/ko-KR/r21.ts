@@ -106,7 +106,7 @@ export const r21 = {
   'r21.smtp.testSent': '테스트 메일을 보냈습니다',
   'r21.smtp.testFailed': '테스트 메일 전송 실패',
   'r21.feedSync.title': '자체 호스팅 피드 동기화(FreshRSS / Miniflux)',
-  'r21.feedSync.desc': '읽음 및 별표 상태의 양방향 동기화는 선택 사항입니다. 설정하지 않아도 로컬 기능은 모두 작동합니다. 자격 증명은 OS 키체인에만 저장됩니다.',
+  'r21.feedSync.desc': '선택 사항입니다. 읽음 상태는 양방향으로 동기화되지만, 서버에서 읽지 않음으로 되돌린 항목은 이 기기에 반영되지 않습니다. 별표는 아직 동기화되지 않습니다. 설정하지 않아도 로컬 기능은 모두 작동합니다. 자격 증명은 OS 키체인에만 저장됩니다.',
   'r21.feedSync.provider': '서비스 유형',
   'r21.feedSync.freshrss': 'FreshRSS',
   'r21.feedSync.miniflux': 'Miniflux',

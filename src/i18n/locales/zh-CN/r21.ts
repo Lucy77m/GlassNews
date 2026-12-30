@@ -106,7 +106,7 @@ export const r21 = {
   'r21.smtp.testSent': '测试邮件已投递',
   'r21.smtp.testFailed': '测试邮件发送失败',
   'r21.feedSync.title': '自托管阅读同步（FreshRSS / Miniflux）',
-  'r21.feedSync.desc': '可选双向同步已读与收藏状态；未配置时所有本地功能照常可用。凭据仅存本机系统密钥库。',
+  'r21.feedSync.desc': '可选。已读状态双向同步，远端改回未读不会带回本机；收藏暂不同步。未配置时所有本地功能照常可用。凭据仅存本机系统密钥库。',
   'r21.feedSync.provider': '服务类型',
   'r21.feedSync.freshrss': 'FreshRSS',
   'r21.feedSync.miniflux': 'Miniflux',

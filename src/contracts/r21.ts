@@ -18,8 +18,11 @@ export interface FeedSyncAccount {
   lastSyncedAt?: string
   lastSuccessAt?: string
   lastError?: string
+  cooldownUntil?: string
   consecutiveFailures: number
   itemCount: number
+  /** Local groups created by this account's sync. Deleting the account leaves them. */
+  syncedGroupCount?: number
   createdAt: string
   updatedAt: string
 }
@@ -49,7 +52,7 @@ export interface FeedSyncSyncResult {
   markedRead: number
   markedStarred: number
   groups: number
-  skippedReason?: 'disabled' | 'cooldown' | 'missing_secret'
+  skippedReason?: 'disabled' | 'cooldown' | 'missing_secret' | 'canceled'
   error?: string
 }
 

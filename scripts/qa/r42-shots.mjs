@@ -93,6 +93,19 @@ await withR39Window({}, async fixture => {
       await settings('automation')()
       for (const header of await page.locator('[data-settings-group] > button').all()) await header.click()
     },
+    /** 自托管同步：存一个不带凭据的账号，再点同步，看跳过原因。 */
+    async 'set-sync'() {
+      await actions['set-sources']()
+      const panel = page.locator('[data-r21-feed-sync]')
+      if (!await panel.isVisible()) await page.locator('[data-settings-group="sources-advanced"] button').first().click()
+      if (!await panel.locator('li').count()) {
+        await panel.getByPlaceholder('https://rss.example.com').fill('https://rss.example.com')
+        await panel.locator('button:has(svg.lucide-save)').click()
+      }
+      await panel.locator('li button').first().click()
+      await panel.locator('[data-feed-sync-status]').waitFor()
+      await panel.evaluate(node => node.scrollIntoView({ block: 'center' }))
+    },
     async 'set-health'() {
       await actions['set-sources']()
       await page.locator('.gn-source-health-panel').scrollIntoViewIfNeeded()
