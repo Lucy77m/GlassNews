@@ -13,11 +13,12 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { DatabaseSync } from 'node:sqlite'
+import { DESKTOP_SCHEMA_VERSION } from '../e2e/helpers/schema-version.ts'
 
 const exe = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const fixture = 'artifacts/e2e/fixture-v12.sqlite'
 const expectedVersion = '0.1.2'
-const expectedSchema = 24
+const expectedSchema = DESKTOP_SCHEMA_VERSION
 const quickClose = process.argv.includes('--quick-close')
 const verifyShortcuts = process.argv.includes('--verify-shortcuts')
 const offline = quickClose || process.argv.includes('--offline')
@@ -347,7 +348,7 @@ async function desktopSuite() {
   expect(await favorite()).toBeUndefined()
   expect(await search()).toEqual([])
   await page.keyboard.press('Control+,')
-  await page.getByRole('tab', { name: '高级与诊断' }).click()
+  await page.getByRole('tab', { name: '数据与维护' }).click()
   await page.getByRole('button', { name: '从全量备份恢复' }).click()
   await Promise.all([
     page.waitForEvent('domcontentloaded', { timeout: 30_000 * scale }),

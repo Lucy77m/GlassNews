@@ -1,6 +1,6 @@
 # GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R44 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R44 桌面发布前检查 · 本轮限 W0–W4，进行中。** 起点 main@c03ea3f，保持 0.1.2，仅本地提交，禁止推送与发布。下文旧阶段冲突处以本轮为准。[简报](docs/design/r44/brief.md) · [交接](docs/design/r44/spec-handoff.md) · [计划](docs/design/r44/implementation-plan.md) · [验收](docs/design/r44/acceptance.md) · [ADR](docs/adr/r44-v020-rebrand-cleanup-and-release.md)
+**R44 桌面发布前检查 · 本轮已执行至 W4，按用户要求停在本地。** 起点 main@c03ea3f，保持 0.1.2，仅本地提交，禁止推送与发布。Windows 实窗 95/95，默认信源复测两轮 59/59。旧缓存仅隔离，可选订阅和评论仍有失败，Linux/macOS 原生检查未跑。W5–W8 未启动。下文旧阶段冲突处以本轮为准。[简报](docs/design/r44/brief.md) · [交接](docs/design/r44/spec-handoff.md) · [计划](docs/design/r44/implementation-plan.md) · [验收](docs/design/r44/acceptance.md) · [ADR](docs/adr/r44-v020-rebrand-cleanup-and-release.md)
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 
