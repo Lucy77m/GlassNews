@@ -57,6 +57,15 @@ describe('R43-33 licences of nested packages', () => {
     expect(result.links).toBe(2)
   })
 
+  it('says who a package belongs to when the project itself is reached through a link', () => {
+    write('real/package.json', JSON.stringify({ dependencies: { app: '1' }, devDependencies: { tool: '1' } }))
+    add('real/node_modules/app', { name: 'app' })
+    add('real/node_modules/tool', { name: 'tool' })
+    symlinkSync(join(root, 'real'), join(root, 'linked'), 'junction')
+    const result = review(join(root, 'linked'))
+    expect(result.checked.map((item) => [item.key, item.role]).sort()).toEqual([['app@1.0.0', 'production'], ['tool@1.0.0', 'development']])
+  })
+
   it('reports what it could not read instead of skipping it', () => {
     mkdirSync(join(root, 'node_modules/empty'), { recursive: true })
     write('node_modules/broken/package.json', '{')

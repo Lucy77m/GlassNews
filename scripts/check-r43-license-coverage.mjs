@@ -21,7 +21,9 @@ function licenseOf(manifest) {
 }
 
 /** Every package folder below a node_modules folder. Links are followed once, by the folder they lead to. */
-export function scanInstalled(root) {
+export function scanInstalled(projectRoot) {
+  // Package folders are compared by real path, and the project may sit behind a link (macOS /var, junctions).
+  const root = realpathSync(projectRoot)
   const packages = new Map()
   const problems = []
   const visited = new Set()
