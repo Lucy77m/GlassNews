@@ -1,6 +1,6 @@
 # GlassNews 文档索引（深度设计 · 历史归档 · ADR）
 
-**R41 开工 · 仅桌面 · 7d69253**。授权两轮探针后调源与重锁、入口合并与旧断言等价迁移、十个 schema 壳清理和无引用脚本归档。按波从简检查，W0/W6/W7 双构建，W7 全量。冻结移动与核心，零发布。下文旧阶段冲突处以 R41 为准。[brief](design/r41/brief.md) · [spec-handoff](design/r41/spec-handoff.md) · [implementation-plan](design/r41/implementation-plan.md) · [acceptance](design/r41/acceptance.md) · [ADR](adr/r41-slimming-entry-consolidation-and-source-quality.md)
+**R43 缺陷修复与代码精修 · 进行中。** 起点 `main@e697c74`，仅桌面，零发布。按 38 项审查结论先保护数据，再修备份、同步、搜索、界面和资源上限。放开桌面主进程、现有 IPC 与 MCP 处理逻辑、v25 内数据操作、备份恢复、扩展源文件与四语文案；冻结移动、核心、玻璃库、主题与依赖。下文旧阶段冲突处以 R43 为准。[brief](design/r43/brief.md) · [spec-handoff](design/r43/spec-handoff.md) · [implementation-plan](design/r43/implementation-plan.md) · [acceptance](design/r43/acceptance.md)
 
 > 由 `AGENTS.md` 瘦身迁出的完整文档导航（2026-12-21，R29 W0）。新窗口冷启动仍只先读 [AGENTS.md](../AGENTS.md)、[plans/SPEC.md](../plans/SPEC.md)、[plans/CURRENT.md](../plans/CURRENT.md)；本页按任务定向翻查。
 
@@ -44,7 +44,9 @@
 - R38 看得清：桌面阅读工具与导航精简（仅桌面） → [交接](design/r38/spec-handoff.md) · [简报](design/r38/brief.md) · [实施计划](design/r38/implementation-plan.md) · [验收](design/r38/acceptance.md)
 - R39 新闻优先：留特色、去重复、排主次（仅桌面，已本地收口） → [交接](design/r39/spec-handoff.md) · [简报](design/r39/brief.md) · [实施计划](design/r39/implementation-plan.md) · [验收](design/r39/acceptance.md)
 - R40 有颜色，有手感：新配色、来源字标、四个主要页面与手感（仅桌面，W0–W6 已本地收口，零发布） → [交接](design/r40/spec-handoff.md) · [简报](design/r40/brief.md) · [实施计划](design/r40/implementation-plan.md) · [验收](design/r40/acceptance.md)
+- R41 瘦身、入口收拢与信源质量（仅桌面，零发布） → [交接](design/r41/spec-handoff.md) · [简报](design/r41/brief.md) · [实施计划](design/r41/implementation-plan.md) · [验收](design/r41/acceptance.md)
 - R42 桌面整屋精装：精读页、GitHub、研判台、设置表单与全站细节（仅桌面，零发布） → [交接](design/r42/spec-handoff.md) · [简报](design/r42/brief.md) · [实施计划](design/r42/implementation-plan.md) · [验收](design/r42/acceptance.md)
+- R43 缺陷修复与代码精修（仅桌面，零发布） → [交接](design/r43/spec-handoff.md) · [简报](design/r43/brief.md) · [实施计划](design/r43/implementation-plan.md) · [验收](design/r43/acceptance.md)
 
 ## Mobile Stage A1–A5
 

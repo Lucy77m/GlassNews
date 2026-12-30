@@ -1,6 +1,20 @@
-# GlassNews 当前开发状态 · Stage R42
+# GlassNews 当前开发状态 · Stage R43
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
+
+**R43 缺陷修复与代码精修 · 进行中。** 起点 `main@e697c74`，仅桌面，零发布。按 38 项审查结论先保护数据，再修备份、同步、搜索、界面和资源上限。放开桌面主进程、现有 IPC 与 MCP 处理逻辑、v25 内数据操作、备份恢复、扩展源文件与四语文案；冻结移动、核心、玻璃库、主题与依赖。下文旧阶段冲突处以 R43 为准。[brief](../docs/design/r43/brief.md) · [spec-handoff](../docs/design/r43/spec-handoff.md) · [implementation-plan](../docs/design/r43/implementation-plan.md) · [acceptance](../docs/design/r43/acceptance.md)
+
+| 波次 | 交付 | 状态 |
+| --- | --- | --- |
+| W0 | 账本、夹具与失败用例 | 已完成 |
+| W1 | 专题合并、阅读历史、库版本 | 已完成 |
+| W2 | 备份可恢复性与脱敏 | 待办 |
+| W3 | 订阅同步与设置反馈 | 待办 |
+| W4 | 搜索、索引与信源质量 | 待办 |
+| W5 | 收藏、GitHub、回顾页 | 待办 |
+| W6 | 离线图片与剪藏扩展 | 待办 |
+| W7 | 许可检查、实窗用例、间歇失败 | 待办 |
+| W8 | 全量回归与收口 | 待办 |
 
 **R42 桌面前端整屋精装 · W0–W6 已完成并本地收口。** 起点 `main@4668479`，仅桌面界面、桌面样式与四语文案，冻结移动、核心、主进程、玻璃库、主题与依赖，零发布。补齐精读页、GitHub、关注与收藏、AI 研判台、设置表单，并收净全站细节。每波只跑轻检查加截图自看，全量在 W6 跑一次。下文旧阶段冲突处以 R42 为准。[brief](../docs/design/r42/brief.md) · [spec-handoff](../docs/design/r42/spec-handoff.md) · [implementation-plan](../docs/design/r42/implementation-plan.md) · [acceptance](../docs/design/r42/acceptance.md) · [ADR](../docs/adr/r42-desktop-whole-house-polish.md)
 
