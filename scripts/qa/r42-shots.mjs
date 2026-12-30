@@ -127,6 +127,8 @@ await withR39Window({}, async fixture => {
     },
   }
   for (const { paper, language, width } of variants) {
+    // The last page of the previous set may have left a dialog open.
+    await page.reload({ waitUntil: 'domcontentloaded' })
     await openR30View(fixture, 'realtime')
     await resizeR30(fixture, width, HEIGHTS[width] ?? 900)
     await applyR39Settings(fixture, {

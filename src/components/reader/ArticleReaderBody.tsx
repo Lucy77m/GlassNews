@@ -105,7 +105,9 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
           </div>
         )}
         <header className="gn-article-head" data-cat={category}>
-        <TopicEyebrow source={activeSource} named />
+        <TopicEyebrow source={activeSource} named>
+          <span className="min-w-0 text-[var(--ink-subtle)]">{articleByline}</span>
+        </TopicEyebrow>
         <h1 {...titleMenu} tabIndex={titleMenu ? 0 : undefined} className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
           {bilingualActive && settings ? (
             <BilingualText
@@ -121,7 +123,6 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
             decodeDisplayEntities(displayTitle)
           )}
         </h1>
-        <p className="gn-meta mt-2 text-[var(--ink-subtle)]">{articleByline}</p>
         {metaBar}
         </header>
         <ContextRecallStrip

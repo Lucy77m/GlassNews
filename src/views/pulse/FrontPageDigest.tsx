@@ -1,34 +1,11 @@
 import { useI18n } from '@/i18n/useI18n'
-import { resolveBuiltInCategoryOrder } from '@/lib/category-preferences'
-import { CATEGORY_THEMES, getClusterCategoryTheme } from '@/lib/cluster-metrics'
-import type { TopicCategory, TopicCluster } from '@/contracts/glassnews'
-import type { DesktopSettingsV1 } from '@/settings/schema'
+import { CATEGORY_THEMES } from '@/lib/cluster-metrics'
+import type { TopicCategory } from '@/contracts/glassnews'
+import { digestGroups, type DigestInput } from './front-page-digest-groups'
 
-type DigestProps = {
-  clusters: TopicCluster[]
-  exclude: string[]
-  navigation: DesktopSettingsV1['navigation']
+type DigestProps = DigestInput & {
   onSelectCategory: (id: TopicCategory) => void
   onOpenTopic: (id: string) => void
-}
-
-export function digestGroups({ clusters, exclude, navigation }: Pick<DigestProps, 'clusters' | 'exclude' | 'navigation'>) {
-  const seen = new Set(exclude)
-  const groups = new Map<TopicCategory, TopicCluster[]>()
-  for (const topic of clusters) {
-    const id = getClusterCategoryTheme(topic).id
-    if (id === 'hot' || seen.has(topic.id)) continue
-    seen.add(topic.id)
-    const items = groups.get(id) ?? []
-    items.push(topic)
-    items.sort((a, b) => b.heatIndex - a.heatIndex)
-    if (items.length > 2) items.pop()
-    groups.set(id, items)
-  }
-  return resolveBuiltInCategoryOrder(navigation).flatMap(id => {
-    const items = groups.get(id)
-    return items ? [{ id, items }] : []
-  })
 }
 
 export function FrontPageDigest(props: DigestProps) {

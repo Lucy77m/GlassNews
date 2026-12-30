@@ -19,6 +19,16 @@ export function paletteSections(items: CommandItem[]) {
   })
 }
 
+/** Title pieces with their place in the title; every other piece is a match. */
+export function markedTitleParts(title: string, query: string) {
+  let at = 0
+  return titleParts(title, query).map((text, i) => {
+    const part = { at, text, hit: i % 2 === 1 }
+    at += text.length
+    return part
+  })
+}
+
 export function titleParts(title: string, query: string) {
   const words = query.trim().split(/\s+/).filter(w => w && !w.startsWith('-') && !w.includes(':'))
     .sort((a, b) => b.length - a.length).slice(0, 24)

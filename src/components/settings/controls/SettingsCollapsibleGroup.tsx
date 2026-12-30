@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { cn } from '@/lib/utils'
@@ -20,14 +20,14 @@ export function SettingsCollapsibleGroup({ groupId, title, description, focusAnc
 }) {
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const [handled, setHandled] = useState<{ focusAnchor?: SettingsFocusAnchor; jump?: SettingsFocusAnchor }>({})
+  // Each new request opens the group once, before it paints; the reader can still close it afterwards.
+  if (handled.focusAnchor !== focusAnchor || handled.jump !== jump) {
+    setHandled({ focusAnchor, jump })
+    const asked = handled.focusAnchor !== focusAnchor && settingsGroupForAnchor(focusAnchor?.anchor) === groupId
+    if (asked || (jump && handled.jump !== jump)) setOpen(true)
+  }
   if (open && !mounted) setMounted(true)
-
-  useLayoutEffect(() => {
-    if (settingsGroupForAnchor(focusAnchor?.anchor) === groupId) setOpen(true)
-  }, [focusAnchor, groupId])
-  useLayoutEffect(() => {
-    if (jump) setOpen(true)
-  }, [jump])
 
   return (
     <section

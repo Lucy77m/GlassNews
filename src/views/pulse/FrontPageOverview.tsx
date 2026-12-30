@@ -1,3 +1,4 @@
+import { formatDateAs } from '@/lib/date-formatters'
 import { FrontPageDigest } from './FrontPageDigest'
 import { StateLine } from '@/components/common/PaneState'
 import { Badge } from '@/components/common/Badge'
@@ -133,9 +134,7 @@ export function FrontPageOverview({
       <div className="mx-auto max-w-[760px]">
         <div className="gn-front-heading flex flex-wrap items-center justify-between gap-2 pb-2">
           <h2 className="font-editorial gn-section-title font-semibold text-[var(--ink)]">{t('pulse.r17.headlines')}</h2>
-          {overview && <span className="gn-meta mr-auto text-[var(--ink-muted)]">{new Intl.DateTimeFormat(locale, {
-            month: 'short', day: 'numeric', weekday: 'short',
-          }).format(new Date(overview.generatedAt))}</span>}
+          {overview && <span className="gn-meta mr-auto text-[var(--ink-muted)]">{formatDateAs('weekday', locale, overview.generatedAt)}</span>}
           <div className="flex shrink-0 items-center gap-1">
             {onOpenBriefing && <EditorialButton size="sm" variant="ghost" data-front-briefing="" onClick={onOpenBriefing}
               aria-label={unreadAlertCount > 0 ? t('r41.briefing.unread', { count: unreadAlertCount }) : undefined}>

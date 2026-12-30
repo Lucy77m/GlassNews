@@ -1,3 +1,4 @@
+import { formatDateAs } from '@/lib/date-formatters'
 import { HeatChartCard } from './HeatChartCard'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { TrendSeries } from '@/contracts/progress'
@@ -14,16 +15,15 @@ export function ProgressTrendPicker({ trend, selectedDay: day, compact = true, d
   const trendMax = Math.max(1, ...(trend?.buckets.map(({ observed, active }) => observed ? active : 0) ?? []))
   if (!compact && trend) {
     const peak = trend.buckets.filter(b => b.observed && b.active > 0).sort((a, b) => b.active - a.active)[0]
-    const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' })
     const note = [trend.buckets.some(b => !b.observed) && t('r42.trend.empty'),
       trend.historyStart && t('pulse.r16.history', { time: dateLabel(trend.historyStart) })].filter(Boolean).join(' · ')
     return <HeatChartCard peak={peak?.start} selected={day} onSelect={onDayChange} note={note}
       label={t('r40.trend')} heading={peak ? t('r40.daily', {
-        date: date.format(new Date(peak.start)), n: peak.active,
+        date: formatDateAs('day', locale, peak.start), n: peak.active,
       }) : t('r40.trend')}
       bars={trend.buckets.map((b, index) => ({
         id: b.start, missing: !b.observed, value: b.observed ? b.active : 0,
-        tick: trend.buckets.length <= 7 ? date.format(new Date(b.start))
+        tick: trend.buckets.length <= 7 ? formatDateAs('day', locale, b.start)
           : index % 3 === 0 ? String(new Date(b.start).getDate()) : '',
         label: dateLabel(b.start) + ' · ' + (b.observed
           ? t('pulse.r16.daily', { active: b.active, sources: b.sources, ok: b.successful, failed: b.failed })

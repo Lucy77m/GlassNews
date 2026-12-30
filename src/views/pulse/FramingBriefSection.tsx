@@ -62,44 +62,50 @@ export function FramingBriefSection({
         <p className="gn-meta text-[var(--vermilion)]">{brief.errorMessage}</p>
       )}
 
-      {brief?.ok && (
-        <div className="space-y-2.5">
-          {brief.divergences && brief.divergences.length > 0 && (
-            <div>
-              <div className="gn-meta font-semibold text-[var(--ink)]">{t('r34.framing.aiDivergences')}</div>
-              <ul className="gn-caption mt-1 list-disc space-y-1 pl-4 text-[var(--ink-muted)]">
-                {brief.divergences.map((item) => (
-                  <li key={`${item.citationIds.join('-')}-${item.text.slice(0, 32)}`}>{item.text}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {brief.blindspots && brief.blindspots.length > 0 && (
-            <div>
-              <div className="gn-meta font-semibold text-[var(--ink)]">{t('r34.framing.aiBlindspots')}</div>
-              <ul className="gn-caption mt-1 list-disc space-y-1 pl-4 text-[var(--ink-muted)]">
-                {brief.blindspots.map((item) => (
-                  <li key={`${item.citationIds.join('-')}-${item.text.slice(0, 32)}`}>{item.text}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {brief.citations && brief.citations.length > 0 && (
-            <div className="gn-meta flex flex-wrap gap-1.5 pt-1">
-              {brief.citations.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => onOpenCitation(c.sourceId, c.url)}
-                  className="gn-framing-chip gn-framing-chip-accent cursor-pointer"
-                >
-                  [{c.id}] {c.sourceLabel}
-                </button>
-              ))}
-            </div>
-          )}
+      {brief?.ok && <BriefResult brief={brief} onOpenCitation={onOpenCitation} />}
+    </section>
+  )
+}
+
+type BriefItems = NonNullable<FramingBriefResult['divergences']>
+
+function BriefPoints({ title, items }: { title: string; items?: BriefItems }) {
+  if (!items?.length) return null
+  return (
+    <div>
+      <div className="gn-meta font-semibold text-[var(--ink)]">{title}</div>
+      <ul className="gn-caption mt-1 list-disc space-y-1 pl-4 text-[var(--ink-muted)]">
+        {items.map((item) => (
+          <li key={`${item.citationIds.join('-')}-${item.text.slice(0, 32)}`}>{item.text}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function BriefResult({ brief, onOpenCitation }: {
+  brief: FramingBriefResult
+  onOpenCitation: (sourceId: string, url: string) => void
+}) {
+  const { t } = useI18n()
+  return (
+    <div className="space-y-2.5">
+      <BriefPoints title={t('r34.framing.aiDivergences')} items={brief.divergences} />
+      <BriefPoints title={t('r34.framing.aiBlindspots')} items={brief.blindspots} />
+      {brief.citations && brief.citations.length > 0 && (
+        <div className="gn-meta flex flex-wrap gap-1.5 pt-1">
+          {brief.citations.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => onOpenCitation(c.sourceId, c.url)}
+              className="gn-framing-chip gn-framing-chip-accent cursor-pointer"
+            >
+              [{c.id}] {c.sourceLabel}
+            </button>
+          ))}
         </div>
       )}
-    </section>
+    </div>
   )
 }

@@ -79,27 +79,11 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
         )}
       </div>
       <ol data-expanded={showAll || !multiple} aria-label={nodes.length + ' ' + t('pulse.platformNodes')}>
-        {nodes.map((node, index) => {
-          const first = index === 0 && node.offsetMinutes !== undefined
-          const details = [node.label, node.title, first && t('pulse.starterHint')].filter(Boolean).join(' · ')
-          return (
-            <li key={node.platformKey}>
-              <EditorialButton variant="plain" title={details}
-                aria-expanded={node.platformKey === active?.platformKey}
-                onClick={() => setExpandedPlatform(active?.platformKey === node.platformKey ? null : node.platformKey)}>
-                <span className="text-[var(--gn-accent-2)]">
-                  {first ? t('r40.first') : node.offsetMinutes != null && node.offsetMinutes > 0
-                    ? t('r40.minutes', { n: node.offsetMinutes }) : null}
-                </span>
-                <SourceMark platform={node.platform} label={node.label} />
-                <span className="flex min-w-0 items-center gap-1">
-                  <span className="truncate font-semibold text-[var(--ink)]">{node.label}</span>
-                  {!calmMode && node.bestRank != null && node.bestRank > 0 && <span className="tabular-nums">#{node.bestRank}</span>}
-                </span>
-              </EditorialButton>
-            </li>
-          )
-        })}
+        {nodes.map((node, index) => (
+          <SpreadNodeItem key={node.platformKey} node={node} first={index === 0 && node.offsetMinutes !== undefined}
+            calmMode={calmMode} open={node.platformKey === active?.platformKey}
+            onToggle={() => setExpandedPlatform(active?.platformKey === node.platformKey ? null : node.platformKey)} />
+        ))}
       </ol>
       {active && (
         <div className="gn-spread-detail">
@@ -109,9 +93,41 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
           </EditorialButton>
         </div>
       )}
-      {lag && (
-        <p className="basis-full">{t('pulse.theFirstTransmissionTimeDifference')}{lag.fromRegion === 'cn' ? t('pulse.domesticPlatform') : t('pulse.overseasPlatform')}{t('pulse.appearFirst')}{lag.toRegion === 'cn' ? t('pulse.domesticPlatform') : t('pulse.overseasPlatform')}{t('pulse.relayOffset')}{' '}{lag.lagMinutes}{' '}{t('pulse.minute')}</p>
-      )}
+      {lag && <SpreadLag lag={lag} />}
     </section>
+  )
+}
+
+function SpreadNodeItem({ node, first, calmMode, open, onToggle }: {
+  node: ReturnType<typeof spreadNodes>[number]
+  first: boolean
+  calmMode?: boolean
+  open: boolean
+  onToggle: () => void
+}) {
+  const { t } = useI18n()
+  const later = node.offsetMinutes != null && node.offsetMinutes > 0
+  return (
+    <li>
+      <EditorialButton variant="plain" title={[node.label, node.title, first && t('pulse.starterHint')].filter(Boolean).join(' · ')}
+        aria-expanded={open} onClick={onToggle}>
+        <span className="text-[var(--gn-accent-2)]">
+          {first ? t('r40.first') : later ? t('r40.minutes', { n: node.offsetMinutes! }) : null}
+        </span>
+        <SourceMark platform={node.platform} label={node.label} />
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="truncate font-semibold text-[var(--ink)]">{node.label}</span>
+          {!calmMode && node.bestRank != null && node.bestRank > 0 && <span className="tabular-nums">#{node.bestRank}</span>}
+        </span>
+      </EditorialButton>
+    </li>
+  )
+}
+
+function SpreadLag({ lag }: { lag: NonNullable<TopicTimelineResult['crossRegionLag']> }) {
+  const { t } = useI18n()
+  const place = (region: typeof lag.fromRegion) => t(region === 'cn' ? 'pulse.domesticPlatform' : 'pulse.overseasPlatform')
+  return (
+    <p className="basis-full">{t('pulse.theFirstTransmissionTimeDifference')}{place(lag.fromRegion)}{t('pulse.appearFirst')}{place(lag.toRegion)}{t('pulse.relayOffset')}{' '}{lag.lagMinutes}{' '}{t('pulse.minute')}</p>
   )
 }

@@ -1,3 +1,4 @@
+import { formatDateAs } from '@/lib/date-formatters'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { TopicProgress } from '@/contracts/progress'
@@ -18,9 +19,7 @@ export function ProgressTopicRow({ topic, cluster, pressed, disabled, time, hour
 }) {
   const { t, locale } = useI18n()
   const category = cluster && getClusterCategoryTheme(cluster)
-  const at = new Date(topic.latestAt)
-  const hour = hourOnly && Number.isFinite(at.getTime())
-    ? new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(at) : time
+  const hour = hourOnly && Number.isFinite(Date.parse(topic.latestAt)) ? formatDateAs('clock', locale, topic.latestAt) : time
   return (
     <EditorialButton variant="plain" className="gn-progress-row rounded-none" data-cat={category?.id}
       aria-pressed={pressed} disabled={disabled} onClick={onSelect}>

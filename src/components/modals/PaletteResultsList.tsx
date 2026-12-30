@@ -1,5 +1,5 @@
 import { SourceMark } from '@/components/common/SourceMark'
-import { titleParts } from './paletteSections'
+import { markedTitleParts } from './paletteSections'
 import type { ResultSection } from './palette-types'
 import { Check } from 'lucide-react'
 import { LibraryMatchLabel, MatchText } from '@/components/common/LibraryMatchText'
@@ -104,8 +104,8 @@ function PaletteOptionRow({
         {item.library ? <LibraryResult title={item.label} entry={item.library} /> : (
           <div className="min-w-0">
             <div className="gn-ui flex items-center gap-2 truncate font-medium">
-              <span className="truncate">{titleParts(item.label, query).map((part, i) =>
-                i % 2 ? <mark key={i}>{part}</mark> : part)}</span>
+              <span className="truncate">{markedTitleParts(item.label, query).map(({ at, text, hit }) =>
+                hit ? <mark key={at}>{text}</mark> : text)}</span>
               {item.active && (
                 <Check
                   size={14}

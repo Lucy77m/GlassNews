@@ -1,3 +1,4 @@
+import { formatDateAs } from '@/lib/date-formatters'
 import { HeatChartCard } from './HeatChartCard'
 import { peakHour } from './pulse-heat-summary'
 import { CATEGORY_THEMES } from '@/lib/cluster-metrics'
@@ -71,7 +72,7 @@ export function BurstRadarHeatStrip({ buckets }: { buckets: BurstRadarHourBucket
   const { t, locale } = useI18n()
   const peak = peakHour(buckets)
   if (!peak) return <p className="gn-ui mt-3">{t('pulse.r39.emptyHour')}</p>
-  const time = new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true }).format(new Date(peak.hourIso))
+  const time = formatDateAs('hour', locale, peak.hourIso)
   const note = [t('r40.hourHint'), buckets.some(b => !b.intensity) && t('pulse.r39.emptyHour')].filter(Boolean).join(' · ')
   return <HeatChartCard label={t('pulse.24HourThermalStrip')} note={note} peak={peak.hourIso}
     heading={t('r40.peak', { time, n: peak.newCount })}

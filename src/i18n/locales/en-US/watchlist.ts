@@ -10,7 +10,7 @@ export const watchlist: Record<keyof typeof zhWatchlist, string> = {
   'watchlist.associatedSources': 'Associated sources (',
   'watchlist.browsePlatformsAndChannels': 'Browse platforms and channels',
   'watchlist.browseRealTimeHotSpots': 'Browse real-time hot spots',
-  'watchlist.cacheOffline': 'cache offline',
+  'watchlist.cacheOffline': 'Save offline',
   'watchlist.caching': '· Caching',
   'watchlist.cachingOffline': 'Caching offline...',
   'watchlist.clearFavoriteSearch': 'Clear favorite search',

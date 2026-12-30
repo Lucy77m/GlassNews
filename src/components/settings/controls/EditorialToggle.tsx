@@ -1,6 +1,7 @@
 import Switch from '@/components/liquid-glass/controls/Switch'
-import { resolveEffectivePaperTheme } from '@/settings/apply'
+import { currentPaper, resolveEffectivePaperTheme } from '@/settings/apply'
 import { useSettings } from '@/settings/store'
+import { paperSpec } from '@/styles/desk-papers'
 import { getPaperPalette } from '@/styles/palette'
 
 type EditorialToggleProps = {
@@ -17,7 +18,9 @@ export function EditorialToggle({
   disabled = false,
 }: EditorialToggleProps) {
   const { settings } = useSettings()
-  const accentColor = getPaperPalette(resolveEffectivePaperTheme(settings)).accent
+  const base = resolveEffectivePaperTheme(settings)
+  // On a dark paper the accent is a pale tone that would swallow the white knob, so the base paper's is kept.
+  const accentColor = base === 'charcoal-ink' ? getPaperPalette(base).accent : paperSpec(currentPaper(settings.appearance)).palette.accent
 
   return (
     <span className="inline-flex items-center overflow-visible">

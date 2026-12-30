@@ -41,47 +41,54 @@ export function ReadingHistoryEntries({
         {t('r23.history.emptyDesc')}
       </PaneState>
     ) : (
-      <ul className="divide-y divide-[var(--rule)]">
-        {items.map((entry) => {
-          const percent = Math.round(Math.max(0, Math.min(1, entry.progressRatio)) * 100)
-          return (
-            <li
-              key={entry.normalizedUrl}
-              className="flex items-start gap-2 py-2.5"
-            >
-              <button
-                type="button"
-                title={t('r23.history.openEntry')}
-                onClick={() => onOpen(entry)}
-                className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-1 text-left"
-              >
-                <span className="gn-lead line-clamp-2 font-semibold text-[var(--ink)]">{entry.title}</span>
-                <span className="gn-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--ink-muted)]">
-                  <span>{entry.sourceLabel || entry.platform}</span>
-                  <span>{formatRelativeTimeZh(entry.lastReadAt)}</span>
-                  <span>{t('r23.history.visitCount', { count: entry.visitCount })}</span>
-                  <span>{t('r23.history.progressLabel', { percent })}</span>
-                </span>
-                <span className="gn-reading-progress-track mt-1 w-full" aria-hidden="true">
-                  <span
-                    className="gn-reading-progress-fill block"
-                    style={{ transform: `scaleX(${Math.max(0, Math.min(1, entry.progressRatio))})` }}
-                  />
-                </span>
-              </button>
-              <EditorialButton
-                type="button"
-                variant="icon" className="size-7 shrink-0"
-                aria-label={t('r23.history.removeEntry') + ' ' + entry.title}
-                title={t('r23.history.removeEntry')}
-                onClick={() => void onRemove(entry)}
-              >
-                <Trash2 size={14} aria-hidden />
-              </EditorialButton>
-            </li>
-          )
-        })}
-      </ul>
+      <HistoryRows items={items} onOpen={onOpen} onRemove={onRemove} />
     )
+  )
+}
+
+function HistoryRows({ items, onOpen, onRemove }: Pick<ReadingHistoryEntriesProps, 'items' | 'onOpen' | 'onRemove'>) {
+  const { t } = useI18n()
+  return (
+    <ul className="divide-y divide-[var(--rule)]">
+      {items.map((entry) => {
+        const percent = Math.round(Math.max(0, Math.min(1, entry.progressRatio)) * 100)
+        return (
+          <li
+            key={entry.normalizedUrl}
+            className="flex items-start gap-2 py-2.5"
+          >
+            <button
+              type="button"
+              title={t('r23.history.openEntry')}
+              onClick={() => onOpen(entry)}
+              className="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-1 text-left"
+            >
+              <span className="gn-lead line-clamp-2 font-semibold text-[var(--ink)]">{entry.title}</span>
+              <span className="gn-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--ink-muted)]">
+                <span>{entry.sourceLabel || entry.platform}</span>
+                <span>{formatRelativeTimeZh(entry.lastReadAt)}</span>
+                <span>{t('r23.history.visitCount', { count: entry.visitCount })}</span>
+                <span>{t('r23.history.progressLabel', { percent })}</span>
+              </span>
+              <span className="gn-reading-progress-track mt-1 w-full" aria-hidden="true">
+                <span
+                  className="gn-reading-progress-fill block"
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, entry.progressRatio))})` }}
+                />
+              </span>
+            </button>
+            <EditorialButton
+              type="button"
+              variant="icon" className="size-7 shrink-0"
+              aria-label={t('r23.history.removeEntry') + ' ' + entry.title}
+              title={t('r23.history.removeEntry')}
+              onClick={() => void onRemove(entry)}
+            >
+              <Trash2 size={14} aria-hidden />
+            </EditorialButton>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

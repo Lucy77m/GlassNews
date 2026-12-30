@@ -2,7 +2,7 @@
 @layer gn-components {
   .gn-article-head {
     position: relative;
-    padding-block: 12px 14px;
+    padding-block: 4px 10px;
     border-bottom: 1px solid var(--rule);
   }
 
@@ -29,6 +29,9 @@
     color: var(--gn-k);
     font-weight: 600;
   }
+
+  /* The body has to start high on a 760px-tall window. */
+  .gn-article-head > .gn-eyebrow { margin-bottom: 4px; gap: 2px 8px; }
 
   .gn-article-head .gn-headline {
     line-height: 1.32;
@@ -57,7 +60,6 @@
   }
 
   .gn-article-flow {
-    padding-top: 10px;
     line-break: strict;
     text-wrap: pretty;
   }
