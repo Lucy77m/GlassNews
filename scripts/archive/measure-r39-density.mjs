@@ -1,7 +1,7 @@
 /**
  * R39 高密度基线采集：真实桌面窗口 + 200 个合成专题，断网、一次性资料目录。
  *
- *   node scripts/measure-r39-density.mjs [--out=r39-baseline] [--part=pages|widths|legacy|states] [--paper=studio-white]
+ *   node scripts/archive/measure-r39-density.mjs [--out=r39-baseline] [--part=pages|widths|legacy|states] [--paper=studio-white]
  *
  * pages  八个页面 × 三个尺寸的截图与数值，一次一种纸面
  * widths 1180–2560 宽的横向溢出与窗口按钮
@@ -20,10 +20,10 @@ const hook = registerHooks({
     return next(bare ? specifier + '.ts' : specifier, context)
   },
 })
-const { withR39Window, applyR39Settings } = await import('../e2e/helpers/r39-dense-fixture.ts')
-const { r39TopicOf } = await import('../e2e/helpers/r39-dense-data.ts')
-const { openR30View, resizeR30 } = await import('../e2e/helpers/r30-windows-fixture.ts')
-const { withR29Window } = await import('../e2e/helpers/r29-electron-fixture.ts')
+const { withR39Window, applyR39Settings } = await import('../../e2e/helpers/r39-dense-fixture.ts')
+const { r39TopicOf } = await import('../../e2e/helpers/r39-dense-data.ts')
+const { openR30View, resizeR30 } = await import('../../e2e/helpers/r30-windows-fixture.ts')
+const { withR29Window } = await import('../../e2e/helpers/r29-electron-fixture.ts')
 hook.deregister()
 
 const option = (name, fallback) => process.argv.find(arg => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback

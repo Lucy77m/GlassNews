@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
-import { measure } from './qa/r38-metrics.mjs'
+import { measure } from '../qa/r38-metrics.mjs'
 import { join } from 'node:path'
 
 // Node 24 runs the existing TS fixture directly. Resolve its extensionless import only.
@@ -10,7 +10,7 @@ const hook = registerHooks({
   },
 })
 const { withR30Window, openR30View, openR30FixtureArticle, resizeR30 } =
-  await import('../e2e/helpers/r30-windows-fixture.ts')
+  await import('../../e2e/helpers/r30-windows-fixture.ts')
 hook.deregister()
 const output = process.argv.includes('--preview') ? 'artifacts/r38-preview'
   : process.argv.includes('--after') ? 'artifacts/r38-after' : 'artifacts/r38-baseline'

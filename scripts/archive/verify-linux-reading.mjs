@@ -3,7 +3,7 @@
  * Defaults to the real network. --replay FILE replays ONE public IT之家 RSS
  * response in the backend HTTP partition. It is explicitly not a live result.
  * For replay use a network-isolated VM; Chromium DNS rules alone aren't a firewall.
- * See docs/linux-reading.md for the capture command and evidence boundaries.
+ * See docs/archive/linux-reading.md for the capture command and evidence boundaries.
  */
 import { _electron as electron, expect as playwrightExpect } from '@playwright/test'
 import { createHash } from 'node:crypto'

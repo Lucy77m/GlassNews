@@ -1,6 +1,6 @@
 /**
  * Compare the same scenario through real Electron windows; no paid model or public network.
- * See docs/windows-parity-harness.md. Synthetic HTTP/AI fixtures are confined to the temporary app.
+ * See docs/archive/windows-parity-harness.md. Synthetic HTTP/AI fixtures are confined to the temporary app.
  */
 import { _electron as electron, expect as playwrightExpect } from '@playwright/test'
 import { createHash } from 'node:crypto'

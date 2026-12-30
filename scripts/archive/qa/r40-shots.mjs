@@ -1,4 +1,4 @@
-// node scripts/qa/r40-shots.mjs --page=front,topic,heat,trend,newsstand --width=1440
+// node scripts/archive/qa/r40-shots.mjs --page=front,topic,heat,trend,newsstand --width=1440
 // 断网，串行，一次性资料目录。可附加 --locale=ja-JP --paper=studio-white
 import { registerHooks } from 'node:module'
 const hook = registerHooks({
@@ -7,9 +7,9 @@ const hook = registerHooks({
     return next(bare ? name + '.ts' : name, context)
   },
 })
-const { isDeskPaper, DESK_PAPER_FALLBACK } = await import('../../src/settings/desk-paper.ts')
-const { withR39Window, applyR39Settings } = await import('../../e2e/helpers/r39-dense-fixture.ts')
-const { openR30View } = await import('../../e2e/helpers/r30-windows-fixture.ts')
+const { isDeskPaper, DESK_PAPER_FALLBACK } = await import('../../../src/settings/desk-paper.ts')
+const { withR39Window, applyR39Settings } = await import('../../../e2e/helpers/r39-dense-fixture.ts')
+const { openR30View } = await import('../../../e2e/helpers/r30-windows-fixture.ts')
 hook.deregister()
 
 const option = (name, fallback) => process.argv.find(arg => arg.startsWith('--' + name + '='))?.split('=')[1] ?? fallback

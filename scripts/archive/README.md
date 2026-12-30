@@ -16,3 +16,5 @@ R41 W6 归档的单阶段脚本。归档时确认 `.github/workflows/`、`tests/
 | `verify-linux-debate.mjs`、`-github`、`-reading`、`-updates`、`-visual`、`-xfce-recovery` | Linux 桌面专项验收 |
 
 仍在 `scripts/` 的同期脚本有明确引用方：`benchmark-r16.mjs` 与 `benchmark-r17.mjs` 由 CI 调用，`verify-r6-desktop.mjs` 由 `verify-desktop-acceptance.mjs` 导入，`verify-linux-resources.mjs` 由 `report-r11-resources.mjs` 导入，`report-r11-resources.mjs` 与 `soak-r25.mjs` 由单测导入，`r25-drill-runtime.mjs` 由 `soak-r25.mjs` 导入，R17 采集与 R25 语料脚本由冻结清单或质量门禁点名。
+
+R44 归档了 measure-chrome-budget.mjs、measure-r39-density.mjs、qa/r39-metrics.mjs 和 qa/r40-shots.mjs。旧文档的命令须改从 scripts/archive/ 运行。R38 度量与 R39 对比度仍供实窗使用，R42 截图工具供本轮复用。

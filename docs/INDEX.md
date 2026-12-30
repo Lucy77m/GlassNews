@@ -13,11 +13,11 @@
 - 亮色编辑大报视觉规范、本地正文排版、`liquid-glass` 使用矩阵与 CORS/掉帧护栏 → [ui-design-system.md](ui-design-system.md)
 - Electron TS 单栈架构、SQLite 契约、双网络模式与可选 BYOK 路由 → [system-architecture.md](system-architecture.md)
 - 上游开源清单与 MIT 协议防火墙 → [upstream-ecosystem.md](upstream-ecosystem.md)
-- 路线与门禁 → [roadmap.md](roadmap.md) · R1–R5 历史蓝图 → [realtime-news-reset-plan.md](realtime-news-reset-plan.md)
+- 路线与门禁 → [roadmap.md](roadmap.md) · R1–R5 历史蓝图 → [realtime-news-reset-plan.md](archive/realtime-news-reset-plan.md)
 - 术语表 → [GLOSSARY.md](../GLOSSARY.md) · 隐私边界 → [SECURITY.md](../SECURITY.md) · 第三方说明 → [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) · 更新记录 → [CHANGELOG.md](../CHANGELOG.md)
 - 代码签名与分发准备（SignPath / macOS 未签名说明 / Scoop·Homebrew·Winget 模板）→ [CODE_SIGNING.md](CODE_SIGNING.md)
 - SQLite 约定 → [node-sqlite-conventions.md](node-sqlite-conventions.md)
-- Linux x64 适配与验收（已合入主线）→ [linux-release.md](linux-release.md) · [linux-parity-r2.md](linux-parity-r2.md) · [linux-windows-parity.md](linux-windows-parity.md) · [linux-distribution-parity.md](linux-distribution-parity.md) · [linux-reading.md](linux-reading.md) · [windows-parity-harness.md](windows-parity-harness.md)
+- Linux x64 适配与验收（已合入主线）→ [linux-release.md](linux-release.md) · [linux-parity-r2.md](archive/linux-parity-r2.md) · [linux-windows-parity.md](archive/linux-windows-parity.md) · [linux-distribution-parity.md](archive/linux-distribution-parity.md) · [linux-reading.md](archive/linux-reading.md) · [windows-parity-harness.md](archive/windows-parity-harness.md)
 
 ## 阶段设计文档与验收账本
 

@@ -1,6 +1,6 @@
 # Linux 阅读回归：用读者操作对照 Windows v0.1.0
 
-对照的是仓库 Windows 标签 `v0.1.0` 的 README（4+1 视图）和 `plans/CURRENT.md` 的实测记录，不是又跑了一遍 Windows。Linux 一般安装、桌面集成及平台限制见 [Linux 验收矩阵](linux-release.md)。
+对照的是仓库 Windows 标签 `v0.1.0` 的 README（4+1 视图）和 `plans/CURRENT.md` 的实测记录，不是又跑了一遍 Windows。Linux 一般安装、桌面集成及平台限制见 [Linux 验收矩阵](../linux-release.md)。
 
 | 阅读步骤 | Windows v0.1.0 对照项 | 本门禁在 Linux 上实际检查 | 仍需另测 |
 | --- | --- | --- | --- |

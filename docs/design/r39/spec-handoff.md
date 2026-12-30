@@ -1,15 +1,17 @@
 # R39 新闻优先 · 设计交接
 
+> R44 已归档历史草图，可在提交 c03ea3f 中查看。当前界面以实窗为准。
+
 执行顺序见[实施计划](implementation-plan.md)，数值门槛见[验收表](acceptance.md)，取舍理由见 [ADR](../../adr/r39-news-first-desktop.md)。
 
 ## 图怎么用
 
 | 页面 | 目标图 | 状态 |
 | --- | --- | --- |
-| 热点列表、专题页、侧栏、顶栏 | [target-topic.png](images/target-topic.png) | 用户已认可 |
-| 头版 | [target-front.png](images/target-front.png) | 补画，用户已认可 |
-| 报摊 | [target-newsstand.png](images/target-newsstand.png) | 补画，用户已认可 |
-| GitHub | [target-github.png](images/target-github.png) | 补画，用户已认可 |
+| 热点列表、专题页、侧栏、顶栏 | target-topic.png | 用户已认可 |
+| 头版 | target-front.png | 补画，用户已认可 |
+| 报摊 | target-newsstand.png | 补画，用户已认可 |
+| GitHub | target-github.png | 补画，用户已认可 |
 | 热力、关注与收藏、研判台、设置 | 本机 `artifacts/r39-w5c/G3.html` | 用户已认可并实施 |
 | 暖炭黑墨 | 无，W6 出对比图 | G4 已确认 |
 
