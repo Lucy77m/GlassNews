@@ -68,7 +68,7 @@ export const github: Record<keyof typeof zhGithub, string> = {
   'github.lowestStar': '最低スター数',
   'github.newVersion': ' · 新バージョン ',
   'github.newVersion2': '新バージョン',
-  'github.originalTextAndKeylessTranslation': '原文とキー不要の翻訳',
+  'github.originalTextAndKeylessTranslation': '原文と訳文',
   'github.popularAreas': '人気の分野',
   'github.precautions': '注意点 ·',
   'github.pushedInThePast30': '過去 30 日以内にプッシュあり · スター 1,000 以上',

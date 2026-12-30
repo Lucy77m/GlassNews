@@ -139,7 +139,7 @@ export const r21 = {
   'r21.opml.importFailed': '导入失败：没有有效订阅源',
   'r21.opml.exported': '已导出 OPML 文件',
   'r21.opml.exportFailed': '导出失败，请重试',
-  'r21.localSync.title': 'Local-First 跨设备同步',
+  'r21.localSync.title': '跨设备同步',
   'r21.localSync.desc': '通过本地同步文件夹或自建 WebDAV 在设备间同步书签、高亮、已读、选题单、监测源与分组；绝不外泄密钥、离线正文或向量缓存。',
   'r21.localSync.enabled': '启用跨设备同步',
   'r21.localSync.mode': '同步方式',

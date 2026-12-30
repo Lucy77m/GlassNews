@@ -5,7 +5,8 @@
  *  - 5 套纸面（studio-white / ivory-carbon / newsprint-burgundy / stone-pine / charcoal-ink）
  *  - 4 种界面语言（zh-CN / en-US / ja-JP / ko-KR）
  *  - 双尺寸（1440×900 / 1180×760）
- *  - 0 横向溢出、0 控制台/页面错误、`[data-glass-host] ≤ 8`、静止/移鼠 WebGL2 绘制 = 0
+ *  - 0 横向溢出、0 控制台/页面错误、`[data-glass-host] ≤ 5`、静止/移鼠 WebGL2 绘制 = 0
+ *  - --desk-papers 单独覆盖 R40 新增的五套纸面，保留经典纸面的检查报告。
  *
  * 输出：`artifacts/r21/visual-matrix.json`
  */
@@ -15,7 +16,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { verificationArtifacts } from './qa/verification-artifacts.mjs'
 
-const PAPERS = ['studio-white', 'ivory-carbon', 'newsprint-burgundy', 'stone-pine', 'charcoal-ink']
+import { DESK_PAPER_FALLBACK } from '../src/settings/desk-paper.ts'
+
+const deskPapers = process.argv.includes('--desk-papers')
+const PAPERS = deskPapers ? Object.keys(DESK_PAPER_FALLBACK)
+  : ['studio-white', 'ivory-carbon', 'newsprint-burgundy', 'stone-pine', 'charcoal-ink']
 const LANGUAGES = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR']
 const VIEWPORTS = [
   { width: 1440, height: 900 },
@@ -164,7 +169,7 @@ try {
       currentConsoleErrors = []
       currentPageErrors = []
       await page.evaluate(
-        async ({ paperTheme: theme, language: lang }) => {
+        async ({ paperTheme: theme, deskPaper, language: lang }) => {
           const bridge = window.glassNewsDesktop
           const current = await bridge.getSettings()
           await bridge.saveSettings({
@@ -172,17 +177,18 @@ try {
             appearance: {
               ...(current.appearance ?? {}),
               paperTheme: theme,
+              deskPaper,
               language: lang,
               followSystemDark: false,
             },
           })
         },
-        { paperTheme, language },
+        { paperTheme: DESK_PAPER_FALLBACK[paperTheme] ?? paperTheme, deskPaper: deskPapers ? paperTheme : null, language },
       )
       await page.reload({ waitUntil: 'domcontentloaded' })
       await page.waitForFunction(
         ([theme, lang]) => Boolean(window.glassNewsDesktop) &&
-          document.documentElement.dataset.paper === theme &&
+          (document.documentElement.dataset.deskPaper ?? document.documentElement.dataset.paper) === theme &&
           document.documentElement.lang === lang,
         [paperTheme, language],
         { timeout: 30_000 },
@@ -199,7 +205,7 @@ try {
           clientWidth: document.documentElement.clientWidth,
           overflowPx: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
           hosts: document.querySelectorAll('[data-glass-host]').length,
-          paper: document.documentElement.dataset.paper,
+          paper: document.documentElement.dataset.deskPaper ?? document.documentElement.dataset.paper,
           htmlLang: document.documentElement.lang,
           rootTextLength: (document.getElementById('root')?.textContent ?? '').trim().length,
         }))
@@ -216,7 +222,7 @@ try {
             layout.paper === paperTheme &&
             layout.htmlLang === language &&
             layout.overflowPx === 0 &&
-            layout.hosts <= 8 &&
+            layout.hosts <= 5 &&
             layout.rootTextLength > 0 &&
             webgl.available === true &&
             webgl.settled === true &&
@@ -248,7 +254,7 @@ try {
 
 const outDir = resolve(verificationArtifacts(), 'r21')
 mkdirSync(outDir, { recursive: true })
-const outPath = join(outDir, 'visual-matrix.json')
+const outPath = join(outDir, deskPapers ? 'visual-matrix-desk.json' : 'visual-matrix.json')
 writeFileSync(outPath, JSON.stringify(result, null, 2), 'utf8')
 console.log(`R21 visual matrix: ${result.passed ? 'PASS' : 'FAIL'} (${result.combinations.length} combinations) -> ${outPath}`)
 if (!result.passed) process.exitCode = 1

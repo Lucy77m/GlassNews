@@ -139,7 +139,7 @@ export const r21 = {
   'r21.opml.importFailed': 'Import failed: no valid feeds found',
   'r21.opml.exported': 'OPML file exported',
   'r21.opml.exportFailed': 'Export failed, please retry',
-  'r21.localSync.title': 'Local-First cross-device sync',
+  'r21.localSync.title': 'Cross-device sync',
   'r21.localSync.desc': 'Sync bookmarks, highlights, read state, dossiers, watches and groups through a local sync folder or self-hosted WebDAV. Secrets, offline bodies and embedding cache are never synced.',
   'r21.localSync.enabled': 'Enable cross-device sync',
   'r21.localSync.mode': 'Sync mode',

@@ -36,7 +36,7 @@ export const r34 = {
   'r34.framing.aiGenerate': '相違ブリーフを生成',
   'r34.framing.aiGenerating': '相違点を整理中…',
   'r34.framing.aiAbort': '中止',
-  'r34.framing.aiKeyMissing': 'レポート用モデルの API キーが未設定のため生成できません。上記の決定論的な多視点比較はキー不要で利用できます。',
+  'r34.framing.aiKeyMissing': 'AI レポートを作成するにはモデルの API キーを設定してください。上の視点比較はそのまま使えます。',
   'r34.framing.aiNoProvider': '有効なモデルプロバイダーがありません（ご自身の API キーまたはローカル Ollama 対応）。上記の多視点比較は無料で利用できます。',
   'r34.framing.aiInsufficient': '独立ソースが 2 件未満のため、陣営間の相違ブリーフを生成できません。',
   'r34.framing.aiOpenSettings': 'モデル設定へ',

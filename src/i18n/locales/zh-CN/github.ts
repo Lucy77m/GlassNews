@@ -67,7 +67,7 @@ export const github = {
   'github.lowestStar': '最低 Star',
   'github.newVersion': ' · 新版本 ',
   'github.newVersion2': '新版本',
-  'github.originalTextAndKeylessTranslation': '原文与免密钥译文',
+  'github.originalTextAndKeylessTranslation': '原文与译文',
   'github.popularAreas': '热门领域',
   'github.precautions': '注意事项 ·',
   'github.pushedInThePast30': '近 30 天有推送 · 至少 1,000 Star',

@@ -36,7 +36,7 @@ export const r34 = {
   'r34.framing.aiGenerate': 'Generate divergence brief',
   'r34.framing.aiGenerating': 'Summarizing divergences…',
   'r34.framing.aiAbort': 'Stop',
-  'r34.framing.aiKeyMissing': 'No API key configured for the report model. The deterministic multi-camp framing above works completely keyless.',
+  'r34.framing.aiKeyMissing': 'Add an API key for the report model to generate an AI brief. You can still compare viewpoints above.',
   'r34.framing.aiNoProvider': 'No enabled model provider (add your API key or use local Ollama). The deterministic framing above is free and ready.',
   'r34.framing.aiInsufficient': 'At least 2 independent sources are required for a cross-camp divergence brief.',
   'r34.framing.aiOpenSettings': 'Model settings',

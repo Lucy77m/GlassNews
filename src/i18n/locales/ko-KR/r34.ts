@@ -36,7 +36,7 @@ export const r34 = {
   'r34.framing.aiGenerate': '시각차 브리프 생성',
   'r34.framing.aiGenerating': '시각차 정리 중…',
   'r34.framing.aiAbort': '중지',
-  'r34.framing.aiKeyMissing': '리포트 모델 API 키가 설정되지 않아 생성할 수 없습니다. 위의 결정론적 다관점 비교는 키 없이 완전히 사용할 수 있습니다.',
+  'r34.framing.aiKeyMissing': 'AI 보고서를 생성하려면 보고서 모델의 API 키를 설정하세요. 위의 관점 비교는 계속 사용할 수 있습니다.',
   'r34.framing.aiNoProvider': '활성화된 모델 공급자가 없습니다(개인 API 키 또는 로컬 Ollama 지원). 위의 다관점 비교는 무료로 바로 사용할 수 있습니다.',
   'r34.framing.aiInsufficient': '독립 출처가 2건 미만이라 진영 간 시각차 브리프를 생성할 수 없습니다.',
   'r34.framing.aiOpenSettings': '모델 설정으로 이동',

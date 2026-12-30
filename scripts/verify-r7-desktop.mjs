@@ -181,7 +181,9 @@ try {
   expect(initialReadKeys.length).toBe(0)
 
   const selectedRow = wireList.locator('button[aria-current="true"]').first()
-  const initialSelectedText = await selectedRow.innerText()
+  const firstRow = wireList.locator('[data-pulse-key-row]').first()
+  // The overview starts with no active article. Focus the first unread row without opening it.
+  const initialSelectedText = await firstRow.innerText()
   const unreadText = (text) => text.replace(/\s*已读\s*$/, '')
   const currentText = async () => unreadText(
     (await wireList.locator('button[aria-current="true"]').evaluateAll((rows) => rows[0]?.innerText ?? '')) ?? '',
@@ -209,7 +211,7 @@ try {
     await page.keyboard.press('j')
     await page.waitForTimeout(200)
   } else {
-    await selectedRow.focus()
+    await firstRow.focus()
     jCursor = await moveCursorWithoutEntering('j')
     expect(jCursor.pending).not.toBe(initialSelectedText)
     await page.keyboard.press('Enter')
@@ -288,7 +290,7 @@ try {
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
       )
-      expect(count).toBeLessThanOrEqual(8)
+      expect(count).toBeLessThanOrEqual(5)
       expect(overflow).toBe(false)
       opticsSummary.push(`${vp.width}x${vp.height}:${viewName}(glass=${count})`)
     }
@@ -308,12 +310,12 @@ try {
   const glassSample = await measureGlassIdle(page)
   expect(glassSample.idleDraws).toBe(0)
   expect(glassSample.mouseDraws).toBe(0)
-  expect(glassSample.totalGlassHosts).toBeLessThanOrEqual(8)
+  expect(glassSample.totalGlassHosts).toBeLessThanOrEqual(5)
   pass('R7.5 全五视图双尺寸光学预算与零空转', `idle=${glassSample.idleDraws}, mouse=${glassSample.mouseDraws}, hosts=${glassSample.totalGlassHosts}`)
 
-  // Open Settings -> 高级与诊断 to capture R7 updater + storage + backup UI
-  await page.getByRole('button', { name: /设置/ }).first().click()
-  await page.getByRole('tab', { name: /高级与诊断/ }).click()
+  // Open Settings -> 数据与维护 to capture R7 updater + storage + backup UI
+  await page.keyboard.press('Control+,')
+  await page.getByRole('tab', { name: /数据与维护/ }).click()
   await page.waitForTimeout(250)
   await page.screenshot({ path: join(outDir, 'r7-settings-diagnostics-1440.png') })
   report.screenshots.push(`${verificationArtifacts()}/screenshots/r7-settings-diagnostics-1440.png`)

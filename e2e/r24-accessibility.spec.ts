@@ -56,7 +56,7 @@ test('R24 accessibility audit across 5 papers × 2 sizes and key overlays', asyn
     locale: 'zh-CN',
     executablePath,
     chromiumSandbox: process.platform === 'linux',
-    args: [...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],
+    args: ['--force-device-scale-factor=1', ...(executablePath ? [] : ['.']), '--user-data-dir=' + dir],
     env: { ...process.env, GLASSNEWS_DISABLE_TRAY: '1' },
   })
   try {
@@ -80,21 +80,33 @@ test('R24 accessibility audit across 5 papers × 2 sizes and key overlays', asyn
       })
     }
 
-    async function setPaper(paper: string): Promise<void> {
-      await page.evaluate((value) => {
-        document.documentElement.dataset.paper = value
+    async function setPaper(paper: typeof PAPER_THEMES[number]): Promise<void> {
+      // Exercise the same palette, dark class and category colors as a real settings change.
+      await page.evaluate(async (paperTheme) => {
+        const bridge = window.glassNewsDesktop!
+        const current = await bridge.getSettings()
+        await bridge.saveSettings({
+          ...current,
+          appearance: { ...current.appearance, paperTheme, followSystemDark: false },
+        })
       }, paper)
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await expect(nav).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('data-paper', paper)
+      await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark')))
+        .toBe(paper === 'charcoal-ink')
       await page.waitForTimeout(400)
     }
 
     async function setSize(width: number, height: number): Promise<void> {
-      await app.evaluate(({ BrowserWindow }, dims) => {
-        const win = BrowserWindow.getAllWindows()[0]
-        if (win && !win.isDestroyed()) win.setSize(dims.width, dims.height)
-      }, { width, height })
-      await page.waitForTimeout(320)
+      const win = await app.browserWindow(page)
+      try {
+        await win.evaluate((window, dims) => window.setContentSize(dims.width, dims.height), { width, height })
+      } finally {
+        await win.dispose()
+      }
+      await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, height])
     }
-
     // 主矩阵：5 纸面 × 2 尺寸，审计实时热点主界面。
     for (const size of SIZES) {
       await setSize(size.width, size.height)

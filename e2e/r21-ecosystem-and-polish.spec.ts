@@ -298,7 +298,7 @@ test('R21 ecosystem: nested OPML, podcast bar + resume, batch triage, reading st
       await page.getByRole('tab', { name: '数据与维护' }).click()
       await page.getByRole('button', { name: /同步与传输/ }).click()
       await page.getByRole('button', { name: /运行诊断与数据库维护/ }).click()
-      await expect(page.getByRole('region', { name: 'Local-First 跨设备同步' })).toBeVisible({ timeout: 15000 })
+      await expect(page.getByRole('region', { name: '跨设备同步' })).toBeVisible({ timeout: 15000 })
       const dbPanel = page.getByRole('region', { name: 'SQLite 体检与维护' })
       await expect(dbPanel).toBeVisible({ timeout: 15000 })
       await dbPanel.getByRole('button', { name: '运行体检' }).click()

@@ -36,7 +36,7 @@ export const r34 = {
   'r34.framing.aiGenerate': '生成分歧简报',
   'r34.framing.aiGenerating': '正在梳理分歧…',
   'r34.framing.aiAbort': '中止',
-  'r34.framing.aiKeyMissing': '未配置研判报告模型 API Key，暂不可生成 AI 分歧简报；上方确定性多视角对照免 Key 完整可用。',
+  'r34.framing.aiKeyMissing': '生成 AI 分歧简报需要先配置研判模型的 API 密钥。你仍可查看上方的多视角对照。',
   'r34.framing.aiNoProvider': '可在设置中添加模型密钥或启用本地 Ollama。多视角对照仍可免费使用。',
   'r34.framing.aiInsufficient': '独立来源少于 2 条，暂无法生成跨阵营分歧简报。',
   'r34.framing.aiOpenSettings': '前往模型配置',

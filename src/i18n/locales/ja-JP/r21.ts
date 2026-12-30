@@ -139,7 +139,7 @@ export const r21 = {
   'r21.opml.importFailed': '取り込みに失敗しました：有効なフィードがありません',
   'r21.opml.exported': 'OPML ファイルを書き出しました',
   'r21.opml.exportFailed': '書き出しに失敗しました。再試行してください',
-  'r21.localSync.title': 'Local-First クロスデバイス同期',
+  'r21.localSync.title': 'デバイス間同期',
   'r21.localSync.desc': 'ローカル同期フォルダーまたは自前の WebDAV でブックマーク、ハイライト、既読、取材メモ、監視源、グループを同期します。秘密情報、オフライン本文、埋め込みキャッシュは同期しません。',
   'r21.localSync.enabled': 'クロスデバイス同期を有効化',
   'r21.localSync.mode': '同期方式',

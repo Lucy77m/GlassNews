@@ -139,7 +139,7 @@ export const r21 = {
   'r21.opml.importFailed': '가져오기 실패: 유효한 피드가 없습니다',
   'r21.opml.exported': 'OPML 파일을 내보냈습니다',
   'r21.opml.exportFailed': '내보내기 실패. 다시 시도해 주세요',
-  'r21.localSync.title': 'Local-First 기기 간 동기화',
+  'r21.localSync.title': '기기 간 동기화',
   'r21.localSync.desc': '로컬 동기화 폴더 또는 자체 WebDAV로 북마크, 하이라이트, 읽음 상태, 기획서, 감시 소스를 동기화합니다. 비밀 정보, 오프라인 본문, 임베딩 캐시는 동기화하지 않습니다.',
   'r21.localSync.enabled': '기기 간 동기화 사용',
   'r21.localSync.mode': '동기화 방식',
