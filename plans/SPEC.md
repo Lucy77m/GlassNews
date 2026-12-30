@@ -1,4 +1,6 @@
-# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R43）
+# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R44）
+
+**R44 桌面发布前检查 · 本轮限 W0–W4，进行中。** 起点 main@c03ea3f，保持 0.1.2，仅本地提交，禁止推送与发布。下文旧阶段冲突处以本轮为准。[简报](../docs/design/r44/brief.md) · [交接](../docs/design/r44/spec-handoff.md) · [计划](../docs/design/r44/implementation-plan.md) · [验收](../docs/design/r44/acceptance.md) · [ADR](../docs/adr/r44-v020-rebrand-cleanup-and-release.md)
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 
