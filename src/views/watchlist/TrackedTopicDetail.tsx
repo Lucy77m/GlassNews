@@ -62,7 +62,7 @@ export function TrackedTopicDetail({
                       <span className="tabular-nums">{activeTopic.sources.length}{' '}{t('modals.newsSource')}</span>
                       <span>·</span>
                       <span className="tabular-nums">
-                        {formatRelativeTimeZh(activeTopic.updatedAt)}{t('github.renew')}</span>
+                        {t('r42.updatedAgo', { time: formatRelativeTimeZh(activeTopic.updatedAt) })}</span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">

@@ -5,10 +5,8 @@ import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { resolveReaderTypography } from '@/lib/reader-typography'
 import { BilingualText } from '@/components/common/BilingualText'
 import { EditorialButton } from '@/components/common/EditorialButton'
-import { SourceMark } from '@/components/common/SourceMark'
-import { displaySourceName } from '@/lib/format'
+import { TopicEyebrow } from '@/components/common/TopicEyebrow'
 import { sourceMark } from '@/lib/source-mark'
-import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -107,11 +105,7 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
           </div>
         )}
         <header className="gn-article-head" data-cat={category}>
-        <div className="gn-article-eyebrow">
-          <SourceMark platform={activeSource.platform} label={activeSource.sourceLabel} category={category} />
-          <span>{displaySourceName(activeSource)}</span>
-          <strong>{CATEGORY_LABELS[category]}</strong>
-        </div>
+        <TopicEyebrow source={activeSource} named />
         <h1 {...titleMenu} tabIndex={titleMenu ? 0 : undefined} className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
           {bilingualActive && settings ? (
             <BilingualText

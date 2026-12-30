@@ -1,9 +1,7 @@
 import { Badge } from '@/components/common/Badge'
 import { Clock } from 'lucide-react'
-import { resolveDistinctSummary } from '@/lib/editorial-display'
-import { SourceMark } from '@/components/common/SourceMark'
+import { ReportRow } from '@/components/common/ReportRow'
 import type { ArticleRichMeta } from '@/contracts/backend'
-import { displaySourceName, formatRelativeTimeZh } from '@/lib/format'
 import { useI18n } from '@/i18n/useI18n'
 import { ProxiedArticleImage } from './ArticleBlockList'
 import type { ArticleReaderBodyModel } from './ArticleReaderBody'
@@ -25,16 +23,8 @@ export function RelatedArticleSources({ relatedSources, openRelatedArticle }: Pi
       </div>
       <div>
         {relatedSources.map((rel) => (
-          <button key={rel.id} type="button" className="gn-article-related-row" onClick={() => openRelatedArticle(rel)}>
-            <SourceMark platform={rel.platform} label={rel.sourceLabel} category={rel.category} />
-            <strong className="gn-ui font-semibold text-[var(--ink)]">{rel.title}</strong>
-            <span className="gn-meta text-[var(--ink-subtle)]">
-              {[displaySourceName(rel), formatRelativeTimeZh(rel.publishedAt), !allCached && rel.articleCached && t('common.fullTextCached')].filter(Boolean).join(' · ')}
-            </span>
-            {resolveDistinctSummary(rel.title, rel.excerpt) && (
-              <span className="gn-meta mt-1 line-clamp-2 text-[var(--ink-muted)]">{rel.excerpt}</span>
-            )}
-          </button>
+          <ReportRow key={rel.id} source={rel} onOpen={() => openRelatedArticle(rel)}
+            note={!allCached && rel.articleCached && t('common.fullTextCached')} />
         ))}
       </div>
     </section>

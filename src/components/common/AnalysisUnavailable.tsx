@@ -1,11 +1,15 @@
+import { Scale } from 'lucide-react'
 import { topicHeatScore } from '@/core/r29-source-metrics'
 import type { BackendDebateRun } from '@/contracts/backend'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { DebateRunHistory } from './DebateRunHistory'
 import { EditorialButton } from './EditorialButton'
-import { StateLine, ListState } from './PaneState'
+import { StateLine } from './PaneState'
+import { ReportRow } from './ReportRow'
+import { TopicEyebrow } from './TopicEyebrow'
 import { TopicSelect } from './TopicSelect'
 import { TopicTabStrip } from './TopicTabStrip'
+import { resolveDistinctSummary } from '@/lib/editorial-display'
 import { openExternalUrl } from '@/lib/format'
 import { useI18n } from '@/i18n/useI18n'
 
@@ -67,6 +71,7 @@ export function AnalysisUnavailable({
       )}
       {(modelBlocked || needsModelSetup) && (
         <StateLine kind="stale" title={t('r31.aiDesk.modelNotReady')} action={openSettings}>
+          {t('r42.desk.optional')}{' '}
           {modelBlockedReason === 'credential_missing'
             ? t('aiDesk.modelCredentialMissingPrecheck')
             : t('aiDesk.modelProviderUnavailablePrecheck')}
@@ -75,19 +80,24 @@ export function AnalysisUnavailable({
     </>
   )
 
-  const renderUnavailableState = () => (
-    <ListState kind="empty" title={onReloadDebateRuns ? t('common.theCollectedMaterialsCanBe') : kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}
-      action={onAction && (
-        <>
-        <EditorialButton variant="primary" onClick={onAction} disabled={actionDisabled && !modelBlocked} blockedReason={modelBlocked ? t('r31.aiDesk.modelNotReady') : undefined}>
-          {actionLabel ?? t('common.startStudyingAndJudging')}
-        </EditorialButton>
-        </>
-      )}>
-      {kind === 'debate' && <TopicSelect headline clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />}
-      {score !== undefined && <p className="gn-meta">{t('r29.heat.topic', { score })}</p>}
-      {!onReloadDebateRuns && <p>{t('common.theCollectedMaterialsCanBe')}</p>}
-    </ListState>
+  const renderTopicCard = () => (
+    <section className="gn-content-state gn-feature gn-desk-topic" data-kind="empty" role="status">
+      <TopicEyebrow source={cluster.sources[0]} category={cluster.category}>
+        <span>{[t('pulse.reportCount', { count: cluster.sources.length }), score !== undefined && t('r29.heat.topic', { score })].filter(Boolean).join(' · ')}</span>
+      </TopicEyebrow>
+      {kind === 'debate'
+        ? <TopicSelect headline clusters={clusters} cluster={cluster} onSelect={onSelectCluster} />
+        : <strong className="gn-lead">{cluster.headline}</strong>}
+      {resolveDistinctSummary(cluster.headline, cluster.neutralSummary) && <p className="gn-ui mt-2 line-clamp-2 text-[var(--ink-muted)]">{cluster.neutralSummary}</p>}
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {onAction && (
+          <EditorialButton variant="primary" size="md" icon={<Scale size={14} />} onClick={onAction} disabled={actionDisabled && !modelBlocked} blockedReason={modelBlocked ? t('r31.aiDesk.modelNotReady') : undefined}>
+            {actionLabel ?? t('common.startStudyingAndJudging')}
+          </EditorialButton>
+        )}
+        <h2 className="gn-meta text-[var(--ink-subtle)]">{onReloadDebateRuns ? t('common.theCollectedMaterialsCanBe') : kind === 'debate' ? t('common.thereIsCurrentlyNoResearch') : t('common.thereIsCurrentlyNoDeduction')}</h2>
+      </div>
+    </section>
   )
 
   return (
@@ -106,23 +116,15 @@ export function AnalysisUnavailable({
         tabIndex={0}
       >
         <div className="space-y-2">{renderNotices()}{onReloadDebateRuns && <DebateRunHistory onReload={onReloadDebateRuns} />}</div>
-        <div className="max-h-60 overflow-y-auto">{renderUnavailableState()}</div>
+        {renderTopicCard()}
 
         {!onReloadDebateRuns && <DebateRunHistory runs={debateRuns} onRestore={onRestoreDebateRun} className="mt-4 border-t pt-3" />}
 
-        <div className="divide-y divide-[var(--rule)]">
-          {cluster.sources.map((source) => (
-            <div key={source.id} className="gn-row-py flex items-start justify-between gap-4">
-              <div className="min-w-0 space-y-2">
-                {source.title !== cluster.headline && <p className="gn-ui font-semibold">{source.title}</p>}
-                {source.excerpt && source.excerpt !== cluster.headline && <p className="gn-body text-[var(--ink-muted)]">{source.excerpt}</p>}
-              </div>
-              {/^https?:\/\//i.test(source.url) && (
-                <EditorialButton onClick={() => void openExternalUrl(source.url)}>{t('common.viewSource')}</EditorialButton>
-              )}
-            </div>
-          ))}
-        </div>
+        <h2 className="gn-caption mt-6 pb-2.5 font-semibold text-[var(--ink)]">{t('r42.desk.sources')}</h2>
+        {cluster.sources.map((source) => (
+          <ReportRow key={source.id} source={source} hint={t('common.viewSource')}
+            onOpen={/^https?:\/\//i.test(source.url) ? () => void openExternalUrl(source.url) : undefined} />
+        ))}
       </div>
     </div>
   )

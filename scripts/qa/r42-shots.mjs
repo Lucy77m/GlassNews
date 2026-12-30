@@ -80,6 +80,10 @@ await withR39Window({}, async fixture => {
       await page.locator('[data-watch-segments]').getByRole('radio').nth(1).click()
     },
     desk: () => openR30View(fixture, 'ai_desk'),
+    async swarm() {
+      await actions.desk()
+      await page.locator('[role=tablist][aria-orientation=vertical]').getByRole('tab').nth(1).click()
+    },
     'set-appearance': settings('appearance'),
     'set-sources': settings('sources'),
     'set-byok': settings('byok'),

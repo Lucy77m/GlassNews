@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Copy, ExternalLink, RefreshCw, Star } from 'lucide-react'
 import { AreaSparkline } from '@/components/charts/AreaSparkline'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import type { GitHubRepo, GitHubResult, GitHubTrack } from '@/contracts/github'
 import { useI18n } from '@/i18n/useI18n'
 import { getPlatformAdapter } from '@/platform'
+import { GitHubLanguage } from './GitHubLanguage'
 import { GitHubStatusNotice } from './GitHubStatusNotice'
 
 function TrackNotes({ track, disabled, onSave }: {
@@ -78,26 +79,31 @@ export function GitHubRepositoryDetails({
 }) {
   const { t, formatRelativeTime } = useI18n()
   const adapter = getPlatformAdapter()
+  const metrics: ReadonlyArray<readonly [string, ReactNode]> = [
+    ['Star', stats.format(metadata.stars)],
+    ['Fork', metadata.forks === undefined ? '—' : stats.format(metadata.forks)],
+    ['License', metadata.license ?? '—'],
+    [t('github.language'), metadata.language ? <GitHubLanguage name={metadata.language} /> : '—'],
+    [t('github.renew'), metadata.updatedAt ? formatRelativeTime(metadata.updatedAt) : '—'],
+  ]
   return (
-    <header className="min-w-0 break-words border-b border-[var(--rule)] py-5">
+    <header className="gn-github-masthead min-w-0 break-words">
+      <div className="gn-feature gn-github-card">
       <p className="gn-caption text-[var(--ink-muted)]">{name.split('/')[0]}</p>
       <h1 className="gn-headline font-editorial mt-1 break-words font-semibold">{name.split('/')[1]}</h1>
       {metadata.description && <p className="gn-body mt-2 text-[var(--ink-muted)]">{metadata.description}</p>}
-      <dl className="gn-caption mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[var(--ink-muted)]">
-        <div className="flex gap-1"><dt>Star</dt><dd className="font-semibold">{stats.format(metadata.stars)}</dd></div>
-        <div className="flex gap-1"><dt>Fork</dt><dd>{metadata.forks === undefined ? '—' : stats.format(metadata.forks)}</dd></div>
-        <div className="flex gap-1"><dt>License</dt><dd>{metadata.license ?? '—'}</dd></div>
-        <div className="flex gap-1"><dt>{t('github.language')}</dt><dd>{metadata.language ?? '—'}</dd></div>
-        <div className="flex gap-1"><dt>{t('github.renew')}</dt><dd>{metadata.updatedAt ? formatRelativeTime(metadata.updatedAt) : '—'}</dd></div>
+      <dl className="gn-github-metrics">
+        {metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <EditorialButton disabled={busy} aria-pressed={Boolean(track)} onClick={onToggleTrack}
+      <div className="gn-pill-actions mt-4 flex flex-wrap items-center gap-1.5">
+        <EditorialButton variant={track ? 'secondary' : 'primary'} disabled={busy} aria-pressed={Boolean(track)} onClick={onToggleTrack}
           icon={<Star size={14} fill={track ? 'currentColor' : 'none'} />}>
           {track ? t('github.cancelTracking') : t('github.localTracking')}
         </EditorialButton>
-        <EditorialButton icon={<Copy size={14} />} onClick={() => void onCopyClone()}>{t('github.copyGitClone')}</EditorialButton>
-        <EditorialButton icon={<ExternalLink size={14} />} onClick={() => void adapter.external.openUrl(url)}>{t('github.browserOpens')}</EditorialButton>
-        {track && <EditorialButton icon={<RefreshCw size={14} />} disabled={busy} onClick={onRefreshTrack}>{t('github.refreshTracking')}</EditorialButton>}
+        {track && <EditorialButton variant="ghost" icon={<RefreshCw size={14} />} disabled={busy} onClick={onRefreshTrack}>{t('github.refreshTracking')}</EditorialButton>}
+        <EditorialButton variant="ghost" icon={<Copy size={14} />} onClick={() => void onCopyClone()}>{t('github.copyGitClone')}</EditorialButton>
+        <EditorialButton variant="ghost" icon={<ExternalLink size={14} />} onClick={() => void adapter.external.openUrl(url)}>{t('github.browserOpens')}</EditorialButton>
+      </div>
       </div>
       {typeof status === 'string'
         ? status && <p role="status" className="gn-caption mt-2 text-[var(--ink-muted)]">{status}</p>

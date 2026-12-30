@@ -51,7 +51,7 @@ export function PulseTopicMasthead({ model, leadCluster, readSource, distinctSum
     <header className="gn-feature gn-topic-masthead">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <div className="gn-meta text-[var(--ink-muted)] tabular-nums">
-          <strong data-cat={category.id} className="text-[var(--gn-k)]">{category.label}</strong> · {t('pulse.reportCount', { count: leadCluster.sources.length })} · {formatRelativeTimeZh(leadCluster.updatedAt)}{t('github.renew')}{resolveClusterAiTags(leadCluster).slice(0, 2).map((tag) => ' · ' + AI_TAG_LABELS[tag])}
+          <strong data-cat={category.id} className="text-[var(--gn-k)]">{category.label}</strong> · {t('pulse.reportCount', { count: leadCluster.sources.length })} · {t('r42.updatedAgo', { time: formatRelativeTimeZh(leadCluster.updatedAt) })}{resolveClusterAiTags(leadCluster).slice(0, 2).map((tag) => ' · ' + AI_TAG_LABELS[tag])}
         </div>
         <CoverageBlindspotStrip key={leadCluster.id} topicId={leadCluster.id} variant="badge" />
       </div>

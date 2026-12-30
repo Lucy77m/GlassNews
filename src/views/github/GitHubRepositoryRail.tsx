@@ -7,12 +7,13 @@ import { FilterChip } from '@/components/common/FilterChip'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import type { GitHubBoard, GitHubQuery, GitHubRepo, GitHubResult, GitHubTrack } from '@/contracts/github'
 import { useI18n } from '@/i18n/useI18n'
+import { GitHubLanguage } from './GitHubLanguage'
 import { GitHubStatusNotice } from './GitHubStatusNotice'
 
 const SEARCH_ERROR_ID = 'github-search-error'
 const boards = [
   ['trending', 'github.soaringHotList'], ['new', 'github.risingStarHotStyle'], ['all', 'github.allTimeList'],
-  ['active', 'github.recentlyActive'], ['tracked', 'github.localTracking'],
+  ['active', 'github.recentlyActive'], ['tracked', 'r42.board.tracked'],
 ] as const
 const trendPeriods = [['daily', 'github.today'], ['weekly', 'github.thisWeek'], ['monthly', 'github.thisMonth']] as const
 const starPeriods = [[1, 'github.1Day'], [7, 'github.1Week'], [30, 'github.january'], [180, 'github.halfAYear'], [365, 'github.1Year']] as const
@@ -42,35 +43,35 @@ interface RailControls {
 }
 
 function GitHubRailControls({
-  board, period, days, hideGuides, form, formErrors, setForm, submitSearch, changeBoard,
-  setPeriod, setDays, setHideGuides, setRevision, unread, starFormat, pending, description,
+  board, period, days, form, formErrors, setForm, submitSearch, changeBoard,
+  setPeriod, setDays, setRevision, unread, starFormat, pending, description,
 }: RailControls & { unread: number; starFormat: Intl.NumberFormat; pending: boolean; description: string }) {
   const { t } = useI18n()
   const formError = formErrors.keyword ?? formErrors.minStars
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-2 border-b border-[var(--rule)] pt-1 pb-2">
+    <div className="@container grid min-w-0 grid-cols-1 gap-2 border-b border-[var(--rule)] pt-1 pb-2">
       <form noValidate className="gn-github-search grid gap-1" onSubmit={submitSearch}>
-        <div className="flex items-start gap-2">
+        <div className="flex items-start gap-1.5">
           <TextField labelHidden label={t('github.searchGithubRepositories')} placeholder={t('github.warehouseKeywords')} maxLength={120}
-            className="min-w-0 flex-[3]" value={form.keyword}
+            className="min-w-0 flex-1" value={form.keyword}
             aria-invalid={formErrors.keyword ? true : undefined} aria-describedby={formErrors.keyword ? SEARCH_ERROR_ID : undefined}
             onChange={(keyword) => setForm({ ...form, keyword })} />
           <TextField labelHidden label={t('github.lowestStar')} title={t('github.lowestStar')} placeholder={t('github.lowestStar')}
-            type="number" min={0} max={1000000} className="min-w-0 flex-[2]" value={form.minStars}
+            type="number" min={0} max={1000000} className="w-24 shrink-0" value={form.minStars}
             aria-invalid={formErrors.minStars ? true : undefined} aria-describedby={formErrors.minStars ? SEARCH_ERROR_ID : undefined}
             onChange={(minStars) => setForm({ ...form, minStars })} />
           <EditorialButton type="submit" size="md" iconOnly icon={<Search size={16} />} aria-label={t('github.submitGithubSearch')} title={t('github.submitGithubSearch')} />
         </div>
         {formError && <p id={SEARCH_ERROR_ID} role="alert" className="gn-field-error gn-meta">{formError}</p>}
       </form>
-      <div role="group" aria-label={t('github.githubList')} className="gn-github-boards flex flex-wrap gap-1">
-        {boards.map(([key, label]) => (
-          <FilterChip key={key} pressed={board === key} onClick={() => changeBoard(key)}>
-            {t(label)}{key === 'tracked' && unread > 0 ? ' · ' + starFormat.format(unread) : ''}
-          </FilterChip>
-        ))}
-      </div>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1">
+        <div role="group" aria-label={t('github.githubList')} title={description} className="gn-github-boards flex min-w-0 flex-1 flex-wrap">
+          {boards.map(([key, label]) => (
+            <FilterChip key={key} pressed={board === key} onClick={() => changeBoard(key)}>
+              {t(label)}{key === 'tracked' && unread > 0 ? ' · ' + starFormat.format(unread) : ''}
+            </FilterChip>
+          ))}
+        </div>
         {board !== 'tracked' && (
           <div role="group" aria-label={t('github.githubListFiltering')} className="contents">
             {board === 'trending' && <SelectField size="sm" labelHidden label={t('github.githubListFiltering')} value={period}
@@ -79,14 +80,26 @@ function GitHubRailControls({
             {board === 'new' && <SelectField size="sm" labelHidden label={t('github.githubListFiltering')} value={String(days)}
               options={starPeriods.map(([value, label]) => ({ value: String(value), label: t(label) }))}
               onChange={(next) => { setDays(Number(next) as GitHubQuery['days']); setRevision(0) }} />}
-            {board === 'all' && <label className="gn-caption flex min-h-6 items-center gap-2">
-              <input type="checkbox" checked={hideGuides} onChange={(event) => { setHideGuides(event.target.checked); setRevision(0) }} />{t('github.filterTutorialCollectionLibrary')}</label>}
-            <EditorialButton variant="ghost" className="order-last shrink-0" disabled={pending} icon={<RefreshCw size={14} />}
-              onClick={() => setRevision((value) => value + 1)}>{t('github.refreshTheList')}</EditorialButton>
+            <EditorialButton variant="icon" className="size-7 shrink-0" disabled={pending} title={t('github.refreshTheList')}
+              onClick={() => setRevision((value) => value + 1)}>
+              <RefreshCw size={14} aria-hidden /><span className="sr-only">{t('github.refreshTheList')}</span>
+            </EditorialButton>
           </div>
         )}
-        <p className="gn-meta min-w-0 flex-1 truncate text-[var(--ink-subtle)]" title={description}>{description}</p>
       </div>
+    </div>
+  )
+}
+
+/** How this list is made. It scrolls away with the list, so the first repository stays high. */
+function GitHubListBasis({ board, description, hideGuides, setHideGuides, setRevision }:
+  Pick<RailControls, 'board' | 'hideGuides' | 'setHideGuides' | 'setRevision'> & { description: string }) {
+  const { t } = useI18n()
+  return (
+    <div className="flex items-center justify-between gap-2 px-2.5 pt-2 pb-1">
+      <p className="gn-meta min-w-0 text-[var(--ink-subtle)]">{description}</p>
+      {board === 'all' && <FilterChip pressed={hideGuides}
+        onClick={() => { setHideGuides(!hideGuides); setRevision(0) }}>{t('github.filterTutorialCollectionLibrary')}</FilterChip>}
     </div>
   )
 }
@@ -110,7 +123,7 @@ function GitHubRepositoryRow({ repo, board, index, selected, onSelect, unreadRel
       </span>
       {repo.description && <span className="gn-ui mt-1.5 line-clamp-2 break-words text-[var(--ink-muted)]">{repo.description}</span>}
       <span className="gn-meta mt-2 flex flex-wrap items-baseline gap-x-2 text-[var(--ink-subtle)]">
-        {repo.language && <span>{repo.language}</span>}<span>★ {starFormat.format(repo.stars)}</span>
+        {repo.language && <GitHubLanguage name={repo.language} />}<span>★ {starFormat.format(repo.stars)}</span>
         {board === 'trending' && repo.gain !== undefined && <strong className="gn-caption ml-auto font-semibold text-[var(--accent)]">{t('github.starGain', { count: starFormat.format(repo.gain) })}</strong>}
         {unreadReleases > 0 && <strong className="text-[var(--ink-muted)]">{t('github.unreadReleases', { count: starFormat.format(unreadReleases) })}</strong>}
       </span>
@@ -154,6 +167,7 @@ export function GitHubRepositoryRail({
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div ref={listScrollRef} aria-label={t('github.warehouseResults')} className="min-h-0 flex-1 overflow-y-auto">
+          <GitHubListBasis {...controls} description={description} />
           {!listPending && isEmpty && (
             <p className="gn-ui px-2.5 py-4 text-[var(--ink-muted)]">
               {t(board === 'tracked' ? 'github.addLocalTrackingInRepository' : 'github.thereIsNoMatchingRepository')}

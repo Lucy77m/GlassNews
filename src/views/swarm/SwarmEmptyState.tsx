@@ -1,5 +1,6 @@
 import { Play } from 'lucide-react'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { TopicEyebrow } from '@/components/common/TopicEyebrow'
 import { PaneState, StateLine } from '@/components/common/PaneState'
 import type { TopicCluster } from '@/contracts/glassnews'
 import { useI18n } from '@/i18n/useI18n'
@@ -48,7 +49,8 @@ export function SwarmEmptyState({ cluster, topicCount, running, modelReady, erro
             <span className="gn-meta self-center text-[var(--ink-subtle)]">{t('aiDesk.standardDepth12k16kTokens')}</span>
           </>}>
           <p>{t('aiDesk.deductionIsACompletelyOptional')}</p>
-          {!onReload && <p className="gn-ui mt-4 font-semibold text-[var(--ink)]">{cluster.headline}</p>}
+          <div className="mt-5 border-t border-[var(--rule)] pt-4"><TopicEyebrow source={cluster.sources[0]} category={cluster.category} /></div>
+          {!onReload && <p className="gn-lead font-semibold text-[var(--ink)]">{cluster.headline}</p>}
           <p className="gn-ui mt-1">{cluster.neutralSummary}</p>
           <dl className="gn-meta mt-3 flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
             {facts.map(([label, value]) => (

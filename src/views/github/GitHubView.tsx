@@ -146,7 +146,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
           {t('r31.state.localReadHint')}
         </PaneState>
         : <PaneState kind="empty" title={t('github.localTracking')} action={
-          <EditorialButton size="md" variant="primary" onClick={() => changeBoard('trending')}>{t('github.soaringHotList')}</EditorialButton>}>
+          <EditorialButton size="md" variant="primary" onClick={() => changeBoard('trending')}>{t('r42.board.openTrending')}</EditorialButton>}>
           {t('github.addLocalTrackingInRepository')}
         </PaneState>
     }
@@ -155,7 +155,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
     }
     return <PaneState kind="empty" title={t('github.thereIsNoMatchingRepository')} action={board === 'trending'
       ? <EditorialButton size="md" variant="primary" onClick={() => setRevision((value) => value + 1)}>{t('common.retry')}</EditorialButton>
-      : <EditorialButton size="md" variant="primary" onClick={() => changeBoard('trending')}>{t('github.soaringHotList')}</EditorialButton>} />
+      : <EditorialButton size="md" variant="primary" onClick={() => changeBoard('trending')}>{t('r42.board.openTrending')}</EditorialButton>} />
   }
   return (
     <div className="flex h-full min-h-0 flex-col">

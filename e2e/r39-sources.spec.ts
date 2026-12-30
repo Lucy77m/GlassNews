@@ -51,7 +51,7 @@ test('R39 newsstand aligns every rank and keeps refresh accessible', async () =>
   })
 })
 
-test('R39 GitHub boards and period fit within three control rows', async () => {
+test('R39 GitHub boards and period fit within two control rows', async () => {
   await withR39Window({}, async fixture => {
     const { page } = fixture
     await openR30View(fixture, 'github')
@@ -82,10 +82,9 @@ test('R39 GitHub boards and period fit within three control rows', async () => {
         return {
           fits: rects.every(r => r.left >= bounds.left - 1 && r.right <= bounds.right + 1),
           rows: new Set(rects.map(r => Math.round((r.top + r.height / 2) / 5))).size,
-          separate: node.querySelector('select')!.getBoundingClientRect().top >= node.querySelector('[aria-pressed]')!.getBoundingClientRect().bottom,
         }
       })
-      expect(layout).toEqual({ fits: true, rows: 3, separate: true })
+      expect(layout).toEqual({ fits: true, rows: 2 })
       expect(await repo.evaluate(el => el.getBoundingClientRect().right - el.querySelector('strong:last-child:not([title])')!.getBoundingClientRect().right)).toBeLessThan(24)
     }
     await resizeR30(fixture, 1180, 760)

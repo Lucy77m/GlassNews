@@ -87,15 +87,78 @@
     }
   }
 
+  /* Boards read as one strip of tabs; the current one keeps a filled pill. */
   .gn-github-boards .gn-chip {
-    flex: 1 1 auto;
-    max-width: 50%;
-    justify-content: center;
-    padding-inline: 4px;
+    padding-inline: 8px;
+    border-color: transparent;
+  }
+
+  .gn-github-boards ~ [role='group'] .gn-select { field-sizing: content; }
+
+  /* Longer languages in the narrowest list column still keep the strip on one line. */
+  @container (width < 330px) {
+    .gn-github-boards .gn-chip { padding-inline: 4px; }
+    .gn-github-boards ~ [role='group'] .gn-select { padding-inline: 6px 2px; }
+  }
+
+  .gn-github-boards .gn-chip[aria-pressed='true'] { border-color: var(--rule-strong); }
+
+  .gn-lang-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink-subtle);
+  }
+
+  .gn-lang-dot[data-lang='TypeScript'] { background: var(--gn-cat-tech); }
+  .gn-lang-dot[data-lang='JavaScript'] { background: var(--gn-cat-finance); }
+  .gn-lang-dot:is([data-lang='Python'], [data-lang='Vue']) { background: var(--gn-cat-sports); }
+  .gn-lang-dot:is([data-lang='Rust'], [data-lang='Swift'], [data-lang='Ruby']) { background: var(--gn-cat-society); }
+  .gn-lang-dot:is([data-lang='C++'], [data-lang='C#'], [data-lang='Kotlin']) { background: var(--gn-cat-ai); }
+  .gn-lang-dot:is([data-lang='Java'], [data-lang='CSS'], [data-lang='HTML']) { background: var(--gn-cat-culture); }
+
+  .gn-github-masthead {
+    margin-block: 16px 20px;
+  }
+
+  .gn-github-card {
+    padding: 20px 24px;
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 0 0 1px var(--gn-lead-edge);
+  }
+
+  .gn-github-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 0;
+    margin-top: 14px;
+  }
+
+  .gn-github-metrics > div {
+    display: flex;
+    flex-direction: column-reverse;
+    padding-inline: 16px;
+    border-inline-start: 1px solid var(--rule-strong);
+  }
+
+  .gn-github-metrics > div:first-child {
+    padding-inline-start: 0;
+    border: 0;
+  }
+
+  .gn-github-metrics dt {
+    color: var(--ink-subtle);
+    font-size: var(--text-meta);
+  }
+
+  .gn-github-metrics dd {
+    font-size: var(--text-ui);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
   }
 
   .gn-github-repo.gn-feed-row {
-    padding-block: 14px;
+    padding-block: 12px;
     border-bottom-color: var(--rule);
   }
 

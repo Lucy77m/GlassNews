@@ -82,10 +82,10 @@ test('R39 analysis desk shares one centred column across its three tabs', async 
       expect(column.right - column.left).toBe(760)
       const sheet = await edges(page.locator('.gn-sheet').filter({ has: panel }))
       expect(Math.abs(column.left - sheet.left - (sheet.right - column.right))).toBeLessThanOrEqual(12)
-      for (const part of ['.gn-state-line > section', '.gn-state-list h2', '.gn-state-list label', '.gn-row-py p']) {
+      for (const part of ['.gn-state-line > section', '.gn-desk-topic', '.gn-report-row']) {
         expect((await edges(panel.locator(part).first())).left).toBe(column.left)
       }
-      expect((await edges(panel.locator('.gn-state-list label'))).right).toBe(column.right)
+      expect((await edges(panel.locator('.gn-desk-topic'))).right).toBe(column.right)
       for (const tab of ['趋势推演', '预测复盘']) {
         await page.getByText(tab, { exact: true }).first().click()
         expect((await edges(page.locator('.gn-state-fill h2'))).left).toBe(column.left)
