@@ -28,7 +28,7 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.mySubscription': '· 내 구독',
   'channels.newsstandClassification': '신문 가판대 분류',
   'channels.noPublicChannelsHaveBeen': '아직 활성화된 공개 채널이 없습니다.',
-  'channels.openSourceManagement': '오픈소스 관리',
+  'channels.openSourceManagement': '소스 관리 열기',
   'channels.overseas': '해외',
   'channels.overseas2': '· 해외',
   'channels.pin': '{label} 고정',
@@ -59,6 +59,6 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.viewAll': '모두 보기',
   'channels.viewOnlyUnread': '읽지 않은 항목만 보기',
   'channels.youCanRefreshTheSource': '소스를 새로 고쳐 최신 항목을 얻을 수 있습니다.',
-  'channels.youCanTurnOnDomestic': '"설정 → 소스 관리"에서 국내 직접 연결 소스를 켜거나 사용자 정의 RSS 구독을 추가할 수 있습니다.',
-  'channels.youCanTurnOnPublic': '"설정 → 소스 관리"에서 공개 피드를 켜거나 사용자 정의 RSS 구독을 추가할 수 있습니다.',
+  'channels.youCanTurnOnDomestic': '"설정 → 소스와 품질"에서 국내 직접 연결 소스를 켜거나 사용자 정의 RSS 구독을 추가할 수 있습니다.',
+  'channels.youCanTurnOnPublic': '"설정 → 소스와 품질"에서 공개 피드를 켜거나 사용자 정의 RSS 구독을 추가할 수 있습니다.',
 }

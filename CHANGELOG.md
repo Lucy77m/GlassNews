@@ -4,6 +4,49 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 待发布
+
+> 桌面版更新，提供 Windows、Linux、macOS 安装包、Agent Skill 和浏览器剪藏扩展。Android 伴侣端没有改动，继续使用 [v0.1.1 签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)。
+
+### 核心新体验
+
+- **看清同一件事的不同说法**：多视角对照把一手来源、国内主流、中文社交、科技社区和海外媒体的标题并排，标出各家独有的数字、日期和说法，以及谁先报道、谁还没报。需要时可让自己配置的模型写一份带出处的分歧简报。
+- **正文更干净**：改进懒加载图片、站点模板和推荐内容的处理，抽取结果按质量择优。个别网站抽不好时，可以给它单独指定正文位置，或直接切到原貌网页。
+- **知道为什么看到它**：每个话题能说明为什么排在这里，被过滤掉的内容可以查到并逐条恢复。规则保存前可以用本机历史试跑，来源、人物和关键词可以设成想多看或少看。
+- **找得回自己的资料**：`Ctrl+K` 新增“我的知识库”，同时搜索高亮、选题单、本地文档和收藏。搜“英伟达”也能找到写着 NVIDIA 的资料，打开后直接停在命中的句子。
+
+### 视觉与手感
+
+- 新增五套纸面：紫晶深侧栏、蜜桃深青、藏青象牙、富士晨光，以及夜间的茄紫黄油。加上原有五套，共十套可选，默认仍是素白画廊。
+- 来源有了各自的字标，分类有了颜色。头版、专题、报摊、热力榜、搜索和空页面重新排过版，专题页用一条竖向路线展示报道怎样传开。
+- 精读页收成一条顶栏，工具压到两行以内，正文更早出现。GitHub、关注与收藏、研判台和设置换成同一套样式。
+- 设置由 8 栏合并为 5 栏，关注与收藏由 6 项合并为 4 组，少找入口。
+- 新增冷静阅读模式，隐藏热度和计数。旧电脑可以打开轻负载模式。
+
+### 收集与知识库
+
+- **浏览器剪藏扩展**（Chromium 与 Firefox）：选中文字或整页，用弹窗、右键菜单或 `Ctrl+Shift+Y` 送进 GlassNews。扩展只申请四项权限，只在你操作时读取当前页，确认后才入库。
+- **PDF 与邮件**：可以直接导入 PDF（20 MB 以内）和 `.eml` 邮件（5 MB 以内），像文章一样高亮、翻译和听读。扫描版 PDF 没有文字层，会直接提示无法读取。
+- **批量导入**：一次最多 20 个文件，可以中途取消；本地文档列表支持搜索、筛选和分页。
+- **每日高亮回顾**：按 1、3、7、14、30 天的间隔带回以前划的重点。读新报道时，也会提示你以前记过的相关内容。
+- 本地资料问答可以限定范围：当前文章、我的知识库、某个选题单或全部热点。
+
+### 稳定性与数据安全
+
+- 修正专题合并后丢失阅读历史、备份恢复不完整、同步误报成功、保存搜索与索引不一致等问题，共 36 项。
+- 备份与诊断导出会去掉更多敏感信息。数据库来自更新版本时只读打开，不再尝试写入。
+- 导入文件先检查大小和编码，再交给解析器；PDF 在独立进程里解析，出错或超时都会清理干净。
+- 信源按本机数据评出 A、B、C 三级，可以一键停用停更和连续失败的来源。默认来源更新为国内 30 个、全球合计 59 个，精选报刊目录为 95 条。
+- 首屏脚本更小，启动查询更少，长时间不用的原貌网页会自动释放内存。
+- 界面和错误提示里的设置路径已改成现在的五栏名称，四种语言同步。
+
+### 升级与平台说明
+
+- 数据库升级到 SQLite v25。首次启动会自动迁移 v0.1.0 以来的资料库，迁移前先保存一份 `pre-v25` 快照。升级后请不要再用旧版本打开同一个资料库。
+- 备份格式仍是 v4，旧备份可以继续导入。MCP 仍是 51 个工具、9 个资源、7 个提示词。
+- 剪藏扩展没有上架浏览器商店，需要手动加载。Firefox 的临时附加组件在重启后要重新载入。
+- Windows 与 macOS 安装包仍未做开发者签名，请只从官方 Release 下载并核对 SHA-256。
+
 ## [0.1.2] - 2026-12-25
 
 > [v0.1.2 桌面版正式发布](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2)：Windows x64（Setup / Portable）、Linux x64（AppImage / deb）、macOS（Apple Silicon / Intel DMG）与 Agent Skill（`glassnews-skill-0.1.2.zip`）。**本版为桌面端体验更新，Android 伴侣端无功能变更，继续使用 [v0.1.1 维护者签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)。** 下载校验以本版 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/SHA256SUMS.txt) 为准，验收证据见 [R32 验收账本](docs/design/r32/acceptance.md)。
@@ -133,9 +176,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 原貌网页模式运行于独立 `persist:reader-web` 沙箱分区，分区 Cookie 不与后台采集共享。
 - 备份文件与导出 Markdown 脱敏，不包含任何 API Key、Cookie、离线正文或图片；详情见 [SECURITY.md](SECURITY.md)。
 
+[0.2.0]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0
 [0.1.2]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0
 
-[查看 v0.1.1 到 v0.1.2 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.1...v0.1.2) · [查看 v0.1.0 到 v0.1.1 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.0...v0.1.1)
+[查看 v0.1.2 到 v0.2.0 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.2...v0.2.0) · [查看 v0.1.1 到 v0.1.2 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.1...v0.1.2) · [查看 v0.1.0 到 v0.1.1 的变更](https://github.com/Lucy77m/GlassNews/compare/v0.1.0...v0.1.1)
 

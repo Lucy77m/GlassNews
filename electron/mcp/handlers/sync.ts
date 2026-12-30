@@ -220,7 +220,7 @@ export async function triggerLocalSync(host: HandlerHost, rawArgs: Record<string
     if (Object.keys(rawArgs).length > 0) {
       return host.fail(
         'INVALID_ARGUMENT',
-        'trigger_local_sync 不接受任何参数；同步文件夹、WebDAV 地址与端到端口令必须由用户在桌面端「设置 → 诊断与维护」预先配置。',
+        'trigger_local_sync 不接受任何参数；同步文件夹、WebDAV 地址与端到端口令必须由用户在桌面端「设置 → 数据与维护 → 同步与传输」预先配置。',
       )
     }
     return host.dispatchDesktopAction('trigger_local_sync', {})
@@ -261,7 +261,7 @@ export function listFeedSyncAccountsRead(host: HandlerHost, args: Record<string,
       accounts,
       count: accounts.length,
       ...(accounts.length === 0
-        ? { note: '本机尚未配置 FreshRSS / Miniflux 同步账号；可在桌面端「设置 → 信源与网络」添加（未配置不影响免费阅读）。' }
+        ? { note: '本机尚未配置 FreshRSS / Miniflux 同步账号；可在桌面端「设置 → 信源与质量 → 高级采集与同步」添加（未配置不影响免费阅读）。' }
         : {}),
     }
   }

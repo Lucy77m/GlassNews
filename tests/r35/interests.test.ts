@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const stub = vi.hoisted(() => ({ root: '' }))
 vi.mock('electron', () => ({
-  app: { getPath: () => stub.root, getVersion: () => '0.1.2', getLocale: () => 'zh-CN' },
+  app: { getPath: () => stub.root, getVersion: () => '0.2.0', getLocale: () => 'zh-CN' },
   dialog: { showMessageBoxSync: vi.fn(() => 0), showErrorBox: vi.fn(), showOpenDialogSync: vi.fn() },
   safeStorage: { isEncryptionAvailable: () => false }, ipcMain: { handle: vi.fn() },
 }))

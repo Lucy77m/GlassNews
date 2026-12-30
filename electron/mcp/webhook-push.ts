@@ -60,7 +60,7 @@ export function createAgentWebhookPushController(deps: AgentWebhookPushDeps): Ag
       if (agent.allowWebhookPush !== true) {
         return fail(
           'WEBHOOK_DISABLED',
-          'Webhook 推送未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，并由用户明确确认后再执行。',
+          'Webhook 推送未授权：请在桌面端「设置 → 效率与连接 → 高级自动化与外部集成」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，并由用户明确确认后再执行。',
         )
       }
       const validation = validateAgentWebhookDigestArgs(rawArgs)

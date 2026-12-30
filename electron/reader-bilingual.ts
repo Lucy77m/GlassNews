@@ -263,7 +263,7 @@ export class ReaderBilingualScheduler {
       return {
         ok: false,
         errorCode: 'invalid_request',
-        message: '未配置可用的 AI 翻译模型，请在「设置 → 模型配置」选择翻译模型，或切回免费直译。',
+        message: '未配置可用的 AI 翻译模型，请在「设置 → AI 与模型」选择翻译模型，或切回免费直译。',
       }
     }
     const request: TranslationBatchRequest = {

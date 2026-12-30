@@ -4,7 +4,7 @@ export const monitoringTools: McpToolDefinition[] = [
   {
     name: 'get_topic_timeline',
     title: '议题跨平台扩散时间线',
-    description: '读取本机 SQLite 中议题的跨平台扩散时间线：各平台首见时间、扩散顺序、中外时差与来源排名变化序列（零 Key 只读）。',
+    description: '读取本机 SQLite 中议题的跨平台扩散时间线：各平台首见时间、扩散顺序、中外时差与来源排名变化序列（只读）。',
     access: 'read',
     cli: 'timeline',
     inputSchema: {
@@ -20,7 +20,7 @@ export const monitoringTools: McpToolDefinition[] = [
   {
     name: 'get_burst_radar',
     title: '24 小时爆发热力榜',
-    description: '读取热点爆发热力榜：逐小时新增/飙升/跨平台强度矩阵，以及飙升、新上榜、跨平台扩散、中外时差四类榜单（零 Key 只读）。',
+    description: '读取热点爆发热力榜：逐小时新增/飙升/跨平台强度矩阵，以及飙升、新上榜、跨平台扩散、中外时差四类榜单（只读）。',
     access: 'read',
     cli: 'burst',
     inputSchema: {
@@ -72,7 +72,7 @@ export const monitoringTools: McpToolDefinition[] = [
   {
     name: 'list_rumors',
     title: '风声与传闻观察室',
-    description: '按领域（6 档）与证实状态（5 态）列出本地传闻与信号议题、来源链接及传闻→实锤/辟谣状态跃迁摘要（零 Key 只读，附中立免责声明）。',
+    description: '按领域（6 档）与证实状态（5 态）列出本地传闻与信号议题、来源链接及传闻→实锤/辟谣状态跃迁摘要（只读，附中立免责声明）。',
     access: 'read',
     cli: 'rumors',
     inputSchema: {
@@ -98,7 +98,7 @@ export const monitoringTools: McpToolDefinition[] = [
   {
     name: 'get_topic_provenance',
     title: '议题溯源与创作证据包',
-    description: '返回指定议题的结构化证据包：一手出处线索与可信时间线、相似转载折叠组、可核对原句/多方观点对照与传闻证实证据链（零 Key 只读）。',
+    description: '返回指定议题的结构化证据包：一手出处线索与可信时间线、相似转载折叠组、可核对原句/多方观点对照与传闻证实证据链（只读）。',
     access: 'read',
     cli: 'provenance',
     inputSchema: {
@@ -113,7 +113,7 @@ export const monitoringTools: McpToolDefinition[] = [
   {
     name: 'get_source_quality',
     title: '信源信噪比体检报告',
-    description: '基于本地最近 N 天数据统计各信源的相似转载率、一手线索率、传闻实锤/辟谣数、故障率与未订阅高频一手域名建议（零 Key 只读）。',
+    description: '基于本地最近 N 天数据统计各信源的相似转载率、一手线索率、传闻实锤/辟谣数、故障率与未订阅高频一手域名建议（只读）。',
     access: 'read',
     cli: 'source-quality',
     inputSchema: {

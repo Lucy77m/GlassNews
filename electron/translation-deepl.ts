@@ -91,7 +91,7 @@ export async function runDeepL(req: BatchRequest): Promise<BatchResponse> {
     return {
       ok: false,
       errorCode: 'missing_credential',
-      message: '尚未配置 DeepL 密钥，请前往「设置 → 模型配置」填写。',
+      message: '尚未配置 DeepL 密钥，请前往「设置 → AI 与模型」填写。',
     }
   }
 

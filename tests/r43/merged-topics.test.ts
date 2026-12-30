@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const root = mkdtempSync(join(tmpdir(), 'gn-r43-merged-'))
-vi.mock('electron', () => ({ app: { getPath: () => root, getVersion: () => '0.1.2' }, safeStorage: {} }))
+vi.mock('electron', () => ({ app: { getPath: () => root, getVersion: () => '0.2.0' }, safeStorage: {} }))
 
 import type { SourceItem } from '../../src/contracts/glassnews'
 import type { PersonalTrack } from '../../src/contracts/progress'

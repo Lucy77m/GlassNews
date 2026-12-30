@@ -242,7 +242,7 @@ export async function startLoopbackAgentServer(options: LoopbackServerOptions): 
     const onError = (error: NodeJS.ErrnoException) => {
       server.removeListener('listening', onListening)
       const message = error.code === 'EADDRINUSE'
-        ? `回环端口 ${requestedPort} 已被占用，请在「设置 → Agent 与 MCP」更换端口后重试。`
+        ? `回环端口 ${requestedPort} 已被占用，请在「设置 → 效率与连接 → 高级自动化与外部集成」更换端口后重试。`
         : `回环服务启动失败：${error.message}`
       resolve({ ok: false, error: message })
     }

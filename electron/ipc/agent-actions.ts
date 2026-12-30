@@ -72,7 +72,7 @@ export function createDesktopActions(gate: DesktopActionGate = {}): Partial<Reco
       if (!topicId) return fail('INVALID_ARGUMENT', 'topicId 必填')
       const settings = readStoredSettings()
       const provider = resolveModelProvider(settings, args.providerId, 'fastDebateModel')
-      if (!provider) return fail('MODEL_REQUIRED', '未配置可用的研判模型（需先在「设置 → 模型配置」启用服务商并选择研判模型）。')
+      if (!provider) return fail('MODEL_REQUIRED', '未配置可用的研判模型（需先在「设置 → AI 与模型」启用服务商并选择研判模型）。')
       const maxRounds = (asRecord(asRecord(settings).byok).debateMaxRounds === 3 ? 3 : 2) as 2 | 3
       const result = await runBackendDebate({
         clusterId: topicId, providerId: provider.id, baseUrl: provider.baseUrl, kind: provider.kind, model: provider.model, maxRounds,
@@ -86,7 +86,7 @@ export function createDesktopActions(gate: DesktopActionGate = {}): Partial<Reco
       if (!topicId) return fail('INVALID_ARGUMENT', 'topicId 必填')
       const settings = readStoredSettings()
       const provider = resolveModelProvider(settings, args.providerId, 'swarmAgentModel')
-      if (!provider) return fail('MODEL_REQUIRED', '未配置可用的推演模型（需先在「设置 → 模型配置」启用服务商并选择推演模型）。')
+      if (!provider) return fail('MODEL_REQUIRED', '未配置可用的推演模型（需先在「设置 → AI 与模型」启用服务商并选择推演模型）。')
       const depth = args.depth === 'quick' || args.depth === 'deep' || args.depth === 'standard' ? args.depth : 'standard'
       const result = await runSwarm({
         clusterId: topicId, providerId: provider.id, baseUrl: provider.baseUrl, kind: provider.kind, model: provider.model, depth,
@@ -168,7 +168,7 @@ export function createDesktopActions(gate: DesktopActionGate = {}): Partial<Reco
         includeDeepLink: isExportDeepLinkEnabled(stored) && storedVault.includeDeepLink !== false,
       }
       if (!vaultConfig.directory || !vaultConfig.directory.trim()) {
-        return fail('INVALID_ARGUMENT', '尚未在桌面端「设置 → 阅读与导出」绑定本地笔记库目录。')
+        return fail('INVALID_ARGUMENT', '尚未在桌面端「设置 → 效率与连接」绑定本地笔记库目录。')
       }
       const rawPlatform = typeof args.platform === 'string' ? args.platform : 'research'
       const platform: DossierPlatform = rawPlatform === 'wechat' || rawPlatform === 'bilibili' || rawPlatform === 'xiaohongshu' || rawPlatform === 'research'
@@ -245,7 +245,7 @@ export function createDesktopActions(gate: DesktopActionGate = {}): Partial<Reco
       const root = asRecord(readStoredSettings())
       const settings = sanitizeLocalSyncSettings(root.sync)
       if (!settings.enabled) {
-        return fail('INVALID_ARGUMENT', '本地跨设备同步尚未启用：请先在桌面端「设置 → 诊断与维护」开启并保存配置。')
+        return fail('INVALID_ARGUMENT', '本地跨设备同步尚未启用：请先在桌面端「设置 → 数据与维护 → 同步与传输」开启并保存配置。')
       }
       if (isAnySyncLeaseInFlight() || hasRunningSync()) {
         return fail('DESKTOP_ACTION_FAILED', '已有同步任务正在进行中，请稍候重试。')

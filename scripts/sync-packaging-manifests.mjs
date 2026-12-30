@@ -4,8 +4,8 @@
  * against a verified GitHub Release SHA256SUMS.txt file.
  *
  * Usage:
- *   node scripts/sync-packaging-manifests.mjs --version 0.1.2 --sums path/to/SHA256SUMS.txt [--json]
- *   node scripts/sync-packaging-manifests.mjs --check [--version 0.1.2] [--sums path/to/SHA256SUMS.txt] [--json]
+ *   node scripts/sync-packaging-manifests.mjs --version 0.2.0 --sums path/to/SHA256SUMS.txt [--json]
+ *   node scripts/sync-packaging-manifests.mjs --check [--version 0.2.0] [--sums path/to/SHA256SUMS.txt] [--json]
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -72,7 +72,7 @@ export function renderScoopManifest(version, portableHash) {
   const payload = {
     '##': 'Synced from verified GitHub Release SHA256SUMS.txt via scripts/sync-packaging-manifests.mjs; submit upstream only on explicit release instruction.',
     version,
-    description: 'Zero-AI First, 100% Local-First bright broadsheet desktop news reader.',
+    description: 'Desktop newspaper for live headlines, RSS and GitHub, with side-by-side coverage and clean reading.',
     homepage: 'https://github.com/Lucy77m/GlassNews',
     license: 'MIT',
     architecture: {
@@ -114,19 +114,19 @@ export function renderWingetManifest(version, setupHash) {
     'PackageUrl: https://github.com/Lucy77m/GlassNews',
     'License: MIT',
     'LicenseUrl: https://github.com/Lucy77m/GlassNews/blob/main/LICENSE',
-    'ShortDescription: Zero-AI First, 100% Local-First bright broadsheet desktop reader for free real-time trending news.',
+    'ShortDescription: Desktop newspaper for live headlines, RSS and GitHub, with side-by-side coverage and clean reading.',
     'Description: |-',
-    '  GlassNews is a Zero-AI First, 100% Local-First bright editorial broadsheet desktop reader.',
-    '  It fetches free public trending sources without registration, API keys or login, clusters',
-    '  same-event coverage, reads clean local article text and keeps highlights, briefings and',
-    '  optional on-demand AI analysis strictly local.',
+    '  GlassNews turns live headlines, RSS feeds and GitHub activity into a desktop newspaper.',
+    '  It groups reports on the same event so you can compare coverage, opens clean article text,',
+    '  translates for free, and keeps your highlights, notes and briefings on your computer.',
+    '  No account is needed. AI analysis and MCP access are optional.',
     'Moniker: glassnews',
     'Tags:',
     '  - news',
     '  - rss',
     '  - trending',
     '  - reader',
-    '  - local-first',
+    '  - news-reader',
     '  - electron',
     `ReleaseNotesUrl: https://github.com/Lucy77m/GlassNews/releases/tag/v${version}`,
     'Installers:',
@@ -154,7 +154,7 @@ export function renderHomebrewManifest(version, armHash, intelHash) {
     '',
     '  url "https://github.com/Lucy77m/GlassNews/releases/download/v#{version}/GlassNews-#{version}-#{Hardware::CPU.arm? ? "arm64" : "x64"}.dmg"',
     '  name "GlassNews"',
-    '  desc "Zero-AI First, 100% Local-First bright broadsheet desktop news reader"',
+    '  desc "Desktop newspaper for live headlines, RSS and GitHub"',
     '  homepage "https://github.com/Lucy77m/GlassNews"',
     '',
     '  livecheck do',

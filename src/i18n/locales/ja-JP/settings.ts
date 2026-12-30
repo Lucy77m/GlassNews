@@ -274,7 +274,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.domesticSelectionAndAiOfficial': '国内の厳選 RSS と AI 公式 RSS',
   'settings.domesticSelectionAndAiOfficial2': '国内の厳選 RSS と AI 公式 RSS（国内直結で同期）',
   'settings.doneEsc': '完了 (Esc)',
-  'settings.doNotChangeTheDefault': '既定の 56 ソースは変わりません',
+  'settings.doNotChangeTheDefault': '既定の 59 ソースは変わりません',
   'settings.doNotDisturbEndTime': 'おやすみモードの終了時刻',
   'settings.doNotDisturbPeriod': 'おやすみモードの時間帯',
   'settings.doNotDisturbStartTime': 'おやすみモードの開始時刻',

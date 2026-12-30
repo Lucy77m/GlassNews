@@ -260,6 +260,6 @@ export const aiDesk: Record<keyof typeof zhAiDesk, string> = {
   'aiDesk.whereTheNext72Hours': '今後 72 時間の想定推移',
   'aiDesk.writeDownTheReasonsWhy': '公開された事実が当初予測と一致したか、時期がずれたか、判定不能かなどの理由を記録してください…',
   'aiDesk.youCanClickTheButton': '。右側のボタンからまとめて検証できます。',
-  'aiDesk.modelCredentialMissingPrecheck': '分析スロットにクラウドプロバイダーが割り当てられていますが API キーが未設定です。「設定 → モデル」でキーを設定するか、キー不要のローカル Ollama に切り替えてください。',
-  'aiDesk.modelProviderUnavailablePrecheck': '分析スロットに割り当てられたモデルサービスが存在しないか無効です。「設定 → モデル」でプロバイダーとスロットを確認してください。',
+  'aiDesk.modelCredentialMissingPrecheck': '分析スロットにクラウドプロバイダーが割り当てられていますが API キーが未設定です。「設定 → AI とモデル」でキーを設定するか、キー不要のローカル Ollama に切り替えてください。',
+  'aiDesk.modelProviderUnavailablePrecheck': '分析スロットに割り当てられたモデルサービスが存在しないか無効です。「設定 → AI とモデル」でプロバイダーとスロットを確認してください。',
 }

@@ -66,7 +66,7 @@ export function listWebWatchesRead(host: HandlerHost, args: Record<string, unkno
       total: webWatches.length,
       webWatches,
       ...(webWatches.length === 0
-        ? { note: '本机尚未配置无脚本网页监测源；可在桌面端「设置 → 信源」用可视化点选向导创建。' }
+        ? { note: '本机尚未配置无脚本网页监测源；可在桌面端「设置 → 信源与质量 → 高级采集与同步」用可视化点选向导创建。' }
         : {}),
     }
   }
@@ -86,7 +86,7 @@ export function listSearchWatchesRead(host: HandlerHost, args: Record<string, un
       searchWatches,
       providers: SEARCH_PROVIDER_META.map((meta) => ({ id: meta.id, kind: meta.kind, requiresUserKey: meta.requiresApiKey })),
       ...(searchWatches.length === 0
-        ? { note: '本机尚未配置主题搜索追踪源；可在桌面端「设置 → 信源」创建（默认 bing-news-rss 零 Key 可用）。' }
+        ? { note: '本机尚未配置主题搜索追踪源；可在桌面端「设置 → 信源与质量 → 高级采集与同步」创建（默认的 bing-news-rss 无需密钥）。' }
         : {}),
     }
   }

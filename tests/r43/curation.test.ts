@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
 
-vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' }, safeStorage: {} }))
+vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.2.0' }, safeStorage: {} }))
 
 import { applyActiveCurationOverrides, listTopicCurationOverrides, mergeTopics, resolveCurationTopicId, revertTopicCuration, splitTopicSource } from '../../electron/backend/topic-curation'
 import { addSource, addTopic, countRows, dumpTables, expectSound, NOW, openWorkbench, sourcesOf } from './fixtures'

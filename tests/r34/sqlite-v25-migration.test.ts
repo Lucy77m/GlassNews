@@ -9,7 +9,7 @@ let mockUserDataDir = ''
 vi.mock('electron', () => ({
   app: {
     getPath: () => mockUserDataDir || tmpdir(),
-    getVersion: () => '0.1.2',
+    getVersion: () => '0.2.0',
   },
 }))
 

@@ -15,7 +15,7 @@ const electronStub = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   app: {
     getPath: () => electronStub.root,
-    getVersion: () => '0.1.2',
+    getVersion: () => '0.2.0',
     getLocale: () => 'zh-CN',
   },
   dialog: { showOpenDialog: vi.fn(), showSaveDialog: vi.fn() },

@@ -27,7 +27,7 @@
   "fallbackCopyPackage": { "message": "复制链接与摘录" },
   "fallbackDownloadHtml": { "message": "下载 .html 拖入 GlassNews" },
   "bridgeSectionTitle": { "message": "本机回环桥配对（可选）" },
-  "bridgeConfigHint": { "message": "在 GlassNews「设置 → 桌面行为 → 浏览器伴侣」开启本机回环接收端并复制配对口令；口令只保存在本扩展本机存储中。" },
+  "bridgeConfigHint": { "message": "在 GlassNews「设置 → 效率与连接 → 剪藏伴侣与离线扩展」开启本机回环接收端并复制配对口令；口令只保存在本扩展本机存储中。" },
   "bridgePortLabel": { "message": "端口（1024–65535）" },
   "bridgeTokenLabel": { "message": "配对口令" },
   "bridgeTokenPlaceholder": { "message": "粘贴 X-GlassNews-Clipper-Token 口令" },

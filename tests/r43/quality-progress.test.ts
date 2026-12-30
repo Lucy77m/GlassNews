@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SourceQualityReport } from '@/contracts/provenance'
 
 const stub = vi.hoisted(() => ({ quality: vi.fn() }))
-vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' }, safeStorage: {} }))
+vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.2.0' }, safeStorage: {} }))
 vi.mock('@/platform/provenance-bridge', () => {
   const bridge = { getSourceQuality: stub.quality }
   return { getProvenanceBridge: () => bridge }

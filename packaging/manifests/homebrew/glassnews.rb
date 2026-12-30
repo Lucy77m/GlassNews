@@ -7,7 +7,7 @@ cask "glassnews" do
 
   url "https://github.com/Lucy77m/GlassNews/releases/download/v#{version}/GlassNews-#{version}-#{Hardware::CPU.arm? ? "arm64" : "x64"}.dmg"
   name "GlassNews"
-  desc "Zero-AI First, 100% Local-First bright broadsheet desktop news reader"
+  desc "Desktop newspaper for live headlines, RSS and GitHub"
   homepage "https://github.com/Lucy77m/GlassNews"
 
   livecheck do

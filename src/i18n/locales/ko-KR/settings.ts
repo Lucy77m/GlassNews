@@ -274,7 +274,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.domesticSelectionAndAiOfficial': '국내 셀렉션 및 AI 공식 RSS 프리셋',
   'settings.domesticSelectionAndAiOfficial2': '국내선정 및 AI 공식 RSS 프리셋(국내직접동기화)',
   'settings.doneEsc': '완료(Esc)',
-  'settings.doNotChangeTheDefault': '기본 56개 소스 언박싱 세트를 변경하지 마세요.',
+  'settings.doNotChangeTheDefault': '기본 소스 59개는 그대로 유지됩니다.',
   'settings.doNotDisturbEndTime': '종료 시간 방해 금지',
   'settings.doNotDisturbPeriod': '방해 금지 기간',
   'settings.doNotDisturbStartTime': '시작 시간을 방해하지 마세요',

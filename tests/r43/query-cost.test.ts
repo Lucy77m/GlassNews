@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' }, safeStorage: {} }))
+vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.2.0' }, safeStorage: {} }))
 
 import { localSourceIdsByUrl } from '../../electron/backend/feed-sync-engine'
 import { addSource, openWorkbench } from './fixtures'

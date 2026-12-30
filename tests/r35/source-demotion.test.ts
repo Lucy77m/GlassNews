@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' } }))
+vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.2.0' } }))
 
 import { migrateDatabase } from '../../electron/backend/database'
 import { loadSourceLabelKeys } from '../../electron/backend/source-label-keys'

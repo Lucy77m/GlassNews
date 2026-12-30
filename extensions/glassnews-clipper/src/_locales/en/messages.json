@@ -27,7 +27,7 @@
   "fallbackCopyPackage": { "message": "Copy link and quote" },
   "fallbackDownloadHtml": { "message": "Download .html for GlassNews" },
   "bridgeSectionTitle": { "message": "Local loopback pairing (optional)" },
-  "bridgeConfigHint": { "message": "Enable the local loopback receiver in GlassNews Settings → Desktop behavior → Browser companion and copy the pairing token. The token is kept only in this extension's local storage." },
+  "bridgeConfigHint": { "message": "Enable the local loopback receiver in GlassNews Settings → Productivity & Connections and copy the pairing token. The token is kept only in this extension's local storage." },
   "bridgePortLabel": { "message": "Port (1024–65535)" },
   "bridgeTokenLabel": { "message": "Pairing token" },
   "bridgeTokenPlaceholder": { "message": "Paste the X-GlassNews-Clipper-Token value" },

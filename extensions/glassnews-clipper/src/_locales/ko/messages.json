@@ -27,7 +27,7 @@
   "fallbackCopyPackage": { "message": "링크와 인용문 복사" },
   "fallbackDownloadHtml": { "message": ".html 내려받아 GlassNews에 넣기" },
   "bridgeSectionTitle": { "message": "로컬 루프백 페어링(선택)" },
-  "bridgeConfigHint": { "message": "GlassNews의 「설정 → 데스크톱 동작 → 브라우저 파트너」에서 로컬 루프백 수신을 켜고 페어링 토큰을 복사하세요. 토큰은 이 확장의 로컬 저장소에만 보관됩니다." },
+  "bridgeConfigHint": { "message": "GlassNews의 「설정 → 효율과 연결」에서 로컬 루프백 수신을 켜고 페어링 토큰을 복사하세요. 토큰은 이 확장의 로컬 저장소에만 보관됩니다." },
   "bridgePortLabel": { "message": "포트(1024–65535)" },
   "bridgeTokenLabel": { "message": "페어링 토큰" },
   "bridgeTokenPlaceholder": { "message": "X-GlassNews-Clipper-Token 값 붙여넣기" },

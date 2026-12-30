@@ -41,7 +41,7 @@ export const publishingTools: McpToolDefinition[] = [
   {
     name: 'save_search_watch',
     title: '创建或更新主题搜索追踪源',
-    description: '受 allowWrites 门控：创建或更新一条主题搜索追踪源（默认零 Key 的 bing-news-rss；BYOK 提供方需用户在桌面端设置页另行配置 Key）。严禁传入 API Key、Bearer Token 或私网/回环 URL。',
+    description: '受 allowWrites 门控：创建或更新一条主题搜索追踪源（默认使用无需密钥的 bing-news-rss；BYOK 提供方需用户在桌面端设置页另行配置 Key）。严禁传入 API Key、Bearer Token 或私网/回环 URL。',
     access: 'write',
     cli: 'save-search-watch',
     inputSchema: {
@@ -86,7 +86,7 @@ export const publishingTools: McpToolDefinition[] = [
   {
     name: 'get_reading_stats',
     title: '本地阅读统计',
-    description: '只读计算本机 7 天或 30 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（纯本地 SQLite，零网络、零 AI）。',
+    description: '只读计算本机 7 天或 30 天阅读量、连续阅读天数、领域与域名分布、高频阅读源与高噪零点击源（只读本机 SQLite，不联网、不调用模型）。',
     access: 'read',
     cli: 'reading-stats',
     inputSchema: {
@@ -136,7 +136,7 @@ export const publishingTools: McpToolDefinition[] = [
   },
   {
     name: 'trigger_local_sync',
-    title: '触发 Local-First 跨设备同步',
+    title: '触发跨设备同步',
     description: '受 allowWrites 门控：仅使用桌面端已预先配置好的同步文件夹或 WebDAV 配置触发一次端到端加密本地同步；不接受任何路径、URL、口令或凭据参数。',
     access: 'write',
     cli: 'local-sync',
@@ -149,7 +149,7 @@ export const publishingTools: McpToolDefinition[] = [
   {
     name: 'get_article_comments',
     title: '文章外部公开评论',
-    description: '只读读取指定文章的外部真实网友公开评论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需向公开评论接口实时拉取（SSRF 护栏、≤8s、≤1.5MB，不读取 Cookie、不绕过登录墙）。返回脱敏后的评论、来源健康摘要、登录墙/限流等诚实提示与免责声明。',
+    description: '只读读取指定文章的外部真实网友公开评论：默认只读本地评论缓存（allowLiveFetch 默认 false，不联网）；显式传 allowLiveFetch=true 时才按需向公开评论接口实时拉取（SSRF 护栏、≤8s、≤1.5MB，不读取 Cookie、不绕过登录墙）。返回脱敏后的评论、来源健康摘要、登录墙/限流等诚实提示与免责声明。',
     access: 'read',
     cli: 'comments-article',
     inputSchema: {
@@ -168,7 +168,7 @@ export const publishingTools: McpToolDefinition[] = [
   {
     name: 'get_topic_discussions',
     title: '话题外部公开讨论',
-    description: '只读读取本地议题关联来源的外部真实网友公开讨论：默认只读本地评论缓存（allowLiveFetch 默认 false，零网络）；显式传 allowLiveFetch=true 时才按需实时拉取公开评论。返回评论、来源健康摘要、登录墙/限流提示与免责声明，绝不读取 Cookie 或绕过登录墙。',
+    description: '只读读取本地议题关联来源的外部真实网友公开讨论：默认只读本地评论缓存（allowLiveFetch 默认 false，不联网）；显式传 allowLiveFetch=true 时才按需实时拉取公开评论。返回评论、来源健康摘要、登录墙/限流提示与免责声明，绝不读取 Cookie 或绕过登录墙。',
     access: 'read',
     cli: 'comments-topic',
     inputSchema: {
@@ -187,7 +187,7 @@ export const publishingTools: McpToolDefinition[] = [
   {
     name: 'browse_source_directory',
     title: '精选报刊目录',
-    description: '只读浏览/过滤本地静态精选报刊目录（经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属）；纯本地零网络、零 Key。',
+    description: '只读浏览/过滤本地静态精选报刊目录（经实网只读探针校验的公开 HTTPS 源，含网络层级、分类、语言、能力标签与专业源包归属）；只读本机数据，不联网。',
     access: 'read',
     cli: 'source-directory',
     inputSchema: {
@@ -207,7 +207,7 @@ export const publishingTools: McpToolDefinition[] = [
   {
     name: 'get_entity_profile',
     title: '实体 30 天全景档案',
-    description: '为零 AI 的任一实体（中/英/日/韩别名对齐）聚合 7/30 天关联议题时间轴、每日热度、传闻核验账本、报道数值/日期/状态差异汇总、覆盖盲点与中外温差、关联 GitHub 仓库与选题单（纯本地 SQLite，零网络、零 AI）。',
+    description: '为任一实体（中/英/日/韩别名对齐）聚合 7/30 天关联议题时间轴、每日热度、传闻核验账本、报道数值/日期/状态差异汇总、覆盖盲点与中外温差、关联 GitHub 仓库与选题单（只读本机 SQLite，不联网、不调用模型）。',
     access: 'read',
     cli: 'entity-profile',
     inputSchema: {
@@ -223,7 +223,7 @@ export const publishingTools: McpToolDefinition[] = [
   {
     name: 'list_reading_history',
     title: '最近阅读历史',
-    description: '只读列出本机最近阅读历史（标题、来源、阅读进度、访问次数与最近阅读时间，上限 2000 条，绝不进入备份），可按标题/链接/来源关键词过滤（纯本地，零网络、零 AI）。',
+    description: '只读列出本机最近阅读历史（标题、来源、阅读进度、访问次数与最近阅读时间，上限 2000 条，绝不进入备份），可按标题/链接/来源关键词过滤（只读本机数据，不联网、不调用模型）。',
     access: 'read',
     cli: 'reading-history',
     inputSchema: {

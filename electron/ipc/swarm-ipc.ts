@@ -103,7 +103,7 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       return {
         ok: false,
         errorCode: 'provider_request',
-        error: '所选模型服务不存在或未启用，请在「设置 → 模型配置」检查',
+        error: '所选模型服务不存在或未启用，请在「设置 → AI 与模型」检查',
       }
     }
     const input = { ...normalized, baseUrl: provider.baseUrl, kind: provider.kind }
@@ -188,7 +188,7 @@ export function registerSwarmIpc(_ctx: MainIpcContext): void {
       return {
         ok: false,
         errorCode: 'provider_request',
-        error: '所选模型服务不存在或未启用，请在「设置 → 模型配置」检查',
+        error: '所选模型服务不存在或未启用，请在「设置 → AI 与模型」检查',
       }
     }
     const stepHour = Number(record.stepHour)

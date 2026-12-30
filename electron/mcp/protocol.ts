@@ -76,7 +76,7 @@ export function createMcpProtocolHandler(options: McpProtocolOptions) {
             prompts: { listChanged: false },
           },
           serverInfo: { name: serverName, version: serverVersion },
-          instructions: 'GlassNews 本地零 Key 新闻情报服务：只读工具无需任何 API Key；写操作与 AI 工具受桌面端设置门控并需用户确认。',
+          instructions: 'GlassNews 本机新闻服务：只读工具无需任何 API Key；写操作与 AI 工具受桌面端设置门控并需用户确认。',
         })
       case 'notifications/initialized':
       case 'notifications/cancelled':

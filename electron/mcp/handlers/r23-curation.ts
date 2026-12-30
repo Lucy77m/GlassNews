@@ -106,7 +106,7 @@ export function getDiagnosticSummaryRead(host: HandlerHost, _args: Record<string
 /** 实体本体候选索引（双语句别名固定表，只读资源 glassnews://entities 使用）。 */
 export function readEntityIndex(): Record<string, unknown> {
   return {
-    note: '本机 Zero-AI 双语句实体本体候选（中/英/日/韩别名对齐）；用 get_entity_profile 查询任意实体的 30 天全景档案。',
+    note: '本机双语句实体本体候选（中/英/日/韩别名对齐）；用 get_entity_profile 查询任意实体的 30 天全景档案。',
     count: BILINGUAL_ENTITY_GROUPS.length,
     entities: BILINGUAL_ENTITY_GROUPS.slice(0, 400).map((group) => ({
       id: group.id,

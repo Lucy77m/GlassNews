@@ -28,7 +28,7 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.mySubscription': '· My subscription',
   'channels.newsstandClassification': 'Newsstand classification',
   'channels.noPublicChannelsHaveBeen': 'No public channels have been enabled yet',
-  'channels.openSourceManagement': 'Open source management',
+  'channels.openSourceManagement': 'Manage sources',
   'channels.overseas': 'overseas',
   'channels.overseas2': '· Overseas',
   'channels.pin': 'Pin {label}',
@@ -59,6 +59,6 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.viewAll': 'View all',
   'channels.viewOnlyUnread': 'View only unread',
   'channels.youCanRefreshTheSource': 'You can refresh the source to get the latest entries.',
-  'channels.youCanTurnOnDomestic': 'You can turn on domestic direct connection sources or add custom RSS subscriptions in "Settings → Source Management".',
-  'channels.youCanTurnOnPublic': 'You can turn on public feeds or add custom RSS subscriptions in "Settings → Source Management".',
+  'channels.youCanTurnOnDomestic': 'You can turn on domestic direct connection sources or add custom RSS subscriptions in "Settings → Sources & Quality".',
+  'channels.youCanTurnOnPublic': 'You can turn on public feeds or add custom RSS subscriptions in "Settings → Sources & Quality".',
 }

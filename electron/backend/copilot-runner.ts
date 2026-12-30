@@ -56,12 +56,12 @@ function asRecord(value: unknown): Record<string, unknown> {
 const NO_PROVIDER: CopilotProviderResolution = {
   ok: false,
   errorCode: 'no_provider',
-  errorMessage: '当前追问槽位没有可用模型，请先在设置 → 模型配置中检查；免费本地问答不用配置。',
+  errorMessage: '当前追问槽位没有可用模型，请先在设置 → AI 与模型中检查；免费本地问答不用配置。',
 }
 const NO_API_KEY: CopilotProviderResolution = {
   ok: false,
   errorCode: 'no_api_key',
-  errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → 模型配置中填入密钥。',
+  errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → AI 与模型中填入密钥。',
 }
 
 function trimmed(value: unknown) {

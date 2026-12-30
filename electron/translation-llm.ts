@@ -97,7 +97,7 @@ export async function runByokLlm(req: BatchRequest): Promise<BatchResponse> {
     return {
       ok: false,
       errorCode: 'invalid_request',
-      message: '当前翻译模型配置不完整，请在「设置 → 模型配置」确认服务商与模型。',
+      message: '当前翻译模型配置不完整，请在「设置 → AI 与模型」确认服务商与模型。',
     }
   }
   const endpointCheck = checkSafeSelfHostedUrl(provider.baseUrl)
@@ -171,7 +171,7 @@ export async function runByokLlm(req: BatchRequest): Promise<BatchResponse> {
     return {
       ok: false,
       errorCode: 'missing_credential',
-      message: `尚未配置 ${provider.name} 的 API 密钥，请前往「设置 → 模型配置」填写。`,
+      message: `尚未配置 ${provider.name} 的 API 密钥，请前往「设置 → AI 与模型」填写。`,
     }
   }
 

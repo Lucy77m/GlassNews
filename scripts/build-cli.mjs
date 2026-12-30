@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { rolldown } from 'rolldown'
@@ -6,6 +6,7 @@ import { rolldown } from 'rolldown'
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const outDir = resolve(root, 'out/cli')
 mkdirSync(outDir, { recursive: true })
+const { version } = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'))
 
 // Rolldown ships as a transitive dependency of the locked toolchain (vite/electron-vite);
 // no extra package is added to package.json for the CLI bundle.
@@ -18,7 +19,7 @@ const ELECTRON_SHIM_SOURCE = `
 const fallbackDir = process.env.GLASSNEWS_DATA_DIR || process.cwd()
 export const app = {
   getPath: () => fallbackDir,
-  getVersion: () => '0.1.2',
+  getVersion: () => ${JSON.stringify(version)},
   on: () => {},
   once: () => {},
   whenReady: () => Promise.resolve(),

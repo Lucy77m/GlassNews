@@ -27,7 +27,7 @@
   "fallbackCopyPackage": { "message": "リンクと引用をコピー" },
   "fallbackDownloadHtml": { "message": ".html をダウンロードして取り込み" },
   "bridgeSectionTitle": { "message": "ローカルループバックのペアリング（任意）" },
-  "bridgeConfigHint": { "message": "GlassNews の「設定 → デスクトップ動作 → ブラウザーパートナー」でローカルループバック受信を有効にし、ペアリングトークンをコピーしてください。トークンはこの拡張機能のローカルストレージにのみ保存されます。" },
+  "bridgeConfigHint": { "message": "GlassNews の「設定 → 効率と連携」でローカルループバック受信を有効にし、ペアリングトークンをコピーしてください。トークンはこの拡張機能のローカルストレージにのみ保存されます。" },
   "bridgePortLabel": { "message": "ポート（1024–65535）" },
   "bridgeTokenLabel": { "message": "ペアリングトークン" },
   "bridgeTokenPlaceholder": { "message": "X-GlassNews-Clipper-Token の値を貼り付け" },

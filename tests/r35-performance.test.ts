@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' } }))
+vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.2.0' } }))
 
 import { backtestRule } from '../electron/backend/rule-backtest'
 import { listBackendClusters } from '../electron/backend/topic-store'

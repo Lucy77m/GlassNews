@@ -52,7 +52,7 @@ export const newsTools: McpToolDefinition[] = [
   {
     name: 'search_news',
     title: '本地全库搜索',
-    description: '在本地主题、正文索引与真实信源中执行关键词搜索，零网络零 API Key。',
+    description: '在本地主题、正文索引与真实信源中执行关键词搜索，不联网。',
     access: 'read',
     cli: 'search',
     inputSchema: {
@@ -84,7 +84,7 @@ export const newsTools: McpToolDefinition[] = [
   {
     name: 'translate_text',
     title: '免费直译文本',
-    description: '使用零 Key 多路免费直译通道翻译文本，支持 zh-CN / zh-TW / en / ja / ko。',
+    description: '通过多路免费直译通道翻译文本，无需 API Key，支持 zh-CN / zh-TW / en / ja / ko。',
     access: 'read',
     cli: 'translate',
     inputSchema: {

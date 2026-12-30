@@ -296,7 +296,7 @@ export class GlassNewsCoreService implements HandlerHost {
       if (definition.access === 'write') {
         const agent = this.getAgentSettings()
         if (!agent.allowWrites) {
-          return this.fail('WRITE_DISABLED', '写操作未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许工作台写操作」，并由用户明确确认后再执行。')
+          return this.fail('WRITE_DISABLED', '写操作未授权：请在桌面端「设置 → 效率与连接 → 高级自动化与外部集成」开启「允许工作台写操作」，并由用户明确确认后再执行。')
         }
         if (name === 'trigger_sync') return await triggerSync(this, args)
         if (name === 'save_search_watch') return await saveSearchWatch(this, args)
@@ -308,7 +308,7 @@ export class GlassNewsCoreService implements HandlerHost {
       if (definition.access === 'webhook') {
         const agent = this.getAgentSettings()
         if (!agent.allowWebhookPush) {
-          return this.fail('WEBHOOK_DISABLED', 'Webhook 推送未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，并由用户明确确认后再执行。')
+          return this.fail('WEBHOOK_DISABLED', 'Webhook 推送未授权：请在桌面端「设置 → 效率与连接 → 高级自动化与外部集成」开启「允许 Agent 向已配置的 Webhook 渠道推送摘要」，并由用户明确确认后再执行。')
         }
         if (name === 'send_webhook_digest') return await sendWebhookDigest(this, args)
         return this.fail('UNKNOWN_TOOL', `未知工具：${name}`)
@@ -316,7 +316,7 @@ export class GlassNewsCoreService implements HandlerHost {
       if (definition.access === 'ai') {
         const agent = this.getAgentSettings()
         if (!agent.allowAiExecution) {
-          return this.fail('AI_DISABLED', 'AI 执行未授权：请在桌面端「设置 → Agent 与 MCP」开启「允许触发 AI 工具」，并确认已配置 BYOK/Ollama 且已获用户同意。')
+          return this.fail('AI_DISABLED', 'AI 执行未授权：请在桌面端「设置 → 效率与连接 → 高级自动化与外部集成」开启「允许触发 AI 工具」，并确认已配置 BYOK/Ollama 且已获用户同意。')
         }
         return await this.dispatchDesktopAction(name, args)
       }
@@ -387,7 +387,7 @@ export class GlassNewsCoreService implements HandlerHost {
     }
     return this.fail(
       'DESKTOP_REQUIRED',
-      '该操作需要 GlassNews 桌面端正在运行：请开启「设置 → Agent 与 MCP」本地回环端点，并使用设置页复制的带令牌 MCP / CLI 配置调用。',
+      '该操作需要 GlassNews 桌面端正在运行：请开启「设置 → 效率与连接 → 高级自动化与外部集成」本地回环端点，并使用设置页复制的带令牌 MCP / CLI 配置调用。',
     )
   }
 

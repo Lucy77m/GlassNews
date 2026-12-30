@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const stub = vi.hoisted(() => ({ root: '', boxes: vi.fn(), sync: vi.fn(), errors: vi.fn(), open: vi.fn() }))
 vi.mock('electron', () => ({
-  app: { getPath: () => stub.root, getVersion: () => '0.1.2', getLocale: () => 'zh-CN' },
+  app: { getPath: () => stub.root, getVersion: () => '0.2.0', getLocale: () => 'zh-CN' },
   dialog: { showMessageBox: stub.boxes, showMessageBoxSync: stub.sync, showErrorBox: stub.errors, showOpenDialog: stub.open, showOpenDialogSync: () => undefined },
   safeStorage: { isEncryptionAvailable: () => false },
 }))

@@ -274,7 +274,7 @@ export const settings: Record<keyof typeof zhSettings, string> = {
   'settings.domesticSelectionAndAiOfficial': 'Domestic selection and AI official RSS presets',
   'settings.domesticSelectionAndAiOfficial2': 'Domestic selection and AI official RSS preset (domestic direct connection synchronization)',
   'settings.doneEsc': 'Done (Esc)',
-  'settings.doNotChangeTheDefault': 'Do not change the default 56 source unboxing set',
+  'settings.doNotChangeTheDefault': 'Your 59 default sources stay as they are',
   'settings.doNotDisturbEndTime': 'Do not disturb end time',
   'settings.doNotDisturbPeriod': 'Do not disturb period',
   'settings.doNotDisturbStartTime': 'Do not disturb start time',

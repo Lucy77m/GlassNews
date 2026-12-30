@@ -59,6 +59,6 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.viewAll': 'すべて表示',
   'channels.viewOnlyUnread': '未読のみ表示',
   'channels.youCanRefreshTheSource': 'ソースを更新すると最新の記事を取得できます。',
-  'channels.youCanTurnOnDomestic': '「設定 → ソース管理」で国内直結のソースを有効にするか、カスタム RSS を追加してください。',
-  'channels.youCanTurnOnPublic': '「設定 → ソース管理」で公開ソースを有効にするか、カスタム RSS を追加してください。',
+  'channels.youCanTurnOnDomestic': '「設定 → ソースと品質」で国内直結のソースを有効にするか、カスタム RSS を追加してください。',
+  'channels.youCanTurnOnPublic': '「設定 → ソースと品質」で公開ソースを有効にするか、カスタム RSS を追加してください。',
 }

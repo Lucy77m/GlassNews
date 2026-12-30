@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const stub = vi.hoisted(() => ({ root: '' }))
-vi.mock('electron', () => ({ app: { getPath: () => stub.root, getVersion: () => '0.1.2' }, safeStorage: {} }))
+vi.mock('electron', () => ({ app: { getPath: () => stub.root, getVersion: () => '0.2.0' }, safeStorage: {} }))
 
 import { resolveBatchOfflineUrls } from '../../electron/backend/batch-triage'
 import { closeDatabase, getDatabase, invalidateDatabaseRevision } from '../../electron/backend/database'

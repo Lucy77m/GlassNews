@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
 
-vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' }, safeStorage: {} }))
+vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.2.0' }, safeStorage: {} }))
 
 import { computeAndStoreTopicProvenanceAndRumor, setTopicRumorOverride } from '../../electron/backend/rumor-engine'
 import { querySearchIndex, rebuildSearchIndex, refreshPendingIndex, syncSavedArticlesInSearchIndex } from '../../electron/backend/search-index'

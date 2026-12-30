@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ app: { getPath: () => tmpdir(), getVersion: () => '0.1.2' } }))
+vi.mock('electron', () => ({ app: { getPath: () => tmpdir(), getVersion: () => '0.2.0' } }))
 
 import { migrateDatabase } from '../../electron/backend/database'
 import { getLocalDoc, importLocalDocAsync, listLocalDocs } from '../../electron/backend/local-doc-importer'

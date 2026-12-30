@@ -17,7 +17,7 @@ import { DESKTOP_SCHEMA_VERSION } from '../e2e/helpers/schema-version.ts'
 
 const exe = resolve(process.env.GLASSNEWS_TEST_EXE || 'release/linux-unpacked/glassnews')
 const fixture = 'artifacts/e2e/fixture-v12.sqlite'
-const expectedVersion = '0.1.2'
+const expectedVersion = '0.2.0'
 const expectedSchema = DESKTOP_SCHEMA_VERSION
 const quickClose = process.argv.includes('--quick-close')
 const verifyShortcuts = process.argv.includes('--verify-shortcuts')

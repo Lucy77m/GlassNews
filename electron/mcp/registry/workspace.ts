@@ -134,7 +134,7 @@ export const workspaceTools: McpToolDefinition[] = [
   {
     name: 'build_creator_brief',
     title: '生成多平台创作包或学术引文',
-    description: '零 AI 确定性生成公众号（Markdown / 无外链富文本 HTML）、B站脚本、小红书图文、研究简报或 5 种标准学术引文（CSL-JSON/BibTeX/RIS/GB/T 7714/APA 7）。',
+    description: '不调用模型，按固定模板生成公众号（Markdown / 无外链富文本 HTML）、B站脚本、小红书图文、研究简报或 5 种标准学术引文（CSL-JSON/BibTeX/RIS/GB/T 7714/APA 7）。',
     access: 'read',
     cli: 'brief',
     inputSchema: {
@@ -154,8 +154,8 @@ export const workspaceTools: McpToolDefinition[] = [
   },
   {
     name: 'ask_local_library',
-    title: '本地证据副驾驶（零 AI 问答）',
-    description: '零 AI、零 Key、零网络的本地资料库证据合成：聚合 FTS5 搜索索引、报道版本差异、溯源/传闻状态与划词摘录，返回带 [S1]..[Sn] 可跳转引用的结构化证据包、时间线摘要与传闻/未知时间诚实提示。',
+    title: '本地资料证据问答',
+    description: '只用本机资料回答问题，不联网也不调用模型：聚合 FTS5 搜索索引、报道版本差异、溯源/传闻状态与划词摘录，返回带 [S1]..[Sn] 可跳转引用的结构化证据包、时间线摘要与传闻/未知时间诚实提示。',
     access: 'read',
     cli: 'ask',
     inputSchema: {
@@ -174,7 +174,7 @@ export const workspaceTools: McpToolDefinition[] = [
   {
     name: 'get_topic_coverage',
     title: '议题信源覆盖与盲点条',
-    description: '零 AI 确定性计算议题的五维信源覆盖（一手/官方、国内主流/财经、中文热榜/社交、科技/开发社区、海外媒体）与中性盲点提示，基于去重相似转载后的独立来源，不含任何政治立场标签。',
+    description: '按固定规则计算议题的五维信源覆盖（一手/官方、国内主流/财经、中文热榜/社交、科技/开发社区、海外媒体）与中性盲点提示，基于去重相似转载后的独立来源，不含任何政治立场标签。',
     access: 'read',
     cli: 'coverage',
     inputSchema: {
@@ -189,7 +189,7 @@ export const workspaceTools: McpToolDefinition[] = [
   {
     name: 'list_web_watches',
     title: '无脚本网页监测源列表',
-    description: '列出本机配置的声明式无脚本网页监测源（页面地址、CSS 选择器、启用状态、健康遥测与最近同步结果；零 Key 只读，不含任何凭据）。',
+    description: '列出本机配置的声明式无脚本网页监测源（页面地址、CSS 选择器、启用状态、健康遥测与最近同步结果；只读，不含任何凭据）。',
     access: 'read',
     cli: 'web-watches',
     inputSchema: {
@@ -204,7 +204,7 @@ export const workspaceTools: McpToolDefinition[] = [
   {
     name: 'list_search_watches',
     title: '主题搜索追踪源列表',
-    description: '列出本机配置的主题搜索追踪源（提供方、关键词、排除词、启用状态、每日配额用量与最近同步结果；零 Key 提供方与可选 BYOK 提供方均不返回任何 API Key）。',
+    description: '列出本机配置的主题搜索追踪源（提供方、关键词、排除词、启用状态、每日配额用量与最近同步结果；无需密钥的提供方与可选 BYOK 提供方均不返回任何 API Key）。',
     access: 'read',
     cli: 'search-watches',
     inputSchema: {

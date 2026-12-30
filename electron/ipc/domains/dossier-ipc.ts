@@ -70,7 +70,7 @@ function resolveDossierAiProvider(): ResolvedDossierAiProvider {
   const noProvider: ResolvedDossierAiProvider = {
     ok: false,
     errorCode: 'no_provider',
-    errorMessage: '请先在设置 → AI 模型中启用并配置 BYOK 模型服务商',
+    errorMessage: '请先在设置 → AI 与模型中启用并配置 BYOK 模型服务商',
   }
   const stored = asRecord(readStoredSettings())
   const byok = asRecord(stored.byok)
@@ -114,7 +114,7 @@ function resolveDossierAiProvider(): ResolvedDossierAiProvider {
     return {
       ok: false,
       errorCode: 'no_api_key',
-      errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → AI 模型中填入密钥后再重试',
+      errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → AI 与模型中填入密钥后再重试',
     }
   }
   return {

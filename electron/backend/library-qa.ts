@@ -495,7 +495,7 @@ function buildDeterministicAnswer(query: string, citations: CopilotCitation[], t
     return `${headline}，本地资料库暂未找到可回溯证据。可以尝试更换关键词、扩大时间范围，或在桌面端先同步相关来源与打开文章正文。`
   }
   const lines: string[] = []
-  lines.push(`${headline}，本地资料库汇总到 ${citations.length} 条可回溯证据（零 AI 确定性合成）：`)
+  lines.push(`${headline}，本地资料库汇总到 ${citations.length} 条可回溯证据：`)
   for (const citation of citations.slice(0, 6)) {
     const source = citation.sourceLabel ? `${citation.sourceLabel} · ` : ''
     const excerpt = citation.excerpt ? `：${citation.excerpt}` : ''

@@ -69,7 +69,7 @@ export function buildXhsCardSpecs(packet: DossierEvidencePacket): XhsCardSpec[] 
         body:
           packet.dossier.tags.length > 0
             ? `标签：${packet.dossier.tags.map((t) => `#${t}`).join('  ')}`
-            : '零 AI 确定性证据包 · 每条要点均可回溯原始出处',
+            : '每条要点均可回溯原始出处',
       },
       ...(packet.notes[0]
         ? [
@@ -189,7 +189,7 @@ export function buildXhsCardSpecs(packet: DossierEvidencePacket): XhsCardSpec[] 
               body: '加入议题或收藏文章后将自动生成独立出处参考。',
             },
           ],
-    footerLeft: '零 AI 确定性导出 · GlassNews',
+    footerLeft: '来自 GlassNews 选题单',
     footerRight: packet.generatedAt.slice(0, 10),
   })
 

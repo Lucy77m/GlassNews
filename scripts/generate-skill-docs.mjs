@@ -84,7 +84,7 @@ function renderGroup(title, note, tools) {
   lines.push('')
 }
 
-renderGroup('只读工具（零 Key 开箱可用）', '不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走免 Key 多路免费直译。', readTools)
+renderGroup('只读工具（安装后即可使用）', '不依赖任何 API Key 或桌面窗口，Stdio MCP 与 CLI 可直接读取本机 SQLite（WAL）与离线正文缓存；`translate_text` 走多路免费直译，无需 API Key。', readTools)
 renderGroup('工作台写工具（受 `agentApi.allowWrites` 门控，默认关闭）', '执行前必须向用户复述将要修改的本地数据并获得明确同意；未开启开关返回 `WRITE_DISABLED`，桌面端未运行/未桥接返回 `DESKTOP_REQUIRED`。', writeTools)
 renderGroup('Webhook 推送工具（受 `agentApi.allowWebhookPush` 门控，默认关闭）', '调用前必须向用户展示目标渠道名称与将发送的摘要正文并获得明确同意；仅接受已配置且启用的 `channelId` 与 `title/summary/items`，禁止传入 URL/Token/签名密钥；需要桌面端运行、受 15 秒速率限制，并写入本地 `webhook_deliveries` 审计表。', webhookTools)
 renderGroup('可选 AI 工具（受 `agentApi.allowAiExecution` 门控且需已配置 BYOK/Ollama，默认关闭）', '仅可对已配置的本地 Ollama 或用户自己的 BYOK 模型触发；调用前必须获得用户明确同意。事实论断必须可回溯到真实 `SourceItem` / 原帖链接，合成内容必须标注「模拟推演 · 非真实发言」。', aiTools)
@@ -100,7 +100,7 @@ lines.push('## 错误码约定')
 lines.push('')
 lines.push('| 错误码 | 含义与处理 |')
 lines.push('| --- | --- |')
-lines.push('| `WRITE_DISABLED` | 写工具未授权：请用户在桌面端「设置 → Agent 与 MCP」开启开关并确认。 |')
+lines.push('| `WRITE_DISABLED` | 写工具未授权：请用户在桌面端「设置 → 效率与连接 → 高级自动化与外部集成」开启开关并确认。 |')
 lines.push('| `WEBHOOK_DISABLED` | Webhook 推送未授权：请用户开启 `allowWebhookPush` 并确认；不得重试或改用其他渠道。 |')
 lines.push('| `WEBHOOK_RATE_LIMITED` | 同一渠道 15 秒冷却中，等待后重试。 |')
 lines.push('| `CHANNEL_NOT_FOUND` / `CHANNEL_DISABLED` / `CHANNEL_NOT_CONFIGURED` | 渠道不存在、未启用或缺少凭据；提示用户在桌面端推送设置中检查。 |')
@@ -110,7 +110,7 @@ lines.push('| `SYNC_COOLDOWN` | `trigger_sync` 处于冷却期，等待后重试
 lines.push('| `ARTICLE_NOT_CACHED` | 本地尚无该文章干净正文，提示用户在桌面端打开一次文章。 |')
 lines.push('| `INVALID_ARGUMENT` | 参数缺失或非法（例如 `save_search_watch` 传入 API Key/令牌/私网 URL，或 `blindspot_analysis` 缺少 `topicId`）。 |')
 lines.push('| `NOT_FOUND` | 指定的议题、选题单或搜索追踪源不存在。 |')
-lines.push('| `MODEL_REQUIRED` | 未配置可用 AI 模型，提示用户先在「设置 → 模型配置」完成配置。 |')
+lines.push('| `MODEL_REQUIRED` | 未配置可用 AI 模型，提示用户先在「设置 → AI 与模型」完成配置。 |')
 lines.push('| `UNAUTHORIZED` | HTTP 端点 Bearer Token 无效或缺失。 |')
 lines.push('')
 

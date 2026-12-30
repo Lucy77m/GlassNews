@@ -85,8 +85,8 @@ linux:
   icon: build/icons
   artifactName: GlassNews-${version}-${arch}.${ext}
   category: Network;News
-  synopsis: Local-first news reader
-  description: Read live headlines, compare coverage and keep articles, highlights and notes on this computer.
+  synopsis: Live headlines and clean reading in a desktop newspaper
+  description: Follow live headlines, RSS and GitHub in one place, compare how outlets cover the same story, and keep articles, highlights and notes on this computer.
   desktop:
     entry:
       GenericName: News Reader

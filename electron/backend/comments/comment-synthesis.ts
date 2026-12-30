@@ -69,7 +69,7 @@ export function resolveCommentSynthesisProvider(
     ok: false,
     errorCode: 'no_provider',
     errorMessage:
-      '请先在设置 → AI 模型中启用并配置 BYOK 或本地 Ollama，再发起可选评论观点提炼；默认评论浏览无需任何 AI 配置。',
+      '请先在设置 → AI 与模型中启用并配置 BYOK 或本地 Ollama，再发起可选评论观点提炼；默认评论浏览无需任何 AI 配置。',
   }
   const byok = record(record(rawSettings).byok)
   if (byok.enabled !== true) return noProvider
@@ -113,7 +113,7 @@ export function resolveCommentSynthesisProvider(
     return {
       ok: false,
       errorCode: 'no_api_key',
-      errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → AI 模型中填入密钥后再重试。',
+      errorMessage: '当前模型服务商尚未配置 API Key，请先在设置 → AI 与模型中填入密钥后再重试。',
     }
   }
   return {

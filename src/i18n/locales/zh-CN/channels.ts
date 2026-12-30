@@ -58,6 +58,6 @@ export const channels = {
   'channels.viewAll': '查看全部',
   'channels.viewOnlyUnread': '仅看未读',
   'channels.youCanRefreshTheSource': '可刷新本源以获取最新条目。',
-  'channels.youCanTurnOnDomestic': '可在「设置 → 信源管理」中开启国内直连源或添加自定义 RSS 订阅。',
-  'channels.youCanTurnOnPublic': '可在「设置 → 信源管理」中开启公开源或添加自定义 RSS 订阅。',
+  'channels.youCanTurnOnDomestic': '可在「设置 → 信源与质量」中开启国内直连源或添加自定义 RSS 订阅。',
+  'channels.youCanTurnOnPublic': '可在「设置 → 信源与质量」中开启公开源或添加自定义 RSS 订阅。',
 } as const

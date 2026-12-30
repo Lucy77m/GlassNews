@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 const mocks = vi.hoisted(() => ({ root: '', choice: vi.fn(() => 0) }))
 vi.mock('electron', () => ({
-  app: { getPath: () => mocks.root, getLocale: () => 'zh-CN', getVersion: () => '0.1.2' },
+  app: { getPath: () => mocks.root, getLocale: () => 'zh-CN', getVersion: () => '0.2.0' },
   dialog: { showMessageBoxSync: mocks.choice, showErrorBox: vi.fn(), showOpenDialogSync: () => undefined },
   safeStorage: { isEncryptionAvailable: () => false },
 }))

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' }, ipcMain: { handle: vi.fn() } }))
+vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.2.0' }, ipcMain: { handle: vi.fn() } }))
 
 import type { RuleBacktestInput } from '@/contracts/r35'
 import { matchRuleConditions } from '@/contracts/automation-match'

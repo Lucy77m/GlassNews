@@ -1,22 +1,23 @@
-# GlassNews 代码签名与分发说明 · `v0.1.2`（桌面） / `v0.1.1`（Android）
+# GlassNews 代码签名与分发说明 · `v0.2.0`（桌面） / `v0.1.1`（Android）
 
-> 本页区分候选构建、完整性核验、开发者签名、公证与正式发布。公开资产以 [GitHub Releases](https://github.com/Lucy77m/GlassNews/releases) 实际上传结果为准；本地输出或工作流 artifact 并非已发布。当前 `v0.1.2` 桌面版已公开（见 [R32 验收账本](design/r32/acceptance.md)），现行 Stage R33 执行**严格零发布**（不打标签、不建 Release、不向包管理器上游提 PR、`signpath-release.yml` 保持 `.example`），历史阶段（R14–R27/R28）的发版口径保留在各自验收账本中。
+> 本页区分候选构建、完整性核验、开发者签名、公证与正式发布。公开资产以 [GitHub Releases](https://github.com/Lucy77m/GlassNews/releases) 实际上传结果为准；本地输出或工作流 artifact 并非已发布。最近公开版是 `v0.1.2`（见 [R32 验收账本](design/r32/acceptance.md)），`v0.2.0` 在 [Stage R44](design/r44/acceptance.md) 准备，发布前不打标签、不建 Release；不向包管理器上游提 PR，`signpath-release.yml` 保持 `.example`。历史阶段（R14–R27/R28）的发版口径保留在各自验收账本中。
 
-## 1. `v0.1.2` 各平台目标与边界
+## 1. `v0.2.0` 各平台目标与边界
 
 | 平台 | 目标资产 | 可核验内容与限制 |
 | --- | --- | --- |
 | Windows x64 | NSIS Setup、Portable、Setup 的 `.exe.blockmap`、`latest.yml` | 未接入 Authenticode 发布者签名。对照官方 SHA-256；`latest.yml` 的 SHA-512 用来校验 Setup 内容，不能替代签名。 |
 | Linux x64 | AppImage、deb | 不宣称有发行方代码签名；核对 SHA-256、实际包和许可证。保留 Chromium 沙箱；更新只做手动发现。 |
 | macOS arm64 / x64 | 两个独立 DMG | 不使用 Apple Developer ID、不公证；在成品 DMG 内对主程序用 `lipo` 校验精确架构并核对 Noto Sans/Serif SC 许可。即使存在系统要求的临时签名，也不是发布者签名或公证。 |
-| Android（沿用 `v0.1.1`） | `GlassNews-0.1.1-android.apk` | `v0.1.2` 为桌面端体验更新，Android 端无改动（R33 继续冻结），继续使用 [v0.1.1 维护者签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)（版本 `0.1.1` / `102`、精确 7 项权限、不可调试）。Debug、未签名 APK/AAB 不作正式附件。 |
-| Agent Skill | `glassnews-skill-0.1.2.zip` | 校验 ZIP 与 MCP/Skill 契约，不是原生安装包。 |
+| Android（沿用 `v0.1.1`） | `GlassNews-0.1.1-android.apk` | `v0.2.0` 只更新桌面端，Android 端无改动，继续使用 [v0.1.1 维护者签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)（版本 `0.1.1` / `102`、精确 7 项权限、不可调试）。Debug、未签名 APK/AAB 不作正式附件。 |
+| Agent Skill | `glassnews-skill-0.2.0.zip` | 校验 ZIP 与 MCP/Skill 契约，不是原生安装包。 |
+| 浏览器剪藏扩展 | `glassnews-clipper-chromium-0.2.0.zip`、`glassnews-clipper-firefox-0.2.0.zip` | 打包前审计四项权限与四语文案。未上架商店，Firefox 包未经 Mozilla 签名，只能临时载入。核对 SHA-256。 |
 
-旧 `v0.1.0` 只发布未签名 Windows x64 安装包与便携版；`v0.1.1`（R28）首次发布三端桌面与维护者签名 Android APK；`v0.1.2`（R32）发布三端桌面与 Skill ZIP。各端安装包构建时不得打入真实用户数据或凭据。
+旧 `v0.1.0` 只发布未签名 Windows x64 安装包与便携版；`v0.1.1`（R28）首次发布三端桌面与维护者签名 Android APK；`v0.1.2`（R32）发布三端桌面与 Skill ZIP；`v0.2.0` 起附带两种浏览器剪藏扩展。各端安装包构建时不得打入真实用户数据或凭据。
 
 ## 2. Windows：SignPath Foundation 免费开源签名
 
-[SignPath Foundation](https://signpath.io/foundation) 提供开源签名申请渠道。本仓库保留未启用的草稿，`v0.1.2` 仍未接入且不宣称已获准或已经签名。Windows SmartScreen 可能提示未知发布者：只从正式仓库下载并核对公布的 SHA-256；不匹配就停止。不建议全局关闭 SmartScreen、杀毒或系统安全策略。
+[SignPath Foundation](https://signpath.io/foundation) 提供开源签名申请渠道。本仓库保留未启用的草稿，`v0.2.0` 仍未接入且不宣称已获准或已经签名。Windows SmartScreen 可能提示未知发布者：只从正式仓库下载并核对公布的 SHA-256；不匹配就停止。不建议全局关闭 SmartScreen、杀毒或系统安全策略。
 
 ### 2.1 申请前准备清单
 
@@ -63,13 +64,13 @@ xattr -dr com.apple.quarantine /Applications/GlassNews.app
 - `build/linux/AppRun` 保留 Chromium 沙箱行为（不因宿主限制 user namespaces 而静默关闭沙箱）。
 - Linux 版更新检查只在用户主动点击时查询官方 Release 记录并匹配本机包格式（`.deb` / `.AppImage`），不自动下载、不安装 Windows 资产。
 
-## 5. 包管理器清单与同步脚本（已对齐 `v0.1.2`）
+## 5. 包管理器清单与同步脚本（对应已公开的 `v0.1.2`）
 
-`packaging/manifests/` 内的三份清单已通过零依赖脚本 [`scripts/sync-packaging-manifests.mjs`](../scripts/sync-packaging-manifests.mjs) 同步至 [R32 验收账本](design/r32/acceptance.md) 已公开核验的 `v0.1.2` SHA-256（无 `0.1.1` 与 `TO_BE_FILLED` 残留）。后续正式发版可复用同一脚本同步与校验，但**向 Scoop / winget-pkgs / Homebrew 上游提 PR 须在维护者明确指令后单独执行**：
+`packaging/manifests/` 内的三份清单已通过零依赖脚本 [`scripts/sync-packaging-manifests.mjs`](../scripts/sync-packaging-manifests.mjs) 同步至 [R32 验收账本](design/r32/acceptance.md) 已公开核验的 `v0.1.2` SHA-256。`v0.2.0` 发布并核验 SHA-256 后，再用同一脚本更新，但**向 Scoop / winget-pkgs / Homebrew 上游提 PR 须在维护者明确指令后单独执行**：
 
 ```bash
 # 发版后依据已核验 SHA256SUMS.txt 刷新三清单
-node scripts/sync-packaging-manifests.mjs --version 0.1.2 --sums path/to/SHA256SUMS.txt
+node scripts/sync-packaging-manifests.mjs --version 0.2.0 --sums path/to/SHA256SUMS.txt
 # 仅校验清单完整性、版本一致与确定性格式
 node scripts/sync-packaging-manifests.mjs --check --json
 ```
@@ -88,9 +89,9 @@ node scripts/sync-packaging-manifests.mjs --check --json
 
 ## 7. 更新完整性与未关闭的桌面签名缺口
 
-R27 加固了更新链但未引入代码签名；此缺口在 `v0.1.1`（R28）与 `v0.1.2`（R32）仍公开记作 **`WARN_NOT_MET` / `NOT_RUN`**，不以校验和代替发行方身份。后续改善项：
+R27 加固了更新链但未引入代码签名；此缺口在 `v0.1.1`（R28）、`v0.1.2`（R32）与 `v0.2.0` 均记作 **`WARN_NOT_MET` / `NOT_RUN`**，不以校验和代替发行方身份。后续改善项：
 
-- [ ] 在引入 Windows 开发者签名时，启用签名验证并配置可信发布者。现行 `v0.1.2` 仍保持 `win.verifyUpdateCodeSignature: false`，未配置 `publisherName`。
+- [ ] 在引入 Windows 开发者签名时，启用签名验证并配置可信发布者。现行桌面版仍保持 `win.verifyUpdateCodeSignature: false`，未配置 `publisherName`。
 - [ ] 为 macOS dmg 启用 Developer ID 签名与公证、为 Linux 资产提供可核验的 SHA-256 清单与签名（如签名仓库/发布者身份可用）。
 
 R27 已完成的更新链加固（以 `tests/r27/updater-hardening.test.ts` 与 `tests/r7-updater.test.ts` 锁定）：
@@ -106,4 +107,4 @@ R27 已完成的更新链加固（以 `tests/r27/updater-hardening.test.ts` 与 
 
 ## 8. Android：维护者签名与交接
 
-Android 端在 R33 保持暂停冻结直至用户指令解冻，继续沿用 `v0.1.1` 维护者签名 APK。后续如需发版，仅由维护者在本机终端用仓库外的 keystore 和临时输入运行 `scripts/build-android-release.ps1` 的发行路径，保持同一应用签名，严禁把密钥、别名或口令发给协作者；AAB、映射文件与签名材料留在维护者本机，反馈只传成品校验结果。
+Android 端保持冻结，继续沿用 `v0.1.1` 维护者签名 APK。后续如需发版，仅由维护者在本机终端用仓库外的 keystore 和临时输入运行 `scripts/build-android-release.ps1` 的发行路径，保持同一应用签名，严禁把密钥、别名或口令发给协作者；AAB、映射文件与签名材料留在维护者本机，反馈只传成品校验结果。
