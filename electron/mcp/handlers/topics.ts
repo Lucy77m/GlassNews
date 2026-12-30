@@ -1,3 +1,4 @@
+import { withoutMergedTopics } from '../../backend/merged-topics'
 import { getObservedRadar } from '../../backend/observed-radar'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
@@ -195,9 +196,9 @@ export function getTrendingTopics(host: HandlerHost, args: Record<string, unknow
     const params: Array<string | number> = []
     if (category) { where.push('category = ?'); params.push(category) }
     if (sinceIso) { where.push('updated_at >= ?'); params.push(sinceIso) }
-    const sql = `SELECT id, headline, neutral_summary, category, heat_index, temperature_gap_score, temperature_gap_label, updated_at FROM topics${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY heat_index DESC, updated_at DESC LIMIT ?`
+    const sql = (current: string) => `SELECT id, headline, neutral_summary, category, heat_index, temperature_gap_score, temperature_gap_label, updated_at FROM topics WHERE ${[current, ...where].join(' AND ')} ORDER BY heat_index DESC, updated_at DESC LIMIT ?`
     params.push(limit)
-    const rows = dbOrThrow(host.withDb((db) => host.rows(db, sql, params), []))
+    const rows = dbOrThrow(host.withDb((db) => host.rows(db, sql(withoutMergedTopics(db, 'id')), params), []))
     return {
       topics: rows.map((row) => ({
         id: asString(row.id),

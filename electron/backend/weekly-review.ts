@@ -5,6 +5,7 @@ import type {
   WeeklyReviewTopicDigest,
 } from '../../src/contracts/r21'
 import type { DbRow } from './database'
+import { withoutMergedTopics } from './merged-topics'
 import { formatLocalDateKey } from './briefing'
 import { computeLocalReadingStats } from './reading-stats'
 import { formatWeekKey, getWeekRange } from '../../src/core/briefing-stats-pure'
@@ -43,11 +44,11 @@ export function generateWeeklyReview(
             COALESCE(r.auto_state, 'none') AS rumor_state
      FROM topics t
      LEFT JOIN topic_rumor_state r ON r.topic_id = t.id
-     WHERE t.updated_at BETWEEN ? AND ?
+     WHERE ${withoutMergedTopics(db, 't.id')} AND (t.updated_at BETWEEN ? AND ?
         OR EXISTS (
           SELECT 1 FROM topic_sources ts JOIN sources s ON s.id = ts.source_id
           WHERE ts.topic_id = t.id AND COALESCE(s.last_seen_at, s.captured_at, s.published_at) BETWEEN ? AND ?
-        )
+        ))
      ORDER BY t.heat_index DESC, t.updated_at DESC
      LIMIT ?`,
     rangeStart,

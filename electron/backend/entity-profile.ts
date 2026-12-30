@@ -10,6 +10,7 @@ import type {
 import { BILINGUAL_ENTITY_GROUPS } from './clustering-ontology'
 import { getDatabase, type DbRow } from './database'
 import { getTopicCoverage } from './library-qa'
+import { withoutMergedTopics } from './merged-topics'
 import { listTopicRevisions, type ReportRevisionRow } from './report-history'
 import { diffRevisionPair, type RevisionInput } from './report-diff'
 
@@ -280,7 +281,7 @@ export function buildEntityProfile(
                 (SELECT COUNT(*) FROM topic_sources ts WHERE ts.topic_id = t.id) AS source_count
          FROM topics t
          WHERE (${whereParts.join(' OR ')})
-           AND t.updated_at >= ?
+           AND t.updated_at >= ? AND ${withoutMergedTopics(db, 't.id')}
          ORDER BY t.heat_index DESC, t.updated_at DESC
          LIMIT ?`,
       )

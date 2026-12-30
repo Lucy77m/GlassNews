@@ -23,7 +23,8 @@
 - 测试夹具在 `tests/r43/fixtures.ts`。会入库文章的测试要用 `getDatabase()` 加临时目录，否则会在仓库根目录建出 `glassnews.db`。
 - 截图用 `scripts/qa/r42-shots.mjs`，先跑 `pnpm build`。
 - 每波只跑类型检查、相关用例和一次截图。全量单测、双构建、实窗和 React Doctor 留到 W8，目前都是 NOT_RUN。
-- 等用户决定：带历史的专题现在拒绝合并，要不要改成保留原专题；收藏要不要真正同步到自托管服务（20）。
+- 带历史的专题已改为可以合并并保留原专题。列“当前专题”的新查询要加 `electron/backend/merged-topics.ts` 的 `withoutMergedTopics`。
+- 等用户决定：收藏要不要真正同步到自托管服务（20）。
 
 **R42 桌面前端整屋精装 · W0–W6 已完成并本地收口。** 起点 `main@4668479`，仅桌面界面、桌面样式与四语文案，冻结移动、核心、主进程、玻璃库、主题与依赖，零发布。补齐精读页、GitHub、关注与收藏、AI 研判台、设置表单，并收净全站细节。每波只跑轻检查加截图自看，全量在 W6 跑一次。下文旧阶段冲突处以 R42 为准。[brief](../docs/design/r42/brief.md) · [spec-handoff](../docs/design/r42/spec-handoff.md) · [implementation-plan](../docs/design/r42/implementation-plan.md) · [acceptance](../docs/design/r42/acceptance.md) · [ADR](../docs/adr/r42-desktop-whole-house-polish.md)
 

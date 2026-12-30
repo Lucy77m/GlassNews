@@ -155,6 +155,8 @@ export interface TopicCurationResult {
   override?: TopicCurationOverride
   topicId?: string
   createdTopicId?: string
+  /** 合并后因为有历史记录而保留的原专题。它不再出现在当前列表里，撤销合并即可恢复。 */
+  keptTopicId?: string
   error?: string
   /** 因会删除历史记录而拒绝时，列出仍有记录的数据表。 */
   blockedBy?: string[]

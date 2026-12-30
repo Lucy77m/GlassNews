@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { FrontPageEntry, FrontPageQuery, FrontPageOverview, ReportDifference } from '../../src/contracts/front-page'
 import { readTrackedTopicIdsFromWorkspace } from './briefing'
+import { withoutMergedTopics } from './merged-topics'
 import { progressScope } from './progress'
 import { parseTimeBasis } from './report-history'
 import { buildReportDifference, diffRevisionPair, parseDifferenceId, type RevisionInput } from './report-diff'
@@ -56,6 +57,7 @@ export function buildFrontPageOverview(
   // instead matches the retained whole topic, like the live wire and the new title chips.
   const scope = curatedTopicScope(progressScope(personalCuration ? { ...root, sources: { ...sources, mutedKeywords: [] } } : settings,
     { category: query.category, track: query.track }, false, db), curation)
+  scope.sql += ` AND (${withoutMergedTopics(db, 'o.topic_id')})`
   const coverage = loadCoverage(db, windowStart, nowMs, curation)
   const hasHistory = Boolean(db.prepare(
     "SELECT 1 FROM observation_runs WHERE status IN ('success', 'unchanged') AND observed_at < ? AND board NOT IN (SELECT value FROM json_each(?)) LIMIT 1",

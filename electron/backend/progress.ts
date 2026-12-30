@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import type { PersonalTrack, ProgressEvidence, ProgressQuery, ProgressReceipt, TopicProgress, TrendSeries } from '../../src/contracts/progress'
 import { matchRuleConditions } from './rule-engine'
+import { withoutMergedTopics } from './merged-topics'
 import { listBackendClusters } from './topic-store'
 import { sanitizeAutomationSettings } from '../../src/contracts/automation-settings'
 import { asRecord } from '../desktop-settings'
@@ -111,7 +112,7 @@ export function listCatchUp(db: DatabaseSync, scope: Scope, before?: number): To
         t.heat_index AS heat
       ${observationJoin}
       LEFT JOIN progress_receipts r ON r.topic_id = o.topic_id
-      WHERE ${scope.sql} AND o.eligible = 1 AND o.seq > COALESCE(r.seq, 0)
+      WHERE ${scope.sql} AND ${withoutMergedTopics(db, 'o.topic_id')} AND o.eligible = 1 AND o.seq > COALESCE(r.seq, 0)
       GROUP BY o.topic_id
     )
     SELECT * FROM pending ORDER BY hasProgress DESC, heat DESC, version DESC
@@ -222,13 +223,14 @@ export function getTrendSeries(db: DatabaseSync, scope: Scope, days: 7 | 30, glo
 }
 
 export function trackOverview(db: DatabaseSync, settings: unknown, tracks: PersonalTrack[]): Record<string, number> {
+  const current = withoutMergedTopics(db, 'o.topic_id')
   return Object.fromEntries(tracks.map((track) => {
     const scope = progressScope(settings, { track }, false, db)
     const row = db.prepare(`
       SELECT COUNT(DISTINCT o.topic_id) AS n
       FROM topic_observations o JOIN topics t ON t.id = o.topic_id
       LEFT JOIN progress_receipts r ON r.topic_id = o.topic_id
-      WHERE ${scope.sql} AND o.eligible = 1 AND o.seq > COALESCE(r.seq, 0)
+      WHERE ${scope.sql} AND ${current} AND o.eligible = 1 AND o.seq > COALESCE(r.seq, 0)
     `).get(...scope.values) as { n?: unknown } | undefined
     return [track.id, Number(row?.n ?? 0)]
   }))

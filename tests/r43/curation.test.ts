@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 
 vi.mock('electron', () => ({ app: { getPath: () => '.', getVersion: () => '0.1.2' }, safeStorage: {} }))
 
-import { applyActiveCurationOverrides, listTopicCurationOverrides, mergeTopics, revertTopicCuration, splitTopicSource } from '../../electron/backend/topic-curation'
+import { applyActiveCurationOverrides, listTopicCurationOverrides, mergeTopics, resolveCurationTopicId, revertTopicCuration, splitTopicSource } from '../../electron/backend/topic-curation'
 import { addSource, addTopic, countRows, dumpTables, expectSound, NOW, openWorkbench, sourcesOf } from './fixtures'
 
 /** One statement per table that cascades from topics, apart from the moved topic_sources links. */
@@ -32,15 +32,56 @@ const headline = (id: string) => db.prepare('SELECT headline FROM topics WHERE i
 const merge = (from: string, to: string, at = NOW) => mergeTopics(db, { sourceTopicId: from, targetTopicId: to }, at)
 
 describe('R43-01 merging never deletes history', () => {
-  it.each(Object.keys(HISTORY))('refuses to merge away a topic that owns %s', (table) => {
+  it.each(Object.keys(HISTORY))('keeps the original topic when it owns %s, and undo restores everything', (table) => {
     addTopic(db, 'A'); addTopic(db, 'B')
     addSource(db, 's', ['A']); addSource(db, 's2', ['B'])
     db.exec(HISTORY[table])
-    const before = dumpTables(db)
+    const { topic_curation_overrides: _none, ...before } = dumpTables(db)
     const result = merge('A', 'B')
-    expect(result).toMatchObject({ ok: false, error: 'topic_has_history' })
-    expect(result.blockedBy).toContain(table)
+    expect(result).toMatchObject({ ok: true, topicId: 'B', keptTopicId: 'A' })
+    expect(sourcesOf(db, 'A')).toEqual([])
+    expect(sourcesOf(db, 'B')).toEqual(['s', 's2'])
+    const { topic_curation_overrides: _merge, topic_sources: _moved, ...during } = dumpTables(db)
+    const { topic_sources: _original, ...untouched } = before
+    expect(during).toEqual(untouched)
+    expect(applyActiveCurationOverrides(db)).toBe(0)
+    expect(headline('A')).toBe('议题 A')
+
+    expect(revertTopicCuration(db, result.override!.id, NOW).ok).toBe(true)
+    const { topic_curation_overrides: _undone, ...after } = dumpTables(db)
+    const byKey = (rows: unknown[]) => rows.map((row) => JSON.stringify(row)).sort()
+    expect(byKey(after.topic_sources)).toEqual(byKey(before.topic_sources))
+    expect({ ...after, topic_sources: [] }).toEqual({ ...before, topic_sources: [] })
+  })
+
+  it('follows a chain of merges to the topic that still collects reports', () => {
+    for (const id of ['A', 'B', 'C']) { addTopic(db, id); addSource(db, id.toLowerCase(), [id]) }
+    db.exec(HISTORY.debate_runs.replace("'run', 'A'", "'run-a', 'A'"))
+    db.exec(HISTORY.debate_runs.replace("'run', 'A'", "'run-b', 'B'"))
+    const first = merge('A', 'B', '2026-12-30T08:00:00.000Z')
+    const second = merge('B', 'C', '2026-12-30T08:00:01.000Z')
+    expect(resolveCurationTopicId(db, 'A', 'new')).toBe('C')
+    expect(resolveCurationTopicId(db, 'C', 'new')).toBeNull()
+    expect(revertTopicCuration(db, first.override!.id, NOW)).toMatchObject({ ok: false, error: 'curation_conflict' })
+    expect(revertTopicCuration(db, second.override!.id, NOW).ok).toBe(true)
+    expect(resolveCurationTopicId(db, 'A', 'new')).toBe('B')
+    expect(revertTopicCuration(db, first.override!.id, NOW).ok).toBe(true)
+    expect(['A', 'B', 'C'].map((id) => sourcesOf(db, id))).toEqual([['a'], ['b'], ['c']])
+    expect(countRows(db, 'debate_runs')).toBe(2)
+  })
+
+  it('does not merge into or out of a topic that is already merged away', () => {
+    for (const id of ['A', 'B', 'C']) { addTopic(db, id); addSource(db, id.toLowerCase(), [id]) }
+    db.exec(HISTORY.debate_runs)
+    expect(merge('A', 'B').ok).toBe(true)
+    const before = dumpTables(db)
+    expect(merge('A', 'C')).toEqual({ ok: false, error: 'topic_not_found' })
+    expect(merge('C', 'A')).toEqual({ ok: false, error: 'topic_not_found' })
     expect(dumpTables(db)).toEqual(before)
+    // Reclustering can give the kept topic a source again. Merging back would make the two merges chase each other.
+    addSource(db, 'late', ['A'])
+    expect(merge('B', 'A')).toEqual({ ok: false, error: 'curation_conflict' })
+    expect(sourcesOf(db, 'B')).toEqual(['a', 'b'])
   })
 
   it('covers every table that cascades from topics', () => {

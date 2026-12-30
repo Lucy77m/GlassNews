@@ -97,6 +97,24 @@ describe('R43-04 a merge can still be undone after a backup round trip', () => {
     expectSound(db)
   })
 
+  it.each(['same library', 'empty library'])('with the kept original topic and its analysis, in the %s', (place) => {
+    const origin = library()
+    addTopic(origin, 'a', '甲专题'); addTopic(origin, 'b', '乙专题')
+    addSource(origin, 'only-a', ['a']); addSource(origin, 'only-b', ['b'])
+    origin.prepare(`INSERT INTO debate_runs (id, topic_id, provider_id, provider_kind, model, status, started_at, output_json)
+      VALUES ('run', 'a', 'p', 'byok', 'm', 'completed', ?, '{}')`).run(NOW)
+    expect(mergeTopics(origin, { sourceTopicId: 'a', targetTopicId: 'b' }, NOW)).toMatchObject({ ok: true, keptTopicId: 'a' })
+    const file = asFile(buildFullWorkspaceBackup(origin))
+    const db = place === 'same library' ? origin : library()
+    restore(db, file)
+    expect(db.prepare('SELECT topic_id FROM debate_runs').all()).toEqual([{ topic_id: 'a' }])
+    expect(sourcesOf(db, 'b')).toEqual(['only-a', 'only-b'])
+    expect(undo(db).ok).toBe(true)
+    expect(sourcesOf(db, 'a')).toEqual(['only-a'])
+    expect(countRows(db, 'debate_runs')).toBe(1)
+    expectSound(db)
+  })
+
   it('in a library where the same ids mean something else', () => {
     const file = asFile(buildFullWorkspaceBackup(merged()))
     const db = library()

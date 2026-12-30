@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { BurstRadarItem, BurstRadarOptions, BurstRadarSnapshot } from '../../src/contracts/lifecycle'
+import { withoutMergedTopics } from './merged-topics'
 import { progressScope } from './progress'
 import { buildRadarItem, computeLifecycleBadges, type TimelineSourceRow } from './lifecycle'
 
@@ -18,7 +19,7 @@ export function getObservedRadar(db: DatabaseSync, settings: unknown, input: Bur
   const events = db.prepare(`
     SELECT o.topic_id, o.kind, o.observed_at, MAX(o.rank_delta) AS delta
     FROM topic_observations o JOIN topics t ON t.id = o.topic_id
-    WHERE o.observed_at BETWEEN ? AND ? AND o.kind IN ('discovered','surge','platform') AND ${scope.sql}
+    WHERE o.observed_at BETWEEN ? AND ? AND o.kind IN ('discovered','surge','platform') AND ${scope.sql} AND ${withoutMergedTopics(db, 'o.topic_id')}
     GROUP BY o.topic_id, o.kind, o.observed_at
   `).all(new Date(start).toISOString(), new Date(now).toISOString(), ...scope.values)
   const topics = new Map<string, Map<string, number>>()

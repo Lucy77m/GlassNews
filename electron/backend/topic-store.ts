@@ -15,6 +15,7 @@ import type { SourceCategory } from './sources/types'
 import { hash, normalizeUrl, safeUrl, detectLanguage, inferSentiment, parseAiTagsJson, sourceFromRow, db, savePublisherBatch } from './source-utils'
 import { computeClusterLifecycleBadges, platformKeyOf } from './lifecycle'
 import { avg, writeSnapshot, listBackendSnapshots, listBackendChanges } from './snapshots'
+import { withoutMergedTopics } from './merged-topics'
 import { resolveCurationTopicId } from './topic-curation'
 import { loadRssCurationSourceKeys, withRssCurationSourceKeys } from './curation-source-identity'
 
@@ -60,13 +61,15 @@ export function loadMatchCandidates(windowHours = 72, now = Date.now(), includeI
       s.platform, s.source_label, s.published_at
     FROM topics t LEFT JOIN topic_sources ts ON ts.topic_id = t.id
     LEFT JOIN sources s ON s.id = ts.source_id`
+  // New reports must not gather in a topic the reader has merged into another one.
+  const available = withoutMergedTopics(database, 't.id')
   const order = 'ORDER BY t.updated_at DESC, t.id ASC, s.published_at DESC, s.id ASC'
-  for (const row of database.prepare(`${query} WHERE t.updated_at >= ? ${order}`).iterate(since)) read(row)
+  for (const row of database.prepare(`${query} WHERE t.updated_at >= ? AND ${available} ${order}`).iterate(since)) read(row)
   const missing = [...includeIds].filter((id) => !candidates.has(id))
   if (missing.length) {
     // Keep the prior caller order for extra protected topics (URL tie-breaks
     // depend on insertion order in CandidateIndex).
-    const loadProtected = database.prepare(`${query} JOIN json_each(?) requested ON t.id = requested.value
+    const loadProtected = database.prepare(`${query} JOIN json_each(?) requested ON t.id = requested.value WHERE ${available}
       ORDER BY requested.key, s.published_at DESC, s.id ASC`)
     for (const batch of topicIdBatches(missing)) {
       for (const row of loadProtected.iterate(JSON.stringify(batch))) read(row)

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { GitHubReleaseHighlight, RepoRelatedTopic } from '../../src/contracts/r23'
 import { getDatabase, type DbRow } from './database'
+import { withoutMergedTopics } from './merged-topics'
 
 interface ParsedRepo {
   name?: string
@@ -87,7 +88,7 @@ export function listRelatedTopicsForRepo(
       .prepare(
         `SELECT id, headline, category, heat_index
          FROM topics
-         WHERE (${clauses.join(' OR ')})
+         WHERE (${clauses.join(' OR ')}) AND ${withoutMergedTopics(db, 'id')}
          ORDER BY heat_index DESC, updated_at DESC
          LIMIT ?`,
       )

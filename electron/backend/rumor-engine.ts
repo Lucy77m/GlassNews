@@ -1,6 +1,7 @@
 import { selectRepresentativeSource } from './source-ranking'
 import { stripWireBoilerplate } from './clustering-ontology'
 import { sourceFromRow } from './source-utils'
+import { withoutMergedTopics } from './merged-topics'
 import type { DatabaseSync } from 'node:sqlite'
 import type { TimeBasis } from '../../src/contracts/glassnews'
 import type {
@@ -216,7 +217,7 @@ export function listRumorTopics(db: DatabaseSync, query: RumorListQuery = {}, no
     FROM topic_rumor_state r
     JOIN topics t ON t.id = r.topic_id
     WHERE COALESCE(r.user_override_state, r.auto_state) <> 'none'
-      AND r.updated_at >= ?
+      AND r.updated_at >= ? AND ${withoutMergedTopics(db, 'r.topic_id')}
     ORDER BY r.updated_at DESC, r.topic_id ASC
     LIMIT 400
   `).all(sinceIso) as Array<Record<string, unknown>>

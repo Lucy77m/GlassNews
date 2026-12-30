@@ -7,6 +7,7 @@ import type {
   TopicCurationResult,
 } from '../../src/contracts/r23'
 import { getDatabase, type DbRow } from './database'
+import { isMergedAway } from './merged-topics'
 import { parseCurationPayload, type CurationPayload, type CurationTopicFields } from './topic-curation-payload'
 import { listTopicReferences, topicDependents, type TopicReference } from './topic-dependents'
 
@@ -104,6 +105,11 @@ function topicExists(db: DatabaseSync, topicId: string): boolean {
   return Boolean(db.prepare('SELECT id FROM topics WHERE id = ?').get(topicId))
 }
 
+/** A topic that was merged away counts as gone, even when its history kept the row. */
+function topicAvailable(db: DatabaseSync, topicId: string): boolean {
+  return topicExists(db, topicId) && !isMergedAway(db, topicId)
+}
+
 function sourceExists(db: DatabaseSync, sourceId: string): boolean {
   return Boolean(db.prepare('SELECT id FROM sources WHERE id = ?').get(sourceId))
 }
@@ -168,35 +174,38 @@ export function listTopicCurationOverrides(dbInstance?: DatabaseSync): TopicCura
 /**
  * 给出某 topic/source 在人工纠偏下应归属的 topic。
  * - split：source 从 from 拆出后恒归 to；
- * - merge：from 恒并入 to。
+ * - merge：from 恒并入 to；to 之后又被并走时继续往下找。
  */
 export function resolveCurationTopicId(
   db: DatabaseSync,
   topicId: string,
   sourceId: string,
 ): string | null {
+  let current = topicId
   try {
-    const split = db
-      .prepare(
-        `SELECT to_topic_id FROM topic_curation_overrides
-         WHERE kind = 'split' AND active = 1 AND source_id = ? AND from_topic_id = ? LIMIT 1`,
-      )
-      .get(sourceId, topicId) as DbRow | undefined
-    if (split) return String(split.to_topic_id)
-    const merge = db
-      .prepare(
-        `SELECT to_topic_id FROM topic_curation_overrides
-         WHERE kind = 'merge' AND active = 1 AND from_topic_id = ? LIMIT 1`,
-      )
-      .get(topicId) as DbRow | undefined
-    if (merge) return String(merge.to_topic_id)
+    const split = db.prepare(
+      `SELECT to_topic_id FROM topic_curation_overrides
+       WHERE kind = 'split' AND active = 1 AND source_id = ? AND from_topic_id = ? LIMIT 1`,
+    )
+    const merge = db.prepare(
+      `SELECT to_topic_id FROM topic_curation_overrides
+       WHERE kind = 'merge' AND active = 1 AND from_topic_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+    )
+    const seen = new Set([topicId])
+    for (;;) {
+      const next = split.get(sourceId, current) ?? merge.get(current)
+      const target = next ? String(next.to_topic_id) : ''
+      if (!target || seen.has(target)) break
+      seen.add(target)
+      current = target
+    }
   } catch {
     return null
   }
-  return null
+  return current === topicId ? null : current
 }
 
-/** 人工把 `sourceTopicId` 整体并入 `targetTopicId`（事务性，可撤销）。 */
+/** 人工把 `sourceTopicId` 整体并入 `targetTopicId`（事务性，可撤销）。原专题有历史时保留它和它的全部记录。 */
 export function mergeTopics(
   dbInstance: DatabaseSync | undefined,
   input: MergeTopicsInput,
@@ -208,9 +217,11 @@ export function mergeTopics(
   if (!sourceTopicId || !targetTopicId || sourceTopicId === targetTopicId) {
     return { ok: false, error: 'invalid_topic_merge' }
   }
-  if (!topicExists(db, sourceTopicId) || !topicExists(db, targetTopicId)) {
+  if (!topicAvailable(db, sourceTopicId) || !topicAvailable(db, targetTopicId)) {
     return { ok: false, error: 'topic_not_found' }
   }
+  // The target already leads back to this topic, so the two merges would undo each other on every recluster.
+  if (resolveCurationTopicId(db, targetTopicId, '') === sourceTopicId) return { ok: false, error: 'curation_conflict' }
   return curate(db, () => {
     const linked = (db.prepare('SELECT source_id FROM topic_sources WHERE topic_id = ?').all(sourceTopicId) as DbRow[])
       .map((row) => String(row.source_id ?? ''))
@@ -220,8 +231,7 @@ export function mergeTopics(
     const moved = linked.filter((sourceId) => !shared.includes(sourceId))
     const topic = readTopicFields(db, sourceTopicId)
     for (const sourceId of linked) moveSource(db, sourceTopicId, targetTopicId, sourceId)
-    const blockedBy = deleteEmptyTopic(db, sourceTopicId)
-    if (blockedBy.length) throw new CurationRefused('topic_has_history', blockedBy)
+    const history = deleteEmptyTopic(db, sourceTopicId)
     const id = insertOverride(db, {
       kind: 'merge',
       sourceId: null,
@@ -232,7 +242,7 @@ export function mergeTopics(
       payload: { movedSourceIds: moved, sharedSourceIds: shared, topic },
     })
     const override = listTopicCurationOverrides(db).find((item) => item.id === id)
-    return { ok: true, override, topicId: targetTopicId }
+    return { ok: true, override, topicId: targetTopicId, ...(history.length ? { keptTopicId: sourceTopicId } : {}) }
   })
 }
 
