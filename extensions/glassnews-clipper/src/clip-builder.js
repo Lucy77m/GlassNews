@@ -245,6 +245,17 @@
     }
   }
 
+  /** The picked feed first, then the others in page order. Every way of sending offers the same list. */
+  function orderFeeds(selected, candidates) {
+    var ordered = []
+    var all = [selected].concat(Array.isArray(candidates) ? candidates : [])
+    for (var i = 0; i < all.length && ordered.length < CLIP_MAX_FEEDS; i += 1) {
+      var check = checkPublicHttpUrl(all[i])
+      if (check.ok && ordered.indexOf(check.url) === -1) ordered.push(check.url)
+    }
+    return ordered
+  }
+
   function buildBridgeClipPayload(input) {
     var src = input && typeof input === 'object' ? input : {}
     var urlCheck = checkPublicHttpUrl(src.url)
@@ -318,17 +329,7 @@
     var quoteSan = sanitizeQuote(src.quote)
     var author = sliceSafe(collapseWhitespace(src.author), 200)
     var publishedAt = sliceSafe(collapseWhitespace(src.publishedAt), 64)
-    var feeds = []
-    if (Array.isArray(src.feeds)) {
-      var seen = Object.create(null)
-      for (var i = 0; i < src.feeds.length && feeds.length < CLIP_MAX_FEEDS; i += 1) {
-        var feedCheck = checkPublicHttpUrl(src.feeds[i])
-        if (feedCheck.ok && !seen[feedCheck.url]) {
-          seen[feedCheck.url] = true
-          feeds.push(feedCheck.url)
-        }
-      }
-    }
+    var feeds = orderFeeds(undefined, src.feeds)
     var lines = [
       L.heading,
       L.title + ': ' + (titleSan.text || urlCheck.url),
@@ -461,6 +462,7 @@
     sanitizeQuote: sanitizeQuote,
     sanitizeClipperBridgePort: sanitizeClipperBridgePort,
     buildClipProtocolUrl: buildClipProtocolUrl,
+    orderFeeds: orderFeeds,
     buildBridgeClipPayload: buildBridgeClipPayload,
     buildPortableClipPackage: buildPortableClipPackage,
     buildOfflineHtml: buildOfflineHtml,

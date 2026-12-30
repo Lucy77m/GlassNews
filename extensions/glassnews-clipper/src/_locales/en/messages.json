@@ -70,6 +70,7 @@
   "errorBridgeQueueFull": { "message": "The loopback bridge pending queue is full (20 items). Confirm clips in GlassNews first." },
   "errorBridgeRejected": { "message": "The loopback receiver rejected the payload. Check the link and quote." },
   "errorBridgeNetwork": { "message": "Cannot reach the local loopback receiver. Make sure GlassNews has it enabled and check the port." },
+  "errorBridgeTimeout": { "message": "GlassNews did not answer in time, so the clip may or may not have arrived. Check the confirmation panel before you send it again." },
   "errorGeneric": { "message": "Operation failed. Try again later." },
   "feedbackProtocolLaunched": { "message": "Sent a glassnews://clip request to the system. Confirm and save it in the GlassNews panel." },
   "feedbackBridgeSending": { "message": "Extracting a clean snapshot and sending it to the local confirmation queue…" },

@@ -6,12 +6,14 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import { readResponseBytesWithinBudget, ResponseByteBudgetError } from '../../src/core/response-byte-budget'
 import type { ArticleBlock, ArticleDocument, BackendReadArticleInput } from '../../src/contracts/backend'
 import type {
   OfflineMediaEntry,
@@ -138,6 +140,21 @@ export function readOfflineMediaDataUrl(
   return null
 }
 
+/** Hands over one chunk at a time and asks before each, so a removed article stops its download. */
+function untilCanceled(body: ReadableStream<Uint8Array>, canceled: () => boolean): ReadableStream<Uint8Array> {
+  const reader = body.getReader()
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = canceled() ? { done: true, value: undefined } : await reader.read()
+      if (value) controller.enqueue(value)
+      if (!done) return
+      controller.close()
+      await reader.cancel()
+    },
+    cancel: (reason) => reader.cancel(reason),
+  }, { highWaterMark: 0 })
+}
+
 /**
  * Download a single image with SSRF protection, redirect validation, MIME allow-list,
  * and 2 MiB size ceiling, then write atomically into userData/offline-media/<sha256>.<ext>.
@@ -185,6 +202,9 @@ export async function downloadOfflineMediaImage(
 
   const fetcher = options.fetcher ?? getBackendFetch()
   const timeoutMs = options.timeoutMs ?? 15_000
+  const canceled = () => options.shouldCancel?.() === true
+  let response: Response | undefined
+  let tmpPath: string | undefined
 
   try {
     const signal = AbortSignal.timeout(timeoutMs)
@@ -198,44 +218,31 @@ export async function downloadOfflineMediaImage(
       })
 
     let currentUrl = parsed
-    let response = await request(currentUrl)
-    for (let hops = 0; hops < 5 && response.status >= 300 && response.status < 400 && !options.shouldCancel?.(); hops += 1) {
+    response = await request(currentUrl)
+    for (let hops = 0; hops < 5 && response.status >= 300 && response.status < 400 && !canceled(); hops += 1) {
       const next = response.headers.get('location')
       if (!next) break
-      await response.body?.cancel?.()
-      if (options.shouldCancel?.()) return null
+      await response.body?.cancel()
+      if (canceled()) return null
       currentUrl = safeImageUrl(new URL(next, currentUrl).href)
       response = await request(currentUrl)
     }
 
-    if (options.shouldCancel?.()) {
-      await response.body?.cancel?.()
-      return null
-    }
+    if (canceled()) return null
     safeImageUrl(response.url || currentUrl.toString())
     if (!response.ok) return null
 
     const contentType = (response.headers.get('content-type') || '').split(';')[0]!.trim().toLowerCase()
     const ext = MIME_TO_EXT[contentType]
-    if (!ext) return null
+    if (!ext || !response.body) return null
 
-    const contentLengthHeader = response.headers.get('content-length')
-    if (contentLengthHeader) {
-      const declared = Number(contentLengthHeader)
-      if (Number.isFinite(declared) && declared > MAX_OFFLINE_IMAGE_BYTES) {
-        await response.body?.cancel?.()
-        return null
-      }
-    }
-
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    if (options.shouldCancel?.() || bytes.byteLength === 0 || bytes.byteLength > MAX_OFFLINE_IMAGE_BYTES) {
-      return null
-    }
+    response = new Response(untilCanceled(response.body, canceled), { headers: response.headers })
+    const bytes = await readResponseBytesWithinBudget(response, MAX_OFFLINE_IMAGE_BYTES, signal)
+    if (canceled() || bytes.byteLength === 0) return null
 
     if (storage.fault) return null
     const targetPath = join(dir, `${sha256}.${ext}`)
-    const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`
+    tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`
     writeFileSync(tmpPath, bytes)
     renameSync(tmpPath, targetPath)
 
@@ -248,8 +255,12 @@ export async function downloadOfflineMediaImage(
       savedAt: new Date().toISOString(),
     }
   } catch (error) {
-    reportFault(error)
+    if (tmpPath) rmSync(tmpPath, { force: true })
+    if (!(error instanceof ResponseByteBudgetError)) reportFault(error)
     return null
+  } finally {
+    // Whatever was not read is let go. Nothing happens when the body was read to its end.
+    void response?.body?.cancel().catch(() => {})
   }
 }
 

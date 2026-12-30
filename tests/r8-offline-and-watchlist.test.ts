@@ -70,18 +70,13 @@ function makeMockFetcher(
     const res = handler(url)
     const status = res.status ?? 200
     const body = res.body ?? TINY_PNG
-    return {
-      ok: status >= 200 && status < 300,
+    // A real response, as the downloader reads the body stream instead of buffering it whole.
+    const response = new Response(body as Uint8Array<ArrayBuffer>, {
       status,
-      url,
-      headers: new Headers({
-        'content-type': res.contentType ?? 'image/png',
-        'content-length': String(body.byteLength),
-      }),
-      arrayBuffer: async () =>
-        body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength),
-      body: { cancel: async () => {} },
-    } as unknown as Response
+      headers: { 'content-type': res.contentType ?? 'image/png', 'content-length': String(body.byteLength) },
+    })
+    Object.defineProperty(response, 'url', { value: url })
+    return response
   }) as unknown as FetchLike
 }
 

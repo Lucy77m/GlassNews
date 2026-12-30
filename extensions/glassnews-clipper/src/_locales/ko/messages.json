@@ -70,6 +70,7 @@
   "errorBridgeQueueFull": { "message": "루프백 확인 대기열이 가득 찼습니다(20건). 먼저 GlassNews에서 확인하세요." },
   "errorBridgeRejected": { "message": "루프백 수신기가 페이로드를 무효로 판단했습니다. 링크와 인용문을 확인하세요." },
   "errorBridgeNetwork": { "message": "로컬 루프백 수신기에 연결할 수 없습니다. GlassNews에서 수신기가 켜져 있는지와 포트를 확인하세요." },
+  "errorBridgeTimeout": { "message": "GlassNews가 제때 응답하지 않아 전달되었는지 알 수 없습니다. 다시 보내기 전에 앱의 확인 패널을 확인하세요." },
   "errorGeneric": { "message": "작업에 실패했습니다. 잠시 후 다시 시도하세요." },
   "feedbackProtocolLaunched": { "message": "시스템에 glassnews://clip 요청을 보냈습니다. GlassNews 확인 패널에서 검토 후 저장하세요." },
   "feedbackBridgeSending": { "message": "정제 스냅샷을 추출해 로컬 확인 대기열로 보내는 중…" },

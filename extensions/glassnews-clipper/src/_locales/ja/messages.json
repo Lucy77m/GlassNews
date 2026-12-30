@@ -70,6 +70,7 @@
   "errorBridgeQueueFull": { "message": "ループバックの確認待ちキューが満杯（20 件）です。まず GlassNews で確認してください。" },
   "errorBridgeRejected": { "message": "ループバック受信端末がペイロードを無効と判定しました。リンクと引用を確認してください。" },
   "errorBridgeNetwork": { "message": "ローカルループバック受信端末に接続できません。GlassNews で受信端末が有効か、ポートが正しいか確認してください。" },
+  "errorBridgeTimeout": { "message": "GlassNews から時間内に応答がなく、届いたかどうかは不明です。再送する前に、アプリの確認パネルを確かめてください。" },
   "errorGeneric": { "message": "操作に失敗しました。後で再試行してください。" },
   "feedbackProtocolLaunched": { "message": "システムに glassnews://clip リクエストを送りました。GlassNews の確認パネルで確認して保存してください。" },
   "feedbackBridgeSending": { "message": "クリーンスナップショットを抽出し、ローカル確認キューへ送信中…" },

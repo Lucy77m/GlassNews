@@ -70,6 +70,7 @@
   "errorBridgeQueueFull": { "message": "回环桥待确认队列已满（20 条），请先在 GlassNews 确认。" },
   "errorBridgeRejected": { "message": "回环接收端判定载荷无效，请检查链接与摘录。" },
   "errorBridgeNetwork": { "message": "无法连接本机回环接收端，请确认 GlassNews 已开启回环接收端并核对端口。" },
+  "errorBridgeTimeout": { "message": "GlassNews 没有及时答复，不确定是否已经收到。请先到应用的确认面板看看，再决定要不要重发。" },
   "errorGeneric": { "message": "操作失败，请稍后重试。" },
   "feedbackProtocolLaunched": { "message": "已向系统发起 glassnews://clip 请求，请在 GlassNews 确认面板核对后保存。" },
   "feedbackBridgeSending": { "message": "正在提取纯净快照并送入本机确认队列…" },

@@ -3,6 +3,9 @@
 
   var B = globalThis.GlassNewsClipBuilder
   var PENDING_TTL_MS = 120000
+  var PING_TIMEOUT_MS = 3500
+  /** The receiver gives up on a request after the same time. */
+  var CLIP_TIMEOUT_MS = 15000
   var targetTabId = null
   var page = null
   var author = ''
@@ -213,6 +216,30 @@
     return headers
   }
 
+  /**
+   * One request to the bridge, answer included. After the deadline it is stopped and fails with `timeout`,
+   * even if the browser never settles it. Nothing is ever sent again by itself.
+   */
+  function askBridge(path, options, timeoutMs, readAnswer) {
+    var form = readBridgeForm()
+    var controller = new AbortController()
+    var timer
+    var deadline = new Promise(function (_resolve, reject) {
+      timer = setTimeout(function () {
+        reject({ code: 'timeout' })
+        controller.abort()
+      }, timeoutMs)
+    })
+    var answer = fetch('http://' + B.CLIPPER_BRIDGE_HOST + ':' + form.port + path, Object.assign({
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: controller.signal,
+    }, options)).then(readAnswer)
+    return Promise.race([answer, deadline]).finally(function () {
+      clearTimeout(timer)
+    })
+  }
+
   function refreshBridgeUi() {
     var form = readBridgeForm()
     var configured = form.portValid && Boolean(form.token)
@@ -286,17 +313,7 @@
       return
     }
     setStatus('bridge-status', msg('bridgeTestRunning'), 'info')
-    var controller = typeof AbortController === 'function' ? new AbortController() : null
-    var timer = setTimeout(function () {
-      if (controller) controller.abort()
-    }, 3500)
-    fetch('http://' + B.CLIPPER_BRIDGE_HOST + ':' + form.port + '/v1/ping', {
-      method: 'GET',
-      headers: bridgeHeaders(form.token),
-      cache: 'no-store',
-      credentials: 'omit',
-      signal: controller ? controller.signal : undefined,
-    }).then(function (res) {
+    askBridge('/v1/ping', { method: 'GET', headers: bridgeHeaders(form.token) }, PING_TIMEOUT_MS, function (res) {
       if (res.status === 401) throw { code: 'auth' }
       if (res.status === 403) throw { code: 'origin' }
       if (!res.ok) throw { code: 'http' }
@@ -312,8 +329,6 @@
       if (code === 'auth') setStatus('bridge-status', msg('errorBridgeAuth'), 'error')
       else if (code === 'origin') setStatus('bridge-status', msg('errorBridgeOrigin'), 'error')
       else setStatus('bridge-status', msg('bridgeTestFail'), 'error')
-    }).then(function () {
-      clearTimeout(timer)
     })
   }
 
@@ -466,7 +481,7 @@
     return Promise.resolve()
   }
 
-  function sendViaBridge(intent, title, quote) {
+  function sendViaBridge(intent, title, quote, feedUrl) {
     var form = readBridgeForm()
     if (!form.portValid) {
       setStatus('action-status', msg('bridgePortInvalid'), 'error')
@@ -488,51 +503,39 @@
         title: title,
         quote: quote,
         intent: intent,
-        feeds: feeds.map(function (feed) { return feed.url }),
+        feeds: B.orderFeeds(feedUrl, feeds.map(function (feed) { return feed.url })),
         snapshotHtml: snap.html,
       })
       if (!built.ok) throw { code: 'payload', error: built.error }
-      return fetch('http://' + B.CLIPPER_BRIDGE_HOST + ':' + form.port + '/v1/clip', {
+      return askBridge('/v1/clip', {
         method: 'POST',
         headers: bridgeHeaders(form.token, 'application/json'),
         body: JSON.stringify(built.payload),
-        cache: 'no-store',
-        credentials: 'omit',
-      }).then(function (res) {
-        if (res.status === 202) {
-          var text = msg('feedbackBridgeSent')
-          if (built.quoteTruncated || built.titleTruncated || snap.truncated) {
-            text += ' ' + msg('linkTrimmedNotice')
-          }
-          setStatus('action-status', text, 'ok')
+      }, CLIP_TIMEOUT_MS, function (res) {
+        if (res.status === 202) return 'sent'
+        if (res.status === 401) return 'errorBridgeAuth'
+        if (res.status === 403) return 'errorBridgeOrigin'
+        if (res.status === 413) return 'errorSnapshotTooLarge'
+        if (res.status === 400) return 'errorBridgeRejected'
+        if (res.status !== 429) return 'errorGeneric'
+        return res.json().catch(function () { return null }).then(function (body) {
+          return body && body.error === 'queue_full' ? 'errorBridgeQueueFull' : 'errorBridgeRateLimit'
+        })
+      }).then(function (outcome) {
+        if (outcome !== 'sent') {
+          setStatus('action-status', msg(outcome), 'error')
           return
         }
-        if (res.status === 401) {
-          setStatus('action-status', msg('errorBridgeAuth'), 'error')
-          return
-        }
-        if (res.status === 403) {
-          setStatus('action-status', msg('errorBridgeOrigin'), 'error')
-          return
-        }
-        if (res.status === 413) {
-          setStatus('action-status', msg('errorSnapshotTooLarge'), 'error')
-          return
-        }
-        if (res.status === 429) {
-          return res.json().catch(function () { return null }).then(function (body) {
-            var code = body && body.error
-            setStatus('action-status', msg(code === 'queue_full' ? 'errorBridgeQueueFull' : 'errorBridgeRateLimit'), 'error')
-          })
-        }
-        if (res.status === 400) {
-          setStatus('action-status', msg('errorBridgeRejected'), 'error')
-          return
-        }
-        setStatus('action-status', msg('errorGeneric'), 'error')
+        var text = msg('feedbackBridgeSent')
+        if (built.quoteTruncated || built.titleTruncated || snap.truncated) text += ' ' + msg('linkTrimmedNotice')
+        setStatus('action-status', text, 'ok')
       })
     }).catch(function (error) {
       var code = error && error.code
+      if (code === 'timeout') {
+        setStatus('action-status', msg('errorBridgeTimeout'), 'error')
+        return
+      }
       if (code === 'snapshot') {
         setStatus('action-status', msg('errorSnapshotFailed'), 'error')
         return
@@ -564,7 +567,7 @@
     var quote = el('clip-quote').value
     var feedUrl = selectedFeedUrl()
     var action = useBridge
-      ? sendViaBridge(intent, title, quote)
+      ? sendViaBridge(intent, title, quote, feedUrl)
       : sendViaProtocol(intent, title, quote, feedUrl)
     action.then(function () {
       busy = false
