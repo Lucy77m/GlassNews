@@ -44,6 +44,7 @@
 - R38 看得清：桌面阅读工具与导航精简（仅桌面） → [交接](design/r38/spec-handoff.md) · [简报](design/r38/brief.md) · [实施计划](design/r38/implementation-plan.md) · [验收](design/r38/acceptance.md)
 - R39 新闻优先：留特色、去重复、排主次（仅桌面，已本地收口） → [交接](design/r39/spec-handoff.md) · [简报](design/r39/brief.md) · [实施计划](design/r39/implementation-plan.md) · [验收](design/r39/acceptance.md)
 - R40 有颜色，有手感：新配色、来源字标、四个主要页面与手感（仅桌面，W0–W6 已本地收口，零发布） → [交接](design/r40/spec-handoff.md) · [简报](design/r40/brief.md) · [实施计划](design/r40/implementation-plan.md) · [验收](design/r40/acceptance.md)
+- R42 桌面整屋精装：精读页、GitHub、研判台、设置表单与全站细节（仅桌面，零发布） → [交接](design/r42/spec-handoff.md) · [简报](design/r42/brief.md) · [实施计划](design/r42/implementation-plan.md) · [验收](design/r42/acceptance.md)
 
 ## Mobile Stage A1–A5
 
@@ -67,6 +68,7 @@
 - R38 → [桌面编辑界面](adr/r38-desktop-editorial-purification.md)
 - R39 → [新闻优先的桌面界面](adr/r39-news-first-desktop.md)
 - R40 → [桌面新配色与质感](adr/r40-desktop-papers-and-texture.md)
+- R42 → [桌面整屋精装](adr/r42-desktop-whole-house-polish.md)
 
 ## 归档、红线与工具
 
