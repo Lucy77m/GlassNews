@@ -1,6 +1,8 @@
 # GlassNews 当前开发状态 · Stage R44
 
-**R44 桌面发布前检查 · 本轮已执行至 W4，按用户要求停在本地。** 起点 main@c03ea3f，保持 0.1.2，仅本地提交，禁止推送与发布。Windows 实窗 95/95，默认信源复测两轮 59/59。旧缓存仅隔离，可选订阅和评论仍有失败，Linux/macOS 原生检查未跑。W5–W8 未启动。下文旧阶段冲突处以本轮为准。[简报](../docs/design/r44/brief.md) · [交接](../docs/design/r44/spec-handoff.md) · [计划](../docs/design/r44/implementation-plan.md) · [验收](../docs/design/r44/acceptance.md) · [ADR](../docs/adr/r44-v020-rebrand-cleanup-and-release.md)
+**R44 桌面 0.2.0 发布准备 · W0–W7.1 已完成并本地收口，W8 未启动。** 起点 main@c03ea3f，版本已升到 0.2.0（SQLite v25、Backup v4、MCP 51/9/7），仅本地提交，禁止推送、打标与发布，等用户放行 W8。Windows 安装包、便携版、Skill 与剪藏包已在本机打出，v0.1.0 与 v0.1.2 的资料库都能无损升级。可选订阅和评论仍有外部失败，Linux/macOS 原生检查未跑。下文旧阶段冲突处以本轮为准。[简报](../docs/design/r44/brief.md) · [交接](../docs/design/r44/spec-handoff.md) · [计划](../docs/design/r44/implementation-plan.md) · [验收](../docs/design/r44/acceptance.md) · [ADR](../docs/adr/r44-v020-rebrand-cleanup-and-release.md)
+
+**R44 本地结果** 单测 2,554 通过、0 失败，全量实窗 95/95，两条升级路径与便携版通过。R7、R10 旧脚本的玻璃零绘制检查偶发失败，记 `WARN_NOT_MET`：R7 是脚本没等首次同步结束，R10 来源未查清。
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 

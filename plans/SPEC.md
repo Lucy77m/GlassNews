@@ -1,6 +1,6 @@
-# 冻结规范与验收底线（SPEC · v0.1.2 桌面 / Stage R44）
+# 冻结规范与验收底线（SPEC · v0.2.0 桌面 / Stage R44）
 
-**R44 桌面发布前检查 · 本轮已执行至 W4，按用户要求停在本地。** 起点 main@c03ea3f，保持 0.1.2，仅本地提交，禁止推送与发布。Windows 实窗 95/95，默认信源复测两轮 59/59。旧缓存仅隔离，可选订阅和评论仍有失败，Linux/macOS 原生检查未跑。W5–W8 未启动。下文旧阶段冲突处以本轮为准。[简报](../docs/design/r44/brief.md) · [交接](../docs/design/r44/spec-handoff.md) · [计划](../docs/design/r44/implementation-plan.md) · [验收](../docs/design/r44/acceptance.md) · [ADR](../docs/adr/r44-v020-rebrand-cleanup-and-release.md)
+**R44 桌面 0.2.0 发布准备 · W0–W7.1 已完成并本地收口，W8 未启动。** 起点 main@c03ea3f，版本已升到 0.2.0（SQLite v25、Backup v4、MCP 51/9/7），仅本地提交，禁止推送、打标与发布，等用户放行 W8。Windows 安装包、便携版、Skill 与剪藏包已在本机打出，v0.1.0 与 v0.1.2 的资料库都能无损升级。可选订阅和评论仍有外部失败，Linux/macOS 原生检查未跑。下文旧阶段冲突处以本轮为准。[简报](../docs/design/r44/brief.md) · [交接](../docs/design/r44/spec-handoff.md) · [计划](../docs/design/r44/implementation-plan.md) · [验收](../docs/design/r44/acceptance.md) · [ADR](../docs/adr/r44-v020-rebrand-cleanup-and-release.md)
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 
@@ -17,19 +17,19 @@
 **上一阶段 R38 看得清 · W0–W6 已完成并本地收口（零发布）。** 起点 main@9ff062e。仅桌面界面，冻结后端、IPC、依赖、移动、核心、主题、玻璃库与语料，零发布。玻璃硬上限 5。按[分波计划](../docs/design/r38/implementation-plan.md)与[验收记录](../docs/design/r38/acceptance.md)执行。下列 R37 记录为历史基线。
 
 > 2026-12-29。R32 已发布 `v0.1.2` 桌面版（Android 沿用 `v0.1.1`），R33–R36 已本地收口。上一阶段 **Stage R37** 为纯桌面端「收得进：外部网页到本机资料库采集闭环」，起点 `main@ff70999`，**移动端绝对冻结**、**严格零发布**。[当前状态](CURRENT.md)，[R37 验收](../docs/design/r37/acceptance.md)，[R36 验收](../docs/design/r36/acceptance.md)，[R35 验收](../docs/design/r35/acceptance.md)，[R34 验收](../docs/design/r34/acceptance.md)，历史见 [R0–R11](archive/HISTORY_R0_R11.md)、[R12–R27 / 移动 A1–A5](archive/HISTORY_R12_R27.md)。
-> 版本：桌面 `0.1.2` / Android `0.1.1`；桌面 SQLite **v25**（迁移前留 pre-v25 快照）；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
+> 版本：桌面 `0.2.0` / Android `0.1.1`；桌面 SQLite **v25**（迁移前留 pre-v25 快照）；移动 SQLite **v4**、Backup **v4**。兼容边界见下。
 
 ## 目标受众与产品第一原则
 
 - **受众**：要免费读热点、精读并按需用 AI 深挖的读者、开发者、创作者及研究者；README 中英双语。
-- **Zero-AI First**：零注册/登录/Key 开箱即用。免 Key 完成热点拉取、同题聚合（含离线双语词典跨语同题）、8 档分类（含 AI 圈与独立体育）、三层站内阅读（纯净增强/富媒体卡片与全文/受控 `WebContentsView` 原貌网页）+ 外链、应用内免费直译、`Ctrl+K` 检索与屏蔽/关心词置顶、晨报与离线精读、多标签精读舱（≤6）与 65/35 分栏、系统语音听读、本地证据副驾驶、盲点条、关心词轻标、24h 微折线、原生 `Ctrl+F`、零 JS 网页监测/搜索源、全站回顶与键盘速览、双轨源包与 99 条报刊目录、合规外部评论（12 路公开只读、登录墙降级）、稳态自愈/迁移前快照/健康面板、无障碍与 90–130% 缩放。AI 研判、推演、模拟访谈、精译/摘要、副驾驶自备模型追问与评论观点提炼严格按需可选。
+- **Zero-AI First**：零注册/登录/Key 开箱即用。免 Key 完成热点拉取、同题聚合（含离线双语词典跨语同题）、8 档分类（含 AI 圈与独立体育）、三层站内阅读（纯净增强/富媒体卡片与全文/受控 `WebContentsView` 原貌网页）+ 外链、应用内免费直译、`Ctrl+K` 检索与屏蔽/关心词置顶、晨报与离线精读、多标签精读舱（≤6）与 65/35 分栏、系统语音听读、本地证据副驾驶、盲点条、关心词轻标、24h 微折线、原生 `Ctrl+F`、零 JS 网页监测/搜索源、全站回顶与键盘速览、双轨源包与 95 条报刊目录、合规外部评论（12 路公开只读、登录墙降级）、稳态自愈/迁移前快照/健康面板、无障碍与 90–130% 缩放。AI 研判、推演、模拟访谈、精译/摘要、副驾驶自备模型追问与评论观点提炼严格按需可选。
 - **诚实与隐私**：先稳「纯国内直连」默认源包 100% 可用，再显式切「全球全源」；失败/空态/无缓存如实展示并给重试与原因；刷新公开新闻、免费直译等会联网，可选同步与自备 AI 遵循 [SECURITY.md](../SECURITY.md)；零强制登录、零官方云端、零遥测。
 
 ## 锁定技术基线
 
 - **100% Local-First 单栈**：Electron 主进程 TypeScript + `node:sqlite`（WAL）+ `net.fetch`，零 Python/uv、缓存/历史/密钥（`safeStorage`）落本机、兼容系统代理。更新通道绑定 `https://github.com/Lucy77m/GlassNews`（最高优先级 `GLASSNEWS_UPDATE_FEED_URL` 且打包态仅放行 loopback，`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1` 可关，开发态 `dev` 不请求 GitHub API）。
 - **方案 B `4+1`**：`220/56px` 左侧导航为信息主区（实时热点·默认首页 / 平台与频道 / GitHub 开源 / 关注与收藏）＋细线分隔可选增强区（AI 研判台：多方研判 / 趋势推演 / 预测复盘）；底栏展示网络模式与信源健康。
-- **双网络与源包**：默认「纯国内直连」27 源，显式「全球全源」共 56 源；`cn-direct` / `global` 双轨，11 套**默认全关**源包（`ai-research`/`macro-markets`/`dev-security`/`east-asia-jp-kr`/`rumors-signals`/`cn-tech-indie`/`cn-business-macro`/`cn-culture-community`/`global-tech-engineering`/`global-security-infra`/`global-world-design-gaming`），内置 99 条静态只读报刊目录；新增/调整源须两轮实网探针 100% 通过后锁 `tests/fixtures/sources-probe.json`。
+- **双网络与源包**：默认「纯国内直连」30 源，显式「全球全源」共 59 源（移动沿用 27/56）；`cn-direct` / `global` 双轨，11 套**默认全关**源包（`ai-research`/`macro-markets`/`dev-security`/`east-asia-jp-kr`/`rumors-signals`/`cn-tech-indie`/`cn-business-macro`/`cn-culture-community`/`global-tech-engineering`/`global-security-infra`/`global-world-design-gaming`），桌面内置 95 条静态只读报刊目录（移动 99 条）；新增/调整源须两轮实网探针 100% 通过后锁 `tests/fixtures/sources-probe.json`。
 - **编辑大报与液态玻璃**：4 亮色矿石纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`、`followSystemDark` 关；禁霓虹纯黑），R40 起桌面另有 4 亮 1 暗五套新配色、`44px` 融合顶栏、双栏 `65/35` 细线中轴。`liquid-glass` 仅焦点控件：同视口 `[data-glass-host] ≤ 5`，1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0；外图经 `backend:proxy-image`。
 - **MIT 开源保洁**：只收 MIT/Apache-2.0/ISC/BSD（`@mozilla/readability`、`linkedom` 等），隔离 GPL/AGPL 与登录墙爬虫；字体 OFL（Android MPL-2.0 仅原样 PSL 数据），见 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)；原貌网页隔离 `persist:reader-web`。
 - **持久层**：SQLite **v25**（R34 升级：v13–v24 幂等迁移 + 迁移前 pre-v25 快照，兼容列 pre-v23/24/25）。Backup **v4**（读 v1–v4，可选 `data.r21`/`data.r23`，绝不导出凭据、Webhook/思源/TTS/Search/同步/SMTP/口令凭据、离线正文、会话、图片、`external_comment_cache`、`text_embeddings_cache`、`reading_history`、`stability_events`、`health_snapshots`）。保留既有 IPC 名零删改，含 R34 的 5 个受控 `r34:*` 桌面通道与 R35 的 `r35:rule-backtest`；MCP 51/9/7（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）。

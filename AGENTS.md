@@ -1,6 +1,6 @@
-# GlassNews — Agent Instructions（v0.1.2 桌面 / Stage R44 · 移动 A1–A5 沿用 v0.1.1 冻结）
+# GlassNews — Agent Instructions（v0.2.0 桌面 / Stage R44 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R44 桌面发布前检查 · 本轮已执行至 W4，按用户要求停在本地。** 起点 main@c03ea3f，保持 0.1.2，仅本地提交，禁止推送与发布。Windows 实窗 95/95，默认信源复测两轮 59/59。旧缓存仅隔离，可选订阅和评论仍有失败，Linux/macOS 原生检查未跑。W5–W8 未启动。下文旧阶段冲突处以本轮为准。[简报](docs/design/r44/brief.md) · [交接](docs/design/r44/spec-handoff.md) · [计划](docs/design/r44/implementation-plan.md) · [验收](docs/design/r44/acceptance.md) · [ADR](docs/adr/r44-v020-rebrand-cleanup-and-release.md)
+**R44 桌面 0.2.0 发布准备 · W0–W7.1 已完成并本地收口，W8 未启动。** 起点 main@c03ea3f，版本已升到 0.2.0（SQLite v25、Backup v4、MCP 51/9/7），仅本地提交，禁止推送、打标与发布，等用户放行 W8。Windows 安装包、便携版、Skill 与剪藏包已在本机打出，v0.1.0 与 v0.1.2 的资料库都能无损升级。可选订阅和评论仍有外部失败，Linux/macOS 原生检查未跑。下文旧阶段冲突处以本轮为准。[简报](docs/design/r44/brief.md) · [交接](docs/design/r44/spec-handoff.md) · [计划](docs/design/r44/implementation-plan.md) · [验收](docs/design/r44/acceptance.md) · [ADR](docs/adr/r44-v020-rebrand-cleanup-and-release.md)
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 
@@ -25,14 +25,14 @@
 ## 2. 项目硬红线（不可违背）
 
 1. **Zero-AI First**：零注册/登录/Key 开箱免费拉取全网实时热点、同题聚合、8 档分类（含 AI 圈与独立体育）、三层站内阅读、免 Key 直译、`Ctrl+K` 搜索与关键词过滤永远第一；禁绑付费/BYOK；AI 研判、推演、模拟访谈、精译/摘要仅按需可选。
-2. **双网络与真数据诚实**：先稳「纯国内直连」默认 27 源，再显式切「全球全源」默认 56 源；单源隔离容错并暴露健康；禁空壳开关、Mock 假新闻、伪刷新；无缓存诚实空态与重试并透传失败原因。
+2. **双网络与真数据诚实**：先稳「纯国内直连」默认 30 源，再显式切「全球全源」默认 59 源（移动沿用 27/56）；单源隔离容错并暴露健康；禁空壳开关、Mock 假新闻、伪刷新；无缓存诚实空态与重试并透传失败原因。
 3. **MIT 与合规采集**：只收 MIT/Apache-2.0/ISC/BSD 底座（readability、linkedom 等），禁 GPL/AGPL 源码（`MiroFish`/`BettaFish`/`TrendRadar`/`Folo`/`RSSHub`）与 `MediaCrawler` 或绕微博/X 登录墙爬虫；`persist:reader-web` 必须 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`、`webSecurity: true`，分区 Cookie 禁后台使用。
 4. **编辑大报与暖炭黑墨**：4 亮色纸面 + 可选夜间 `charcoal-ink`（默认 `studio-white`，`followSystemDark` 默认关），R40 起桌面另有 4 亮 1 暗五套新配色，存可选字段、旧字段留回退值；`220/56px` 侧栏、`44px` 融合顶栏、`4+1` 双栏 `65/35`；严禁黑底霓虹、发光边框、纯 `#000000`。
 5. **WebGL2 与 CORS**：`liquid-glass` 仅悬浮导航/主动作/解锁/精选浮窗；同视口 `[data-glass-host] ≤ 5`，真实属性 `data-glass-host`/`data-glass-ready`/`data-glass-fallback`；外图经 `backend:proxy-image`；1440×900 与 1180×760 稳定后静止/非玻璃区移鼠绘制 = 0，不放宽。
 6. **Tailwind v4 与工程护栏**：`globals.css` 顶层禁未分层 `*`/`button` 重置；新样式全入 `@layer gn-components`；禁单文件堆全站视图或压缩 CSS；React Doctor 干净受跟踪源码 0 errors/security/a11y、桌面≤10/总≤17，原仓单列、不改配置或加抑制，一律 `--no-telemetry --no-supply-chain --no-score --no-cache`，官方分 `NOT_RUN`。
 7. **Local-First 隐私**：Electron 主进程单栈（TS + `node:sqlite` WAL + `net.fetch`），零 Python/uv、零注册/云/遥测；事实论断回溯真实 `SourceItem` ID 与原链，模拟标「模拟推演 · 非真实发言」；密钥/Token 仅存 `safeStorage`，禁入 settings/SQLite/日志/备份/MCP。
-8. **`4+1` 与真实信源**：实时热点/平台与频道/GitHub 开源/关注与收藏 + 可选 AI 研判台；GitHub 仅桌面桥接显示；新源先实网探针 100% 通过后锁表（`tests/fixtures/sources-probe.json`）；默认 27/56 源、11 套默认全关源包、99 条精选报刊目录、12 路评论源不擅改。
-9. **持久层与发版基线**：SQLite **v25**（R34 升级：v13–v24→v25 幂等迁移 + 迁移前 pre-v25 快照，兼容列出 pre-v23/24/25）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；桌面版本 `0.1.2`（Android 沿用 `0.1.1`），保留既有 IPC 名零删改（含 R34 的 5 个 `r34:*` 与 R35 的 `r35:rule-backtest`）；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；正式发布须走 R32 打包、跨平台 CI 与校验清单复核。
+8. **`4+1` 与真实信源**：实时热点/平台与频道/GitHub 开源/关注与收藏 + 可选 AI 研判台；GitHub 仅桌面桥接显示；新源先实网探针 100% 通过后锁表（`tests/fixtures/sources-probe.json`）；桌面默认 30/59 源、11 套默认全关源包、95 条精选报刊目录、12 路评论源不擅改（移动沿用 27/56 与 99 条）。
+9. **持久层与发版基线**：SQLite **v25**（R34 升级：v13–v24→v25 幂等迁移 + 迁移前 pre-v25 快照，兼容列出 pre-v23/24/25）；Backup **v4**（v1–v4 可读，可选 `data.r21`/`data.r23`，绝不导出凭据/隐私/离线正文/各类缓存/阅读历史/稳定性与健康表）；桌面版本 `0.2.0`（Android 沿用 `0.1.1`），保留既有 IPC 名零删改（含 R34 的 5 个 `r34:*` 与 R35 的 `r35:rule-backtest`）；MCP **51 Tools / 9 Resources / 7 Prompts**（`core-service.ts` `SUPPORTED_SCHEMA_VERSION=25`）；`SettingsV1` 仅带默认值可选扩展；更新通道 `Lucy77m/GlassNews`（`GLASSNEWS_UPDATE_FEED_URL` 最高且打包仅 loopback、`GLASSNEWS_DISABLE_UPDATE_CHANNEL=1`，开发态 `dev`）；`src/components/liquid-glass/` 零 diff；正式发布须走 R32 打包、跨平台 CI 与校验清单复核。
 10. **核心行数上限**：`electron/main.ts ≤ 350`（脚本上限，日常按 315 看守）、`backend-service.ts ≤ 250`、`App.tsx ≤ 450`、`ArticleReaderPane.tsx ≤ 500`、`SourcesSection.tsx ≤ 320`、`SettingsInspector.tsx ≤ 220`、`SwarmView.tsx ≤ 380`、移动 `MobileApp.tsx ≤ 350`、`MobileReaderView.tsx ≤ 450`；W3 拆后锁 `DossierWorkspace.tsx ≤ 380`；新主进程服务独立模块经 `electron/ipc/` 或初始化协调器挂载。
 
 R31 另冻结 `artifacts/r28/`、`docs/assets/social-preview.miora` 和 R17/R24/R25/R26 语料。Ollama 免密、不探端口；拖放只导允许文件或预填公开链接。共享变量既有值不改，桌面新样式入 `src/styles/desktop/`。R33/R34 主进程解析（含桌面专属 `unpdf` MIT + `postal-mime` MIT-0）只入 `electron/backend/`，不入 `src/core/` 或 `src/mobile/`；`main.ts` 守 ≤315 行；Windows 实窗统一大写 `D:\GlassNews` 严格串行、禁改旧脚本，各波本地提交不发布。
