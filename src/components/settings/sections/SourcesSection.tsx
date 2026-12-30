@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import { Activity } from 'lucide-react'
 import type { ToastFn } from '@/lib/toast-store'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { FilterChip } from '@/components/common/FilterChip'
 import type { BackendSyncStatus, SourceAdapterStatus } from '@/contracts/backend'
 import type { NetworkMode, Platform, TopicCategory } from '@/contracts/glassnews'
 import { CATEGORY_LABELS } from '@/lib/workspace-filters'
@@ -220,10 +221,9 @@ export function SourcesSection({
           <span className="gn-meta py-1">{t('settings.enabledTotal')}</span>
           {(Object.keys(CATEGORY_LABELS) as TopicCategory[]).map(id => {
             const rows = distribution.filter(row => id === 'all' || row.category === id)
-            return <EditorialButton key={id} aria-pressed={category === id} onClick={() => setCategory(id)}
-              variant="plain" className="gn-meta rounded border border-[var(--rule)] px-2 py-1 aria-pressed:bg-[var(--accent-soft)]">
+            return <FilterChip key={id} pressed={category === id} onClick={() => setCategory(id)}>
               {CATEGORY_LABELS[id]} {rows.filter(r => r.enabled).length}/{rows.length}
-            </EditorialButton>
+            </FilterChip>
           })}
         </div>
         <AdapterCatalogPanel s={s} category={category} adapterStatuses={adapterStatuses}

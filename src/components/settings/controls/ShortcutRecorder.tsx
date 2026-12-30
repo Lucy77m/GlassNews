@@ -98,10 +98,10 @@ export function ShortcutRecorder({ accelerator, defaultAccelerator = DEFAULT_CAP
       <div className="flex flex-wrap items-center gap-2">
         <div
           className={cn(
-            'gn-meta inline-flex h-8 items-center gap-1 rounded-[var(--r-sm)] border px-3 tabular-nums',
+            'gn-meta inline-flex h-8 items-center gap-1 tabular-nums',
             recording
-              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-              : 'border-[var(--rule)] bg-[var(--surface-subtle)] text-[var(--ink)]',
+              ? 'rounded-[var(--r-sm)] border border-[var(--accent)] px-3 bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'text-[var(--ink)]',
           )}
         >
           {recording ? (
@@ -117,7 +117,7 @@ export function ShortcutRecorder({ accelerator, defaultAccelerator = DEFAULT_CAP
         </div>
 
         <EditorialButton
-          variant={recording ? 'primary' : 'secondary'}
+          variant={recording ? 'primary' : 'ghost'}
           size="sm"
           disabled={saving}
           icon={<Keyboard size={14} />}
@@ -131,7 +131,7 @@ export function ShortcutRecorder({ accelerator, defaultAccelerator = DEFAULT_CAP
 
         {!isDefault && (
           <EditorialButton
-            variant="secondary"
+            variant="ghost"
             size="sm"
             disabled={saving}
             icon={<RotateCcw size={14} />}

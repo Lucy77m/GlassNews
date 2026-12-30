@@ -95,6 +95,21 @@
 
   button.gn-report-row { cursor: pointer; }
 
+  /* The second action sits in its own column, so it never covers the title. */
+  .gn-report-item {
+    position: relative;
+  }
+
+  .gn-report-item > .gn-report-row { padding-inline-end: 40px; }
+
+  .gn-report-item > .gn-icon-btn {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 50%;
+    translate: 0 -50%;
+    transition: opacity var(--gn-dur-1) var(--gn-ease);
+  }
+
   .gn-report-hint {
     flex: none;
     color: var(--accent);
@@ -102,7 +117,8 @@
   }
 
   @media (hover: hover) {
-    .gn-report-row:not(:hover, :focus-visible) .gn-report-hint { opacity: 0; }
+    .gn-report-row:not(:hover, :focus-visible) .gn-report-hint,
+    .gn-report-item:not(:hover, :focus-within) > .gn-icon-btn { opacity: 0; }
   }
 
   .gn-report-row > .gn-source-mark {

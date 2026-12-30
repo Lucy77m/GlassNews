@@ -41,7 +41,7 @@ export function ProviderListSection({
 
         {addingProvider && <ProviderAddForm c={c} />}
 
-        <div className="divide-y divide-[var(--rule)]">
+        <div className="mt-3 grid gap-3">
           {byok.providers.map((provider) => (
             <ProviderRowCard
               key={provider.id}

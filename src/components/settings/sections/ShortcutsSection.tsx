@@ -60,9 +60,9 @@ export function ShortcutsSection({
   ]
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-8">
       <section data-settings-anchor="shortcuts-capture" aria-label={t('settings.customizableGlobalShortcutKeys')}>
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.systemLevelGlobalShortcutKeys')}</h2>
+        <h2 className="gn-ui border-b border-[var(--rule)] pb-2 font-semibold text-[var(--ink)]">{t('settings.systemLevelGlobalShortcutKeys')}</h2>
 
         <SettingRow
           label={t('settings.globalQuickImportWindow')}
@@ -91,8 +91,8 @@ export function ShortcutsSection({
       </section>
 
       <section data-settings-anchor="shortcuts-keymap" aria-label={t('r20.shortcuts.title')}>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-strong)] pb-1.5">
-          <h2 className="gn-caption font-semibold text-[var(--ink-muted)]">{t('r20.shortcuts.title')}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
+          <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('r20.shortcuts.title')}</h2>
           {customized && (
             <EditorialButton size="sm" onClick={() => {
               updateSettings((prev) => ({ ...prev, shortcuts: { ...prev.shortcuts, keymap: resetAllKeymap() } }))
@@ -134,7 +134,7 @@ export function ShortcutsSection({
       </section>
 
       <section aria-label={t('settings.builtInShortcutKeys')}>
-        <h2 className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.builtInShortcutKeys')}</h2>
+        <h2 className="gn-ui border-b border-[var(--rule)] pb-2 font-semibold text-[var(--ink)]">{t('settings.builtInShortcutKeys')}</h2>
 
         <div className="divide-y divide-[var(--rule)]">
           {builtinShortcuts.map((item) => (

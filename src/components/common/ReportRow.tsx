@@ -5,11 +5,13 @@ import { displaySourceName, formatRelativeTimeZh } from '@/lib/format'
 import { SourceMark } from './SourceMark'
 
 /** One report on a thin line. The whole row opens it; the hint on the right only shows on hover and focus. */
-export function ReportRow({ source, onOpen, note, hint }: {
+export function ReportRow({ source, onOpen, note, hint, aside }: {
   source: SourceItem
   onOpen?: () => void
   note?: string | false
   hint?: ReactNode
+  /** A second action beside the row, such as opening the original page. */
+  aside?: ReactNode
 }) {
   const body = <>
     <SourceMark platform={source.platform} label={source.sourceLabel} category={source.category} />
@@ -22,7 +24,8 @@ export function ReportRow({ source, onOpen, note, hint }: {
       <span className="gn-meta mt-1 line-clamp-2 text-[var(--ink-muted)]">{source.excerpt}</span>
     )}
   </>
-  return onOpen
+  const row = onOpen
     ? <button type="button" className="gn-report-row" onClick={onOpen}>{body}</button>
     : <div className="gn-report-row">{body}</div>
+  return aside ? <div className="gn-report-item">{row}{aside}</div> : row
 }

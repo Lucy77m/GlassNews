@@ -133,11 +133,33 @@ export function ProviderRowCard({
           >{t('settings.clearKey')}</EditorialButton>
         )
       )}
+
+      <EditorialButton
+        variant="secondary"
+        size="sm"
+        disabled={isProbeBusy(provider.id)}
+        icon={<Radar size={14} />}
+        onClick={() => void handleProbeCloudModels(provider)}
+      >
+        {isProbeBusy(provider.id) ? t('settings.retrieving') : t('settings.pullAvailableModels')}
+      </EditorialButton>
+      {probeState && (
+        <Badge
+          className={cn(
+            'gn-meta  px-2.5 py-0.5 font-medium',
+            probeState.ok
+              ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
+              : 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]',
+          )}
+        >
+          {probeState.message}
+        </Badge>
+      )}
     </div>
   )
 
   return (
-    <div className="space-y-3 overflow-visible py-4">
+    <div className="gn-provider-card space-y-3 overflow-visible">
                 {renderProviderHeader({ provider, t, cred, byok, isConfirmingDelete, deleteProvider, setConfirmDeleteProviderId, patchProvider })}
 
                 {renderProviderConnection({ provider, t, baseUrlError, baseUrlDraftValue, setBaseUrlDraftById, setBaseUrlErrorById, commitBaseUrlDraft, modelDraftValue, setModelsDraftById, commitModelsDraft })}
@@ -145,30 +167,6 @@ export function ProviderRowCard({
                 {provider.kind !== 'ollama' ? (
                   <div className="space-y-2">
                     {renderProviderActions()}
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <EditorialButton
-                        variant="secondary"
-                        size="sm"
-                        disabled={isProbeBusy(provider.id)}
-                        icon={<Radar size={14} />}
-                        onClick={() => void handleProbeCloudModels(provider)}
-                      >
-                        {isProbeBusy(provider.id) ? t('settings.retrieving') : t('settings.pullAvailableModels')}
-                      </EditorialButton>
-                      {probeState && (
-                        <Badge
-                          className={cn(
-                            'gn-meta  px-2.5 py-0.5 font-medium',
-                            probeState.ok
-                              ? 'bg-[var(--pine-soft)] text-[var(--pine)]'
-                              : 'bg-[var(--vermilion-soft)] text-[var(--vermilion)]',
-                          )}
-                        >
-                          {probeState.message}
-                        </Badge>
-                      )}
-                    </div>
 
                     {renderKeyEditor()}
                   </div>

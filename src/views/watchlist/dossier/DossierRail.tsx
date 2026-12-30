@@ -103,10 +103,10 @@ export function DossierRail({
         </div>
         {phase === 'loading' && <DossierProgress>{t('common.loading')}</DossierProgress>}
         {failure && <DossierFailureNotice failure={failure} />}
-        {phase === 'ready' && rows.length === 0 && (
+        {phase === 'ready' && rows.length === 0 && filtered && (
           <div className="space-y-2 px-2.5 py-3">
-            <StateLine kind="empty" title={t(filtered ? 'dossier.emptyFiltered' : 'dossier.emptyList')} />
-            {filtered && <EditorialButton onClick={() => { onQuery(''); onFilter('all') }}>{t('pulse.clearFilters')}</EditorialButton>}
+            <StateLine kind="empty" title={t('dossier.emptyFiltered')} />
+            <EditorialButton onClick={() => { onQuery(''); onFilter('all') }}>{t('pulse.clearFilters')}</EditorialButton>
           </div>
         )}
         {rows.length > 0 && (

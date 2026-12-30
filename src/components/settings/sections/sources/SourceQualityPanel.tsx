@@ -116,9 +116,9 @@ export function SourceQualityPanel({
       {report && report.sources.length > 0 && <QualitySummary report={report} />}
 
       {report && report.sources.length > 0 ? (
-        <div className="overflow-x-auto rounded-[var(--r-sm)] border border-[var(--rule)]">
+        <div className="gn-quality-table overflow-x-auto">
           <table className="w-full text-left gn-meta">
-            <thead className="border-b border-[var(--rule)] bg-[var(--surface-tint)] text-[var(--ink-muted)]">
+            <thead className="border-b border-[var(--rule)] text-[var(--ink-subtle)]">
               <tr>
                 <th className="px-2.5 py-1.5 font-medium">{t('r18.quality.colSource')}</th>
                 <th className="px-2.5 py-1.5 font-medium tabular-nums">{t('r41.quality.grade')}</th>
@@ -135,7 +135,7 @@ export function SourceQualityPanel({
                 const key = Object.hasOwn(labelKeys, label) ? labelKeys[label] : undefined
                 const isDown = key !== undefined && demoted.has(key)
                 return (
-                  <tr key={`${row.platform}:${row.sourceLabel}`} className="bg-[var(--sheet)]">
+                  <tr key={`${row.platform}:${row.sourceLabel}`}>
                     <td className="px-2.5 py-1.5 font-medium text-[var(--ink)]">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span>{row.sourceLabel}</span>
@@ -169,7 +169,7 @@ export function SourceQualityPanel({
                         disabled={!key}
                         title={key ? undefined : t('r35.demote.noKey')}
                         onClick={() => { if (key) toggleDemoted(key) }}
-                        variant="plain" className="disabled:cursor-default disabled:opacity-50 rounded border border-[var(--rule)] px-2 py-0.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                        variant="link" className={isDown ? 'min-h-6' : 'gn-row-action min-h-6'}
                       >
                         {isDown ? t('r18.quality.restoreWeight') : t('r18.quality.downweight')}
                       </EditorialButton>

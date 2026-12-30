@@ -47,6 +47,11 @@
     row-gap: 8px;
   }
 
+  /* The lead story stands apart from the four short lines below it. */
+  .gn-newsstand-card li:first-child {
+    padding-block: 2px 4px;
+  }
+
   /* ListTitleText also carries the shared two-line utility. */
   .gn-newsstand-card li:not(:first-child) [data-list-title] {
     -webkit-line-clamp: 1 !important;
@@ -55,7 +60,8 @@
   .gn-newsstand-card > header {
     margin: -12px -12px 0;
     padding: 12px;
-    background: linear-gradient(100deg, color-mix(in srgb, var(--gn-k) 12%, var(--sheet)), transparent);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--gn-k) 16%, var(--sheet)), color-mix(in srgb, var(--gn-k) 4%, var(--sheet)));
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--gn-k) 55%, var(--sheet));
     border-radius: var(--r-md) var(--r-md) 0 0;
   }
 

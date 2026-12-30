@@ -185,7 +185,7 @@ export function SourceHealthCheckupPanel({
   const retryCount = insights?.retryCount ?? counts.cooldown + counts.failing
   return (
     <section className="gn-source-health-panel" aria-labelledby="gn-source-health-title" aria-busy={probing}>
-      <h2 id="gn-source-health-title" className="gn-caption font-semibold">{t('settings.xinyuanPhysicalExaminationCenter')}</h2>
+      <h2 id="gn-source-health-title" className="gn-caption border-b border-[var(--rule-strong)] pb-1.5 font-semibold text-[var(--ink-muted)]">{t('settings.xinyuanPhysicalExaminationCenter')}</h2>
       <SourceHealthTotals counts={counts} report={report} />
       {insights && <ObservedSourceSections insights={insights} />}
       <div className="flex flex-wrap gap-2">
@@ -227,7 +227,7 @@ function SourceHealthTotals({ counts, report }: Pick<PanelHealth, 'counts' | 're
 function ObservedSourceSections({ insights }: { insights: SourceHealthInsights }) {
   const { t } = useI18n()
   const { cooling, slowest, failures } = insights
-  return <div className="grid min-w-0 gap-2.5 gn-meta">
+  return <div className="gn-health-groups gn-meta">
     <section aria-label={t('r30.sourceHealth.cooling')} data-health-group="cooling">
       <h3 className="mb-0.5 font-semibold">{t('r30.sourceHealth.cooling')}</h3>
       {cooling.length ? <ul className="gn-source-health-issues">

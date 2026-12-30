@@ -43,4 +43,44 @@
     box-shadow: none;
     background: transparent;
   }
+
+  /* Key caps on the shortcut page: a soft fill instead of dozens of small boxes. */
+  [data-settings-scroll] .gn-kbd {
+    border-color: transparent;
+    box-shadow: none;
+    background: var(--surface-subtle);
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+
+  /* Each model service is one quiet block, so its fields and actions read together. */
+  .gn-provider-card {
+    padding: 16px;
+    border-radius: var(--r-md);
+    background: var(--surface-tint);
+  }
+
+  .gn-quality-table {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .gn-quality-table tr:hover td { background: var(--surface-tint); }
+
+  @media (hover: hover) {
+    tr:not(:hover, :focus-within) .gn-row-action { opacity: 0; }
+  }
+
+  .gn-source-health-panel {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .gn-health-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px 24px;
+    padding-block: 6px;
+  }
 }

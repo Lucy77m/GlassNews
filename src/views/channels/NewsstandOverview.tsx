@@ -315,17 +315,17 @@ const NewsstandCard = memo(function NewsstandCard({
           <SourceMark size="lg" platform={entry.id} label={entry.label} category={entry.category} />
         </button>
         <NewsstandCardSource entry={entry} issues={issues} updatedAt={newsstandUpdatedAt(entry, preview)} onOpenChannel={onOpenChannel} />
-        <EditorialButton type="button" aria-pressed={pinned}
-          aria-label={pinned ? t('common.unpin2', { label: entry.label }) : t('channels.pin', { label: entry.label })}
-          title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
-          onClick={() => onTogglePin(entry)}
-          variant="icon" className={cn(' size-6 shrink-0', pinned && 'text-[var(--accent)]')}>
-          <Star size={14} aria-hidden fill={pinned ? 'currentColor' : 'none'} />
-        </EditorialButton>
         <EditorialButton type="button" aria-label={t('channels.refresh', { label: entry.label })} title={entry.feedUrl ? t('channels.refreshThisRssFeed') : t('channels.refreshThisSource')}
           data-reveal-refresh={!error && !syncing || undefined}
           disabled={syncing} onClick={() => onRefresh(entry)} variant="icon" className="size-6 shrink-0">
           <RefreshCw size={14} aria-hidden className={syncing ? 'animate-spin' : undefined} />
+        </EditorialButton>
+        <EditorialButton type="button" aria-pressed={pinned}
+          aria-label={pinned ? t('common.unpin2', { label: entry.label }) : t('channels.pin', { label: entry.label })}
+          title={pinned ? t('common.unpin') : t('channels.pinToFrequentlyUsed')}
+          onClick={() => onTogglePin(entry)}
+          variant="icon" className={cn('size-6 shrink-0', pinned && 'text-[var(--ink-subtle)]')}>
+          <Star size={14} aria-hidden fill={pinned ? 'currentColor' : 'none'} />
         </EditorialButton>
       </header>
 

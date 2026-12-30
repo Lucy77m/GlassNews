@@ -1,13 +1,13 @@
 import { useRef } from 'react'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
-import { BookOpen, CheckCheck, ExternalLink, Eye, Scale } from 'lucide-react'
+import { CheckCheck, ExternalLink, Eye, Scale } from 'lucide-react'
 import { BilingualText } from '@/components/common/BilingualText'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { MenuItem, MoreActions } from '@/components/common/MoreActions'
-import { PlatformBadge } from '@/components/common/PlatformBadge'
+import { ReportRow } from '@/components/common/ReportRow'
+import { TopicEyebrow } from '@/components/common/TopicEyebrow'
 import type { SourceItem, TopicCluster } from '@/contracts/glassnews'
 import type { TopicChange, TopicTracking, TopicTrackingStatus } from '@/contracts/workspace'
-import { getClusterCategoryTheme } from '@/lib/cluster-metrics'
 import { formatRelativeTimeZh, openExternalUrl } from '@/lib/format'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
@@ -53,19 +53,45 @@ export function TrackedTopicDetail({
               <div className="relative flex min-h-0 flex-1 flex-col">
               <div ref={scrollRef} className="gn-section-py min-h-0 flex-1 overflow-y-auto px-8 pb-10 lg:px-10">
                 <div className="mx-auto max-w-[760px] space-y-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
-                    <div className="gn-caption flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-                      <span className="font-semibold text-[var(--ink-muted)]">
-                        {getClusterCategoryTheme(activeTopic).label}
-                      </span>
-                      <span>·</span>
-                      <span className="tabular-nums">{activeTopic.sources.length}{' '}{t('modals.newsSource')}</span>
-                      <span>·</span>
+                  <header className="gn-feature gn-tracked-head">
+                    <TopicEyebrow source={activeTopic.sources[0]} category={activeTopic.category}>
                       <span className="tabular-nums">
-                        {t('r42.updatedAgo', { time: formatRelativeTimeZh(activeTopic.updatedAt) })}</span>
-                    </div>
+                        {t('pulse.reportCount', { count: activeTopic.sources.length })} · {t('r42.updatedAgo', { time: formatRelativeTimeZh(activeTopic.updatedAt) })}
+                      </span>
+                    </TopicEyebrow>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div>
+                    <h1 className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
+                      {settings ? (
+                        <BilingualText
+                          inline
+                          text={activeTopic.headline}
+                          unitId={activeTopic.id}
+                          fieldKind="title"
+                          settings={settings}
+                        />
+                      ) : (
+                        activeTopic.headline
+                      )}
+                    </h1>
+                    {distinctSummary && (
+                      <p className="gn-lead mt-2.5 text-[var(--ink-muted)]">
+                        {settings ? (
+                          <BilingualText
+                            inline
+                            text={distinctSummary}
+                            unitId={activeTopic.id}
+                            fieldKind="excerpt"
+                            settings={settings}
+                          />
+                        ) : (
+                          distinctSummary
+                        )}
+                      </p>
+                    )}
+                  </div>
+
+                    <div className="gn-pill-actions mt-3 flex flex-wrap items-center gap-1.5">
                       <EditorialButton
                         variant="ghost"
                         size="sm"
@@ -109,38 +135,7 @@ export function TrackedTopicDetail({
                         onClick={() => onOpenDebate(activeTopic.id)}
                       >{t('watchlist.aiResearchAndJudgment')}</EditorialButton>
                     </div>
-                  </div>
-
-                  <div>
-                    <h1 className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
-                      {settings ? (
-                        <BilingualText
-                          inline
-                          text={activeTopic.headline}
-                          unitId={activeTopic.id}
-                          fieldKind="title"
-                          settings={settings}
-                        />
-                      ) : (
-                        activeTopic.headline
-                      )}
-                    </h1>
-                    {distinctSummary && (
-                      <p className="gn-lead mt-2.5 text-[var(--ink-muted)]">
-                        {settings ? (
-                          <BilingualText
-                            inline
-                            text={distinctSummary}
-                            unitId={activeTopic.id}
-                            fieldKind="excerpt"
-                            settings={settings}
-                          />
-                        ) : (
-                          distinctSummary
-                        )}
-                      </p>
-                    )}
-                  </div>
+                  </header>
 
                   <section aria-label={t('watchlist.trackChanges')} className="space-y-3">
                     <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] pb-2">
@@ -187,8 +182,8 @@ export function TrackedTopicDetail({
                     )}
                   </section>
 
-                  <section aria-label={t('watchlist.listOfAssociatedSources')} className="space-y-2.5">
-                    <div className="flex items-center justify-between border-b border-[var(--rule)] pb-2">
+                  <section aria-label={t('watchlist.listOfAssociatedSources')} data-tracked-sources="">
+                    <div className="flex items-center justify-between pb-2.5">
                       <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('watchlist.associatedSources')}{activeTopic.sources.length})
                       </h2>
                       <button
@@ -197,44 +192,16 @@ export function TrackedTopicDetail({
                         className="gn-meta min-h-6 cursor-pointer font-medium text-[var(--accent)] hover:underline"
                       >{t('watchlist.viewInLiveHotspot')}</button>
                     </div>
-                    <div className="divide-y divide-[var(--rule)]">
-                      {activeTopic.sources.map((src) => (
-                        <div
-                          key={src.id}
-                          className="flex items-start justify-between gap-3 py-3"
-                        >
-                          <div className="min-w-0 space-y-1">
-                            <div className="gn-meta flex items-center gap-2 text-[var(--ink-subtle)]">
-                              <PlatformBadge
-                                platform={src.platform}
-                                label={src.platform === 'rss' ? src.sourceLabel : undefined}
-                                size="sm"
-                              />
-                              <span>{formatRelativeTimeZh(src.publishedAt)}</span>
-                            </div>
-                            <div className="gn-ui font-medium text-[var(--ink)]">{src.title}</div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1">
-                            <EditorialButton
-                              variant="secondary"
-                              size="sm"
-                              icon={<BookOpen size={14} />}
-                              onClick={() => onReadSource(src)}
-                            >{t('watchlist.read')}</EditorialButton>
-                            {/^https?:\/\//i.test(src.url) && (
-                              <EditorialButton
-                                type="button"
-                                aria-label={t('watchlist.openInYourBrowser', { title: src.title })}
-                                onClick={() => void openExternalUrl(src.url)}
-                                variant="icon" className="size-7"
-                              >
-                                <ExternalLink size={14} />
-                              </EditorialButton>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    {activeTopic.sources.map((src) => (
+                      <ReportRow key={src.id} source={src} hint={t('watchlist.read')} onOpen={() => onReadSource(src)}
+                        aside={/^https?:\/\//i.test(src.url) && (
+                          <EditorialButton variant="icon" className="size-7"
+                            aria-label={t('watchlist.openInYourBrowser', { title: src.title })}
+                            onClick={() => void openExternalUrl(src.url)}>
+                            <ExternalLink size={14} />
+                          </EditorialButton>
+                        )} />
+                    ))}
                   </section>
                 </div>
               </div>

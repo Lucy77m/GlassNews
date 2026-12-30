@@ -67,8 +67,8 @@ export function WatchlistRail({
 }: WatchlistRailProps) {
   const { t } = useI18n()
   const renderTopicFilter = () => (
-    <div className="space-y-3">
-      <div role="group" aria-label={t('watchlist.filterByTopicsOfConcern')} className="flex flex-wrap gap-1">
+    <div className="space-y-3 pt-1">
+      <div role="group" aria-label={t('watchlist.filterByTopicsOfConcern')} className="flex flex-wrap gap-1.5">
         {([
           ['all', t('common.all')],
           ['pinned', t('pulse.focus')],
@@ -190,7 +190,7 @@ export function WatchlistRail({
               if (topicFilter === 'unread') return (unreadCountByTopic[id] ?? 0) > 0
               return topicFilter === 'all' || tracking.status === 'resolved' || tracking.status === 'closed'
             })) ? (
-            <EditorialButton className="w-full justify-center" disabled={loadingMore} onClick={() => {
+            <EditorialButton variant="ghost" className="w-full justify-center" disabled={loadingMore} onClick={() => {
               if (loadingMore) return
               setLoadingMore(true)
               void onLoadMoreClusters().finally(() => setLoadingMore(false))

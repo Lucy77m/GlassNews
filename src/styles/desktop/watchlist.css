@@ -9,6 +9,12 @@
     color: var(--ink);
   }
 
+  .gn-tracked-head {
+    padding: 16px 24px 20px;
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 0 0 1px var(--gn-lead-edge);
+  }
+
   /* Reading statistics take one line of the list; the chart waits behind it. */
   .gn-stats-line {
     display: flex;

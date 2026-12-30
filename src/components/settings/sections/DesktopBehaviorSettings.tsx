@@ -108,15 +108,8 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
       onReset={() => void updateLogin(false, hidden)}
     >
       {canSetLoginItem ? (
-        <SegmentedControl
-          ariaLabel={t('settings.startAutomaticallyAtBoot')}
-          value={launch ? 'on' : 'off'}
-          onChange={(next) => void updateLogin(next === 'on', hidden)}
-          options={[
-            { value: 'off', label: t('common.close') },
-            { value: 'on', label: t('settings.turnOn') },
-          ]}
-        />
+        <EditorialToggle ariaLabel={t('settings.startAutomaticallyAtBoot')} checked={launch}
+          onChange={(next) => void updateLogin(next, hidden)} />
       ) : <span className="gn-caption text-[var(--ink-muted)]">{t('settings.notAvailable')}</span>}
     </SettingRow>
   )
@@ -134,15 +127,8 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
       {protocolStatus && (protocolStatus.portable || !protocolStatus.supported) ? (
         <span className="gn-caption text-[var(--ink-muted)]">{t('settings.notAvailable')}</span>
       ) : (
-        <SegmentedControl
-          ariaLabel={t('r23.deeplink.protocolLabel')}
-          value={settings.desktop.enableProtocolHandler === false ? 'off' : 'on'}
-          onChange={(next) => void updateProtocolEnabled(next === 'on')}
-          options={[
-            { value: 'off', label: t('common.close') },
-            { value: 'on', label: t('settings.turnOn') },
-          ]}
-        />
+        <EditorialToggle ariaLabel={t('r23.deeplink.protocolLabel')} checked={settings.desktop.enableProtocolHandler !== false}
+          onChange={(next) => void updateProtocolEnabled(next)} />
       )}
     </SettingRow>
   )
@@ -185,7 +171,7 @@ export function DesktopBehaviorSettings({ settings, onToast }: DesktopBehaviorPr
 
       {renderStartupOptions()}
       {protocolStatus && protocolStatus.supported && !protocolStatus.portable && (
-        <p className="gn-meta -mt-1 mb-3 text-[var(--ink-muted)]">
+        <p className="gn-meta mt-2 text-[var(--ink-muted)]">
           {protocolStatus.registered ? t('r23.deeplink.registered') : t('r23.deeplink.notRegistered')}
         </p>
       )}

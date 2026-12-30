@@ -93,6 +93,19 @@ await withR39Window({}, async fixture => {
       await settings('automation')()
       for (const header of await page.locator('[data-settings-group] > button').all()) await header.click()
     },
+    async 'set-health'() {
+      await actions['set-sources']()
+      await page.locator('.gn-source-health-panel').scrollIntoViewIfNeeded()
+    },
+    async 'set-keys'() {
+      await actions['set-behavior']()
+      await page.locator('[data-settings-anchor="shortcuts-keymap"]').evaluate(node => node.scrollIntoView())
+    },
+    async 'set-desktop'() {
+      await actions['set-diagnostics']()
+      for (const header of await page.locator('[data-settings-group] > button[aria-expanded=false]').all()) await header.click()
+      await page.locator('[data-settings-anchor="diagnostics-protocol"]').evaluate(node => node.scrollIntoView({ block: 'center' }))
+    },
     heat: () => views.first().getByRole('radio').nth(1).click(),
     async trend() {
       await actions.heat()
