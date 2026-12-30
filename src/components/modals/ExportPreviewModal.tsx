@@ -245,19 +245,17 @@ export function ExportPreviewModal({
           <div ref={bodyScrollRef} className="min-h-0 flex-1 overflow-y-auto p-6">
             {tab === 'poster' ? (
               renderingPoster ? (
-                <div className="gn-ui flex min-h-[260px] items-center justify-center rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/65 text-[var(--ink-muted)]">{t('modals.generatingHdPictures')}</div>
+                <div className="gn-ui flex min-h-[260px] items-center justify-center text-[var(--ink-muted)]">{t('modals.generatingHdPictures')}</div>
               ) : posterDataUrl ? (
-                <div className="rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/75 p-3">
-                  <img
-                    src={posterDataUrl}
-                    alt={t('modals.glassnewsTimesHighDefinitionFeature', { posterScale })}
-                    className="mx-auto block h-auto w-full max-w-[780px] rounded-[var(--r-sm)] border border-[var(--rule)]"
-                  />
-                </div>
+                <img
+                  src={posterDataUrl}
+                  alt={t('modals.glassnewsTimesHighDefinitionFeature', { posterScale })}
+                  className="mx-auto block h-auto w-full max-w-[780px] rounded-[var(--r-sm)] shadow-[var(--shadow-popover)]"
+                />
               ) : (
                 <div className="gn-ui py-12 text-center text-[var(--ink-subtle)]">
                   <p role="alert">{posterError || t('modals.theCurrentEnvironmentDoesNot')}</p>
-                  <button type="button" className="gn-input mt-3 px-3 py-2" onClick={() => setRetry((value) => value + 1)}>{t('modals.regenerate')}</button>
+                  <EditorialButton className="mt-3" onClick={() => setRetry((value) => value + 1)}>{t('modals.regenerate')}</EditorialButton>
                 </div>
               )
             ) : (
@@ -353,8 +351,8 @@ function renderExportOptions({
   markdown: string
 }) {
   return (
-    <div className="overflow-hidden rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--surface)]/90">
-      <div className="gn-caption flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] px-4 py-2.5 text-[var(--ink-muted)]">
+    <div>
+      <div className="gn-caption flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule)] pb-2.5 text-[var(--ink-muted)]">
         <span className="inline-flex items-center gap-1.5 font-medium">
           <FileText size={14} />
           <span>{mdFilename}</span>
@@ -392,7 +390,7 @@ function renderExportOptions({
           >{t('modals.copyFullText')}</EditorialButton>
         </div>
       </div>
-      <pre className="gn-caption max-h-[420px] overflow-auto p-4 font-mono leading-[1.6] text-[var(--ink)] whitespace-pre-wrap">
+      <pre className="gn-caption pt-4 font-mono leading-[1.6] text-[var(--ink)] whitespace-pre-wrap">
         {markdown}
       </pre>
     </div>

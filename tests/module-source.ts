@@ -19,6 +19,7 @@ const modules: Record<string, string[]> = {
   ],
   'src/views/github/GitHubView.tsx': ['GitHubRepositoryRail.tsx'],
   'src/components/modals/QuickCaptureModal.tsx': [
+    'CaptureActions.tsx',
     'CaptureFields.tsx',
     'CaptureTarget.tsx',
     'useCapturePanel.ts',

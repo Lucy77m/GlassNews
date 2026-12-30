@@ -50,7 +50,7 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
         }
       />
 
-      <div className="gn-caption mt-3 flex flex-wrap items-center gap-2.5">
+      <div className="gn-caption mt-3 flex flex-wrap items-center gap-2">
         <EditorialButton
           variant="secondary"
           size="sm"
@@ -65,13 +65,6 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
           onClick={() => void handlePasteClipboard()}
         >{t('modals.readClipboard')}</EditorialButton>
 
-        <span className="gn-meta ml-auto flex items-center gap-1.5 text-[var(--ink-muted)]">
-          <span>{t('section.shortcuts')}</span>
-          <kbd className="gn-kbd">{captureShortcutLabel}</kbd>
-        </span>
-      </div>
-
-      <div className="gn-caption mt-3 flex flex-wrap items-center gap-2.5">
         <input
           ref={fileInputRef}
           type="file"
@@ -92,8 +85,10 @@ export function CaptureFields({ model }: { model: ReturnType<typeof useCapturePa
           icon={<FileText size={14} />}
           onClick={() => fileInputRef.current?.click()}
         >{t('r23.capture.importLocalDoc')}</EditorialButton>
-        <span className="gn-meta text-[var(--ink-muted)]">{t('r23.capture.importLocalDocHint')}</span>
+
+        <kbd className="gn-kbd ml-auto" title={t('section.shortcuts')}>{captureShortcutLabel}</kbd>
       </div>
+      <p className="gn-meta mt-2 text-[var(--ink-muted)]">{t('r23.capture.importLocalDocHint')}</p>
 
       {batchEntries.length > 0 && (
         <LocalDocsBatchPanel

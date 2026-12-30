@@ -131,7 +131,7 @@ export const Sidebar = memo(function Sidebar(props: SidebarProps) {
 
       <div data-sidebar-footer="" className={cn(
         'flex shrink-0 items-center gap-1 border-t border-[var(--rule)] px-2 py-1.5',
-        collapsed ? 'flex-col' : 'flex-wrap justify-between',
+        collapsed ? 'flex-col' : 'justify-between',
       )}>
         <SidebarFooter {...{ collapsed, isMac, settingsOpen, onToggleSettings, onOpenHelp }} />
         <SidebarSourceStatus {...props} />

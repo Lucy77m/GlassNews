@@ -1,4 +1,5 @@
 import { r41 } from './r41'
+import { r42 } from './r42'
 import { r24 } from './r24'
 import { r25 } from './r25'
 import { r29 } from './r29'
@@ -79,4 +80,5 @@ export const koKR: Messages = {
   ...r37,
   ...r40,
   ...r41,
+  ...r42,
 }

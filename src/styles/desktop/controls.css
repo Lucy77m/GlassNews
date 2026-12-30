@@ -39,6 +39,17 @@
     cursor: pointer;
   }
 
+  /* Fields in the sidebar belong to the sidebar: a quiet fill instead of a white box. */
+  .gn-sidebar :is(.gn-select, .gn-input, .gn-field-control, select) {
+    border-color: color-mix(in srgb, var(--ink-subtle) 55%, transparent);
+    background-color: var(--gn-field-paint);
+    box-shadow: none;
+  }
+
+  .gn-sidebar :is(.gn-select, .gn-input, .gn-field-control, select):hover {
+    border-color: var(--input-border);
+  }
+
   .gn-select[data-size='sm'] {
     height: 28px;
     font-size: var(--text-meta);
@@ -257,8 +268,15 @@
     align-items: center;
   }
 
-  .gn-modal-frame[data-glass-host] > div:not(:first-child) {
-    background-color: color-mix(in srgb, var(--surface) 78%, transparent);
+  /* One veil over the whole glass card, edge to edge, so padded cards show no patches. */
+  .gn-modal-frame[data-glass-host]::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: color-mix(in srgb, var(--surface) 84%, transparent);
+    content: '';
+    pointer-events: none;
   }
 
   .gn-modal-frame h2 { line-height: 1.35; }

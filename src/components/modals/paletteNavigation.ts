@@ -27,6 +27,8 @@ export function paletteNavigation(options: PaletteCommandItemOptions, t: ReturnT
       subtitle: t('modals.heatSources', { label: cat.label, heatIndex: cluster.heatIndex, length: cluster.sources.length }),
       keywords: `${cluster.headline} ${cat.label} ${cluster.tags.join(' ')} 热点`,
       active: cluster.id === activeClusterId,
+      platform: cluster.sources[0]?.platform,
+      sourceLabel: cluster.sources[0]?.sourceLabel,
       icon: Flame,
       run: async () => {
         await onSelectCluster(cluster.id)

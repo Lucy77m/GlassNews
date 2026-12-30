@@ -55,15 +55,16 @@ function sourceStatusPresentation(
 }
 
 function SidebarNetworkMode({
-  networkMode, modeLabel, onToggleNetworkMode, syncing,
+  networkMode, modeLabel, shortLabel, onToggleNetworkMode, syncing,
 }: {
   networkMode: NetworkMode
   modeLabel: string
+  shortLabel: string
   onToggleNetworkMode?: () => void
   syncing: boolean
 }) {
   const { t } = useI18n()
-  if (!onToggleNetworkMode) return <span className="shrink-0 font-medium text-[var(--ink-subtle)]">{modeLabel}</span>
+  if (!onToggleNetworkMode) return <span className="shrink-0 font-medium text-[var(--ink-subtle)]">{shortLabel}</span>
   return (
     <EditorialButton
       type="button"
@@ -76,13 +77,13 @@ function SidebarNetworkMode({
           : t('common.currentlyDomesticDirectConnectionClick')
       }
       variant="plain" className={cn(
- 'gn-meta min-h-7 max-w-full border px-1 py-0.5 font-medium whitespace-normal disabled:opacity-60',
+ 'gn-meta min-h-7 shrink-0 border px-1.5 py-0.5 font-medium whitespace-nowrap disabled:opacity-60',
  networkMode === 'global'
  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent-soft-hover)]'
  : 'border-[var(--rule)] bg-[var(--surface)]/80 text-[var(--ink-muted)] hover:border-[var(--rule-strong)] hover:text-[var(--ink)]',
  )}
     >
-      {modeLabel}
+      {shortLabel}
     </EditorialButton>
   )
 }
@@ -112,13 +113,13 @@ export function SidebarSourceStatus({
     </EditorialButton>
   )
   return (
-    <div className="gn-meta flex max-w-full flex-wrap items-center gap-1 text-[var(--ink-muted)]">
+    <div className="gn-meta flex min-w-0 items-center gap-1 text-[var(--ink-muted)]">
       <EditorialButton
         type="button"
         onClick={onOpenSourcesSettings}
         aria-label={t('common.sourceHealthStatusClickTo', { modeLabel, sourceHealthSummary })}
-        title={t('common.clickToManageSourcesAnd') + ' · ' + sourceDetail}
-        variant="plain" className="flex min-h-7 max-w-full items-center gap-1 px-0.5 py-0.5 text-left hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
+        title={sourceHealthSummary + ' · ' + t('common.clickToManageSourcesAnd') + ' · ' + sourceDetail}
+        variant="plain" className="flex min-h-7 min-w-0 items-center gap-1 px-0.5 py-0.5 text-left hover:bg-[var(--surface)]/65 hover:text-[var(--ink)]"
       >
         <span
           aria-hidden
@@ -127,9 +128,10 @@ export function SidebarSourceStatus({
             HEALTH_DOT_COLOR[healthTone],
           )}
         />
-        <span className="break-words tabular-nums">{sourceHealthSummary}</span>
+        <span className="truncate tabular-nums">{sourceHealthSummary}</span>
       </EditorialButton>
-      <SidebarNetworkMode {...{ networkMode, modeLabel, onToggleNetworkMode, syncing }} />
+      <SidebarNetworkMode {...{ networkMode, modeLabel, onToggleNetworkMode, syncing }}
+        shortLabel={t(networkMode === 'global' ? 'r42.net.global' : 'r42.net.direct')} />
     </div>
   )
 }

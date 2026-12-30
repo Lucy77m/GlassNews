@@ -163,9 +163,9 @@ export const r23 = {
   'r23.settingSearch.diagnosticBundle': 'Redacted Diagnostics Bundle',
   'r23.settingSearch.protocolHandler': 'glassnews:// Deep Link and Bookmarklet',
 
-  'r23.capture.readNow': 'Read Cleanly Now',
-  'r23.capture.saveToReadLater': 'Save for Later',
-  'r23.capture.aiOptional': 'AI Analysis and Simulation (Optional)',
+  'r23.capture.readNow': 'Read now',
+  'r23.capture.saveToReadLater': 'Read later',
+  'r23.capture.aiOptional': 'AI analysis (optional)',
   'r23.capture.aiOptionalHint': 'Calls your configured model on demand for trend simulation and multi-party analysis; core capture and local reading work without it.',
   'r23.capture.importLocalDoc': 'Import Local Document',
   'r23.capture.importLocalDocHint': 'Drop or pick .pdf (≤20 MB) / .eml / .md / .html / .txt (≤5 MB); cleaned into controlled blocks in the main process.',

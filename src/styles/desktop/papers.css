@@ -4,12 +4,34 @@
     --gn-sidebar-paint: var(--sidebar);
     --gn-lead-paint: color-mix(in srgb, var(--accent) 7%, var(--sheet));
     --gn-lead-hatch: none;
+    --gn-lead-edge: transparent;
     --gn-accent-2: var(--accent);
     --gn-decor-3: var(--accent-border);
   }
 
   .gn-shell-backdrop { background: var(--gn-canvas-paint); }
   .gn-sidebar { background: var(--gn-sidebar-paint); }
+
+  /* The five classic papers: sunken sidebar, neutral list, raised sheet. The shared base colors stay as they are. */
+  html[data-paper]:not([data-desk-paper]) {
+    --gn-sidebar-tone: color-mix(in srgb, var(--accent) 2.5%, var(--sidebar));
+    --gn-sidebar-paint: linear-gradient(180deg, color-mix(in srgb, var(--ink) 2.5%, var(--gn-sidebar-tone)), color-mix(in srgb, var(--ink) 5%, var(--gn-sidebar-tone)));
+    --gn-lead-paint: linear-gradient(105deg, color-mix(in srgb, var(--accent) 10%, var(--sheet)), color-mix(in srgb, var(--accent) 5%, var(--sheet)) 55%, color-mix(in srgb, var(--accent) 2.5%, var(--sheet)));
+    --gn-lead-edge: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+
+  html[data-paper]:not([data-desk-paper], .dark) {
+    --shadow-sheet: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 12px 28px -14px color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+
+  html[data-paper='charcoal-ink']:not([data-desk-paper]) {
+    --gn-sidebar-paint: linear-gradient(180deg, color-mix(in srgb, var(--sidebar) 86%, black), color-mix(in srgb, var(--sidebar) 78%, black));
+  }
+
+  html[data-paper]:not([data-desk-paper]) .gn-front-lead,
+  html[data-paper]:not([data-desk-paper]) .gn-chart {
+    box-shadow: inset 0 0 0 1px var(--gn-lead-edge);
+  }
 
   html[data-desk-paper='amethyst-dusk'] {
     --canvas: #F4E8F0;
@@ -177,6 +199,13 @@
     --amber: #FFE0A5;
     --vermilion: #FFADAB;
     --amber-soft: var(--surface);
+    --gn-field-paint: color-mix(in srgb, var(--ink) 9%, transparent);
+  }
+
+  /* The list a select opens is drawn by the system, so it needs solid colors of its own. */
+  html:is([data-desk-paper='amethyst-dusk'], [data-desk-paper='peach-teal'], [data-desk-paper='navy-ivory']) .gn-sidebar select option {
+    background: var(--sidebar);
+    color: var(--ink);
   }
 
   html:is([data-desk-paper='amethyst-dusk'], [data-desk-paper='peach-teal'], [data-desk-paper='navy-ivory']) .gn-sidebar button:is(:hover, [aria-current], [aria-pressed='true'], [aria-selected='true'], .gn-sidebar-highlight) {

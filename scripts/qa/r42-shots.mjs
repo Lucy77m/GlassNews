@@ -86,8 +86,10 @@ await withR39Window({}, async fixture => {
       await page.locator('dialog[open]').waitFor()
     },
     async export() {
-      await page.keyboard.press('Control+e')
-      await page.locator('dialog[open]').waitFor()
+      await actions.topic()
+      await page.locator('[data-glass-host] [aria-haspopup=menu]').last().click()
+      await page.getByRole('menuitem').last().click()
+      await page.locator('dialog[open] img').waitFor()
     },
     async palette() {
       await page.keyboard.press('Control+k')

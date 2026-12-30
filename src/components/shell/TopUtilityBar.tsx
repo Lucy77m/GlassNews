@@ -1,6 +1,6 @@
 import { GlassCapsule } from '@/components/common/GlassCapsule'
 import { memo, type ReactNode } from 'react'
-import { ArrowLeft, ArrowLeftRight, Minimize2, PanelLeft, PanelRight, Plus, RefreshCw, X } from 'lucide-react'
+import { ArrowLeft, ArrowLeftRight, ListCollapse, ListTree, Minimize2, PanelRight, Plus, RefreshCw, X } from 'lucide-react'
 import {
   GlassButtonGroupItem,
   GlassButtonGroupSeparator,
@@ -138,7 +138,9 @@ function UtilityRailControl({ leftRail, rightRailCollapsed, onToggleRightRail, t
   toggleActionLabel: string
   toggleShortcutHint: string
 }) {
-  const RailIcon = leftRail ? PanelLeft : PanelRight
+  // The navigation sidebar owns the panel icon; the list column uses a list, so the two never look alike.
+  const ListIcon = rightRailCollapsed ? ListTree : ListCollapse
+  const RailIcon = leftRail ? ListIcon : PanelRight
   return (
     <GlassCapsule aria-label={t('shell.railControl')} tempo="quick" material="tinted" size="sm" tint={0.48} className="app-no-drag gn-tinted-capsule">
       <GlassButtonGroupItem

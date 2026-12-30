@@ -4,6 +4,7 @@
    --text-body stays untouched: it belongs to the reading size the user picks. */
 @layer gn-components {
   :root {
+    --gn-field-paint: color-mix(in srgb, var(--surface) 62%, transparent);
     --gn-dur-1: 150ms;
     --gn-dur-2: 200ms;
     --gn-dur-3: 240ms;

@@ -95,7 +95,7 @@ export const modals: Record<keyof typeof zhModals, string> = {
   'modals.failedToGenerateTodayS': 'Failed to generate today\'s snapshot, please try again later.',
   'modals.favoritesUnfavorites': 'Favorites / Unfavorites',
   'modals.featuredImagePngXHd': 'Featured Image (PNG · {posterScale}x HD)',
-  'modals.fillInTheDemoPlaceholder': 'Fill in the demo placeholder link',
+  'modals.fillInTheDemoPlaceholder': 'Insert demo link',
   'modals.finish': 'Finish',
   'modals.followTheTopicUpdates': 'Follow the topic updates (',
   'modals.foreignLanguageReadingAndControl': 'Foreign language reading and control',

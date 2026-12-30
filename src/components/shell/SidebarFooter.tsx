@@ -17,7 +17,7 @@ export function SidebarFooter({
   const { hasUpdateBadge } = useAppUpdater()
 
   return (
-    <div className={cn('flex items-center', collapsed && 'flex-col items-center')}>
+    <div className={cn('flex shrink-0 items-center', collapsed && 'flex-col items-center')}>
       <EditorialButton
         type="button"
         aria-current={settingsOpen ? 'page' : undefined}

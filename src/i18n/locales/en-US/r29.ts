@@ -9,7 +9,7 @@ export const r29 = {
   "r29.health.waiting": "Awaiting sync",
   "r29.health.unavailable": "No healthy sources verified",
   "r29.health.all": "All healthy",
-  "r29.health.partial": "Partially available",
+  "r29.health.partial": "Partial",
   "r29.health.detail": "Verified healthy: {ok}/{total} enabled sources",
   "r29.health.domestic": "Domestic built-ins and presets enabled",
   "r29.health.global": "International built-ins and presets enabled",

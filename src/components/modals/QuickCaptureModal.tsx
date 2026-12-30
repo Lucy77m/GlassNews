@@ -1,11 +1,9 @@
-import { ArrowUpRight, BookOpen, BookmarkPlus, ChevronDown, FolderPlus, Layers3, PenLine, X } from 'lucide-react'
-import { EditorialButton } from '@/components/common/EditorialButton'
+import { X } from 'lucide-react'
 import { GlassCard } from '@/components/liquid-glass'
 import { GlassNewsMark } from '@/components/shell/GlassNewsMark'
 import type { TopicCluster } from '@/contracts/glassnews'
 import type { TranslationTargetLang } from '@/contracts/translation'
 import { cn } from '@/lib/utils'
-import { getProvenanceBridge } from '@/platform/provenance-bridge'
 import { LazyWebWatchPicker } from '@/components/settings/sections/sources/LazyWebWatchPicker'
 import { deskOptics } from '@/styles/desk-papers'
 import type { PaperThemeId } from '@/styles/palette'
@@ -14,8 +12,8 @@ import { type CaptureSubmitHandler, type CapturePanelProps } from './capture-typ
 
 import { useCapturePanel } from './useCapturePanel'
 import { CaptureTarget } from './CaptureTarget'
+import { CaptureActions } from './CaptureActions'
 import { CaptureFields } from './CaptureFields'
-
 
 function CapturePanel(props: CapturePanelProps) {
   const model = useCapturePanel(props)
@@ -30,100 +28,12 @@ function CapturePanel(props: CapturePanelProps) {
     clipboardError,
     webWatchOpen,
     setWebWatchOpen,
-    isHttpUrl,
-    aiOpen,
-    setAiOpen,
-    submitting,
     submitError,
     submitNotice,
-    setSubmitNotice,
     closePanel,
-    submitWithAction,
-    handleAddToDossier,
     importLocalFile,
   } = model
   const clipboardAlert = clipboardError && <p role="alert" className="gn-caption rounded-[var(--r-sm)] bg-[var(--surface)] p-3 text-[var(--vermilion)]">{clipboardError}</p>
-  const renderUrlActions = () => (
-    isHttpUrl && (
-      <div className="mt-3 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
-        <p className="gn-meta mb-1.5 font-medium text-[var(--ink-muted)]">{t('r20.capture.smartRoute')}</p>
-        <div className="flex flex-wrap gap-2">
-          <EditorialButton
-            type="button"
-            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
-            onClick={() => void submitWithAction('save')}
-          >{t('r20.capture.openReader')}</EditorialButton>
-          <EditorialButton
-            type="button"
-            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
-            onClick={() => void handleAddToDossier()}
-          >{t('r20.capture.addDossier')}</EditorialButton>
-          <EditorialButton
-            type="button"
-            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
-            onClick={() => {
-              const provenance = getProvenanceBridge()
-              if (!provenance) {
-                setSubmitNotice(t('r20.capture.feedNone'))
-                return
-              }
-              void provenance
-                .discoverFeeds(value.trim())
-                .then((result) => {
-                  const count = Array.isArray(result?.candidates) ? result.candidates.length : 0
-                  setSubmitNotice(count > 0 ? t('r20.capture.feedFound', { count }) : t('r20.capture.feedNone'))
-                })
-                .catch(() => setSubmitNotice(t('r20.capture.feedNone')))
-            }}
-          >{t('r20.capture.discoverFeed')}</EditorialButton>
-          <EditorialButton
-            type="button"
-            variant="plain" className="gn-meta border border-[var(--rule)] px-2 py-1 text-[var(--ink)]"
-            onClick={() => setWebWatchOpen(true)}
-          >{t('r20.capture.newWebWatch')}</EditorialButton>
-        </div>
-      </div>
-    )
-  )
-
-  const renderCaptureActions = () => (
-    <div className={cn('flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--rule)]', compactCapture ? 'mt-3 pt-3' : 'mt-5 pt-4')}>
-      <EditorialButton variant="ghost" size={compactCapture ? 'sm' : 'md'} onClick={closePanel}>{t('common.cancel')}</EditorialButton>
-      <EditorialButton
-        type="button"
-        aria-expanded={aiOpen}
-        onClick={() => setAiOpen((prev) => !prev)}
-        variant="plain" className="gn-meta inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-      >
-        <PenLine size={14} />
-        <span>{t('r23.capture.aiOptional')}</span>
-        <ChevronDown size={14} className={cn('transition-transform', aiOpen && 'rotate-180')} />
-      </EditorialButton>
-      <span className="ml-auto" />
-      <EditorialButton
-        variant="primary"
-        size={compactCapture ? 'sm' : 'md'}
-        disabled={submitting || !value.trim()}
-        icon={<BookOpen size={14} />}
-        onClick={() => void submitWithAction('save')} data-capture-action="read-now"
-      >{t('r23.capture.readNow')}</EditorialButton>
-      <EditorialButton
-        variant="secondary"
-        size={compactCapture ? 'sm' : 'md'}
-        disabled={submitting || !value.trim()}
-        icon={<BookmarkPlus size={14} />}
-        onClick={() => void submitWithAction('save', { readLater: true })} data-capture-action="read-later"
-      >{t('r23.capture.saveToReadLater')}</EditorialButton>
-      <EditorialButton
-        variant="secondary"
-        size={compactCapture ? 'sm' : 'md'}
-        disabled={submitting || !value.trim()}
-        icon={<FolderPlus size={14} />}
-        onClick={() => void handleAddToDossier()} data-capture-action="add-dossier"
-      >{t('r20.capture.addDossier')}</EditorialButton>
-    </div>
-  )
-
   const renderCaptureHeading = () => (
     <div
       className={
@@ -151,30 +61,6 @@ function CapturePanel(props: CapturePanelProps) {
         <X size={16} />
       </button>
     </div>
-  )
-
-  const renderAiActions = () => (
-    aiOpen && (
-      <div className="mt-2 rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--surface)] px-3 py-2">
-        <p className="gn-meta text-[var(--ink-muted)]">{t('r23.capture.aiOptionalHint')}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <EditorialButton
-            variant="ghost"
-            size={compactCapture ? 'sm' : 'md'}
-            disabled={submitting || !value.trim()}
-            icon={<Layers3 size={14} />}
-            onClick={() => void submitWithAction('swarm')}
-          >{t('modals.directlyDeduceTrends')}</EditorialButton>
-          <EditorialButton
-            variant="ghost"
-            size={compactCapture ? 'sm' : 'md'}
-            disabled={submitting || !value.trim()}
-            icon={<ArrowUpRight size={14} />}
-            onClick={() => void submitWithAction('debate')}
-          >{t('modals.beginToStudyAndJudge')}</EditorialButton>
-        </div>
-      </div>
-    )
   )
 
   return (
@@ -233,11 +119,7 @@ function CapturePanel(props: CapturePanelProps) {
           </p>
         )}
 
-        {renderUrlActions()}
-
-        {renderCaptureActions()}
-
-        {renderAiActions()}
+        <CaptureActions model={model} />
         <LazyWebWatchPicker open={webWatchOpen} initialUrl={value.trim()} onClose={() => setWebWatchOpen(false)} />
       </GlassCard>
     </div>
