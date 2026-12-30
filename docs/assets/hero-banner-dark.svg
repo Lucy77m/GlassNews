@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" fill="none" role="img" aria-label="GlassNews — Local-First Broadsheet Reader">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" fill="none" role="img" aria-label="GlassNews — The Desktop Broadsheet and Reading Workspace">
   <defs>
     <linearGradient id="gnb-d-bg" x1="0" y1="0" x2="960" y2="220" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#0D1117" />
@@ -182,17 +182,17 @@
     <rect x="248.5" y="86" width="3" height="48" rx="1.5" fill="#6D9BFF" />
 
     <!-- editorial microtype -->
-    <text x="918" y="32" text-anchor="end" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.4" fill="#77869A" opacity="0.72">VOL. 0.1 · MMXXVI</text>
-    <text x="918" y="198" text-anchor="end" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.2" fill="#77869A" opacity="0.72">WINDOWS x64 · MIT LICENSE</text>
-    <text x="292" y="32" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.4" fill="#77869A" opacity="0.72">ZERO-AI FIRST · 100% LOCAL-FIRST</text>
-    <text x="292" y="198" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.2" fill="#77869A" opacity="0.72">实时热点 · 干净正文 · 可选研判</text>
+    <text x="918" y="32" text-anchor="end" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.4" fill="#77869A" opacity="0.72">VOL. 0.2 · MMXXVI</text>
+    <text x="918" y="198" text-anchor="end" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.2" fill="#77869A" opacity="0.72">WINDOWS · MACOS · LINUX · MIT</text>
+    <text x="292" y="32" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.4" fill="#77869A" opacity="0.72">LIVE HEADLINES · MULTI-SOURCE · CLEAN READING</text>
+    <text x="292" y="198" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="8.5" font-weight="600" letter-spacing="2.2" fill="#77869A" opacity="0.72">全网热点 · 同题对照 · 沉浸精读</text>
 
     <!-- wordmark -->
     <text x="604" y="119" text-anchor="middle" font-family="'Newsreader', 'Playfair Display', Georgia, 'Times New Roman', serif" font-size="78" font-weight="700" letter-spacing="-2.4">
       <tspan fill="#F3F5F9">Glass</tspan><tspan fill="#6D9BFF">/</tspan><tspan fill="#F3F5F9">News</tspan>
     </text>
     <rect x="572" y="135" width="64" height="2.5" rx="1.25" fill="#6D9BFF" opacity="0.9" />
-    <text x="604" y="161" text-anchor="middle" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="4.1" fill="#93A1B5">LOCAL-FIRST BROADSHEET READER</text>
+    <text x="604" y="161" text-anchor="middle" font-family="'Inter', 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="4.1" fill="#93A1B5">THE DESKTOP BROADSHEET &amp; READING WORKSPACE</text>
   </g>
 
   <rect x="3.75" y="3.75" width="952.5" height="212.5" rx="21.25" stroke="#263241" stroke-width="1.5" />

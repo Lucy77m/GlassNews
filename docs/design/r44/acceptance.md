@@ -67,3 +67,12 @@
 - CHANGELOG 新增 0.2.0，日期写“待发布”。更新 SECURITY、CONTRIBUTING、CODE_SIGNING、DESIGN、roadmap、扩展说明和两份 GitHub 模板。
 - PASS：单测 2550 通过、21 跳过、0 失败（分 4 片），性能 9 通过、1 跳过，双工程类型、四语、Skill 同步、行数、红线、链接、设计变量、桌面与移动构建。移动入口 524.23 kB。日志在 artifacts/r44/w5。
 - 改 package.json 后首次 `pnpm exec` 会自动补跑 `pnpm install`，当次没有退出，已手动结束。锁文件未变，许可检查仍为 493 包。
+
+## W6 门面、截图与 README
+
+- 明暗 Banner 换成新文案，保留玻璃报纸图标和字标。
+- 桌面 8 张截图全部在 0.2.0 真实窗口重拍，1440×900，断网，一次性资料目录：头版、专题、精读、报摊、暖炭黑墨、GitHub、选题单、趋势推演。重拍命令 `node scripts/qa/readme-shots.mjs`，数据在 scripts/qa/readme-demo-data.ts。新闻、机构、人物、数字和仓库均为虚构，两份 README 都写明。Android 图沿用 v0.1.1。
+- 计划里的公开评论和 24 小时热力榜没有单独出图：断网窗口没有真实评论，报摊图已足够说明版面。
+- social-preview.png 还是 v0.1.0 界面和旧口号，一并重做（`node scripts/qa/social-preview.mjs`）。上传到 GitHub 仓库设置要用户手动做，NOT_RUN。
+- 中英 README 按首屏、亮点、下载、预览、剪藏与 MCP、架构、源码、常见问题重写。校验、未签名和升级说明收进折叠块。下载链接已指向 v0.2.0，发布前会是 404。
+- PASS：旧口号与 0.1.2、v24 在 README、Banner、package.json、Skill 中为 0；链接检查 0 死链；8 张截图无横向溢出，玻璃宿主最多 2。

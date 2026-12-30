@@ -11,6 +11,8 @@ type Size = { width: number; height: number }
 export type R39Options = {
   locale?: 'zh-CN' | 'ja-JP'; size?: Size; scale?: 1 | 1.25 | 1.5
   listing?: R39Listing; networkMode?: 'cn-direct' | 'global'; paperTheme?: string
+  /** 替换默认样本；此时所有信源都算同步成功。README 截图用。 */
+  topics?: (now: number) => R39Topic[]
 }
 
 const FAILURE = 'R39 synthetic failure: request timed out'
@@ -19,7 +21,7 @@ const feedId = (channel: R39Channel) => 'r39-feed-' + sha(channel.board).slice(0
 /** 观测表用的榜单名：RSS 以 feed 为单位。 */
 const boardOf = (channel: R39Channel) => channel.feedUrl ? 'feed:' + feedId(channel) : channel.board
 
-function seedDense(profile: string, topics: R39Topic[], now: number, watched: readonly number[]) {
+function seedDense(profile: string, topics: R39Topic[], now: number, watched: readonly number[], failing = true) {
   const db = new DatabaseSync(join(profile, 'glassnews.db'))
   const at = new Date(now).toISOString()
   const synced = new Date(now - 3 * 60_000).toISOString()
@@ -56,7 +58,7 @@ function seedDense(profile: string, topics: R39Topic[], now: number, watched: re
     const overseas = [...new Map(topics.flatMap((item) => item.sources).filter((item) => item.channel.global)
       .map((item) => [item.channel.board, item.channel])).values()]
     for (const channel of [...R39_CHANNELS, ...overseas]) {
-      const failed = channel === R39_FAILED
+      const failed = failing && channel === R39_FAILED
       const tier = channel.global ? 'global' : 'cn-direct'
       if (channel.feedUrl) feed.run(feedId(channel), channel.feedUrl, channel.label, synced, synced)
       else adapter.run(channel.board, tier, synced, failed ? null : synced, failed ? FAILURE : null, failed ? 2 : 0, counts.get(channel.board) ?? 0)
@@ -150,7 +152,7 @@ export async function withR39Window(options: R39Options, run: (fixture: R30Fixtu
       try { return Boolean(db.prepare('SELECT 1 FROM workspace_state WHERE id = 1').get()) } finally { db.close() }
     }, { timeout: 15_000 }).toBe(true)
     const now = Date.now()
-    seedDense(fixture.profile, r39Dataset(now, options.listing), now, options.listing === 'all-new' ? [] : [0, 3, 9])
+    seedDense(fixture.profile, options.topics?.(now) ?? r39Dataset(now, options.listing), now, options.listing === 'all-new' ? [] : [0, 3, 9], !options.topics)
     await applyR39Settings(fixture, {
       appearance: { paperTheme: options.paperTheme ?? 'studio-white' },
       sources: {

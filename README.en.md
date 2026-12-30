@@ -6,127 +6,208 @@
   <img alt="GlassNews" src="docs/assets/hero-banner-light.svg">
 </picture>
 
-<h1>Information Is All You Need.</h1>
+<h1>The whole internet’s headlines, on one calm page</h1>
 
-A local-first newspaper for your desktop. See what’s happening, then read the sources that explain why.
+Live trends, RSS and GitHub, gathered into a newspaper for your desktop. Compare how different outlets cover the same story,<br>read clean text with side-by-side translation, and keep notes in your own library. Bring your own AI model or MCP agent when you want to dig deeper.
 
-**Zero-AI First · 100% Local-First · [MIT](LICENSE)**
+**Information Is All You Need.**
 
-[简体中文](README.md) · [Why](#why) · [Download](#download) · [Gallery](#shots) · [The 4+1 views](#features) · [Architecture](#architecture) · [Build](#dev) · [FAQ](#faq) · [Roadmap & feedback](#roadmap)
+[![Latest release](https://img.shields.io/badge/release-v0.2.0-2B61CC)](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0)
+[![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Android%20companion-4A5568)](#download)
+[![License](https://img.shields.io/badge/license-MIT-2F6B4F)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Lucy77m/GlassNews?style=flat&color=9A6B1F)](https://github.com/Lucy77m/GlassNews/stargazers)
+
+[简体中文](README.md) · [Highlights](#features) · [Download](#download) · [Gallery](#shots) · [Clipper & MCP](#connect) · [Build from source](#dev)
 
 </div>
 
-<a id="why" name="why"></a>
-## Why GlassNews?
+![The GlassNews front page, with live headlines on the left and today’s top stories on the right](docs/assets/screenshot-realtime.png)
 
-Instead of opening ten feeds to follow one story, read the coverage together. GlassNews brings public trending lists and RSS feeds into a local workspace. Open a story from the front page, read the clean article, leave a note, and find it again later.
+No sign-up. Open it and read. Your subscriptions, bookmarks, notes and library are stored on your computer by default.
 
-There’s no account, sign-in, or model key required to read. The default is a light newspaper layout, with **Warm Charcoal Ink** for night reading. Your library stays on your device by default. Refreshing sources and free translation use the network; sync and configured models are opt-in.
+<a id="features" name="features"></a>
+## Highlights
+
+### See today’s big stories at a glance
+
+Trending lists and feeds are grouped by event. Open a story to see who reported it first, how it spread, where headlines and numbers differ, and which kinds of sources haven’t covered it yet.
+
+![A story page with seven sources and the route it took between them](docs/assets/screenshot-topic.png)
+
+### Read articles like a newspaper
+
+Get clean text without the clutter, or switch back to the original page in one click. Foreign-language articles can show a free translation next to each paragraph. Web clips, PDFs and `.eml` files open in the same reader.
+
+### Ten papers, light and dark
+
+Start with a bright broadsheet, or pick Warm Charcoal Ink and other color themes. The interface is available in Simplified Chinese, English, Japanese and Korean, with full keyboard control, reduced motion and high contrast.
+
+### Follow projects, take notes, find them again
+
+Browse GitHub Trending, READMEs and Releases without leaving the app. Highlights, notes, dossiers and local documents share one library. `Ctrl+K` searches it all and jumps to the matching sentence.
+
+### Add AI when you want it
+
+You don’t need a model to read the news. For multi-view analysis, refined translation or trend simulation, connect your own model provider or local Ollama and start each run yourself. Simulated content is clearly labeled.
+
+### Keep your own data
+
+Your library stays on your device unless you back it up or sync it through a folder, WebDAV or your local network. There is no telemetry. Refreshing sources and translating text do use the network. See the [privacy notes](SECURITY.md).
 
 <a id="download" name="download"></a>
-## Download v0.1.2
-
-> [!IMPORTANT]
-> **v0.1.2 (Desktop) is available.** Choose the file for your platform below, then verify its SHA-256 against the checksum list from the same [v0.1.2 release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2). This is a desktop-only update; **Android has no changes and continues using the signed [v0.1.1 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)**. The older [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) remains Windows x64 only.
+## Download v0.2.0
 
 | Platform | File | Notes |
 | --- | --- | --- |
-| Windows x64 | [GlassNews-Setup-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Setup-0.1.2-x64.exe) | Installer for day-to-day use |
-| Windows x64 | [GlassNews-Portable-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Portable-0.1.2-x64.exe) | Portable, no installation |
-| Linux x64 | [GlassNews-0.1.2-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x86_64.AppImage) | AppImage |
-| Linux x64 | [GlassNews-0.1.2-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-amd64.deb) | Debian / Ubuntu package |
-| macOS | [GlassNews-0.1.2-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-arm64.dmg) | Apple silicon (ARM64) |
-| macOS | [GlassNews-0.1.2-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x64.dmg) | Intel (x86_64) |
-| Agent Skill | [glassnews-skill-0.1.2.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/glassnews-skill-0.1.2.zip) | Optional agent setup and tool reference |
-| Android (v0.1.1) | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | APK signed by the maintainer (unchanged) |
+| **Windows x64** | [GlassNews-Setup-0.2.0-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-Setup-0.2.0-x64.exe) | Installer, recommended |
+| Windows x64 | [GlassNews-Portable-0.2.0-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-Portable-0.2.0-x64.exe) | Portable, no installation |
+| **macOS** | [GlassNews-0.2.0-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-arm64.dmg) | Apple silicon |
+| macOS | [GlassNews-0.2.0-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-x64.dmg) | Intel |
+| **Linux x64** | [GlassNews-0.2.0-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-x86_64.AppImage) | AppImage |
+| Linux x64 | [GlassNews-0.2.0-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-amd64.deb) | Debian / Ubuntu |
+| **Browser clipper** | [glassnews-clipper-chromium-0.2.0.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/glassnews-clipper-chromium-0.2.0.zip) | Chrome, Edge, Brave and others |
+| Browser clipper | [glassnews-clipper-firefox-0.2.0.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/glassnews-clipper-firefox-0.2.0.zip) | Firefox |
+| Agent Skill | [glassnews-skill-0.2.0.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/glassnews-skill-0.2.0.zip) | Instructions for AI agents |
+| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | Companion app, still v0.1.1 |
 
-- **Windows:** The installer lets you download an update and confirm installation; Portable only checks and notifies, so replace it manually. The builds are not code-signed and may trigger SmartScreen. Only download from the official Release; do not run a file with a mismatched checksum.
-- **Linux:** Run as a normal user and keep the Chromium sandbox on. Check for an update on demand, then manually replace the matching package. There is no automatic installation. See the [Linux guide](docs/linux-release.md).
-- **macOS:** The DMGs are not Developer ID signed or notarized. Gatekeeper may block first launch. `xattr -dr com.apple.quarantine` removes quarantine metadata. It does not verify, sign or notarize an app and is not a routine installation step. Verify the source and checksum first.
-- **Android:** The companion remains on `v0.1.1` (version code `102`, minimum API 26); verify against [v0.1.1 SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt). A debug build or emulator preview is not a signed release or evidence of coverage on physical devices. Use it to browse headlines and feeds, read saved content offline, or listen. Desktop and companion features are not identical.
+> [!NOTE]
+> These builds are not signed with a developer certificate, so Windows and macOS may block the first launch. Only download from the [official release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0), and check the SHA-256 first.
 
-> [!TIP]
-> Get [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/SHA256SUMS.txt) from the same Release and compare your file’s SHA-256 with the line for that **exact filename**. This checks integrity, not publisher identity. For example:
+<details>
+<summary><b>Verify your download, and platform notes</b></summary>
+
+Get [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/SHA256SUMS.txt) from the same release and compare the line with the **exact filename**. If it doesn’t match, don’t run the file. A checksum confirms the file is intact. It does not prove who published it.
 
 ```powershell
-Get-FileHash .\GlassNews-Setup-0.1.2-x64.exe -Algorithm SHA256
+Get-FileHash .\GlassNews-Setup-0.2.0-x64.exe -Algorithm SHA256
 ```
 
 ```bash
-sha256sum ./GlassNews-0.1.2-x86_64.AppImage
-shasum -a 256 ./GlassNews-0.1.2-arm64.dmg
+sha256sum ./GlassNews-0.2.0-x86_64.AppImage
+shasum -a 256 ./GlassNews-0.2.0-arm64.dmg
 ```
 
-`latest.yml` and `GlassNews-Setup-0.1.2-x64.exe.blockmap` are Windows update metadata, not files to install. The SHA-512 in `latest.yml` checks the installer’s contents.
+- **Windows:** SmartScreen may warn about an unknown publisher. The installer version can download updates and asks before installing. Portable only notifies you, so replace the file yourself.
+- **macOS:** The app is not Developer ID signed or notarized, and Gatekeeper may block it. Removing the quarantine flag does not add a signature. Check the source and checksum first.
+- **Linux:** Run as a normal user and keep the Chromium sandbox on. Updates are manual. See the [Linux guide](docs/linux-release.md).
+- **Android:** Nothing changed in this release. Keep using the signed `v0.1.1` APK, which needs Android 8.0 or later, and check it against the [v0.1.1 checksums](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt). Its features differ from the desktop app.
+- `latest.yml` and `.blockmap` are used by the Windows updater. You don’t need to download them.
 
-**Upgrading from Windows v0.1.0 / v0.1.1:** Export a backup before opening the new version with your existing profile. The SQLite migration upgrades v13/v23 to v24 and retains a pre-migration snapshot. The backup format remains v4. The upgrade test uses an isolated sample profile to check bookmarks, highlights, notes, follows, subscriptions and non-credential settings. See the [R32 acceptance record](docs/design/r32/acceptance.md) for results. Do not open an upgraded database directly with the old version.
+</details>
+
+<details>
+<summary><b>Upgrading from v0.1.x</b></summary>
+
+1. Export a backup from the old version.
+2. Install or open v0.2.0. Your library is upgraded to SQLite v25 automatically, and a `pre-v25` snapshot is saved first.
+3. Bookmarks, highlights, notes, follows, subscriptions, dossiers and regular settings are kept.
+
+Don’t open an upgraded library with an older version. See the [changelog](CHANGELOG.md) for what’s new and the [R44 record](docs/design/r44/acceptance.md) for upgrade test results (both in Chinese).
+
+</details>
 
 <a id="shots" name="shots"></a>
 ## Gallery
 
-| View | Preview |
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshot-reader.png" alt="Side-by-side translation, highlights and notes"><br><sub>Side-by-side translation, highlights and notes</sub></td>
+    <td width="50%"><img src="docs/assets/screenshot-charcoal.png" alt="Warm Charcoal Ink for reading at night"><br><sub>Warm Charcoal Ink for reading at night</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshot-channels.png" alt="The newsstand, with one card per source"><br><sub>The newsstand, with one card per source</sub></td>
+    <td width="50%"><img src="docs/assets/screenshot-github.png" alt="GitHub Trending and the built-in README reader"><br><sub>GitHub Trending and the built-in README reader</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshot-workbench.png" alt="Dossiers keep reports, excerpts and notes together"><br><sub>Dossiers keep reports, excerpts and notes together</sub></td>
+    <td width="50%"><img src="docs/assets/screenshot-swarm.png" alt="Optional trend simulation, labeled as simulated"><br><sub>Optional trend simulation, labeled as simulated</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Android companion</b></summary>
+
+<img src="docs/assets/screenshot-mobile.png" alt="Offline library in the Android companion" width="320">
+
+</details>
+
+<sub>Desktop images were captured from a real v0.2.0 window using the Chinese interface. The stories, organizations, people, numbers and GitHub repositories in them are fictional demo data. Source names only show the app’s source marks and are not linked to real reports. The Android image comes from a v0.1.1 emulator.</sub>
+
+<a id="connect" name="connect"></a>
+## Connect your browser and AI agents
+
+### Install the clipper in about 30 seconds
+
+1. Download and unzip the Chromium package, open `chrome://extensions` and turn on Developer mode.
+2. Choose **Load unpacked** and select the unzipped folder. Keep that folder in place.
+3. Select some text, press `Ctrl+Shift+Y`, then confirm in GlassNews.
+
+In Firefox, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the ZIP. You’ll need to load it again after restarting Firefox.
+
+| Permission | What it’s for |
 | --- | --- |
-| Light-paper front page and live feed (editorial demo) | ![Light-paper front page and live feed (editorial demo)](docs/assets/screenshot-realtime.png) |
-| Source directory, subscription and adding to a folder | ![Source directory, subscription and adding to a folder](docs/assets/screenshot-channels.png) |
-| Reading tabs, end of the article, translation completion and public comments | ![Reading tabs, end of the article, translation completion and public comments](docs/assets/screenshot-reader.png) |
-| GitHub Trending and the in-app README reader | ![GitHub Trending and the in-app README reader](docs/assets/screenshot-github.png) |
-| Optional trend simulation and fork (local loopback demo) | ![Optional trend simulation and fork (local loopback demo)](docs/assets/screenshot-swarm.png) |
-| Warm Charcoal Ink night theme (editorial demo) | ![Warm Charcoal Ink night theme (editorial demo)](docs/assets/screenshot-charcoal.png) |
-| Dossier workspace (local demo data) | ![Dossier workspace (local demo data)](docs/assets/screenshot-workbench.png) |
-| Android companion offline library (emulator) | ![Android companion offline library (emulator)](docs/assets/screenshot-mobile.png) |
+| `activeTab` | Reads the current page only when you click the extension, use its menu or press the shortcut |
+| `contextMenus` | Adds clipping to the right-click menu |
+| `scripting` | Gets the selected text or article from the current page |
+| `storage` | Saves the extension’s settings and pairing token |
 
-The desktop images show the packaged Windows v0.1.1 build. The front page and night theme use the same local synthetic news. The reader sample shows the end of the [official SQLite article](https://sqlite.org/testing.html), a key-free translation completion notice and one live public comment from [Hacker News](https://news.ycombinator.com/item?id=38963383). The workbench image shows a dossier; Rumor Desk and Burst Radar are separate views. Swarm uses a local loopback demo, not a remote model or actual public sentiment.
+The clipper doesn’t read cookies or browse in the background. See the [extension guide](extensions/glassnews-clipper/README.md) (in Chinese).
 
-The mobile capture shows the real Library screen on an offline Android 17 (API 37) AOSP emulator, using a Debug APK and four imported synthetic bookmarks. It is not a signed release, a physical-device test or an online test.
+### MCP and command line
 
-<a id="features" name="features"></a>
-## The 4+1 desktop views
+1. Open **Settings → Productivity & Connections → Advanced Automation & Integrations**.
+2. Copy the ready-made configuration for Claude Desktop, Cursor, Codex or OpenClaw.
+3. Paste it into that client and restart. Then ask: “Which stories are several outlets covering today?”
 
-| View | What you can do |
-| --- | --- |
-| **Real-time Headlines** | Browse the front page and live feed in a 65/35 split. Read coverage of the same event together, then check the original reports, timeline and notable changes. |
-| **Platforms & Channels** | Discover feeds at the newsstand and organize subscriptions into folders. Open multiple reading tabs, read extracted text locally and optionally load public comments or translate without a key. |
-| **GitHub Open Source** | Browse public Trending, READMEs and Releases without signing in. Tracking stays local; GitHub rate limits still apply. |
-| **Watchlist & Library** | Search articles and bookmarks with `Ctrl+K`. Organize evidence in a dossier, or open Rumor Desk and the 24-hour Burst Radar from Headlines to check sources. |
-| **Optional AI Desk** | With a model you configure, manually start a debate, AI translation or a Swarm fork. Simulations are labeled. They do not establish facts or predict actual outcomes. |
-
-- **Two network modes:** China-direct starts with 27 default sources; Global brings the total to 56. The 244 probe entries, 11 default-off specialist packs and 99 directory entries are overlapping counts, not an availability promise. The 12 read-only comment integrations do not bypass login walls.
-- **Reading and organization:** Add highlights or save an offline snapshot. The interface supports Simplified Chinese, English, Japanese and Korean, keyboard navigation, focus indicators, reduced motion and high contrast.
-- **Local data:** Export backups, sync through a local folder or WebDAV, or initiate a LAN transfer between the desktop and Android. Startup checks protect the database after an unclean exit, and recovery and safe mode are available. Your reading library stays on the device unless you choose to export, transfer or sync it.
-- **For agents:** Desktop MCP exposes 51 tools, 9 resources and 7 prompts. See the [Agent Skill](skills/glassnews-assistant/SKILL.md) for CLI and setup. HTTP loopback is off by default; write, push and model operations have separate controls.
+There are 51 tools, 9 resources and 7 prompts. Read tools work right away. Writing, pushing and model calls are off until you allow each one. See the [Agent Skill](skills/glassnews-assistant/SKILL.md) for commands and tools (in Chinese).
 
 <a id="architecture" name="architecture"></a>
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Sources["Public trends · RSS · Public comments"] --> Desktop["Electron main process · Guarded network access"]
-  Desktop <--> DB["Local SQLite WAL · schema v24"]
-  Desktop --> UI["React · 65/35 newspaper layout"]
-  DB --> Tools["CLI · MCP · Optional Agent Skill"]
-  DB <-->|"User-chosen backup / transfer / sync"| Phone["Android · Capacitor · Local storage"]
+  Sources["Public trends · RSS · GitHub · Public comments"] --> Desktop["Electron main process<br/>Fetch, group, extract"]
+  Clip["Browser clips · PDF · Email"] --> Desktop
+  Desktop <--> DB["Local SQLite · schema v25"]
+  Desktop --> UI["React interface"]
+  DB --> Tools["CLI · MCP · Agent Skill"]
+  DB <-->|"Backups, sync and transfers you start"| Other["Other computers · Android"]
 ```
+
+GlassNews starts with 30 sources that work from mainland China. Global mode brings the total to 59. There are also 11 specialist packs, off by default, a directory of 95 publications and 12 read-only public comment integrations. These numbers overlap, and source availability changes.
 
 <a id="dev" name="dev"></a>
 ## Build from source
 
-Use Node.js 24 and pnpm 11. CI pins pnpm `11.2.2`.
+You’ll need Node.js 24 and pnpm 11 (CI uses `11.2.2`).
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Run `pnpm typecheck` and `pnpm test` locally. Run real Electron window tests one at a time. See the [contribution guide](CONTRIBUTING.md) for Android, packaging and license checks.
+See the [contribution guide](CONTRIBUTING.md) for tests, packaging and code conventions.
 
 <a id="faq" name="faq"></a>
 ## FAQ
 
-**Does key-free translation work offline?** No. By default, the public translation service receives the text of visible headlines and opened articles for translation. You can switch automatic translation off in Settings. Refreshing feeds also needs a connection; cached articles remain readable locally.
+**Does free translation work offline?** No. The text is sent to a translation service. You can turn off automatic translation in Settings. Articles you’ve already read are saved locally and work offline.
 
-**Does Android ask for LAN access in the background?** No. The manifest declares 7 permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` and `ACCESS_LOCAL_NETWORK`. The last is only requested if Android requires it for LAN pairing or private WebDAV that you start in the foreground. Android checks for updates on demand and never downloads or installs the APK automatically.
+**Can I use it without an AI model?** Yes. Headlines, articles, search, notes, free translation and clipping don’t need one.
+
+**Can it read pages that need a login?** GlassNews only fetches public content and does not bypass login walls. You can use the clipper to save a page you’re already viewing.
+
+**Does the Android app access my local network in the background?** No. Android asks for permission only when you start a local pairing or connect to a private WebDAV server.
 
 <a id="roadmap" name="roadmap"></a>
-## Roadmap & feedback
+## Roadmap and feedback
 
-See the [changelog](CHANGELOG.md), [acceptance record](docs/design/r28/acceptance.md), and [signing and distribution notes](docs/CODE_SIGNING.md). Share feedback in [Issues](https://github.com/Lucy77m/GlassNews/issues), without attaching your database or keys. Report security issues privately as described in the [Security Policy](SECURITY.md).
+See the [roadmap](docs/roadmap.md) and [changelog](CHANGELOG.md) (in Chinese). Questions and ideas are welcome in [Issues](https://github.com/Lucy77m/GlassNews/issues). Please don’t upload your personal database or keys. Report security problems privately by following the [security policy](SECURITY.md).
+
+GlassNews is available under the [MIT License](LICENSE).

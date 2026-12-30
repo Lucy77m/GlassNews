@@ -81,7 +81,7 @@ function writeFixtureSettings(profile: string, locale: Locale, options: FixtureO
 // Fixed default-glossary fingerprint from computeGlossaryFingerprint(mergeGlossaryEntries('')).
 // Actual renderer hydration and the bilingual control still have to find these local cache entries.
 const glossaryFingerprint = '17c6af06860b1952'
-function fixtureTranslationKey(text: string) {
+export function fixtureTranslationKey(text: string) {
   const input = ['zh-CN', 'editorial', glossaryFingerprint, text].join(String.fromCharCode(0))
   const hash = (seed: number) => {
     let value = seed >>> 0

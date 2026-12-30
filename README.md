@@ -6,127 +6,208 @@
   <img alt="GlassNews" src="docs/assets/hero-banner-light.svg">
 </picture>
 
-<h1>《信息 Is All You Need》</h1>
+<h1>把全网热点揉成一份清爽桌面大报</h1>
 
-一份给新闻读者的本地大报。看今天在发生什么，也读清楚它为什么重要。
+把实时热榜、RSS 和 GitHub 动态聚成一份报纸。同一件事的多家报道放在一起，<br>读干净正文、双语对照、划线批注，再收进自己的资料库。需要深挖时，再接上你的 AI 模型或 MCP Agent。
 
-**Zero-AI First · 100% Local-First · [MIT](LICENSE)**
+**《信息 Is All You Need》**
 
-[English](README.en.md) · [为什么](#why) · [下载安装](#download) · [界面预览](#shots) · [4+1 玩法](#features) · [架构](#architecture) · [源码构建](#dev) · [常见问题](#faq) · [路线与反馈](#roadmap)
+[![最新版本](https://img.shields.io/badge/release-v0.2.0-2B61CC)](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0)
+[![支持平台](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-Android%20companion-4A5568)](#download)
+[![许可](https://img.shields.io/badge/license-MIT-2F6B4F)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/Lucy77m/GlassNews?style=flat&color=9A6B1F)](https://github.com/Lucy77m/GlassNews/stargazers)
+
+[English](README.en.md) · [核心亮点](#features) · [立即下载](#download) · [界面预览](#shots) · [剪藏与 MCP](#connect) · [从源码运行](#dev)
 
 </div>
 
-<a id="why" name="why"></a>
-## 为什么做 GlassNews？
+![GlassNews 头版：左侧实时热点，右侧今天要闻](docs/assets/screenshot-realtime.png)
 
-打开十个热榜，不如把同一件事放在一起读。GlassNews 把公开热榜和 RSS 拉到本机，按话题整理好。你从头版打开一条报道，读完干净正文，留下批注或收藏，下次还能搜回来。
+免注册，打开就能读。订阅、收藏、批注和资料库默认存在你的电脑里。
 
-看新闻不需要注册、登录或填模型 Key。默认是亮色报纸，也可以切换到**暖炭黑墨**。阅读库默认留在本机。刷新和免费直译会联网；工作台同步与自配模型要由你启用。
+<a id="features" name="features"></a>
+## 核心亮点
+
+### 一屏看懂今天的大事
+
+热榜和订阅自动按事件归拢。打开一个话题，就能看到谁先报道、怎样传开、各家标题和数字有什么不同，以及哪一类来源还没有跟进。
+
+![专题页：七家来源的报道与传播路线](docs/assets/screenshot-topic.png)
+
+### 像读报纸一样读正文
+
+网页去掉广告和杂讯，留下干净正文，也能一键切回原貌网页。外文可以逐段对照免费直译。网页剪藏、PDF 和 `.eml` 邮件也能用同一个阅读器打开。
+
+### 十套纸面，亮暗都舒服
+
+默认是亮色大报，另有暖炭黑墨、藏青象牙、富士晨光等纸面。界面支持简体中文、英语、日语和韩语，也支持全键盘操作、减少动态效果和高对比度。
+
+### 追项目，做笔记，找得回来
+
+在应用里看 GitHub Trending、README 和 Releases。划线、批注、选题单、本地文档都进同一个资料库，`Ctrl+K` 能搜到，并直接跳到命中的那一句。
+
+### 想深入时，再接 AI
+
+看新闻不需要模型。需要多方研判、精译或趋势推演时，接入自己的大模型服务或本机 Ollama，由你手动启动。模拟内容会明确标注。
+
+### 数据留在自己手里
+
+资料默认保存在本机，可以备份，也可以通过文件夹、WebDAV 或局域网与其他设备同步。应用不含遥测。刷新来源和翻译需要联网，详见[隐私边界](SECURITY.md)。
 
 <a id="download" name="download"></a>
-## 下载 v0.1.2
-
-> [!IMPORTANT]
-> **v0.1.2（桌面版）已发布。** 选择下表对应平台的文件，并用同一 [v0.1.2 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2) 的校验清单核对 SHA-256。本版为桌面端体验更新，**Android 伴侣端无改动，继续使用 [v0.1.1 签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)**。较早的 [v0.1.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.0) 仍仅提供 Windows x64 版。
+## 下载 v0.2.0
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows x64 | [GlassNews-Setup-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Setup-0.1.2-x64.exe) | 安装版，适合日常使用 |
-| Windows x64 | [GlassNews-Portable-0.1.2-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Portable-0.1.2-x64.exe) | 便携版，无需安装 |
-| Linux x64 | [GlassNews-0.1.2-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x86_64.AppImage) | AppImage |
-| Linux x64 | [GlassNews-0.1.2-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-amd64.deb) | Debian / Ubuntu 安装包 |
-| macOS | [GlassNews-0.1.2-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-arm64.dmg) | Apple Silicon（ARM64） |
-| macOS | [GlassNews-0.1.2-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-0.1.2-x64.dmg) | Intel（x86_64） |
-| Agent Skill | [glassnews-skill-0.1.2.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/glassnews-skill-0.1.2.zip) | 可选的 Agent 接入说明与工具索引 |
-| Android（沿用 v0.1.1） | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | 维护者签名的 APK（本版未改动） |
+| **Windows x64** | [GlassNews-Setup-0.2.0-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-Setup-0.2.0-x64.exe) | 安装版，推荐 |
+| Windows x64 | [GlassNews-Portable-0.2.0-x64.exe](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-Portable-0.2.0-x64.exe) | 便携版，免安装 |
+| **macOS** | [GlassNews-0.2.0-arm64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-arm64.dmg) | Apple 芯片 |
+| macOS | [GlassNews-0.2.0-x64.dmg](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-x64.dmg) | Intel |
+| **Linux x64** | [GlassNews-0.2.0-x86_64.AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-x86_64.AppImage) | AppImage |
+| Linux x64 | [GlassNews-0.2.0-amd64.deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-amd64.deb) | Debian / Ubuntu |
+| **浏览器剪藏** | [glassnews-clipper-chromium-0.2.0.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/glassnews-clipper-chromium-0.2.0.zip) | Chrome、Edge、Brave 等 |
+| 浏览器剪藏 | [glassnews-clipper-firefox-0.2.0.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/glassnews-clipper-firefox-0.2.0.zip) | Firefox |
+| Agent Skill | [glassnews-skill-0.2.0.zip](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/glassnews-skill-0.2.0.zip) | 给 AI Agent 的使用说明 |
+| Android | [GlassNews-0.1.1-android.apk](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/GlassNews-0.1.1-android.apk) | 伴侣端，沿用 v0.1.1 |
 
-- **Windows：**安装版可手动下载更新，再由你确认安装；便携版只检查和提示，需要手动换文件。发行包未做代码签名，SmartScreen 可能提示。请只从官方 Release 下载，摘要不符就不要运行。
-- **Linux：**以普通用户运行并保留 Chromium 沙箱。更新检查由你发起，选本机对应格式手动替换，不自动安装。见 [Linux 说明](docs/linux-release.md)。
-- **macOS：**DMG 未做 Developer ID 签名及公证，Gatekeeper 可能阻止启动。`xattr -dr com.apple.quarantine` 会移除隔离标记，不能补上签名或公证；不要把它当成默认安装步骤。请先核对来源与摘要。
-- **Android：**伴侣端继续使用 `v0.1.1`（版本号 `102`，最低 API 26），请核对 [v0.1.1 SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt)。调试包和模拟器预览不是签名发行包，也不代表每台实体设备已测。可以看热点、管理订阅、离线阅读已保存内容和听读；桌面端与伴侣端的功能范围不同。
+> [!NOTE]
+> 安装包没有做开发者签名，Windows 和 macOS 首次打开可能会拦截。请只从 [官方 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0) 下载，并先核对 SHA-256。
 
-> [!TIP]
-> 从同一 Release 下载 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/SHA256SUMS.txt)，把文件的 SHA-256 与**同名那一行**比对。它验证文件完整性，不等于发布者签名。例如：
+<details>
+<summary><b>核对文件与各平台说明</b></summary>
+
+从同一个 Release 下载 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/SHA256SUMS.txt)，与**同名那一行**比对。不一致就不要运行。校验只能确认文件完整，不等于发布者签名。
 
 ```powershell
-Get-FileHash .\GlassNews-Setup-0.1.2-x64.exe -Algorithm SHA256
+Get-FileHash .\GlassNews-Setup-0.2.0-x64.exe -Algorithm SHA256
 ```
 
 ```bash
-sha256sum ./GlassNews-0.1.2-x86_64.AppImage
-shasum -a 256 ./GlassNews-0.1.2-arm64.dmg
+sha256sum ./GlassNews-0.2.0-x86_64.AppImage
+shasum -a 256 ./GlassNews-0.2.0-arm64.dmg
 ```
 
-`latest.yml` 和 `GlassNews-Setup-0.1.2-x64.exe.blockmap` 供 Windows 更新通道使用，不用手动安装；`latest.yml` 的 SHA-512 用于验证安装包内容。
+- **Windows**：SmartScreen 可能提示未知发布者。安装版可以检查并下载更新，由你确认后安装；便携版只提示，需要手动换文件。
+- **macOS**：未做 Developer ID 签名和公证，Gatekeeper 可能阻止启动。移除隔离标记不会补上签名，请先核对来源与摘要。
+- **Linux**：请用普通用户运行，并保留 Chromium 沙箱。更新需要手动替换，见 [Linux 说明](docs/linux-release.md)。
+- **Android**：本次没有改动，继续使用 `v0.1.1` 签名 APK，最低支持 Android 8.0。请核对 [v0.1.1 的校验清单](https://github.com/Lucy77m/GlassNews/releases/download/v0.1.1/SHA256SUMS.txt)。功能范围与桌面版不同。
+- `latest.yml` 和 `.blockmap` 供 Windows 更新使用，不用下载。
 
-**从 Windows v0.1.0 / v0.1.1 升级：**先导出备份，再在原配置上启动新版。SQLite 迁移从 v13/v23 升级至 v24，迁移前会留快照，Backup 仍为 v4。升级验证使用隔离样本，检查收藏、高亮、笔记、关注、订阅和非凭据设置是否保留；结果见[R32 验收账本](docs/design/r32/acceptance.md)。不要拿旧程序直接打开已升级的库。
+</details>
+
+<details>
+<summary><b>从 v0.1.x 升级</b></summary>
+
+1. 先在旧版里导出一份备份。
+2. 安装或打开 v0.2.0，资料库会自动升级到 SQLite v25。升级前会另存一份 `pre-v25` 快照。
+3. 收藏、高亮、笔记、关注、订阅、选题单和普通设置都会保留。
+
+升级后请不要再用旧版本打开同一个资料库。完整变化见 [CHANGELOG](CHANGELOG.md)，升级验证结果见 [R44 验收记录](docs/design/r44/acceptance.md)。
+
+</details>
 
 <a id="shots" name="shots"></a>
 ## 界面预览
 
-| 场景 | 预览 |
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshot-reader.png" alt="外文双语对照、划线与批注"><br><sub>外文双语对照、划线与批注</sub></td>
+    <td width="50%"><img src="docs/assets/screenshot-charcoal.png" alt="暖炭黑墨，适合夜里读"><br><sub>暖炭黑墨，适合夜里读</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshot-channels.png" alt="报摊：每个来源一张卡，一眼扫完"><br><sub>报摊：每个来源一张卡，一眼扫完</sub></td>
+    <td width="50%"><img src="docs/assets/screenshot-github.png" alt="GitHub 热榜与站内 README"><br><sub>GitHub 热榜与站内 README</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshot-workbench.png" alt="选题单：把报道、摘录和笔记放在一起"><br><sub>选题单：把报道、摘录和笔记放在一起</sub></td>
+    <td width="50%"><img src="docs/assets/screenshot-swarm.png" alt="可选的趋势推演，结果标明为模拟"><br><sub>可选的趋势推演，结果标明为模拟</sub></td>
+  </tr>
+</table>
+
+<details>
+<summary><b>Android 伴侣端</b></summary>
+
+<img src="docs/assets/screenshot-mobile.png" alt="Android 伴侣端的离线收藏" width="320">
+
+</details>
+
+<sub>桌面图拍自 v0.2.0 的真实窗口。图中的新闻、机构、人物、数字和 GitHub 仓库都是虚构的演示数据，来源名称只用于展示字标，与真实报道无关。Android 图拍自 v0.1.1 模拟器。</sub>
+
+<a id="connect" name="connect"></a>
+## 接上浏览器和 AI Agent
+
+### 浏览器剪藏，约 30 秒装好
+
+1. 下载并解压 Chromium 版 ZIP，打开 `chrome://extensions`，开启开发者模式。
+2. 点「加载已解压的扩展程序」，选择解压后的文件夹，并保留这个文件夹。
+3. 选中一段文字，按 `Ctrl+Shift+Y`，在 GlassNews 里确认后收下。
+
+Firefox 请打开 `about:debugging#/runtime/this-firefox`，用「临时载入附加组件」选择 ZIP，重启浏览器后要重新载入。
+
+| 权限 | 用来做什么 |
 | --- | --- |
-| 浅色纸面的 65/35 头版与实时流（编读演示） | ![浅色纸面的 65/35 头版与实时流（编读演示）](docs/assets/screenshot-realtime.png) |
-| 精选目录、订阅与加入文件夹 | ![精选目录、订阅与加入文件夹](docs/assets/screenshot-channels.png) |
-| 多标签、正文尾部、直译完成提示与公开评论 | ![多标签、正文尾部、直译完成提示与公开评论](docs/assets/screenshot-reader.png) |
-| GitHub Trending 与站内 README | ![GitHub Trending 与站内 README](docs/assets/screenshot-github.png) |
-| 可选的趋势推演与分叉（本机回环演示） | ![可选的趋势推演与分叉（本机回环演示）](docs/assets/screenshot-swarm.png) |
-| 暖炭黑墨夜间纸面（编读演示） | ![暖炭黑墨夜间纸面（编读演示）](docs/assets/screenshot-charcoal.png) |
-| 选题单工作台（本地演示素材） | ![选题单工作台（本地演示素材）](docs/assets/screenshot-workbench.png) |
-| Android 伴侣端的离线收藏（模拟器） | ![Android 伴侣端的离线收藏（模拟器）](docs/assets/screenshot-mobile.png) |
+| `activeTab` | 只在你点击扩展、右键或按快捷键时读取当前页 |
+| `contextMenus` | 在右键菜单里添加剪藏入口 |
+| `scripting` | 从当前页取出选中文字或正文 |
+| `storage` | 保存扩展自己的设置和配对口令 |
 
-桌面图来自打包的 Windows v0.1.1，头版和暖炭黑墨使用同一组本地合成新闻作演示。精读样本为 [SQLite 官方正文](https://sqlite.org/testing.html) 与 [Hacker News 公开讨论](https://news.ycombinator.com/item?id=38963383)；图中是文章尾部、免 Key 直译完成提示和一条实时取得的公开评论。选题单是工作台图，风声观察与爆发榜是另两场景。Swarm 是本机回环演示，未调用联网模型，不是真实发言或实际舆情。
+扩展不读 Cookie，也不在后台浏览。更多说明见[扩展文档](extensions/glassnews-clipper/README.md)。
 
-移动图来自离线的 Android 17（API 37）AOSP 模拟器，实装 Debug APK 后在真实收藏页显示 4 条导入的合成收藏。不是签名发行包、实体设备或联网验收。
+### MCP 与命令行
 
-<a id="features" name="features"></a>
-## 桌面 4+1：先读新闻，再选工具
+1. 打开「设置 → 效率与连接 → 高级自动化与外部集成」。
+2. 为 Claude Desktop、Cursor、Codex 或 OpenClaw 复制现成配置。
+3. 粘贴到对应客户端，重启后就能问：“今天有哪些事被多家媒体同时报道？”
 
-| 视图 | 能做什么 |
-| --- | --- |
-| **实时热点** | 在 65/35 双栏里看头版和实时流。把同一事件的报道放在一起，核对原文、扩散时间与重要变化。 |
-| **平台与频道** | 在报摊逛目录、订阅 RSS，再用文件夹整理。开多个阅读标签，读提取到本机的正文，按需拉取公开评论或使用免 Key 直译。 |
-| **GitHub 开源** | 无需登录就能看 Trending、读 README、查 Releases。收藏和追踪留在本地；GitHub 服务的限流仍然适用。 |
-| **关注与收藏** | `Ctrl+K` 搜正文和收藏，用选题单整理证据与出处；从实时热点打开风声与传闻观察室、24h 爆发榜，补查来源。 |
-| **可选 AI 研判台** | 自配模型后，手动启动多方研判、AI 精译或 Swarm 分叉推演。模拟内容明确标注，不替代事实核验或预测结果。 |
-
-- **双网络模式：**纯国内直连默认 27 个源；切换全球全源后默认共 56 个。244 个探针条目、11 套默认关闭的专业源包、99 条精选目录不是三个可相加的数字；公开源的可用性会变。12 路评论只读接入，需登录的内容不会绕过。
-- **阅读和整理：**保存时可做高亮批注或离线快照。简体中文、英语、日语、韩语四种界面语言，支持键盘操作、焦点提示、减少动态效果和高对比度。
-- **本地资料：**提供导出备份、文件夹或 WebDAV 同步，以及 Android 与桌面间的按需局域网传输。异常退出时检查数据库，必要时使用恢复或安全模式。除非你主动导出、传输或同步，阅读库默认留在设备上。
-- **给 Agent 的接口：**桌面 MCP 提供 51 个工具、9 个资源、7 个提示词；CLI 与 [Agent Skill](skills/glassnews-assistant/SKILL.md) 入口另有说明。HTTP 回环默认关闭，写入、推送和模型调用各有门控。
+共有 51 个工具、9 个资源和 7 个提示词。读取类工具可以直接使用；写入、推送和模型调用默认关闭，需要你分别允许。命令行与工具清单见 [Agent Skill](skills/glassnews-assistant/SKILL.md)。
 
 <a id="architecture" name="architecture"></a>
-## 架构
+## 技术架构
 
 ```mermaid
 flowchart LR
-  Sources["公开热榜 · RSS · 公开评论"] --> Desktop["Electron 主进程 · 受控网络"]
-  Desktop <--> DB["本机 SQLite WAL · schema v24"]
-  Desktop --> UI["React · 65/35 编辑大报"]
-  DB --> Tools["CLI · MCP · 可选 Agent Skill"]
-  DB <-->|"用户选择的备份 / 传输 / 同步"| Phone["Android · Capacitor · 本地存储"]
+  Sources["公开热榜 · RSS · GitHub · 公开评论"] --> Desktop["Electron 主进程<br/>抓取、归拢、正文提取"]
+  Clip["浏览器剪藏 · PDF · 邮件"] --> Desktop
+  Desktop <--> DB["本机 SQLite · schema v25"]
+  Desktop --> UI["React 界面"]
+  DB --> Tools["CLI · MCP · Agent Skill"]
+  DB <-->|"由你发起的备份、同步、传输"| Other["其他电脑 · Android"]
 ```
+
+默认启用 30 个国内来源，切换到全球模式后共 59 个。另有 11 套默认关闭的专业源包、95 条精选报刊目录和 12 路只读公开评论。这些数字有重叠，来源可用性也会变化。
 
 <a id="dev" name="dev"></a>
 ## 从源码运行
 
-推荐用 Node.js 24 和 pnpm 11（CI 固定 `11.2.2`）。
+需要 Node.js 24 和 pnpm 11（CI 固定 `11.2.2`）。
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-`pnpm typecheck` 和 `pnpm test` 用于本地验证；Electron 真实窗口测试须串行。Android 源码入口、各平台打包以及许可检查见 [贡献指南](CONTRIBUTING.md)。
+测试、打包与代码约定见[贡献指南](CONTRIBUTING.md)。
 
 <a id="faq" name="faq"></a>
 ## 常见问题
 
-**免 Key 直译是不是完全离线？** 不是。默认会为可见标题和打开的文章联网请求免费直译，将待译文本发给翻译服务；你可以在设置中关闭自动直译。刷新公开源同样要联网，已落盘的内容仍可在本地读。
+**免费直译是离线的吗？** 不是。待译文字会发给翻译服务。可以在设置里关闭自动翻译；读过的内容会存在本机，断网也能看。
 
-**Android 会在后台索取局域网权限吗？** 不会。清单声明 7 项权限：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`、`RECEIVE_BOOT_COMPLETED`、`ACCESS_LOCAL_NETWORK`。最后一项只在你主动发起前台局域网配对或私有 WebDAV、且系统要求时申请。Android 手动检查更新，不会自动下载或安装 APK。
+**没有 AI 模型能用吗？** 能。热点、正文、搜索、批注、直译和剪藏都不需要模型。
+
+**能看登录后才能看的内容吗？** GlassNews 只抓取公开内容，不会绕过登录墙。你可以用剪藏扩展，保存自己正在看的网页。
+
+**Android 会在后台访问局域网吗？** 不会。只有你主动发起局域网配对或连接私有 WebDAV 时，系统才会询问权限。
 
 <a id="roadmap" name="roadmap"></a>
 ## 路线与反馈
 
-见 [变更记录](CHANGELOG.md)、[验收账本](docs/design/r28/acceptance.md) 与 [签名和分发边界](docs/CODE_SIGNING.md)。欢迎在 [Issues](https://github.com/Lucy77m/GlassNews/issues) 分享阅读体验，不要上传个人数据库或密钥。安全问题请按 [安全政策](SECURITY.md) 私下报告。
+看看[路线图](docs/roadmap.md)和[变更记录](CHANGELOG.md)。遇到问题或有想法，欢迎到 [Issues](https://github.com/Lucy77m/GlassNews/issues) 告诉我们，请不要上传个人数据库或密钥。安全问题请按[安全政策](SECURITY.md)私下报告。
+
+GlassNews 使用 [MIT 许可](LICENSE)。
