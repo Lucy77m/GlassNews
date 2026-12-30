@@ -8,7 +8,8 @@ import { requestPulseTopicReading } from '@/lib/pulse-view-intent'
 import { translateUnits } from '@/lib/translation-store'
 import { captureMaterialToWorkspace, markSavedArticleRead, resumeWorkspaceCapsule, saveManualTopicSnapshot, setTopicTrackingStatus, snoozeWorkspaceCapsule, toggleSavedArticle, toggleTopicPinnedState, updateSavedArticleMeta } from '@/lib/workspace-actions'
 import { applyCapsuleVerification, type VerificationPayload } from '@/lib/workspace-filters'
-import { getDueReviewCapsules, updateWorkspace, useWorkspace } from '@/lib/workspace-store'
+import { flushWorkspace, getDueReviewCapsules, updateWorkspace, useWorkspace } from '@/lib/workspace-store'
+import type { SavedMetaResult } from '@/lib/saved-article-limits'
 import { getPlatformAdapter } from '@/platform'
 import { updateSessionMemory, updateSettings, useDesktopSettings } from '@/settings/store'
 import type { useShellOverlays } from './useShellOverlays'
@@ -136,8 +137,17 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
     )
   }
 
+  /** The current offline save of each article. An older one, or one for an article since removed, reports nothing. */
+  const offlineRuns = useRef(new Map<string, symbol>())
   const runOfflineSnapshotForArticle = useCallback(
     (source: { url: string; title: string; excerpt?: string; platform?: Platform }) => {
+      const run = Symbol(source.url)
+      offlineRuns.current.set(source.url, run)
+      const finish = (result: { offlineStatus: 'ready' | 'failed'; offlineSavedAt?: string }) => {
+        if (offlineRuns.current.get(source.url) !== run) return
+        offlineRuns.current.delete(source.url)
+        updateWorkspace((current) => updateSavedArticleMeta(current, source.url, result))
+      }
       updateWorkspace((current) =>
         updateSavedArticleMeta(current, source.url, { offlineStatus: 'saving' }),
       )
@@ -147,19 +157,8 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
           title: source.title,
           fallbackExcerpt: source.excerpt,
         })
-        .then((res) => {
-          updateWorkspace((current) =>
-            updateSavedArticleMeta(current, source.url, {
-              offlineStatus: res.ok ? 'ready' : 'failed',
-              offlineSavedAt: res.savedAt,
-            }),
-          )
-        })
-        .catch(() => {
-          updateWorkspace((current) =>
-            updateSavedArticleMeta(current, source.url, { offlineStatus: 'failed' }),
-          )
-        })
+        .then((res) => finish({ offlineStatus: res.ok ? 'ready' : 'failed', offlineSavedAt: res.savedAt }))
+        .catch(() => finish({ offlineStatus: 'failed' }))
     },
     [],
   )
@@ -167,15 +166,20 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
   const handleToggleSaveArticle = useCallback(
     (source: SourceItem, clusterId?: string) => {
       let savedNow = false
-      updateWorkspace((current) => {
+      const accepted = updateWorkspace((current) => {
         const res = toggleSavedArticle(current, source, clusterId)
         savedNow = res.saved
         return res.workspace
       })
+      if (!accepted) {
+        showToast(t('r43.saved.readOnly'), 'error')
+        return
+      }
       if (savedNow) {
         runOfflineSnapshotForArticle(source)
         showToast(t('common.alreadyCollectedAndStartedBackground'), 'success')
       } else {
+        offlineRuns.current.delete(source.url)
         void getPlatformAdapter().offlineMedia.unpinArticle(source.url).catch(() => {})
         showToast(t('common.movedOutOfFavorites'), 'success')
       }
@@ -184,8 +188,14 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
   )
 
   const handleUpdateSavedArticleMeta = useCallback(
-    (url: string, patch: { tags?: string[]; note?: string }) => {
-      updateWorkspace((current) => updateSavedArticleMeta(current, url, patch))
+    async (url: string, patch: { tags?: string[]; note?: string }): Promise<SavedMetaResult> => {
+      if (!updateWorkspace((current) => updateSavedArticleMeta(current, url, patch))) return 'read-only'
+      try {
+        await flushWorkspace()
+        return 'saved'
+      } catch {
+        return 'failed'
+      }
     },
     [],
   )
@@ -254,7 +264,7 @@ export function useWorkspaceHandlers({ isCaptureWindow, settings, hydrated, work
       if (payload.readLater && capturedSource) {
         handleToggleSaveArticle(capturedSource, targetId || undefined)
         const clipQuote = payload.clip?.quote?.trim()
-        if (clipQuote) handleUpdateSavedArticleMeta(capturedSource.url, { note: clipQuote })
+        if (clipQuote) void handleUpdateSavedArticleMeta(capturedSource.url, { note: clipQuote })
       }
 
       if (payload.action === 'debate') {

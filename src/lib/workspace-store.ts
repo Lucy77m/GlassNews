@@ -1,3 +1,4 @@
+import { limitSavedNote, limitSavedTags } from './saved-article-limits'
 import { ALL_ADAPTER_CATALOG } from '@/settings/schema'
 import { useSyncExternalStore } from 'react'
 import { createSerializedSave, type SaveStatus } from './serialized-save'
@@ -102,16 +103,9 @@ function sanitizeSavedArticle(value: unknown): SavedArticleItem | null {
     return null
   }
   const rawTags = Array.isArray(value.tags)
-    ? Array.from(
-        new Set(
-          value.tags
-            .filter((tag): tag is string => typeof tag === 'string')
-            .map((tag) => tag.trim().slice(0, 24))
-            .filter(Boolean),
-        ),
-      ).slice(0, 12)
+    ? limitSavedTags(value.tags.filter((tag): tag is string => typeof tag === 'string'))
     : undefined
-  const rawNote = typeof value.note === 'string' ? value.note.trim().slice(0, 2000) : undefined
+  const rawNote = typeof value.note === 'string' ? limitSavedNote(value.note) : undefined
   const rawOfflineStatus =
     value.offlineStatus === 'none' ||
     value.offlineStatus === 'saving' ||
@@ -398,11 +392,13 @@ export async function hydrateWorkspaceStore(seedClusters: TopicCluster[] = [], s
 
 export function getWorkspaceSnapshot(): WorkspaceV1 { return workspaceState }
 export function isWorkspaceHydrated(): boolean { return workspaceHydrated }
-export function updateWorkspace(updater: (current: WorkspaceV1) => WorkspaceV1): void {
-  if (!workspaceHydrated || persistence.recovery) return
+/** False when the workspace takes no changes, so callers never report them as saved. */
+export function updateWorkspace(updater: (current: WorkspaceV1) => WorkspaceV1): boolean {
+  if (!workspaceHydrated || persistence.recovery) return false
   workspaceState = { ...updater(workspaceState), updatedAt: new Date().toISOString() }
   emit()
   scheduleSave()
+  return true
 }
 export async function resetWorkspaceStore(seedClusters: TopicCluster[] = [], seedCapsules: PredictionCapsule[] = []): Promise<void> {
   workspaceHydrated = false

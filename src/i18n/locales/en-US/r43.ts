@@ -16,4 +16,13 @@ export const r43 = {
   'r43.quality.partial': 'Some figures could not be read this time',
   'r43.quality.partialHint': 'Grades are not affected. Suggested sources are missing for now.',
   'r43.quality.ungraded': 'Sources are left ungraded this time to avoid a wrong grade. Refresh to try again.',
+  'r43.saved.noteTooLong': 'Notes can hold {max} characters. Remove {over} to save.',
+  'r43.saved.noteKept': 'This note is not saved yet. Your text is still here, so you can save again.',
+  'r43.saved.tagTooLong': 'Tags can hold {max} characters, {over} too many',
+  'r43.saved.tagsFull': 'A saved article can have {max} tags',
+  'r43.saved.readOnly': 'The workspace is read-only right now, so the change was not saved',
+  'r43.saved.notWritten': 'The change was not written to disk. Try again',
+  'r43.progress.newest': 'Back to the latest batch',
+  'r43.progress.older': 'Show an earlier batch',
+  'r43.progress.evidenceFailed': 'The records of this topic could not be read',
 }

@@ -16,4 +16,13 @@ export const r43 = {
   'r43.quality.partial': '今回読み取れなかった指標があります',
   'r43.quality.partialHint': '評価に影響はありません。おすすめの情報源は一時的に表示されません。',
   'r43.quality.ungraded': '誤った評価を避けるため、今回は評価を付けていません。更新すると再試行します。',
+  'r43.saved.noteTooLong': 'メモは {max} 文字までです。{over} 文字減らすと保存できます。',
+  'r43.saved.noteKept': 'メモはまだ保存されていません。入力内容は残っているので、もう一度保存できます。',
+  'r43.saved.tagTooLong': 'タグは {max} 文字までです（{over} 文字超過）',
+  'r43.saved.tagsFull': '保存した記事に付けられるタグは {max} 個までです',
+  'r43.saved.readOnly': 'ワークスペースは読み取り専用のため、変更は保存されませんでした',
+  'r43.saved.notWritten': '変更をディスクに書き込めませんでした。もう一度お試しください',
+  'r43.progress.newest': '最新の一覧に戻る',
+  'r43.progress.older': '以前の一覧を見る',
+  'r43.progress.evidenceFailed': 'このトピックの記録を読み取れませんでした',
 }

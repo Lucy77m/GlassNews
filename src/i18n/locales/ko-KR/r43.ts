@@ -16,4 +16,13 @@ export const r43 = {
   'r43.quality.partial': '이번에 읽지 못한 지표가 있습니다',
   'r43.quality.partialHint': '등급에는 영향이 없습니다. 추천 출처는 잠시 표시되지 않습니다.',
   'r43.quality.ungraded': '잘못된 등급을 피하려고 이번에는 등급을 매기지 않았습니다. 새로 고치면 다시 시도합니다.',
+  'r43.saved.noteTooLong': '메모는 {max}자까지입니다. {over}자를 줄이면 저장할 수 있습니다.',
+  'r43.saved.noteKept': '메모가 아직 저장되지 않았습니다. 입력한 내용은 그대로 있으니 다시 저장할 수 있습니다.',
+  'r43.saved.tagTooLong': '태그는 {max}자까지입니다({over}자 초과)',
+  'r43.saved.tagsFull': '저장한 글에는 태그를 {max}개까지 붙일 수 있습니다',
+  'r43.saved.readOnly': '작업 공간이 읽기 전용이라 변경 내용을 저장하지 않았습니다',
+  'r43.saved.notWritten': '변경 내용을 디스크에 쓰지 못했습니다. 다시 시도하세요',
+  'r43.progress.newest': '최신 목록으로 돌아가기',
+  'r43.progress.older': '이전 목록 보기',
+  'r43.progress.evidenceFailed': '이 토픽의 기록을 읽지 못했습니다',
 }

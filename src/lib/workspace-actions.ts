@@ -1,3 +1,4 @@
+import { limitSavedNote, limitSavedTags } from './saved-article-limits'
 import type {
   SourceItem,
   TopicCluster,
@@ -650,18 +651,8 @@ export function updateSavedArticleMeta(
     ...workspace,
     savedArticles: existing.map((item) => {
       if (item.url !== url) return item
-      const nextTags =
-        patch.tags !== undefined
-          ? Array.from(
-              new Set(
-                patch.tags
-                  .map((tag) => tag.trim().slice(0, 24))
-                  .filter(Boolean),
-              ),
-            ).slice(0, 12)
-          : item.tags
-      const nextNote =
-        patch.note !== undefined ? patch.note.trim().slice(0, 2000) : item.note
+      const nextTags = patch.tags !== undefined ? limitSavedTags(patch.tags) : item.tags
+      const nextNote = patch.note !== undefined ? limitSavedNote(patch.note) : item.note
       return {
         ...item,
         tags: nextTags && nextTags.length > 0 ? nextTags : undefined,

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Tag } from 'lucide-react'
 import { SplitWorkspace } from '@/components/shell/SplitWorkspace'
 import type { GitHubBoard, GitHubQuery, GitHubRepo, GitHubTrack } from '@/contracts/github'
-import type { GitHubReleaseHighlight } from '@/contracts/r23'
 import type { DesktopSettingsV1 } from '@/settings/schema'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { PaneState } from '@/components/common/PaneState'
@@ -11,28 +10,19 @@ import { GitHubFailure } from './GitHubStatusNotice'
 import { GitHubRepositoryRail } from './GitHubRepositoryRail'
 import { githubRequest, useGitHubData } from './github-data'
 import { useI18n } from '@/i18n/useI18n'
-import { getR23Bridge } from '@/platform/r23-bridge'
 
-/** 追踪仓库新 Release 聚合提示条（无玻璃、Zero-AI 只读）。 */
-function ReleaseHighlightsStrip({ onOpenRepo }: { onOpenRepo: (key: string) => void }) {
+/** 追踪仓库新 Release 聚合提示条（无玻璃、Zero-AI 只读）。直接取自追踪列表，标为已读或取消追踪后立即消失。 */
+function ReleaseHighlightsStrip({ tracks, onOpenRepo }: { tracks: GitHubTrack[]; onOpenRepo: (name: string) => void }) {
   const { t } = useI18n()
-  const [items, setItems] = useState<GitHubReleaseHighlight[]>([])
-  useEffect(() => {
-    const bridge = getR23Bridge()
-    if (!bridge?.github?.releaseHighlights) return
-    let active = true
-    bridge.github.releaseHighlights().then((list) => {
-      if (active) setItems(Array.isArray(list) ? list : [])
-    }).catch(() => { if (active) setItems([]) })
-    return () => { active = false }
-  }, [])
+  const items = tracks.flatMap(({ repo, unread }) =>
+    unread.slice(0, 2).filter((release) => release.title.trim()).map((release) => ({ repo: repo.name, release }))).slice(0, 4)
   if (items.length === 0) return null
   return (
     <div role="status" data-github-release-strip className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-4 py-1.5 gn-caption text-[var(--ink-muted)]">
       <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]"><Tag size={14} aria-hidden />{t('r23.github.releaseStrip')}</span>
-      {items.slice(0, 4).map((item) => (
-        <EditorialButton key={item.key} type="button" variant="link" className="max-w-full text-left text-[var(--accent)] underline [overflow-wrap:anywhere]" onClick={() => onOpenRepo(item.key)}>
-          {item.fullName} · {item.tag}
+      {items.map(({ repo, release }) => (
+        <EditorialButton key={repo + ':' + release.id} type="button" variant="link" className="max-w-full text-left text-[var(--accent)] underline [overflow-wrap:anywhere]" onClick={() => onOpenRepo(repo)}>
+          {repo} · {release.title}
         </EditorialButton>
       ))}
     </div>
@@ -106,6 +96,8 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   const selected = repos.find((repo) => repo.name.toLowerCase() === selection.toLowerCase()) ?? repos[0]
   const track = selected ? tracksByName.get(selected.name.toLowerCase()) : undefined
   const changeTrack = (change: GitHubTrack | null, name: string) => {
+    // A list still on its way was read before this change, so it is asked for again.
+    if (tracksLoading) setTrackAttempt((attempt) => attempt + 1)
     setTracks((current) => {
       const others = current.filter((item) => item.repo.name.toLowerCase() !== name.toLowerCase())
       return change ? [...others, change].sort((a, b) => a.repo.name.localeCompare(b.repo.name)) : others
@@ -159,7 +151,7 @@ export function GitHubView({ language, topic, collapsed, suppressed, settings, o
   }
   return (
     <div className="flex h-full min-h-0 flex-col">
-    <ReleaseHighlightsStrip onOpenRepo={(key) => { setBoard('tracked'); setSelection(key) }} />
+    <ReleaseHighlightsStrip tracks={tracks} onOpenRepo={(name) => { setBoard('tracked'); setSelection(name) }} />
     <SplitWorkspace collapsed={collapsed} mainAriaLabel={t('github.githubWarehouseIntensiveReadingArea')}
       rail={<GitHubRepositoryRail
         controls={{ board, period, days, hideGuides, form, formErrors, submitSearch, setForm: (next) => { setForm(next); setFormErrors({}) }, changeBoard, setPeriod, setDays, setHideGuides, setRevision }}

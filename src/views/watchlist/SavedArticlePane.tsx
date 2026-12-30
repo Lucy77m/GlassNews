@@ -5,6 +5,7 @@ import type { SourceItem } from '@/contracts/glassnews'
 import type { SavedArticleItem } from '@/contracts/workspace'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { isWindowsEditorialMenu } from '@/lib/editorial-context-menu'
+import type { SaveSavedMeta } from '@/lib/saved-article-limits'
 import { SavedArticleMetaBar } from './SavedArticleMetaBar'
 import { savedToSourceItem } from './watchlist-rows-model'
 
@@ -21,7 +22,7 @@ export function SavedArticlePane({
   onOpenDebate: (clusterId: string) => void
   onOpenTranslationSettings?: () => void
   onToast?: ToastFn
-  onUpdateSavedArticleMeta?: (url: string, patch: { tags?: string[]; note?: string }) => void
+  onUpdateSavedArticleMeta?: SaveSavedMeta
   onRetryOfflineSnapshot?: (item: SavedArticleItem) => void
 }) {
   const source = savedToSourceItem(activeSaved)

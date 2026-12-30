@@ -6,6 +6,7 @@ import { readStoredWorkspace, resetStoredWorkspace, writeStoredWorkspace } from 
 import {migrateLegacyTopics} from '../backend/topic-identity'
 import { readBackendWorkspace, writeBackendWorkspace } from '../backend-service'
 import { applyBackendProxyConfig } from '../backend/net-client'
+import { settleInterruptedOfflineSaves } from '../backend/offline-media'
 import { syncSavedArticlesInSearchIndex } from '../backend/search-index'
 import { applyUpdaterProxyConfig } from '../updater-service'
 import { asRecord, applyLoginItemFromSettings } from '../desktop-settings'
@@ -15,7 +16,7 @@ import type { MainIpcContext } from './types'
 export function registerSettingsIpc(ctx: MainIpcContext): void {
   ipcMain.handle('settings:get', () => readStoredSettings())
 
-  ipcMain.handle('workspace:get', () => migrateLegacyTopics(readBackendWorkspace() ?? readStoredWorkspace()))
+  ipcMain.handle('workspace:get', () => settleInterruptedOfflineSaves(migrateLegacyTopics(readBackendWorkspace() ?? readStoredWorkspace())))
 
   handleAsset(ipcMain, 'workspace:set', (_event, payload: unknown) => {
     writeBackendWorkspace(payload)

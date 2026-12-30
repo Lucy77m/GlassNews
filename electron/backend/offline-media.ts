@@ -321,11 +321,61 @@ export function enforceOfflineMediaQuota(
   return { evictedCount, freedBytes, totalBytes: Math.max(0, totalBytes) }
 }
 
+/** Offline saves the user started, by article. Removing the article stops them before they can pin it again. */
+const userSaves = new Map<string, Set<{ canceled: boolean }>>()
+
+function articleKey(rawUrl: string): string | null {
+  try {
+    return hashArticleUrl(canonicalizeUrl(rawUrl))
+  } catch {
+    return null
+  }
+}
+
 /**
  * Pin an article into SQLite article_cache (offline_pinned = 1) and cache up to
  * 12 inline images under userData/offline-media/ for true offline reading.
  */
 export async function cacheArticleOffline(
+  input: BackendReadArticleInput,
+  options: OfflineMediaOptions = {},
+): Promise<OfflineSnapshotResult> {
+  const key = articleKey(String(input.url ?? ''))
+  // A briefing keeps its own hold on an article, whatever happens to the saved copy.
+  if (!key || options.briefingDate) return saveArticleOffline(input, options)
+  const save = { canceled: false }
+  const saves = userSaves.get(key) ?? new Set()
+  userSaves.set(key, saves.add(save))
+  try {
+    const result = await saveArticleOffline(input, {
+      ...options, shouldCancel: () => save.canceled || Boolean(options.shouldCancel?.()),
+    })
+    return save.canceled && !result.ok ? { ...result, error: '文章已移出收藏，本次离线保存已停止。' } : result
+  } finally {
+    saves.delete(save)
+    if (saves.size === 0) userSaves.delete(key)
+  }
+}
+
+/** A save that was still running when the app closed never finished. What is on disk decides what it shows now. */
+export function settleInterruptedOfflineSaves<T>(workspace: T, openDb: () => DatabaseSync = getDatabase): T {
+  const articles = (workspace as { savedArticles?: unknown } | null)?.savedArticles
+  if (!Array.isArray(articles) || !articles.some((item) => item?.offlineStatus === 'saving')) return workspace
+  const pinned = openDb().prepare(
+    "SELECT 1 FROM article_cache WHERE url_hash = ? AND offline_pinned = 1 AND COALESCE(pin_owner, 'user') <> 'briefing'",
+  )
+  return {
+    ...workspace,
+    savedArticles: articles.map((item) => {
+      if (item?.offlineStatus !== 'saving') return item
+      const key = articleKey(String(item.url))
+      if (key && userSaves.has(key)) return item
+      return { ...item, offlineStatus: key && pinned.get(key) ? 'ready' : 'failed' }
+    }),
+  }
+}
+
+async function saveArticleOffline(
   input: BackendReadArticleInput,
   options: OfflineMediaOptions = {},
 ): Promise<OfflineSnapshotResult> {
@@ -537,6 +587,7 @@ export function unpinArticleOffline(
     // Keep raw url
   }
   const urlHash = hashArticleUrl(canonical)
+  for (const save of userSaves.get(urlHash) ?? []) save.canceled = true
   const res = db
     .prepare("UPDATE article_cache SET offline_pinned=EXISTS(SELECT 1 FROM briefing_article_refs r WHERE r.url_hash=article_cache.url_hash),pin_owner='briefing' WHERE url_hash = ? OR url = ?")
     .run(urlHash, canonical)

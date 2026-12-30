@@ -6,6 +6,7 @@ import { getProgressBridge } from '@/platform/progress-bridge'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { StateLine } from '@/components/common/PaneState'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
 import type { SourceItem, TopicCategory, TopicCluster } from '@/contracts/glassnews'
 import type { PersonalTrack, ProgressEvidence, TopicProgress, TrendSeries } from '@/contracts/progress'
@@ -47,7 +48,8 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
   const day = trendDay(trend?.buckets ?? [], manual)
   const bucket = trend?.buckets.find(item => item.start === day)
   const [selected, setSelected] = useState<TopicProgress>()
-  const [evidence, setEvidence] = useState<ProgressEvidence[]>([])
+  /** Belongs to one topic. Without rows, that topic could not be read. */
+  const [loadedEvidence, setEvidence] = useState<{ topicId: string; rows?: ProgressEvidence[] }>()
   const [article, setArticle] = useState<SourceItem>()
   const [resume, setResume] = useState<{ entry: ContinueReadingEntry; nonce: number }>()
   const continuationNonce = useRef(0)
@@ -85,12 +87,26 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
     if (!api || !selectedId) return
     let active = true
     void api.getProgressEvidence(selectedId).then((rows) => {
-      if (active) setEvidence(rows)
-    }).catch(() => { if (active) setFailed(true) })
+      if (active) setEvidence({ topicId: selectedId, rows })
+    }).catch(() => {
+      // A failed refresh keeps the records already on screen.
+      if (active) setEvidence((current) => current?.topicId === selectedId && current.rows ? current : { topicId: selectedId })
+    })
     return () => { active = false }
   }, [api, selectedId, refresh, revision, networkMode, mutedKeywords, rules])
 
+  // Turning a page can remove the pressed button. Keyboard users continue from the list then.
+  const pageTurned = useRef(false)
+  useEffect(() => {
+    if (loading || !pageTurned.current) return
+    pageTurned.current = false
+    if (document.activeElement === document.body) rightScrollRef.current?.focus({ preventScroll: true })
+  }, [loading])
+
   if (!api) return null
+  const currentEvidence = loadedEvidence?.topicId === selectedId ? loadedEvidence : undefined
+  const evidence = currentEvidence?.rows ?? []
+  const evidenceState = !currentEvidence ? 'loading' : currentEvidence.rows ? 'ready' : 'failed'
   const comparable = evidence.filter((item) => !item.excluded)
   const leadPair = [...new Map(comparable.slice().reverse().map((item) => [item.label, item])).values()].slice(-2).reverse()
   const excluded = [...new Map(evidence.filter((item) => item.excluded).map((item) => [item.sourceId, item])).values()]
@@ -112,10 +128,15 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
       }} />
   ) : null
   const select = (topic: TopicProgress) => {
+    if (topic.topicId === selectedId && evidenceState === 'failed') reload()
     setSelected(topic)
     setResume(undefined)
-    setEvidence([])
     setArticle(undefined)
+  }
+  const turnPage = (next?: number) => {
+    setBefore(next)
+    pageTurned.current = true
+    if (rightScrollRef.current) rightScrollRef.current.scrollTop = 0
   }
   const acknowledge = (batch: TopicProgress[]) => {
     acknowledgeWithUndo(api, batch)
@@ -146,8 +167,10 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
         setSelected(undefined)
         setArticle(undefined)
       }}>{t('pulse.r16.exclusions')}</EditorialButton>
-      {before && <EditorialButton size="sm" onClick={() => setBefore(undefined)}>↑</EditorialButton>}
-      {loadedTopics.length === 50 && <EditorialButton size="sm" onClick={() => setBefore(loadedTopics.at(-1)?.version)}>↓</EditorialButton>}
+      {before && <EditorialButton size="sm" aria-label={t('r43.progress.newest')} title={t('r43.progress.newest')}
+        onClick={() => turnPage()}>↑</EditorialButton>}
+      {loadedTopics.length === 50 && <EditorialButton size="sm" aria-label={t('r43.progress.older')} title={t('r43.progress.older')}
+        onClick={() => turnPage(loadedTopics.at(-1)?.version)}>↓</EditorialButton>}
     </div>
   )
 
@@ -190,7 +213,10 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
           {mode === 'trend' && <EditorialButton variant="link" onClick={() => setSelected(undefined)}>{t('r40.back')}</EditorialButton>}
           <h2 className="gn-headline mb-4">{selected.headline}</h2>
           {mode === 'catch-up' && !excludedOnly && <EditorialButton disabled={busy || !topics.some((row) => row.topicId === selectedId)} onClick={() => acknowledge([selected])}>{t('pulse.r16.ack')}</EditorialButton>}
-          {!comparable.length && <p>{t('pulse.r16.missing')}</p>}
+          {evidenceState === 'loading' && <StateLine kind="loading" title={t('common.loading')} />}
+          {evidenceState === 'failed' && <StateLine kind="error" title={t('r43.progress.evidenceFailed')}
+            action={<EditorialButton size="sm" onClick={reload}>{t('common.retry')}</EditorialButton>}>{t('r31.state.localReadHint')}</StateLine>}
+          {evidenceState === 'ready' && !comparable.length && <p>{t('pulse.r16.missing')}</p>}
           {leadPair.length > 1 && <div className="my-4 grid grid-cols-2 gap-3">
             {leadPair.map((item) => <div className="min-w-0 break-words border border-[var(--rule)] p-2" key={item.sourceId}>
               <p className="gn-meta">{item.label} · {dateLabel(item.observedAt)}</p>
@@ -213,7 +239,7 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
 
   const renderProgressList = () => (
     <div className="relative flex min-h-0 min-w-0 flex-col">
-    <aside ref={rightScrollRef} className={cn('min-h-0 min-w-0 flex-1 overflow-auto px-4 py-4',
+    <aside ref={rightScrollRef} tabIndex={-1} className={cn('min-h-0 min-w-0 flex-1 overflow-auto px-4 py-4',
       // The page scrolls at its own edge; only the content is held to a reading width.
       mode === 'trend' && !selected && 'px-[max(1rem,calc((100%_-_908px)/2))]')} style={{ borderInlineStart: mode === 'catch-up' || selected ? '1px solid var(--rule)' : undefined }} aria-busy={loading}>
       {mode === 'trend' ? (

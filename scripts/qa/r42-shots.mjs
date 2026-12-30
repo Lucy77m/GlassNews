@@ -2,6 +2,8 @@
 // 断网，串行，一次性资料目录。每个变体复用同一个窗口，截图存到 artifacts/r42/<batch>/
 import { mkdirSync } from 'node:fs'
 import { registerHooks } from 'node:module'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 const hook = registerHooks({
   resolve(name, context, next) {
     const bare = /^\.\.?\//.test(name) && !/\.[a-z]+$/.test(name) && context.parentURL?.endsWith('.ts')
@@ -54,6 +56,11 @@ await withR39Window({}, async fixture => {
       await actions.saved()
       await page.locator('.gn-saved-meta-bar button[aria-expanded]').click()
     },
+    /** 备注超出一个字：提示超出多少，不能保存。 */
+    async 'note-over'() {
+      await actions.note()
+      await page.locator('.gn-watchlist-note-textarea').fill('字'.repeat(2001))
+    },
     /** 断网时粘贴一个不存在的网址，进入“无法提取正文”状态。 */
     async unavailable() {
       await actions.capture()
@@ -70,6 +77,17 @@ await withR39Window({}, async fixture => {
     async github() {
       await openR30View(fixture, 'github')
       await page.locator('.gn-github-repo').first().click()
+    },
+    /** 两个追踪仓库各有新版本。 */
+    async releases() {
+      const db = new DatabaseSync(join(fixture.profile, 'glassnews.db'))
+      const add = db.prepare("INSERT OR REPLACE INTO github_tracked_repos VALUES (?, ?, '[]', '', '[]', ?)")
+      for (const name of ['edition/alpha', 'edition/beta']) {
+        const unread = [2, 1].map(id => ({ id: String(id), title: 'v1.' + id, url: 'https://example.com/' + id, date: '2026-12-29T00:00:00Z', notes: '' }))
+        add.run(name, JSON.stringify({ name, stars: 1200, forks: 9, gain: 30, description: 'Synthetic repository', license: 'MIT', language: 'Go' }), JSON.stringify(unread))
+      }
+      db.close()
+      await actions.github()
     },
     async tracked() {
       await library(0)
@@ -105,6 +123,15 @@ await withR39Window({}, async fixture => {
       await panel.locator('li button').first().click()
       await panel.locator('[data-feed-sync-status]').waitFor()
       await panel.evaluate(node => node.scrollIntoView({ block: 'center' }))
+    },
+    /** 读不出信源质量时的说明与重试。 */
+    async 'quality-failed'() {
+      await fixture.app.evaluate(({ ipcMain }) => {
+        ipcMain.removeHandler('backend:get-source-quality')
+        ipcMain.handle('backend:get-source-quality', () => { throw Error('Synthetic failure') })
+      })
+      await actions['set-sources']()
+      await page.getByTestId('source-quality-panel').evaluate(node => node.scrollIntoView({ block: 'center' }))
     },
     async 'set-health'() {
       await actions['set-sources']()

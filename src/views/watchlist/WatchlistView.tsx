@@ -1,3 +1,4 @@
+import type { SaveSavedMeta } from '@/lib/saved-article-limits'
 import type { ToastFn } from '@/lib/toast-store'
 import { WatchlistRail } from './WatchlistRail'
 import { TrackedTopicDetail } from './TrackedTopicDetail'
@@ -58,10 +59,7 @@ type WatchlistViewProps = {
   onMarkAllTopicChangesRead: (topicId: string) => void
   onToggleSaveArticle: (source: SourceItem, clusterId?: string) => void
   onMarkArticleRead: (url: string) => void
-  onUpdateSavedArticleMeta?: (
-    url: string,
-    patch: { tags?: string[]; note?: string },
-  ) => void
+  onUpdateSavedArticleMeta?: SaveSavedMeta
   onRetryOfflineSnapshot?: (item: SavedArticleItem) => void
   onOpenDebate: (clusterId: string) => void
   onOpenTranslationSettings?: () => void

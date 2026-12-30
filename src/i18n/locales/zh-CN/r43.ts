@@ -16,4 +16,13 @@ export const r43 = {
   'r43.quality.partial': '有几项指标这次没读出来',
   'r43.quality.partialHint': '评级不受影响，推荐来源暂时缺少。',
   'r43.quality.ungraded': '为避免误判，这次不给信源评级。刷新可以重试。',
+  'r43.saved.noteTooLong': '备注最多 {max} 字，超出 {over} 字，删减后才能保存。',
+  'r43.saved.noteKept': '备注还没有存好，内容留在这里，可以再点一次保存。',
+  'r43.saved.tagTooLong': '标签最多 {max} 字，超出 {over} 字',
+  'r43.saved.tagsFull': '一篇收藏最多 {max} 个标签',
+  'r43.saved.readOnly': '工作台正处于只读状态，改动没有保存',
+  'r43.saved.notWritten': '改动没有写进磁盘，请重试',
+  'r43.progress.newest': '回到最新一批',
+  'r43.progress.older': '查看更早一批',
+  'r43.progress.evidenceFailed': '这个专题的记录没有读出来',
 }
