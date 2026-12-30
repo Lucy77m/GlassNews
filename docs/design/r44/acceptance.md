@@ -105,9 +105,41 @@
 - 更新产品说明、系统架构、界面设计和 Linux 发布文档中的过期内容。
 - 资料大小限制、ZIP 写入、工作流和四语改动复查后没有发现其他问题。
 
-## W8 前仍未完成
+## W8 推送、远端 CI 与发布
 
-- Linux 与 macOS 原生检查、远端 CI、真实代码签名：NOT_RUN。
-- 部分可选订阅（钛媒体、HNRSS）仍失败，GitHub 评论会遇到匿名限流。
-- README 的 v0.2.0 下载链接在发布前是 404。社交预览图要用户在 GitHub 设置里手动上传。
+用户于 2026-12-30 看过 W7 结论后放行。[v0.2.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0) 公开时间 2026-12-30 15:05:36 UTC，附注标签指向 `35d9e91da809df3d1fb10ea402993782f4d9f41a`。
+
+- 主 CI 6/6：[52769497171](https://github.com/Lucy77m/GlassNews/actions/runs/52769497171)。三端构建 3/3：[52769495935](https://github.com/Lucy77m/GlassNews/actions/runs/52769495935)。两次运行里的 Apple 芯片任务首轮没有分到机器，一步未执行，在同一提交上重跑后通过。
+- Windows 包、Skill 与剪藏包从同一提交在本机重打，两条升级路径、便携版、R9 打包态、更新校验和全量实窗 95/95 再次通过，单测 2555 项通过。
+- 12 个附件的大小与 SHA-256 和本地一致，5 个小文件匿名下载后逐字节一致。Scoop、Winget、Homebrew 本地清单已同步到 0.2.0，未提交上游。
+
+远端 CI 查出并修好的问题：
+
+- **原貌网页按钮被遮住（应用缺陷）**：窗口宽 1180 时“刷新”和“回到顶部”点不到。放不下时改成两行，R22 用例改在该宽度下点击。
+- 三个测试文件依赖中文系统或 LF 换行，已固定。在 CRLF、英文、UTC 的干净检出里先重现 11 个失败，再验证通过。
+- 许可检查脚本在链接目录下（macOS 临时目录）判断错依赖归属，已修正并加测试。它不随应用分发。
+- 实窗任务缺少扩展构建和 Chromium 安装，已补进工作流。
+
+| 附件 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| GlassNews-0.2.0-amd64.deb | 138,296,600 | `5476bd85ff94e197b695a1cef421c8f3b76eca77624ed338cfc275f15eab55ef` |
+| GlassNews-0.2.0-arm64.dmg | 170,106,742 | `7f0cbbea110bd6160cb240f3b25156dfc531bbfb897675401178d5396987ca5c` |
+| GlassNews-0.2.0-x64.dmg | 174,361,594 | `c57aad6836db7c3dc64d5e3e10c1e66dfba94742390f9a21db83fa59f0df5e2a` |
+| GlassNews-0.2.0-x86_64.AppImage | 165,999,937 | `4f1e929a5b1523abeb90562b184c11fa3679ae51584eaa517296aed430429898` |
+| glassnews-clipper-chromium-0.2.0.zip | 33,866 | `43b382cbcc46cd8e2318cc0bfe060d18d480356ebcbeef206c315688433d9fa3` |
+| glassnews-clipper-firefox-0.2.0.zip | 33,951 | `7bfe4ce3aa1d94e3fefebc3ab8737a7aa4afaad4354b5da8215cf75c787dfc54` |
+| GlassNews-Portable-0.2.0-x64.exe | 142,740,472 | `d7ab7e88077e91295fb6e2bb34a284827a355357ab931f0807969dab383cff00` |
+| GlassNews-Setup-0.2.0-x64.exe | 162,460,742 | `cae20aacebbe4bf44592450ef6af5c3d89ab35ae762bfdcf4cae11dec7edd3df` |
+| GlassNews-Setup-0.2.0-x64.exe.blockmap | 170,362 | `0e66140d53c2e3c26b6067bfce3a9f690ba0e7ab34698dcb4238c1c78723c9d2` |
+| glassnews-skill-0.2.0.zip | 15,981 | `6cdac391c048ee78aedaade2f4b701d9d040a732e66f5981205571a29682830b` |
+| latest.yml | 355 | `a36199c4921b0e0b90c1b148af407801bbd956f27f64236cbb8fe9cb295e952a` |
+| SHA256SUMS.txt | 1,046 | `81976829d03a5e80892ca9fb75be8d3268a0497e4af6cf6f53784887710bcf31` |
+
+## 仍未完成或未验证
+
+- 真实 macOS 与 Linux 桌面上的人工安装、代码签名与公证、日语和韩语母语校对、React Doctor 官方分：NOT_RUN。
+- R10 玻璃零绘制的一次偶发失败来源未查清，R7 旧脚本仍可能因时序偶发失败：WARN_NOT_MET。
+- 窗口宽度在 1024 及以下时，英日韩界面仍有个别按钮被裁切或遮住。只在屏幕很小或缩放很大时出现。
+- 部分可选订阅（钛媒体、HNRSS）失败，GitHub 评论会遇到匿名限流。
+- 社交预览图要用户在 GitHub 设置里手动上传。
 - artifacts/r44/w1-recovery（445 MB 旧产物备份）仍保留，删除需用户确认。

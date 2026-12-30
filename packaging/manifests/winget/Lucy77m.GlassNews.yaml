@@ -2,7 +2,7 @@
 # When submitting to microsoft/winget-pkgs, split this draft into standard version / installer / defaultLocale manifests.
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 PackageIdentifier: Lucy77m.GlassNews
-PackageVersion: 0.1.2
+PackageVersion: 0.2.0
 PackageLocale: en-US
 Publisher: Lucy77m
 PublisherUrl: https://github.com/Lucy77m
@@ -26,12 +26,12 @@ Tags:
   - reader
   - news-reader
   - electron
-ReleaseNotesUrl: https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.2
+ReleaseNotesUrl: https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0
 Installers:
   - Architecture: x64
     InstallerType: nullsoft
-    InstallerUrl: https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Setup-0.1.2-x64.exe
-    InstallerSha256: 0c18e2eb84dbf3e4db64ae44173e8041a1ec2d9243feeac1fed433c7e8c23409
+    InstallerUrl: https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-Setup-0.2.0-x64.exe
+    InstallerSha256: cae20aacebbe4bf44592450ef6af5c3d89ab35ae762bfdcf4cae11dec7edd3df
     Scope: user
     InstallerSwitches:
       Custom: /currentuser

@@ -1,19 +1,19 @@
 {
   "##": "Synced from verified GitHub Release SHA256SUMS.txt via scripts/sync-packaging-manifests.mjs; submit upstream only on explicit release instruction.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Desktop newspaper for live headlines, RSS and GitHub, with side-by-side coverage and clean reading.",
   "homepage": "https://github.com/Lucy77m/GlassNews",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/Lucy77m/GlassNews/releases/download/v0.1.2/GlassNews-Portable-0.1.2-x64.exe",
-      "hash": "bc4826476b08a320a09d7c1e92a79a3b08484adae7f43775da6c3258d43e0d87"
+      "url": "https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-Portable-0.2.0-x64.exe",
+      "hash": "d7ab7e88077e91295fb6e2bb34a284827a355357ab931f0807969dab383cff00"
     }
   },
-  "bin": "GlassNews-Portable-0.1.2-x64.exe",
+  "bin": "GlassNews-Portable-0.2.0-x64.exe",
   "shortcuts": [
     [
-      "GlassNews-Portable-0.1.2-x64.exe",
+      "GlassNews-Portable-0.2.0-x64.exe",
       "GlassNews"
     ]
   ],

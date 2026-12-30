@@ -1,6 +1,6 @@
 # GlassNews Linux x64 适配与验收
 
-## 当前版本：v0.2.0（Linux x86_64，待发布）
+## 当前版本：v0.2.0（Linux x86_64）
 
 从同一 [v0.2.0 Release](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0) 下载 [AppImage](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-x86_64.AppImage) 或 [Debian/Ubuntu .deb](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/GlassNews-0.2.0-amd64.deb)，按 [SHA256SUMS.txt](https://github.com/Lucy77m/GlassNews/releases/download/v0.2.0/SHA256SUMS.txt) 核对所下载的同名文件。没有 Linux ARM64 包；v0.2.0 的 Linux 包要在发布前由 CI 构建并实跑，目前是 NOT_RUN；上一版的结果见 [R32 验收](design/r32/acceptance.md)。
 

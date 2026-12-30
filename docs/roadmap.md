@@ -1,6 +1,6 @@
-# GlassNews 分阶段演进路线图（Roadmap · 桌面 `v0.2.0` 待发布 / Stage R44）
+# GlassNews 分阶段演进路线图（Roadmap · 桌面 `v0.2.0` 已发布 / Stage R44）
 
-> 更新日期：2026-12-30。最近公开版为桌面 `v0.1.2`（R32）。R33–R44 的桌面改动随 `v0.2.0` 发布，移动端保持冻结。
+> 更新日期：2026-12-30。最近公开版为桌面 `v0.2.0`（R44），包含 R33–R44 的桌面改动，移动端保持冻结。
 > 看新闻不依赖 AI：先把实时热点与正文阅读做好用，再按需增强可选研判。完整历史见 [R0–R11 归档](../plans/archive/HISTORY_R0_R11.md) 与 [R12–R27 / Mobile A1–A5 归档](../plans/archive/HISTORY_R12_R27.md)，进度见 [CURRENT.md](../plans/CURRENT.md)。
 
 ```mermaid
@@ -52,7 +52,7 @@ flowchart LR
 
 ## 现行阶段
 
-R44 准备桌面 `v0.2.0`，进度见 [CURRENT.md](../plans/CURRENT.md)，证据见 [R44 验收](design/r44/acceptance.md)。推送、远端 CI 与正式发布（W8）由用户另行指示。
+桌面 `v0.2.0` 已在 R44 发布，进度见 [CURRENT.md](../plans/CURRENT.md)，证据见 [R44 验收](design/r44/acceptance.md)。
 
 ## 后续待规划项（需用户另行指令）
 

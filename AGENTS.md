@@ -1,6 +1,6 @@
 # GlassNews — Agent Instructions（v0.2.0 桌面 / Stage R44 · 移动 A1–A5 沿用 v0.1.1 冻结）
 
-**R44 桌面 0.2.0 发布准备 · W0–W7.1 已完成并本地收口，W8 未启动。** 起点 main@c03ea3f，版本已升到 0.2.0（SQLite v25、Backup v4、MCP 51/9/7），仅本地提交，禁止推送、打标与发布，等用户放行 W8。Windows 安装包、便携版、Skill 与剪藏包已在本机打出，v0.1.0 与 v0.1.2 的资料库都能无损升级。可选订阅和评论仍有外部失败，Linux/macOS 原生检查未跑。下文旧阶段冲突处以本轮为准。[简报](docs/design/r44/brief.md) · [交接](docs/design/r44/spec-handoff.md) · [计划](docs/design/r44/implementation-plan.md) · [验收](docs/design/r44/acceptance.md) · [ADR](docs/adr/r44-v020-rebrand-cleanup-and-release.md)
+**R44 桌面 0.2.0 · W0–W8 已完成，[v0.2.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0) 已公开发布。** 起点 main@c03ea3f，标签指向 `35d9e91`（SQLite v25、Backup v4、MCP 51/9/7）。主 CI 6/6、三端构建 3/3、12 个附件回读一致，v0.1.0 与 v0.1.2 的资料库都能升级。Android 沿用 v0.1.1。标签不移动，后续推送与发布仍需用户放行。下文旧阶段冲突处以本轮为准。[简报](docs/design/r44/brief.md) · [交接](docs/design/r44/spec-handoff.md) · [计划](docs/design/r44/implementation-plan.md) · [验收](docs/design/r44/acceptance.md) · [ADR](docs/adr/r44-v020-rebrand-cleanup-and-release.md)
 
 **桌面 W2 起默认 30/59、11 包、95 目录，移动沿用旧表。**
 

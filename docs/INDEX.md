@@ -1,6 +1,6 @@
 # GlassNews 文档索引（深度设计 · 历史归档 · ADR）
 
-**R44 桌面 0.2.0 发布准备 · W0–W7.1 已完成并本地收口，W8 未启动。** 起点 main@c03ea3f，版本已升到 0.2.0（SQLite v25、Backup v4、MCP 51/9/7），仅本地提交，禁止推送、打标与发布，等用户放行 W8。Windows 安装包、便携版、Skill 与剪藏包已在本机打出，v0.1.0 与 v0.1.2 的资料库都能无损升级。可选订阅和评论仍有外部失败，Linux/macOS 原生检查未跑。下文旧阶段冲突处以本轮为准。[简报](design/r44/brief.md) · [交接](design/r44/spec-handoff.md) · [计划](design/r44/implementation-plan.md) · [验收](design/r44/acceptance.md) · [ADR](adr/r44-v020-rebrand-cleanup-and-release.md)
+**R44 桌面 0.2.0 · W0–W8 已完成，[v0.2.0](https://github.com/Lucy77m/GlassNews/releases/tag/v0.2.0) 已公开发布。** 起点 main@c03ea3f，标签指向 `35d9e91`（SQLite v25、Backup v4、MCP 51/9/7）。主 CI 6/6、三端构建 3/3、12 个附件回读一致，v0.1.0 与 v0.1.2 的资料库都能升级。Android 沿用 v0.1.1。标签不移动，后续推送与发布仍需用户放行。下文旧阶段冲突处以本轮为准。[简报](design/r44/brief.md) · [交接](design/r44/spec-handoff.md) · [计划](design/r44/implementation-plan.md) · [验收](design/r44/acceptance.md) · [ADR](adr/r44-v020-rebrand-cleanup-and-release.md)
 
 **R43 缺陷修复与代码精修 · W0–W8 已完成并本地收口。** 起点 `main@e697c74`，仅桌面，零发布。38 项审查结论修好 36 项，收藏同步到 FreshRSS / Miniflux（20）经用户决定不做，移动出站队列（36）因冻结只登记。放开桌面主进程、现有 IPC 与 MCP 处理逻辑、v25 内数据操作、备份恢复、扩展源文件与四语文案；冻结移动、核心、玻璃库、主题与依赖。下文旧阶段冲突处以 R43 为准。[brief](design/r43/brief.md) · [spec-handoff](design/r43/spec-handoff.md) · [implementation-plan](design/r43/implementation-plan.md) · [acceptance](design/r43/acceptance.md) · [ADR](adr/r43-data-safety-and-honest-results.md)
 

@@ -28,7 +28,7 @@ function makeTempWorkspace() {
 }
 
 describe('R33 W3 · sync-packaging-manifests.mjs', () => {
-  it('validates the repository v0.1.2 manifests with --check --json and zero stale placeholders', () => {
+  it('validates the repository v0.2.0 manifests with --check --json and zero stale placeholders', () => {
     const out = execFileSync(process.execPath, [SCRIPT_PATH, '--check', '--json'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
@@ -40,12 +40,12 @@ describe('R33 W3 · sync-packaging-manifests.mjs', () => {
       manifests: { scoop: { hash: string }; winget: { hash: string }; homebrew: { arm: string; intel: string } }
     }
     expect(report.ok).toBe(true)
-    expect(report.version).toBe('0.1.2')
+    expect(report.version).toBe('0.2.0')
     expect(report.errors).toEqual([])
-    expect(report.manifests.scoop.hash).toBe('bc4826476b08a320a09d7c1e92a79a3b08484adae7f43775da6c3258d43e0d87')
-    expect(report.manifests.winget.hash).toBe('0c18e2eb84dbf3e4db64ae44173e8041a1ec2d9243feeac1fed433c7e8c23409')
-    expect(report.manifests.homebrew.arm).toBe('e2d50675ad6c15824b51252fbbbaa5510dea5eb230882549f6cdbe3d3bad2559')
-    expect(report.manifests.homebrew.intel).toBe('65ac3ec32384e26ab5a82c97d9b36833e41d96e44a99195e0c7cfde51ec165e0')
+    expect(report.manifests.scoop.hash).toBe('d7ab7e88077e91295fb6e2bb34a284827a355357ab931f0807969dab383cff00')
+    expect(report.manifests.winget.hash).toBe('cae20aacebbe4bf44592450ef6af5c3d89ab35ae762bfdcf4cae11dec7edd3df')
+    expect(report.manifests.homebrew.arm).toBe('7f0cbbea110bd6160cb240f3b25156dfc531bbfb897675401178d5396987ca5c')
+    expect(report.manifests.homebrew.intel).toBe('c57aad6836db7c3dc64d5e3e10c1e66dfba94742390f9a21db83fa59f0df5e2a')
 
     for (const rel of [
       'packaging/manifests/scoop/glassnews.json',
