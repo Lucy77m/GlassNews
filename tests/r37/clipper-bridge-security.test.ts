@@ -435,7 +435,7 @@ describe('R37 W1 · token vault isolation, backup v4 strip, MCP redaction and se
   })
 
   it('wires exactly two r37 IPC channels through the domain registry with zero main.ts growth', () => {
-    const ipc = readFileSync(resolve(ROOT, 'electron/ipc/domains/r37-capture-ipc.ts'), 'utf8')
+    const ipc = readFileSync(resolve(ROOT, 'electron/ipc/domains/r37-capture-ipc.ts'), 'utf8').replace(/\r\n/g, '\n')
     expect(ipc).toContain("ipcMain.handle(\n    'r37:clipper-bridge'")
     expect(ipc).toContain("ipcMain.handle('r37:local-docs-query'")
     const index = readFileSync(resolve(ROOT, 'electron/ipc/index.ts'), 'utf8')

@@ -9,6 +9,7 @@ vi.mock('@/platform/r21-bridge', () => ({ getR21Bridge: () => stub.bridge }))
 vi.mock('@/lib/confirm-store', () => ({ requestConfirm: stub.confirm }))
 
 import { FeedSyncOpmlPanel } from '@/components/settings/sections/r21/R21SourcesPanels'
+import { fixtureSystemUiLocale } from '../helpers/system-ui-locale'
 
 const SECRET = 'made-up-value'
 let root: Root
@@ -21,6 +22,7 @@ const deleteAccount = vi.fn()
 const syncNow = vi.fn()
 
 beforeEach(async () => {
+  fixtureSystemUiLocale('zh-CN')
   const { document, window } = parseHTML('<html><body><div id="root"></div></body></html>')
   Object.defineProperty(document, 'oninput', { value: null })
   vi.stubGlobal('document', document)

@@ -17,6 +17,7 @@ import { translate } from '@/i18n'
 import { cloneDefaultSettings } from '@/settings/defaults'
 import { getProgressEvidence, listExcludedTopics, progressScope } from '../../electron/backend/progress'
 import { buildSourceQualityReport } from '../../electron/backend/source-quality'
+import { fixtureSystemUiLocale } from '../helpers/system-ui-locale'
 import { addSource, addTopic, NOW, openWorkbench } from './fixtures'
 
 let db: DatabaseSync
@@ -102,6 +103,7 @@ describe('R43-27 source quality tells failure from an empty library', () => {
       rumorItems: 0, confirmedCount: 0, debunkedCount: 0, consecutiveFailures: 0, failureRate: 0, qualityGrade: 'A', qualityScore: 96,
     }] } as SourceQualityReport
     beforeEach(async () => {
+      fixtureSystemUiLocale('zh-CN')
       const { document, window } = parseHTML('<html><body><div id="root"></div></body></html>')
       vi.stubGlobal('document', document)
       vi.stubGlobal('window', window)
