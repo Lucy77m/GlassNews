@@ -11,7 +11,7 @@ function parseToolResponse(response: JsonRpcResponse | null) {
 }
 
 describe('R14 MCP · tools registry single source of truth', () => {
-  it('declares exactly 46 tools (33 read / 10 write / 1 webhook / 2 ai) and 8 resources', () => {
+  it('declares exactly 51 tools (37 read / 11 write / 1 webhook / 2 ai) and 9 resources', () => {
     expect(MCP_TOOL_DEFINITIONS).toHaveLength(51)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(37)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(11)
@@ -58,7 +58,7 @@ describe('R14 MCP · JSON-RPC 2.0 protocol', () => {
     }
   })
 
-  it('lists 46 tools with readOnly annotations and 8 resources', async () => {
+  it('lists 51 tools with readOnly annotations and 9 resources', async () => {
     const { fixture, handler } = setup()
     try {
       const toolsResponse = await handler.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' })

@@ -7,6 +7,13 @@ vi.mock('@/components/liquid-glass/controls/glass/useGlassCanvas', () => ({
   useGlassCanvas: () => ({ canvasRef: null, invalidate: () => {}, stats: () => ({}) }),
 }))
 
+/** The palette arrives a moment after it is asked for, as it does on a busy machine. */
+vi.mock('@/components/modals/CommandPaletteModal', async (load) => {
+  const real = await load<Record<string, unknown>>()
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  return real
+})
+
 let host: HTMLElement
 let root: Root | undefined
 let desktop: Awaited<ReturnType<typeof mountDesktop>> | undefined
@@ -125,7 +132,11 @@ describe('R31 W5 layers on the real workspace', () => {
   it('cancels naming a saved search and keeps the command palette open', async () => {
     const shell = await mount()
     await shell.run((workspace) => workspace.setCommandPaletteOpen(true))
-    await act(async () => { await vi.waitFor(() => required('[role="dialog"] input, dialog input'), { timeout: 10_000 }) })
+    // React shows a late module only once an act has ended, so each look gets an act of its own.
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      required('[role="dialog"] input, dialog input')
+    }, { timeout: 10_000 })
     const query = required<HTMLInputElement>('[role="dialog"] input, dialog input')
     await typeInto(query, '电池')
     await dispatch('click', buttonByText('保存当前检索'))

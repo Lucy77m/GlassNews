@@ -204,8 +204,8 @@ function captureIo() {
   return { stdout, stderr, io: { stdout, stderr } }
 }
 
-describe('R22 W6 · MCP 46 tools / 8 resources / 6 prompts, CLI and Skill sync', () => {
-  it('declares 46 tools (33 read / 10 write / 1 webhook / 2 ai), 8 resources and 6 prompts', () => {
+describe('R22 W6 · MCP 51 tools / 9 resources / 7 prompts, CLI and Skill sync', () => {
+  it('declares 51 tools (37 read / 11 write / 1 webhook / 2 ai), 9 resources and 7 prompts', () => {
     expect(MCP_TOOL_DEFINITIONS).toHaveLength(51)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(37)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(11)

@@ -182,8 +182,8 @@ function envelopeOf(result: Awaited<ReturnType<GlassNewsCoreService['callTool']>
   return result.data as Record<string, unknown>
 }
 
-describe('R15 MCP · 46 tools / 8 resources registry', () => {
-  it('registers 46 tools (33 read / 10 write / 1 webhook / 2 ai) across 8 resources', () => {
+describe('R15 MCP · 51 tools / 9 resources registry', () => {
+  it('registers 51 tools (37 read / 11 write / 1 webhook / 2 ai) across 9 resources', () => {
     expect(MCP_TOOL_DEFINITIONS).toHaveLength(51)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'read')).toHaveLength(37)
     expect(MCP_TOOL_DEFINITIONS.filter((tool) => tool.access === 'write')).toHaveLength(11)
