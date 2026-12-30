@@ -81,7 +81,7 @@ export function SavedArticleMetaBar({
   )
 
   const renderArticleTags = () => (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <>
       {item.offlineStatus === 'ready' && (
         <span className="gn-offline-badge gn-offline-badge-ready" title={t('watchlist.whenOfflineYouCanOnly')}>
           <CloudCheck size={14} aria-hidden="true" />
@@ -116,10 +116,6 @@ export function SavedArticleMetaBar({
           <span>{t('watchlist.cacheOffline')}</span>
         </button>
       )}
-
-      <span className="gn-meta text-[var(--ink-subtle)]" aria-hidden="true">
-        |
-      </span>
 
       {tags.map((tag) => (
         <span key={tag} className="gn-saved-tag-chip">
@@ -161,22 +157,19 @@ export function SavedArticleMetaBar({
         ) : (
           <EditorialButton variant="ghost" icon={<Plus size={14} />} onClick={() => setAddingTag(true)}>{t('watchlist.label')}</EditorialButton>
         ))}
-    </div>
+    </>
   )
 
   return (
     <div className="gn-saved-meta-bar">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {renderArticleTags()}
-
-        <div className="flex items-center gap-1.5">
-          {onUpdateMeta && (
-            <FilterChip pressed={noteOpen} aria-expanded={noteOpen} onClick={() => setNoteOpen((prev) => !prev)}
-              icon={<StickyNote size={14} aria-hidden="true" />}>
-              {note.dirty ? t('r31.watchlist.unsaved') : item.note ? t('watchlist.remarksHaveBeenFilledIn') : t('watchlist.addNotes')}
-            </FilterChip>
-          )}
-        </div>
+        {onUpdateMeta && (
+          <FilterChip pressed={noteOpen} aria-expanded={noteOpen} onClick={() => setNoteOpen((prev) => !prev)}
+            icon={<StickyNote size={14} aria-hidden="true" />}>
+            {note.dirty ? t('r31.watchlist.unsaved') : item.note ? t('watchlist.remarksHaveBeenFilledIn') : t('watchlist.addNotes')}
+          </FilterChip>
+        )}
       </div>
 
       {renderNoteEditor()}

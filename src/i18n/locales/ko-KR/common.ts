@@ -223,7 +223,6 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.frontendUi': '프런트엔드 UI',
   'common.fullScreenComparison': '전체 화면 비교',
   'common.fullTextCached': '전체 텍스트가 캐시됨',
-  'common.fullTextReportOnThe': '사이트에서 발생한 동일한 사건에 대한 전문 보고서(',
   'common.gamesAndAcg': '게임과 ACG',
   'common.generalClassification': '일반 분류',
   'common.generatedLocallyByGlassnewsData': 'GlassNews에서 로컬로 생성된 데이터는 로컬에만 저장됩니다.',

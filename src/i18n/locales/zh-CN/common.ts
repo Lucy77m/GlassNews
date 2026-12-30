@@ -222,7 +222,6 @@ export const common = {
   'common.frontendUi': '前端 UI',
   'common.fullScreenComparison': '全屏对照',
   'common.fullTextCached': '已缓存全文',
-  'common.fullTextReportOnThe': '站内同事件关联全文报道 (',
   'common.gamesAndAcg': '游戏与ACG',
   'common.generalClassification': '常规分类',
   'common.generatedLocallyByGlassnewsData': '由 GlassNews 在本地生成，数据仅保存在本机',

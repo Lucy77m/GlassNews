@@ -50,6 +50,19 @@ await withR39Window({}, async fixture => {
       await library(1)
       await page.locator('[data-workspace-rail] [data-virtual-row] button.gn-feed-row').first().click()
     },
+    async note() {
+      await actions.saved()
+      await page.locator('.gn-saved-meta-bar button[aria-expanded]').click()
+    },
+    /** 断网时粘贴一个不存在的网址，进入“无法提取正文”状态。 */
+    async unavailable() {
+      await actions.capture()
+      await page.locator('dialog[open] textarea').fill('https://example.com/r42-offline')
+      await page.locator('[data-capture-action="read-now"]').click()
+      await page.locator('dialog[open]').waitFor({ state: 'detached' })
+      await page.locator('button[data-report-source-id]', { hasText: 'r42-offline' }).first().click()
+      await page.locator('[data-reader-body] [aria-busy]').waitFor({ state: 'detached' })
+    },
     async newsstand() {
       await openR30View(fixture, 'channels')
       await page.locator('article ol li').first().waitFor()
@@ -97,6 +110,7 @@ await withR39Window({}, async fixture => {
     },
   }
   for (const { paper, language, width } of variants) {
+    await openR30View(fixture, 'realtime')
     await resizeR30(fixture, width, HEIGHTS[width] ?? 900)
     await applyR39Settings(fixture, {
       appearance: { language, paperTheme: DESK_PAPER_FALLBACK[paper] ?? paper, deskPaper: isDeskPaper(paper) ? paper : null },

@@ -1,14 +1,18 @@
 import type { ToastFn } from '@/lib/toast-store'
 import type { EditorialTriggerProps } from '@/lib/editorial-context-menu'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { decodeDisplayEntities } from '@/lib/editorial-display'
 import { resolveReaderTypography } from '@/lib/reader-typography'
 import { BilingualText } from '@/components/common/BilingualText'
 import { EditorialButton } from '@/components/common/EditorialButton'
+import { SourceMark } from '@/components/common/SourceMark'
+import { displaySourceName } from '@/lib/format'
+import { sourceMark } from '@/lib/source-mark'
+import { CATEGORY_LABELS } from '@/lib/workspace-filters'
 import type { SourceItem } from '@/contracts/glassnews'
 import type { DesktopSettingsV1 as SettingsV1 } from '@/settings/schema'
 import { useI18n } from '@/i18n/useI18n'
-import { ArticleReaderContent } from './ArticleReaderContent'
+import { ArticleReaderContent, ReaderInlineNotice } from './ArticleReaderContent'
 import { ArticleMediaMetadata, RelatedArticleSources } from './ArticleReaderMetadata'
 import { ArticleNotesPanel } from './ArticleNotesPanel'
 import { ContextRecallStrip } from '@/components/recall/ContextRecallStrip'
@@ -26,6 +30,7 @@ type ReaderWebHostModel = ReturnType<typeof useReaderWebHost>
 export type ArticleReaderBodyModel = {
   handleForceRefresh: () => void
   configureSite?: () => void
+  metaBar?: ReactNode
   titleMenu?: EditorialTriggerProps
   activeSource: SourceItem
   settings?: SettingsV1
@@ -74,9 +79,10 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
     activeSource, settings, displayTitle, articleByline, doc, bilingualActive,
     canResume, savedPercent, resumeReading, dismissResume, bodyScrollRef, handleBodyMouseUp,
     highlights, jumpToHighlight, updateHighlight, handleCopyCitation, handleDeleteHighlight,
-    hasValidExternalUrl, switchToMode, onToast, relatedSources, openRelatedArticle, titleMenu,
+    hasValidExternalUrl, switchToMode, onToast, relatedSources, openRelatedArticle, titleMenu, metaBar,
   } = model
   const readerTypography = resolveReaderTypography(settings)
+  const category = activeSource.category ?? sourceMark(activeSource.platform, activeSource.sourceLabel).category
 
   return (
     <div data-reader-body="" role="document" aria-label={displayTitle}
@@ -100,6 +106,12 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
             </div>
           </div>
         )}
+        <header className="gn-article-head" data-cat={category}>
+        <div className="gn-article-eyebrow">
+          <SourceMark platform={activeSource.platform} label={activeSource.sourceLabel} category={category} />
+          <span>{displaySourceName(activeSource)}</span>
+          <strong>{CATEGORY_LABELS[category]}</strong>
+        </div>
         <h1 {...titleMenu} tabIndex={titleMenu ? 0 : undefined} className="font-editorial gn-headline font-semibold tracking-[-0.025em] text-[var(--ink)]">
           {bilingualActive && settings ? (
             <BilingualText
@@ -115,14 +127,16 @@ export function ArticleReaderBody({ model }: { model: ArticleReaderBodyModel }) 
             decodeDisplayEntities(displayTitle)
           )}
         </h1>
-        <p className="gn-meta mt-1 text-[var(--ink-subtle)]">{articleByline}</p>
+        <p className="gn-meta mt-2 text-[var(--ink-subtle)]">{articleByline}</p>
+        {metaBar}
+        </header>
         <ContextRecallStrip
           articleUrl={activeSource.url}
           headline={displayTitle}
           summary={activeSource.excerpt}
         />
 
-        {doc?.status === 'ok' && doc.error && <p role="status">{doc.error}</p>}
+        {doc?.status === 'ok' && doc.error && <ReaderInlineNotice>{doc.error}</ReaderInlineNotice>}
         <ArticleMediaMetadata richMeta={doc?.richMeta} durationLabel={model.durationLabel} displayTitle={displayTitle}
           handleOpenLightbox={model.handleOpenLightbox} handleImageResolved={model.handleImageResolved} />
 

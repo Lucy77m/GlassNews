@@ -223,7 +223,6 @@ export const common: Record<keyof typeof zhCommon, string> = {
   'common.frontendUi': 'Frontend UI',
   'common.fullScreenComparison': 'Full screen comparison',
   'common.fullTextCached': 'Full text cached',
-  'common.fullTextReportOnThe': 'Full text report on the same incident on the site (',
   'common.gamesAndAcg': 'Games and ACG',
   'common.generalClassification': 'General classification',
   'common.generatedLocallyByGlassnewsData': 'Generated locally by GlassNews, data is only saved locally',

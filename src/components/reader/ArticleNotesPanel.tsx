@@ -39,7 +39,7 @@ export function ArticleNotesPanel({
     <section
       aria-label={t('common.excerptsAndNotesFromThis')}
       data-article-notes-panel=""
-      className="mt-8 rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] px-4 py-3.5"
+      className="mt-8 border-t border-[var(--rule)] pt-5"
     >
       <button
         type="button"

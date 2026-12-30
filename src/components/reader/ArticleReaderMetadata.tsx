@@ -1,9 +1,9 @@
 import { Badge } from '@/components/common/Badge'
 import { Clock } from 'lucide-react'
 import { resolveDistinctSummary } from '@/lib/editorial-display'
-import { PlatformBadge } from '@/components/common/PlatformBadge'
+import { SourceMark } from '@/components/common/SourceMark'
 import type { ArticleRichMeta } from '@/contracts/backend'
-import { formatRelativeTimeZh } from '@/lib/format'
+import { displaySourceName, formatRelativeTimeZh } from '@/lib/format'
 import { useI18n } from '@/i18n/useI18n'
 import { ProxiedArticleImage } from './ArticleBlockList'
 import type { ArticleReaderBodyModel } from './ArticleReaderBody'
@@ -11,35 +11,28 @@ import type { ArticleReaderBodyModel } from './ArticleReaderBody'
 export function RelatedArticleSources({ relatedSources, openRelatedArticle }: Pick<ArticleReaderBodyModel, 'relatedSources' | 'openRelatedArticle'>) {
   const { t } = useI18n()
   if (!relatedSources.length) return null
+  const allCached = relatedSources.every((rel) => rel.articleCached)
   return (
     <section
       aria-label={t('common.relatedReportsOnTheSame')}
-      className="mt-8 border-t border-[var(--rule)] pt-4"
+      className="mt-8"
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('common.fullTextReportOnThe')}{relatedSources.length})
-        </h2>
+      <div className="flex items-baseline gap-2 pb-2.5">
+        <h2 className="gn-caption font-semibold text-[var(--ink)]">{t('r42.related.title')}</h2>
+        <span className="gn-meta tabular-nums text-[var(--ink-subtle)]">
+          {relatedSources.length}{allCached && ' · ' + t('common.fullTextCached')}
+        </span>
       </div>
-      <div className="divide-y divide-[var(--rule)]">
+      <div>
         {relatedSources.map((rel) => (
-          <button
-            key={rel.id}
-            type="button"
-            onClick={() => openRelatedArticle(rel)}
-            className="gn-feed-row"
-          >
-            <div className="gn-meta flex flex-wrap items-center gap-2 text-[var(--ink-subtle)]">
-              <PlatformBadge platform={rel.platform} label={rel.sourceLabel} size="sm" />
-              <span>{formatRelativeTimeZh(rel.publishedAt)}</span>
-              {rel.articleCached && (
-                <Badge tone="positive">{t('common.fullTextCached')}</Badge>
-              )}
-            </div>
-            <div className="gn-ui mt-1 font-semibold text-[var(--ink)]">{rel.title}</div>
+          <button key={rel.id} type="button" className="gn-article-related-row" onClick={() => openRelatedArticle(rel)}>
+            <SourceMark platform={rel.platform} label={rel.sourceLabel} category={rel.category} />
+            <strong className="gn-ui font-semibold text-[var(--ink)]">{rel.title}</strong>
+            <span className="gn-meta text-[var(--ink-subtle)]">
+              {[displaySourceName(rel), formatRelativeTimeZh(rel.publishedAt), !allCached && rel.articleCached && t('common.fullTextCached')].filter(Boolean).join(' · ')}
+            </span>
             {resolveDistinctSummary(rel.title, rel.excerpt) && (
-              <p className="gn-meta mt-1 line-clamp-2 text-[var(--ink-muted)]">
-                {rel.excerpt}
-              </p>
+              <span className="gn-meta mt-1 line-clamp-2 text-[var(--ink-muted)]">{rel.excerpt}</span>
             )}
           </button>
         ))}

@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react'
 import { openExternalUrl } from '@/lib/format'
-import { ShieldAlert } from 'lucide-react'
+import { ExternalLink, Globe, RotateCw, ShieldAlert } from 'lucide-react'
+import { EditorialButton } from '@/components/common/EditorialButton'
 import type { ArticleDocument } from '@/contracts/backend'
 import { useI18n } from '@/i18n/useI18n'
 import { articleBlockIdentity, withContentKeys } from '@/lib/reader-content-keys'
@@ -16,7 +18,11 @@ export function ArticleReaderContent({ model }: { model: ArticleReaderBodyModel 
 
 function SelectorNotice() {
   const { t } = useI18n()
-  return <p role="status">{t('r33.missed')}</p>
+  return <ReaderInlineNotice>{t('r33.missed')}</ReaderInlineNotice>
+}
+
+export function ReaderInlineNotice({ children }: { children: ReactNode }) {
+  return <p role="status" className="gn-inline-notice">{children}</p>
 }
 
 function ReaderBodySkeleton() {
@@ -55,14 +61,16 @@ function ReaderBodyUnavailable({ model, needsLogin, summary: fallbackSummary, er
           </p>
         </div>
       )}
-      <div className="flex flex-wrap gap-4">
-        {model.hasValidExternalUrl && <button type="button" onClick={() => model.switchToMode('web')}>{t('r33.web')}</button>}
-        <button type="button" onClick={model.handleForceRefresh}>{t('r33.retry')}</button>
-        {model.hasValidExternalUrl && <button type="button" onClick={() => void openExternalUrl(model.activeSource.url)}>{t('common.openOriginalTextInBrowser')}</button>}
-        {!needsLogin && model.configureSite && <button type="button" onClick={model.configureSite}>{t('r33.selector')}</button>}
+      <div className="flex flex-wrap items-center gap-2">
+        {model.hasValidExternalUrl && <EditorialButton variant="primary" icon={<Globe size={14} />}
+          onClick={() => model.switchToMode('web')}>{t('r33.web')}</EditorialButton>}
+        <EditorialButton icon={<RotateCw size={14} />} onClick={model.handleForceRefresh}>{t('r33.retry')}</EditorialButton>
+        {model.hasValidExternalUrl && <EditorialButton variant="ghost" icon={<ExternalLink size={14} />}
+          onClick={() => void openExternalUrl(model.activeSource.url)}>{t('common.openOriginalTextInBrowser')}</EditorialButton>}
+        {!needsLogin && model.configureSite && <EditorialButton variant="ghost" onClick={model.configureSite}>{t('r33.selector')}</EditorialButton>}
       </div>
       {fallbackSummary && (
-        <p className="gn-body rounded-[var(--r-md)] border border-[var(--rule)] bg-[var(--paper)] p-5 leading-[var(--leading-body)] text-[var(--ink)]">
+        <p className="gn-article-standfirst gn-body leading-[var(--leading-body)] text-[var(--ink)]">
           {fallbackSummary}
         </p>
       )}
@@ -77,7 +85,7 @@ function ReaderArticleBlocks({ doc, model }: { doc: ArticleDocument; model: Arti
     onToast, spotlightKeywords, activeReadBlockIndex,
   } = model
   return (
-    <div className="mt-2 border-t border-[var(--rule)] pt-1">
+    <div className="gn-article-flow">
       {withContentKeys(doc.blocks, articleBlockIdentity).map(({ item: block, key }, index) => (
         <ArticleBlockRenderer
           key={key}

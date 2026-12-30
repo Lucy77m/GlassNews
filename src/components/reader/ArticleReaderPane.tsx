@@ -42,6 +42,8 @@ export type ArticleReaderPaneProps = {
   settings?: SettingsV1
   webViewSuppressed?: boolean
   coverage?: ReactNode
+  /** Status, tags and note of a saved article, shown under the byline. */
+  metaBar?: ReactNode
   extraActions?: ReactNode
   startInPureMode?: boolean
   onBack?: () => void
@@ -70,7 +72,7 @@ export function ArticleReaderPane(props: ArticleReaderPaneProps) {
 function ArticleReaderSession({
   source, settings, topicMetrics, onEditorialOpenTab,
   webViewSuppressed = false,
-  coverage, extraActions,
+  coverage, metaBar, extraActions,
   startInPureMode = false,
   onBack,
   onKeyboardExit,
@@ -254,7 +256,7 @@ function ArticleReaderSession({
             webHostRef={webHostRef} webState={webState} url={activeSource.url} />
         ) : (
           <ArticleReaderBody
-            model={{ handleForceRefresh, configureSite,
+            model={{ handleForceRefresh, configureSite, metaBar: sourceStack.length === 1 ? metaBar : undefined,
               activeSource, settings, displayTitle, articleByline, durationLabel, doc, loading, fallbackSummary,
               bilingualActive, canResume, savedPercent, resumeReading, dismissResume, bodyScrollRef,
               handleBodyMouseUp, handleOpenLightbox, handleImageResolved, highlights, highlightsByBlock,
@@ -290,10 +292,11 @@ function describeReaderByline(
   t: UseI18nResult['t'], calmMode = false,
 ) {
   const score = readerTopicHeat(activeSource.url, topicMetrics)
-  return [displaySourceName(activeSource), byline, siteName,
+  const sourceName = displaySourceName(activeSource)
+  return [byline, siteName,
     formatDateZh(activeSource.publishedAt), !inWebMode && readingMinutes > 0 && t('common.aboutMinutes', { readingMinutes }),
     activeSource.sourceRank && '#' + activeSource.sourceRank,
-    !calmMode && score !== undefined && t('r29.heat.topic', { score }), !calmMode && activeSource.heatRaw && t('r29.heat.raw', { value: activeSource.heatRaw })].filter(Boolean).filter((part, index, parts) => parts.indexOf(part) === index).join(' · ')
+    !calmMode && score !== undefined && t('r29.heat.topic', { score }), !calmMode && activeSource.heatRaw && t('r29.heat.raw', { value: activeSource.heatRaw })].filter(Boolean).filter((part, index, parts) => part !== sourceName && parts.indexOf(part) === index).join(' · ')
 }
 
 function describeReadingFocus(audioSnapshot: ReturnType<ReturnType<typeof getBroadsheetAudio>['getSnapshot']>, settings?: SettingsV1) {

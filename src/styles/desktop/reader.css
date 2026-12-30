@@ -1,0 +1,107 @@
+/* Reading page: one toolbar, a light masthead, then body, notes, comments and related reports. */
+@layer gn-components {
+  .gn-article-head {
+    position: relative;
+    padding-block: 12px 14px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .gn-article-head::after {
+    position: absolute;
+    inset: auto auto -1px 0;
+    width: 40px;
+    height: 2px;
+    background: var(--gn-k, var(--accent));
+    content: '';
+  }
+
+  .gn-article-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    color: var(--ink-muted);
+    font-size: var(--text-meta);
+  }
+
+  .gn-article-eyebrow strong {
+    color: var(--gn-k);
+    font-weight: 600;
+  }
+
+  .gn-article-head .gn-headline {
+    line-height: 1.32;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  /* The saved-article strip sits in the masthead, so it drops its own bar and pill borders. */
+  .gn-article-head .gn-saved-meta-bar {
+    margin-top: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .gn-article-head .gn-offline-badge {
+    padding-inline: 0;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .gn-article-head button.gn-offline-badge:hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .gn-article-flow {
+    padding-top: 10px;
+    line-break: strict;
+    text-wrap: pretty;
+  }
+
+  .gn-article-flow > .gn-body { margin-block: 1.05em; }
+  .gn-article-flow > :is(h2, h3) { text-wrap: balance; }
+  .gn-article-flow > h2 { margin-block: 1.7em 0.6em; }
+
+  .gn-inline-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-block: 14px 0;
+    padding: 2px 0 2px 10px;
+    border-inline-start: 2px solid var(--amber);
+    color: var(--ink-muted);
+    font-size: var(--text-meta);
+    line-height: 1.6;
+  }
+
+  .gn-article-standfirst {
+    padding-inline-start: 14px;
+    border-inline-start: 2px solid var(--rule-strong);
+  }
+
+  .gn-article-related-row {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 2px 10px;
+    width: 100%;
+    padding-block: 12px;
+    border-top: 1px solid var(--rule);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .gn-article-related-row > .gn-source-mark {
+    grid-row: 1 / span 3;
+    margin-top: 2px;
+  }
+
+  .gn-article-related-row:hover strong { color: var(--accent); }
+  .gn-article-related-row:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--r-xs);
+  }
+}

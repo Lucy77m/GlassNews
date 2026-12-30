@@ -31,17 +31,13 @@ export function SavedArticlePane({
   }
   const renderSavedReader = (props: ArticleReaderPaneProps, key: string, saved?: SavedArticleItem) => {
     const clusterId = saved?.clusterId
-    return <div key={key} className="flex h-full min-h-0 flex-col">
-      {saved && <SavedArticleMetaBar item={saved}
+    return <ArticleReaderPane key={key} {...props}
+      isSaved={Boolean(saved)}
+      onToggleSave={(item) => onToggleSaveArticle(item, item.url === saved?.url ? clusterId : undefined)}
+      onOpenAiDesk={clusterId ? () => onOpenDebate(clusterId) : undefined}
+      metaBar={saved && <SavedArticleMetaBar item={saved}
         onUpdateMeta={onUpdateSavedArticleMeta} onRetryOffline={onRetryOfflineSnapshot} onToast={onToast} />}
-      <div className="min-h-0 flex-1">
-        <ArticleReaderPane {...props}
-          isSaved={Boolean(saved)}
-          onToggleSave={(item) => onToggleSaveArticle(item, item.url === saved?.url ? clusterId : undefined)}
-          onOpenAiDesk={clusterId ? () => onOpenDebate(clusterId) : undefined}
-          savedNote={saved?.note} savedTags={saved?.tags} />
-      </div>
-    </div>
+      savedNote={saved?.note} savedTags={saved?.tags} />
   }
   if (!isWindowsEditorialMenu()) return renderSavedReader(readerProps, source.id, activeSaved)
   return <ReaderTabDeck {...readerProps} renderReader={(props, key) =>
