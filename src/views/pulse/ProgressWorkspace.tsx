@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils'
+import { ProgressTopicRow } from './ProgressTopicRow'
 import { trendDay } from './pulse-heat-summary'
 import { HistoryGuideCard } from '@/components/pulse/HistoryGuideCard'
 import { getProgressBridge } from '@/platform/progress-bridge'
@@ -5,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArticleReaderPane } from '@/components/reader/ArticleReaderPane'
 import { EditorialButton } from '@/components/common/EditorialButton'
 import { ScrollToTopButton } from '@/components/common/ScrollToTopButton'
-import type { SourceItem, TopicCategory } from '@/contracts/glassnews'
+import type { SourceItem, TopicCategory, TopicCluster } from '@/contracts/glassnews'
 import type { PersonalTrack, ProgressEvidence, TopicProgress, TrendSeries } from '@/contracts/progress'
 import { useI18n } from '@/i18n/useI18n'
 import { getPlatformAdapter } from '@/platform'
@@ -28,9 +30,11 @@ type Props = {
   onSave: (source: SourceItem, topicId: string) => void
   webViewSuppressed?: boolean
   onExplore?: () => void
+  /** The loaded story behind a topic id, for its category and report count. */
+  topicOf?: (topicId: string) => TopicCluster | undefined
 }
 
-export function ProgressWorkspace({ settings, days = 7, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onExplore }: Props) {
+export function ProgressWorkspace({ settings, days = 7, mode, category, track, revision, savedUrls, onSave, webViewSuppressed, onExplore, topicOf }: Props) {
   const { t, locale } = useI18n()
   const leftScrollRef = useRef<HTMLDivElement | null>(null)
   const rightScrollRef = useRef<HTMLDivElement | null>(null)
@@ -209,7 +213,9 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
 
   const renderProgressList = () => (
     <div className="relative flex min-h-0 min-w-0 flex-col">
-    <aside ref={rightScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto px-4 py-4" style={{ borderInlineStart: mode === 'catch-up' || selected ? '1px solid var(--rule)' : undefined }} aria-busy={loading}>
+    <aside ref={rightScrollRef} className={cn('min-h-0 min-w-0 flex-1 overflow-auto px-4 py-4',
+      // The page scrolls at its own edge; only the content is held to a reading width.
+      mode === 'trend' && !selected && 'px-[max(1rem,calc((100%_-_908px)/2))]')} style={{ borderInlineStart: mode === 'catch-up' || selected ? '1px solid var(--rule)' : undefined }} aria-busy={loading}>
       {mode === 'trend' ? (
         <>
           {failed && !selected && <p role="alert">{t('pulse.r16.failure')} <EditorialButton onClick={reload}>{t('common.retry')}</EditorialButton></p>}
@@ -225,10 +231,8 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
       )}
       {!loading && mode === 'catch-up' && !visible.length && <p>{t(excludedOnly ? 'pulse.r16.noExclusions' : 'pulse.r16.empty')}</p>}
       <ul>{visible.map((topic) => <li key={topic.topicId}>
-        <EditorialButton type="button" variant="plain" className="w-full break-words border-t border-[var(--rule)] py-2 text-start aria-pressed:font-semibold"
-          aria-pressed={topic.topicId === selectedId} disabled={busy} onClick={() => select(topic)}>
-          {topic.headline}<span className="gn-meta block">{dateLabel(topic.latestAt)}</span>
-        </EditorialButton>
+        <ProgressTopicRow topic={topic} cluster={topicOf?.(topic.topicId)} pressed={topic.topicId === selectedId} disabled={busy}
+          time={dateLabel(topic.latestAt)} hourOnly={mode === 'trend'} onSelect={() => select(topic)} />
       </li>)}</ul>
     </aside>
     <ScrollToTopButton scrollRef={rightScrollRef} resetKey={mode + ':' + (selectedId ?? '') + ':' + days + ':' + day} />
@@ -250,7 +254,7 @@ export function ProgressWorkspace({ settings, days = 7, mode, category, track, r
     <div className="flex min-h-0 flex-1 flex-col">
       {continuation}
       {mode === 'trend' && !selected ? (
-        <div className="mx-auto grid min-h-0 w-full max-w-[940px] flex-1">{renderProgressList()}</div>
+        <div className="grid min-h-0 w-full flex-1">{renderProgressList()}</div>
       ) : <div className="grid min-h-0 flex-1 grid-cols-[65%_35%]">
         {renderEvidencePanel()}
         {renderProgressList()}

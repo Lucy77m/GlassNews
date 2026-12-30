@@ -23,7 +23,7 @@ export const channels: Record<keyof typeof zhChannels, string> = {
   'channels.markAsUnread': 'Mark as unread',
   'channels.markAsUnread2': 'Mark as unread',
   'channels.mayHaveBeenRemovedFrom': 'May have been removed from the list or screened. You can select another entry, or search the local cache through the "Text" of the site-wide search.',
-  'channels.media': 'media',
+  'channels.media': 'Media',
   'channels.million': '{v0}million',
   'channels.mySubscription': '· My subscription',
   'channels.newsstandClassification': 'Newsstand classification',

@@ -22,7 +22,7 @@ export function LiveWireHeader({ calmMode, clusters, gapAvailable, sortMode, onS
 }) {
   const { t } = useI18n()
   return (
-    <div data-pulse-list-header="" className="relative flex w-full min-w-0 flex-col gap-1">
+    <div data-pulse-list-header="" className="relative flex w-full min-w-0 flex-col gap-1.5">
       <div className="flex min-h-7 items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="gn-ui whitespace-nowrap font-semibold">{t('r31.pulse.listTitle')}{!calmMode && <span className="gn-meta ml-2 font-normal text-[var(--ink-subtle)]">{clusters.length}</span>}
@@ -35,7 +35,7 @@ export function LiveWireHeader({ calmMode, clusters, gapAvailable, sortMode, onS
             label: t(label),
           }))} />
       </div>
-      <div className="flex min-h-7 items-center gap-1">{children}</div>
+      <div className="flex min-h-7 items-center gap-1.5">{children}</div>
     </div>
   )
 }

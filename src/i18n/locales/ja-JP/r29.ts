@@ -9,7 +9,7 @@ export const r29 = {
   "r29.health.waiting": "同期待ち",
   "r29.health.unavailable": "正常を確認した配信元なし",
   "r29.health.all": "すべて正常",
-  "r29.health.partial": "一部利用可能",
+  "r29.health.partial": "一部",
   "r29.health.detail": "正常を確認：有効な配信元 {total} 件中 {ok} 件",
   "r29.health.domestic": "中国国内の標準・プリセット（有効）",
   "r29.health.global": "海外の標準・プリセット（有効）",

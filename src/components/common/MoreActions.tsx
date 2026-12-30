@@ -12,6 +12,8 @@ type MoreActionsProps = {
   readerFlow?: boolean
   /** Shows the label itself instead of the ellipsis. */
   text?: boolean
+  /** Which edge of the button the menu lines up with. */
+  align?: 'start' | 'end'
 }
 
 /** One line of a menu. `checked` marks one of several choices. */
@@ -21,7 +23,7 @@ export function MenuItem({ checked, ...props }: ButtonHTMLAttributes<HTMLButtonE
     : <button {...props} type="button" role="menuitemradio" aria-checked={checked} />
 }
 
-export function MoreActions({ label, children, triggerVariant = 'icon', readerFlow = false, text = false }: MoreActionsProps) {
+export function MoreActions({ label, children, triggerVariant = 'icon', readerFlow = false, text = false, align = 'end' }: MoreActionsProps) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -47,7 +49,7 @@ export function MoreActions({ label, children, triggerVariant = 'icon', readerFl
         ? <GlassButtonGroupItem asChild className="!px-0 w-7">{button}</GlassButtonGroupItem>
         : button}
       {open && (
-        <div role="menu" aria-label={label} className="gn-more-actions absolute top-full right-0 z-30 mt-1 min-w-max rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] p-1 shadow-[var(--shadow-card)]"
+        <div role="menu" aria-label={label} className={(align === 'start' ? 'left-0' : 'right-0') + ' gn-more-actions absolute top-full z-30 mt-1 min-w-max rounded-[var(--r-sm)] border border-[var(--rule)] bg-[var(--sheet)] p-1 shadow-[var(--shadow-card)]'}
           onKeyDown={(event) => {
             onRovingKeyDown(event)
             // Tab leaves the menu and goes on from the button that opened it.

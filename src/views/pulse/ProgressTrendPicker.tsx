@@ -15,7 +15,8 @@ export function ProgressTrendPicker({ trend, selectedDay: day, compact = true, d
   if (!compact && trend) {
     const peak = trend.buckets.filter(b => b.observed && b.active > 0).sort((a, b) => b.active - a.active)[0]
     const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' })
-    const note = trend.historyStart ? t('pulse.r16.history', { time: dateLabel(trend.historyStart) }) : ''
+    const note = [trend.buckets.some(b => !b.observed) && t('r42.trend.empty'),
+      trend.historyStart && t('pulse.r16.history', { time: dateLabel(trend.historyStart) })].filter(Boolean).join(' · ')
     return <HeatChartCard peak={peak?.start} selected={day} onSelect={onDayChange} note={note}
       label={t('r40.trend')} heading={peak ? t('r40.daily', {
         date: date.format(new Date(peak.start)), n: peak.active,

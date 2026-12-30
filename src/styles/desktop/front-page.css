@@ -20,6 +20,14 @@
     border-top: 0;
   }
 
+  /* Whole pieces wrap, never a date in the middle. */
+  .gn-front-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+
   .gn-front-actions {
     display: flex;
     align-items: center;

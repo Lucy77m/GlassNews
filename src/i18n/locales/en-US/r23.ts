@@ -68,7 +68,7 @@ export const r23 = {
   'r23.glossary.historyTitle': 'Reading History and Saved Searches',
   'r23.glossary.historyDesc': 'Recent reading progress is kept locally (2,000 entries max, never exported) and operator-aware searches can be saved for reuse.',
 
-  'r23.keys.views': 'Switch main view (Live Top Stories / Platforms and Channels / GitHub / Following & Saved / AI Desk)',
+  'r23.keys.views': 'Switch main view (Live Top Stories / Sources & Channels / GitHub / Library / AI Desk)',
   'r23.keys.search': 'Open global search and command palette',
   'r23.keys.listNav': 'Move selection up or down in lists',
   'r23.keys.openExternal': 'Open the original article in the external browser',
@@ -115,7 +115,7 @@ export const r23 = {
   'r23.palette.action.rumorDesk': 'Rumors and Signals Desk',
   'r23.palette.action.rumorDeskSub': 'Unverified, confirmed and debunked rumor evidence',
   'r23.palette.action.dossiers': 'Open Dossiers',
-  'r23.palette.action.dossiersSub': 'Multi-material dossiers under Following & Saved',
+  'r23.palette.action.dossiersSub': 'Multi-material dossiers in Library',
   'r23.palette.action.copilot': 'Local Intelligence Copilot',
   'r23.palette.action.copilotSub': 'Zero-AI local evidence Q&A',
   'r23.palette.action.audioPlay': 'Play or pause broadsheet audio',

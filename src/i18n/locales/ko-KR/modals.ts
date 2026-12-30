@@ -257,7 +257,7 @@ export const modals: Record<keyof typeof zhModals, string> = {
   'modals.timeRange': '시간 범위',
   'modals.toBeVerified': '[확인 예정]',
   'modals.todaySQuickFacts': '오늘의 요약 정보-{dateKey}',
-  'modals.todaySQuickFacts2': '오늘의 간단한 사실',
+  'modals.todaySQuickFacts2': '오늘의 요약',
   'modals.tokensActualUsageMayExceed': '토큰, 실제 사용량은 추정치를 초과할 수 있습니다.',
   'modals.tokensThisIndependentBudget': '토큰 · 이 독립적인 예산',
   'modals.topicChanges': '주제 변경: {headline}',

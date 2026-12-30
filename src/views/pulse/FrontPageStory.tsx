@@ -20,8 +20,14 @@ export function FrontPageStory({ entry, index, topic, dateLabel, openEntry }: {
   dateLabel: (value: string) => string
   openEntry: (entry: FrontPageEntry) => void
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const progress = getProgressBridge()
+  // Today's stories need the hour only; the full date stays in the tooltip.
+  const shortTime = (value: string) => {
+    const time = new Date(value)
+    return time.toDateString() === new Date().toDateString()
+      ? new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(time) : dateLabel(value)
+  }
   const lead = entry.kind === 'headline' && index === 0
   const category = topic && getClusterCategoryTheme(topic)
   const deck = lead ? frontPageDeck(entry.headline, topic?.neutralSummary) : null
@@ -54,12 +60,16 @@ export function FrontPageStory({ entry, index, topic, dateLabel, openEntry }: {
           {t('pulse.r17.changeLine', { before: entry.difference.before.value, after: entry.difference.after.value })}
         </p>
       )}
-      <p className="gn-meta mt-auto pt-2 text-[var(--ink-muted)]">
-        <span className="mr-2 font-semibold text-[var(--accent)] tabular-nums">{String(index + 1).padStart(2, '0')}</span>
-        {platforms.map(platform => (
+      <p className="gn-front-meta gn-meta mt-auto pt-2 text-[var(--ink-muted)]">
+        <span className="shrink-0 font-semibold text-[var(--accent)] tabular-nums">{String(index + 1).padStart(2, '0')}</span>
+        {platforms.length > 0 && <span className="flex shrink-0 gap-1">{platforms.map(platform => (
           <SourceMark key={platform} platform={platform} label={topic?.sources.find(s => s.platform === platform)?.sourceLabel} />
-        ))}{' '}
-        {reasonLabel(entry)}{' · '}{dateLabel(entry.latestObservedAt)}
+        ))}</span>}
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="min-w-0">{reasonLabel(entry)}</span>
+          <time dateTime={entry.latestObservedAt} title={dateLabel(entry.latestObservedAt)}
+            className="shrink-0 whitespace-nowrap tabular-nums">{shortTime(entry.latestObservedAt)}</time>
+        </span>
       </p>
       <div className={lead ? 'gn-front-actions gn-pill-actions' : 'gn-front-actions'}>
         {lead && <EditorialButton variant="primary" onClick={() => openEntry(entry)}>{t('r40.read')}</EditorialButton>}

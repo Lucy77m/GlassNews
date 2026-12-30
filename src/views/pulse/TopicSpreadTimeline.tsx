@@ -60,6 +60,14 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
       className="gn-topic-spread gn-meta" data-multiple={multiple} data-observed={Boolean(timeline?.hops.length)}>
       <div className="flex flex-wrap items-center justify-between gap-1">
         <h2 className="gn-ui font-semibold text-[var(--ink)]">{t('r40.spread')}</h2>
+        {multiple && <div className="gn-spread-brief">
+          <span className="flex gap-1" aria-hidden>{nodes.slice(0, 5).map(node =>
+            <SourceMark key={node.platformKey} size="sm" platform={node.platform} label={node.label} />)}</span>
+          <EditorialButton variant="link" className="min-h-6" aria-expanded={showAll} onClick={() => {
+            setExpandedTopic(showAll ? undefined : topicId)
+            setExpandedPlatform(null)
+          }}>{showAll ? t('r40.collapse') : t('r42.spread.expand', { n: nodes.length })}</EditorialButton>
+        </div>}
         {!calmMode && (
           <div className="gn-spread-heat">
             <span className="tabular-nums"><strong className="gn-lead text-[var(--ink)]">{cluster.heatIndex}</strong>/100</span>
@@ -70,7 +78,7 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
           </div>
         )}
       </div>
-      <ol data-expanded={showAll} aria-label={nodes.length + ' ' + t('pulse.platformNodes')}>
+      <ol data-expanded={showAll || !multiple} aria-label={nodes.length + ' ' + t('pulse.platformNodes')}>
         {nodes.map((node, index) => {
           const first = index === 0 && node.offsetMinutes !== undefined
           const details = [node.label, node.title, first && t('pulse.starterHint')].filter(Boolean).join(' · ')
@@ -93,10 +101,6 @@ export function TopicSpreadTimeline({ cluster, calmMode, onOpenChannels, revisio
           )
         })}
       </ol>
-      {nodes.length > 3 && <EditorialButton variant="link" className="gn-spread-expand"
-        aria-expanded={showAll} onClick={() => setExpandedTopic(showAll ? undefined : topicId)}>
-        {showAll ? t('r40.collapse') : t('r40.expand', { n: nodes.length })}
-      </EditorialButton>}
       {active && (
         <div className="gn-spread-detail">
           {series?.length ? <SourceRankSparkline points={series} /> : <span className="min-w-0 truncate">{active.title}</span>}

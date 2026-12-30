@@ -23,6 +23,14 @@
     gap: 6px;
   }
 
+  /* Below 740px the route is one line, so the first report stays on the first screen. */
+  .gn-spread-brief {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: 6px;
+  }
+
   .gn-spread-detail {
     justify-content: space-between;
     padding-block: 8px;
@@ -71,8 +79,8 @@
   }
 
   @container (width < 740px) {
-    .gn-topic-spread ol[data-expanded='false'] li:nth-child(n+4),
-    .gn-topic-spread ol[data-expanded='false'] li:nth-child(3)::before { display: none; }
+    .gn-topic-spread ol[data-expanded='false'] { display: none; }
+    .gn-spread-heat { margin-inline-start: auto; }
   }
 
   @container (width >= 740px) {
@@ -93,6 +101,6 @@
       padding-inline-start: 12px;
     }
 
-    .gn-spread-expand { display: none; }
+    .gn-spread-brief { display: none; }
   }
 }

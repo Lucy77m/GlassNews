@@ -24,7 +24,7 @@ export function PulseViewToggle({ model, children }: {
   const active = subView && t(SUB_VIEW_LABELS[subView])
   return (
     <>
-    <div data-pulse-views="" className="relative z-20 flex shrink-0 items-center justify-between gap-2 border-b border-[var(--rule)] px-3 py-1">
+    <div data-pulse-views="" className="relative z-20 flex shrink-0 items-center gap-2 border-b border-[var(--rule)] px-3 py-1">
       {model.frontPageBridge && model.frontMode !== 'overview' && viewMode === 'front' &&
         <EditorialButton variant="ghost" className="shrink-0" onClick={model.backToOverview}>{t('pulse.r17.backToOverview')}</EditorialButton>}
       <div className="min-w-0"><SegmentedControl
@@ -37,8 +37,8 @@ export function PulseViewToggle({ model, children }: {
           { value: 'radar', label: t('pulse.r16.trends') },
         ]}
       /></div>
-      {children && <div className="ml-auto shrink-0">{children}</div>}
       <PulseViewMenu model={model} />
+      {children && <div className="ml-auto shrink-0">{children}</div>}
     </div>
     {active && <div data-pulse-tool-bar="" className="flex shrink-0 items-center gap-2 border-b border-[var(--rule)] bg-[var(--surface-tint)] px-3 py-1">
       <EditorialButton variant="ghost" icon={<ArrowLeft size={14} />} onClick={() => setViewMode('front')}>{t('r41.tools.back')}</EditorialButton>
@@ -61,7 +61,7 @@ function PulseViewMenu({ model }: { model: PulseWorkspaceModel }) {
     setViewMode('entity-archive')
   }
   return (
-    <MoreActions label={t('r41.tools')} text>
+    <MoreActions label={t('r41.tools')} text align="start">
       {getProvenanceBridge() && (
         <MenuItem data-testid="open-rumor-desk-btn" checked={viewMode === 'rumors'}
           onClick={() => setViewMode(viewMode === 'rumors' ? 'front' : 'rumors')}>

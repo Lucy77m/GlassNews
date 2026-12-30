@@ -11,8 +11,8 @@
 | W2 | 精读页单顶栏与轻刊头 | 已完成 |
 | W3 | GitHub 与 AI 研判台 | 已完成 |
 | W4 | 关注与收藏、报摊、设置 | 已完成 |
-| W5 | 头版、专题、热力趋势、四语 | 进行中 |
-| W6 | 全量回归、前后对照与封板 | 待办 |
+| W5 | 头版、专题、热力趋势、四语 | 已完成 |
+| W6 | 全量回归、前后对照与封板 | 进行中 |
 
 **R41 瘦身、入口收拢与信源质量 · W0–W7 已完成并本地收口。** 起点 `main@7d69253`，仅桌面，冻结移动与核心，零发布。设置 8 栏并为 5 栏，关注与收藏 6 项并为 4 组，信源按本机数据评 A/B/C，样例数据移出生产包，单阶段脚本归档到 `scripts/archive/`。下文旧阶段冲突处以 R41 为准。[brief](../docs/design/r41/brief.md) · [spec-handoff](../docs/design/r41/spec-handoff.md) · [implementation-plan](../docs/design/r41/implementation-plan.md) · [acceptance](../docs/design/r41/acceptance.md) · [ADR](../docs/adr/r41-slimming-entry-consolidation-and-source-quality.md)
 

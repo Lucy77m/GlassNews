@@ -17,9 +17,10 @@ export function HeatChartCard({ bars, peak, heading, label, note, selected, onSe
   return (
     <section aria-label={label} className="gn-chart gn-feature">
       <h2 className="gn-section-title font-editorial font-semibold">{heading}</h2>
-      <ul className="gn-meta tabular-nums">
+      <ul className="gn-meta tabular-nums" data-wells={onSelect && ''}>
         {bars.map(bar => {
-          const height = bar.missing ? 2 : Math.round(130 * bar.value / max)
+          // A day without a record is an empty well, so one lone day does not lean on the edge.
+          const height = bar.missing ? (onSelect ? 130 : 2) : Math.round(130 * bar.value / max)
           const content = <>
             {peak === bar.id && <strong aria-hidden>{bar.value}</strong>}
             <span className="gn-bar" style={{ height }} aria-hidden />
@@ -33,7 +34,7 @@ export function HeatChartCard({ bars, peak, heading, label, note, selected, onSe
           return (
             <li key={bar.id} data-peak={bar.id === peak || undefined} data-missing={bar.missing || undefined}>
               {onSelect ? (
-                <button type="button" {...focus} aria-pressed={selected === bar.id} onClick={() => onSelect(bar.id)}>
+                <button type="button" className="gn-bar-day" {...focus} aria-pressed={selected === bar.id} onClick={() => onSelect(bar.id)}>
                   {content}
                 </button>
               ) : <div {...focus} role="img" tabIndex={0}>{content}</div>}

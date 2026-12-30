@@ -16,7 +16,6 @@ export const r40 = {
   'r40.spread': '보도 흐름',
   'r40.first': '최초 관측',
   'r40.minutes': '+{n}분',
-  'r40.expand': '출처 {n}곳 모두 보기',
   'r40.collapse': '접기',
   'r40.peak': '{time}에 가장 활발 · 신규 진입 {n}건',
   'r40.hourHint': '이 기기에서 관측한 시각 기준, 한 칸에 1시간',

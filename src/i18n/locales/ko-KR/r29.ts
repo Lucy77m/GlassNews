@@ -9,7 +9,7 @@ export const r29 = {
   "r29.health.waiting": "동기화 대기",
   "r29.health.unavailable": "정상으로 확인된 출처 없음",
   "r29.health.all": "모두 정상",
-  "r29.health.partial": "일부 사용 가능",
+  "r29.health.partial": "일부",
   "r29.health.detail": "정상 확인: 사용 설정된 출처 {total}개 중 {ok}개",
   "r29.health.domestic": "중국 내 기본·프리셋 출처 (사용 중)",
   "r29.health.global": "해외 기본·프리셋 출처 (사용 중)",

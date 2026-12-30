@@ -16,7 +16,6 @@ export const r40 = {
   'r40.spread': 'Coverage timeline',
   'r40.first': 'First seen',
   'r40.minutes': '+{n} min',
-  'r40.expand': 'Show all {n} sources',
   'r40.collapse': 'Show less',
   'r40.peak': 'Busiest at {time} · {n} new entries',
   'r40.hourHint': 'Hourly activity as observed on this device',

@@ -105,7 +105,7 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
  'gn-meta rounded-[var(--r-sm)] border px-2.5 py-1 ',
  board === entry.key
  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]'
- : 'border-[var(--rule)] text-[var(--ink-muted)] hover:text-[var(--ink)]',
+ : 'border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]',
  )}
             >
               {entry.label}
@@ -136,7 +136,7 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
                       {item.headline}
                     </span>
                   </span>
-                  <span className="gn-meta mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--ink-subtle)]">
+                  <span className="gn-facts gn-meta mt-1">
                     {item.originLabel && <span>{t('pulse.firstRelease')}{' '}{item.originLabel}</span>}
                     {item.lifecycleBadges.includes('new') && <span className="text-[var(--accent)]">{t('r29.pulse.newListing')}</span>}
                     {item.maxRankDelta > 0 && (
@@ -150,9 +150,9 @@ export function BurstRadarBoard({ board, items, onChangeBoard, onSelectTopic }: 
                     )}
                   </span>
                 </span>
-                <span className="gn-meta mt-1 shrink-0">{item.platformCount} {t('pulse.platform')} · {item.sourceCount} {t('channels.source')}</span>
+                <span className="gn-meta mt-1 shrink-0 tabular-nums text-[var(--ink-subtle)]">{t('r42.heat.reach', { platforms: item.platformCount, sources: item.sourceCount })}</span>
                 <span className="gn-heat-track" aria-hidden><span style={{ width: (item.heatIndex / maxHeat * 100) + '%' }} /></span>
-                <span className="gn-ui w-8 text-right tabular-nums"><span className="sr-only">{t('modals.heat')}</span>{Math.round(item.heatIndex)}</span>
+                <span className="gn-ui w-8 text-right font-semibold tabular-nums text-[var(--ink)]"><span className="sr-only">{t('modals.heat')}</span>{Math.round(item.heatIndex)}</span>
               </EditorialButton>
             </li>
           ))}

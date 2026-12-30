@@ -16,7 +16,6 @@ export const r40 = {
   'r40.spread': '传播路线',
   'r40.first': '最早看到',
   'r40.minutes': '+{n} 分',
-  'r40.expand': '展开全部 {n} 家',
   'r40.collapse': '收起',
   'r40.peak': '{time}最热闹，新上榜 {n} 件',
   'r40.hourHint': '每格 1 小时，按本机看到的时间统计',

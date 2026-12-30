@@ -14,6 +14,8 @@ export function PulseFeedRail({ model, rail, topicId }: PulseWorkspaceParts & { 
     openClusterInNewTab, handleToggleUnreadOnly, unreadClusterCount, handleMarkAllRead,
     isClusterRead, handleToggleClusterRead, canSortByGap,
   } = rail
+  // The front page is open, not a story from this list. Nothing here is "current" until one is opened.
+  const currentId = model.frontMode === 'overview' && model.frontPageBridge ? '' : topicId ?? ''
   const readControls = readState ? {
     onToggleUnreadOnly: handleToggleUnreadOnly,
     onMarkAllRead: handleMarkAllRead,
@@ -25,7 +27,7 @@ export function PulseFeedRail({ model, rail, topicId }: PulseWorkspaceParts & { 
       clusters={topicId ? visibleRailClusters : []}
       lifecycleFilter={lifecycleFilter}
       onLifecycleFilterChange={setLifecycleFilter}
-      selectedClusterId={topicId ?? ''}
+      selectedClusterId={currentId}
       keyboardCursorId={topicId ? keyboardCursorId : undefined}
       sortMode={sortMode}
       onSortChange={setSortMode}

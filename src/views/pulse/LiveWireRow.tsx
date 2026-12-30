@@ -161,7 +161,7 @@ function WireTrend({ values }: { values: number[] }) {
   const span = Math.max(1, Math.max(...series) - low)
   const points = series.map((value, i) => [i * 32 / (series.length - 1), 11 - (value - low) * 10 / span].join(','))
   return (
-    <svg width="34" height="12" viewBox="-1 0 34 12" className="shrink-0" aria-hidden>
+    <svg width="34" height="12" viewBox="-1 0 34 12" className="shrink-0 max-[1279px]:group-hover:invisible max-[1279px]:group-focus-within:invisible" aria-hidden>
       <polyline points={points.join(' ')} fill="none" stroke="var(--accent)" strokeWidth="1.4" />
     </svg>
   )
