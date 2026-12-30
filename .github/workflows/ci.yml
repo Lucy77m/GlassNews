@@ -297,6 +297,9 @@ jobs:
 
       - run: pnpm build
       - run: pnpm exec install-electron
+      # The clipper test loads the built extension into a real Chromium.
+      - run: node scripts/build-clipper.mjs
+      - run: pnpm exec playwright install chromium
       - run: pnpm test:e2e --workers=1
 
   benchmarks:

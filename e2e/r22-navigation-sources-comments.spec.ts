@@ -382,6 +382,10 @@ test('R22 navigation, sources directory, comments and web scroll-top in real des
         await modeSwitch.getByRole('radio', { name: '原貌网页', exact: true }).click()
         const webTopButton = page.getByRole('button', { name: '原貌网页回到顶部', exact: true })
         await expect(webTopButton).toBeVisible({ timeout: 15_000 })
+        // The smallest window is where the page buttons once slid under the mode switch.
+        await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.setContentSize(1180, 760) })
+        await expect.poll(() => page.evaluate(() => window.innerWidth), { timeout: 5_000 }).toBeLessThanOrEqual(1181)
+        await page.getByRole('button', { name: '刷新网页', exact: true }).click({ trial: true })
         await expect.poll(() => readNativeScroll(app, true), { timeout: 8_000 }).toBeGreaterThanOrEqual(840)
         await webTopButton.click()
         const nativePosition = async () => (await readNativeScroll(app)) ?? Number.POSITIVE_INFINITY

@@ -78,10 +78,11 @@ export function ArticleToolbar(props: ArticleToolbarProps) {
   const { contextMenu, inWebMode, readerWebApi, webState, onToast, clearingWebSession, dossierAction } = props
   return (
     <div role="toolbar" aria-label={t('common.textReadingTools')} {...contextMenu} tabIndex={contextMenu ? 0 : undefined}
-      className="relative z-10 flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4">
+      // The original page adds its own buttons. They take a second row when one is too short, and never overlap.
+      className={'relative z-10 flex shrink-0 items-center justify-between gap-1.5 border-b border-[var(--rule)] px-2.5 lg:px-4 ' + (inWebMode ? 'min-h-10 flex-wrap py-1' : 'h-10')}>
       {props.coverage}
       <ReaderToolbarMeta {...props} t={t} />
-      <div className="flex shrink-0 items-center gap-1">
+      <div className={'flex items-center gap-1 ' + (inWebMode ? 'ml-auto max-w-full flex-wrap justify-end' : 'shrink-0')}>
         <ReaderToolbarNavigation {...props} t={t} />
         <ReaderWebTranslationControls inWebMode={inWebMode} readerWebApi={readerWebApi} webState={webState}
           onToast={onToast} clearingWebSession={clearingWebSession} />
@@ -231,7 +232,7 @@ function ReaderToolbarMeta({ onBack, sourceStack, backLabel, handleBackNavigatio
   Pick<ArticleToolbarProps, 'onBack' | 'sourceStack' | 'backLabel' | 'handleBackNavigation' | 'inWebMode' |
     'readerWebApi' | 'clearingWebSession' | 'webState' | 'pageDomain' | 'activeSource'> & { t: ReturnType<typeof useI18n>['t'] }) {
   return (
-    <div className="gn-meta flex min-w-0 items-center gap-1.5 text-[var(--ink-muted)]">
+    <div className={'gn-meta flex items-center gap-1.5 text-[var(--ink-muted)] ' + (inWebMode ? 'shrink-0 grow' : 'min-w-0')}>
       {(onBack || sourceStack.length > 1) && (
         <EditorialButton type="button" variant="icon" className="size-7 shrink-0"
           aria-label={sourceStack.length > 1 ? t('common.returnToPreviousArticle') : backLabel}
@@ -248,7 +249,7 @@ function ReaderToolbarMeta({ onBack, sourceStack, backLabel, handleBackNavigatio
             disabled={clearingWebSession} onClick={() => void readerWebApi.scrollToTop()}><ArrowUp size={14} aria-hidden /></EditorialButton>
         </>
       )}
-      <span className="min-w-0 truncate" title={inWebMode ? pageDomain : formatDateZh(activeSource.publishedAt)}>
+      <span className={inWebMode ? 'w-0 min-w-16 grow truncate' : 'min-w-0 truncate'} title={inWebMode ? pageDomain : formatDateZh(activeSource.publishedAt)}>
         {clearingWebSession ? t('common.cleaningWebLoginSession') : inWebMode ? pageDomain : displaySourceName(activeSource) + ' · ' + formatRelativeTimeZh(activeSource.publishedAt)}
       </span>
     </div>

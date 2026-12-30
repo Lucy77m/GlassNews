@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 修正复制给 Codex、OpenClaw 和 Claude Desktop 的 MCP 配置。旧配置会指向安装包里没有的命令，或在 Windows 上丢掉令牌；请在升级后重新复制一次。
 - 首屏脚本更小，启动查询更少，长时间不用的原貌网页会自动释放内存。
 - 界面和错误提示里的设置路径已改成现在的五栏名称，四种语言同步。
+- 修正小窗口里原貌网页的“刷新”和“回到顶部”按钮被遮住、点不到的问题。放不下时工具会排成两行。
 
 ### 升级与平台说明
 
