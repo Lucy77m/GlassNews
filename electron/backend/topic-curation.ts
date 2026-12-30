@@ -7,9 +7,12 @@ import type {
   TopicCurationResult,
 } from '../../src/contracts/r23'
 import { getDatabase, type DbRow } from './database'
+import { parseCurationPayload, type CurationPayload, type CurationTopicFields } from './topic-curation-payload'
+import { listTopicReferences, topicDependents, type TopicReference } from './topic-dependents'
 
-interface OverridePayload {
-  movedSourceIds?: string[]
+/** Rolls the transaction back and tells the caller why nothing was changed. */
+class CurationRefused extends Error {
+  constructor(readonly code: string, readonly blockedBy?: string[]) { super(code) }
 }
 
 function clampText(value: unknown, maxLen: number): string {
@@ -35,14 +38,20 @@ function rowToOverride(row: DbRow): TopicCurationOverride {
   return override
 }
 
-function readPayload(row: DbRow): OverridePayload {
+/** Runs one curation as a unit. Any refusal or failure leaves the workbench as it was. */
+function curate(db: DatabaseSync, run: () => TopicCurationResult): TopicCurationResult {
+  db.exec('BEGIN IMMEDIATE')
   try {
-    const parsed = JSON.parse(String(row.payload_json ?? '{}'))
-    if (parsed && typeof parsed === 'object') return parsed as OverridePayload
-  } catch {
-    // ignore malformed payload
+    const result = run()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    if (error instanceof CurationRefused) {
+      return { ok: false, error: error.code, ...(error.blockedBy ? { blockedBy: error.blockedBy } : {}) }
+    }
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
-  return {}
 }
 
 function tableExistsColumnSupport(db: DatabaseSync): boolean {
@@ -63,7 +72,7 @@ function insertOverride(
     toTopicId: string
     reason: string
     nowIso: string
-    payload: OverridePayload
+    payload: CurationPayload
   },
 ): string {
   const id = `cur-${randomUUID()}`
@@ -105,10 +114,37 @@ function sourceLinkedTo(db: DatabaseSync, topicId: string, sourceId: string): bo
   )
 }
 
-function deleteEmptyTopic(db: DatabaseSync, topicId: string): void {
+function hasSources(db: DatabaseSync, topicId: string): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM topic_sources WHERE topic_id = ? LIMIT 1').get(topicId))
+}
+
+/**
+ * Removes a topic that lost its last source. Deleting the row would cascade into analyses, observations and
+ * revisions, so a topic that still owns any of them is kept and its record names are returned.
+ */
+function deleteEmptyTopic(db: DatabaseSync, topicId: string, references?: TopicReference[]): string[] {
+  if (hasSources(db, topicId)) return []
+  const dependents = topicDependents(db, topicId, references)
+  if (dependents.length === 0) db.prepare('DELETE FROM topics WHERE id = ?').run(topicId)
+  return dependents
+}
+
+function readTopicFields(db: DatabaseSync, topicId: string): CurationTopicFields {
+  const row = db.prepare('SELECT headline, neutral_summary, domain_theme, category, tags_json FROM topics WHERE id = ?').get(topicId) as DbRow
+  return {
+    headline: String(row.headline ?? ''),
+    neutralSummary: String(row.neutral_summary ?? ''),
+    tagsJson: String(row.tags_json ?? '[]'),
+    ...(row.domain_theme == null ? {} : { domainTheme: String(row.domain_theme) }),
+    ...(row.category == null ? {} : { category: String(row.category) }),
+  }
+}
+
+function insertTopic(db: DatabaseSync, topicId: string, fields: CurationTopicFields, nowIso: string): void {
   db.prepare(
-    'DELETE FROM topics WHERE id = ? AND NOT EXISTS (SELECT 1 FROM topic_sources WHERE topic_id = ?)',
-  ).run(topicId, topicId)
+    `INSERT INTO topics (id, headline, neutral_summary, domain_theme, tags_json, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, has_debate, has_swarm, updated_at, category)
+     VALUES (?, ?, ?, ?, ?, 0, 0, '', '[]', 0, EXISTS (SELECT 1 FROM swarm_runs WHERE topic_id = ? AND status IN ('completed', 'aborted')), ?, ?)`,
+  ).run(topicId, fields.headline, fields.neutralSummary ?? '', fields.domainTheme ?? null, fields.tagsJson ?? '[]', topicId, nowIso, fields.category ?? null)
 }
 
 function moveSource(db: DatabaseSync, fromTopicId: string, toTopicId: string, sourceId: string): void {
@@ -175,15 +211,17 @@ export function mergeTopics(
   if (!topicExists(db, sourceTopicId) || !topicExists(db, targetTopicId)) {
     return { ok: false, error: 'topic_not_found' }
   }
-  db.exec('BEGIN IMMEDIATE')
-  try {
-    const moved = (db.prepare('SELECT source_id FROM topic_sources WHERE topic_id = ?').all(sourceTopicId) as DbRow[])
+  return curate(db, () => {
+    const linked = (db.prepare('SELECT source_id FROM topic_sources WHERE topic_id = ?').all(sourceTopicId) as DbRow[])
       .map((row) => String(row.source_id ?? ''))
       .filter(Boolean)
-    const attach = db.prepare('INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)')
-    for (const sourceId of moved) attach.run(targetTopicId, sourceId)
-    db.prepare('DELETE FROM topic_sources WHERE topic_id = ?').run(sourceTopicId)
-    deleteEmptyTopic(db, sourceTopicId)
+    // Sources the target already had stay there when the merge is undone.
+    const shared = linked.filter((sourceId) => sourceLinkedTo(db, targetTopicId, sourceId))
+    const moved = linked.filter((sourceId) => !shared.includes(sourceId))
+    const topic = readTopicFields(db, sourceTopicId)
+    for (const sourceId of linked) moveSource(db, sourceTopicId, targetTopicId, sourceId)
+    const blockedBy = deleteEmptyTopic(db, sourceTopicId)
+    if (blockedBy.length) throw new CurationRefused('topic_has_history', blockedBy)
     const id = insertOverride(db, {
       kind: 'merge',
       sourceId: null,
@@ -191,15 +229,11 @@ export function mergeTopics(
       toTopicId: targetTopicId,
       reason: clampText(input?.reason, 300),
       nowIso,
-      payload: { movedSourceIds: moved },
+      payload: { movedSourceIds: moved, sharedSourceIds: shared, topic },
     })
-    db.exec('COMMIT')
     const override = listTopicCurationOverrides(db).find((item) => item.id === id)
     return { ok: true, override, topicId: targetTopicId }
-  } catch (error) {
-    db.exec('ROLLBACK')
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
-  }
+  })
 }
 
 /** 人工把某来源从 topic 拆出到新 topic（事务性，可撤销）。 */
@@ -214,16 +248,13 @@ export function splitTopicSource(
   if (!topicId || !sourceId) return { ok: false, error: 'invalid_topic_split' }
   if (!topicExists(db, topicId)) return { ok: false, error: 'topic_not_found' }
   if (!sourceExists(db, sourceId)) return { ok: false, error: 'source_not_found' }
-  db.exec('BEGIN IMMEDIATE')
-  try {
+  return curate(db, () => {
+    if (!sourceLinkedTo(db, topicId, sourceId)) throw new CurationRefused('source_not_in_topic')
     const sourceRow = db.prepare('SELECT title FROM sources WHERE id = ?').get(sourceId) as DbRow | undefined
     const topicRow = db.prepare('SELECT category FROM topics WHERE id = ?').get(topicId) as DbRow | undefined
     const newTopicId = `topic-split-${randomUUID()}`
     const headline = clampText(input?.newHeadline, 300) || clampText(sourceRow?.title, 300) || '拆分议题'
-    db.prepare(
-      `INSERT INTO topics (id, headline, neutral_summary, domain_theme, tags_json, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, has_debate, has_swarm, updated_at, category)
-       VALUES (?, ?, '', NULL, '[]', 0, 0, '', '[]', 0, 0, ?, ?)`,
-    ).run(newTopicId, headline, nowIso, topicRow?.category == null ? null : String(topicRow.category))
+    insertTopic(db, newTopicId, { headline, ...(topicRow?.category == null ? {} : { category: String(topicRow.category) }) }, nowIso)
     moveSource(db, topicId, newTopicId, sourceId)
     const id = insertOverride(db, {
       kind: 'split',
@@ -234,16 +265,52 @@ export function splitTopicSource(
       nowIso,
       payload: {},
     })
-    db.exec('COMMIT')
     const override = listTopicCurationOverrides(db).find((item) => item.id === id)
     return { ok: true, override, topicId: newTopicId, createdTopicId: newTopicId }
-  } catch (error) {
-    db.exec('ROLLBACK')
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
-  }
+  })
 }
 
-/** 撤销一条人工纠偏：split 把来源归还原 topic 并清理新建 topic；merge 尽力把来源搬回原 topic。 */
+function revertSplit(db: DatabaseSync, override: TopicCurationOverride): void {
+  const sourceId = override.sourceId ?? ''
+  if (sourceId && sourceExists(db, sourceId) && !sourceLinkedTo(db, override.fromTopicId, sourceId)) {
+    if (!topicExists(db, override.fromTopicId) || !sourceLinkedTo(db, override.toTopicId, sourceId)) {
+      throw new CurationRefused('curation_conflict')
+    }
+    moveSource(db, override.toTopicId, override.fromTopicId, sourceId)
+  }
+  const blockedBy = deleteEmptyTopic(db, override.toTopicId)
+  if (blockedBy.length) throw new CurationRefused('topic_has_history', blockedBy)
+}
+
+function revertMerge(db: DatabaseSync, override: TopicCurationOverride, row: DbRow, nowIso: string): void {
+  const payload = parseCurationPayload(row.payload_json)
+  if (!payload?.movedSourceIds) throw new CurationRefused('curation_evidence_missing')
+  const { fromTopicId, toTopicId } = override
+  const surviving = (ids: string[] = []) => ids.filter((sourceId) => sourceExists(db, sourceId))
+  const moved = surviving(payload.movedSourceIds)
+  const shared = surviving(payload.sharedSourceIds)
+  // A later merge or split took a source further. That one has to be undone first.
+  const misplaced = moved.some((sourceId) => !sourceLinkedTo(db, toTopicId, sourceId) && !sourceLinkedTo(db, fromTopicId, sourceId))
+  if (misplaced) throw new CurationRefused('curation_conflict')
+
+  if (!topicExists(db, fromTopicId) && (payload.topic || moved.length || shared.length)) {
+    const firstSource = moved[0] ?? shared[0]
+    const title = firstSource && db.prepare('SELECT title FROM sources WHERE id = ?').get(firstSource)?.title
+    const category = db.prepare('SELECT category FROM topics WHERE id = ?').get(toTopicId)?.category
+    insertTopic(db, fromTopicId, payload.topic ?? {
+      headline: clampText(title, 300) || '恢复议题',
+      ...(category == null ? {} : { category: String(category) }),
+    }, nowIso)
+  }
+  for (const sourceId of moved) moveSource(db, toTopicId, fromTopicId, sourceId)
+  const attach = db.prepare('INSERT OR IGNORE INTO topic_sources (topic_id, source_id) VALUES (?, ?)')
+  for (const sourceId of shared) attach.run(fromTopicId, sourceId)
+}
+
+/**
+ * 撤销一条人工纠偏：split 把来源归还原 topic 并清理新建 topic；merge 只把当时移走的来源搬回原 topic。
+ * 依据缺失、归属已被后续纠偏改变或会删掉历史记录时返回原因，纠偏保持生效且不写入任何数据。
+ */
 export function revertTopicCuration(
   dbInstance: DatabaseSync | undefined,
   overrideId: string,
@@ -256,39 +323,13 @@ export function revertTopicCuration(
   if (!row) return { ok: false, error: 'override_not_found' }
   const override = rowToOverride(row)
   if (!override.active) return { ok: false, error: 'override_not_active' }
-  db.exec('BEGIN IMMEDIATE')
-  try {
+  return curate(db, () => {
+    if (override.kind === 'split') revertSplit(db, override)
+    else revertMerge(db, override, row, nowIso)
     db.prepare('UPDATE topic_curation_overrides SET active = 0, reverted_at = ? WHERE id = ?').run(nowIso, id)
-    if (override.kind === 'split') {
-      const sourceId = override.sourceId ?? ''
-      if (sourceId && topicExists(db, override.fromTopicId)) {
-        moveSource(db, override.toTopicId, override.fromTopicId, sourceId)
-      }
-      deleteEmptyTopic(db, override.toTopicId)
-    } else {
-      const movedSourceIds = readPayload(row).movedSourceIds ?? []
-      if (topicExists(db, override.toTopicId)) {
-        if (!topicExists(db, override.fromTopicId)) {
-          const toRow = db.prepare('SELECT category FROM topics WHERE id = ?').get(override.toTopicId) as DbRow | undefined
-          db.prepare(
-            `INSERT INTO topics (id, headline, neutral_summary, domain_theme, tags_json, heat_index, temperature_gap_score, temperature_gap_label, sparkline_json, has_debate, has_swarm, updated_at, category)
-             VALUES (?, ?, '', NULL, '[]', 0, 0, '', '[]', 0, 0, ?, ?)`,
-          ).run(override.fromTopicId, '恢复议题', nowIso, toRow?.category == null ? null : String(toRow.category))
-        }
-        for (const sourceId of movedSourceIds) {
-          if (sourceLinkedTo(db, override.toTopicId, sourceId)) {
-            moveSource(db, override.toTopicId, override.fromTopicId, sourceId)
-          }
-        }
-      }
-    }
-    db.exec('COMMIT')
     const updated = db.prepare('SELECT * FROM topic_curation_overrides WHERE id = ?').get(id) as DbRow
     return { ok: true, override: rowToOverride(updated) }
-  } catch (error) {
-    db.exec('ROLLBACK')
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
-  }
+  })
 }
 
 /**
@@ -300,23 +341,24 @@ export function applyActiveCurationOverrides(dbInstance?: DatabaseSync): number 
   let applied = 0
   let rows: DbRow[]
   try {
-    rows = db.prepare('SELECT * FROM topic_curation_overrides WHERE active = 1').all() as DbRow[]
+    rows = db.prepare('SELECT * FROM topic_curation_overrides WHERE active = 1 ORDER BY created_at, rowid').all() as DbRow[]
   } catch {
     return 0
   }
+  const references = rows.length ? listTopicReferences(db) : []
   for (const row of rows) {
     const override = rowToOverride(row)
     try {
       if (override.kind === 'merge') {
         if (!topicExists(db, override.toTopicId)) continue
-        const movedSourceIds = readPayload(row).movedSourceIds ?? []
-        for (const sourceId of movedSourceIds) {
+        const payload = parseCurationPayload(row.payload_json)
+        for (const sourceId of [...payload?.movedSourceIds ?? [], ...payload?.sharedSourceIds ?? []]) {
           if (sourceLinkedTo(db, override.fromTopicId, sourceId)) {
             moveSource(db, override.fromTopicId, override.toTopicId, sourceId)
             applied += 1
           }
         }
-        deleteEmptyTopic(db, override.fromTopicId)
+        deleteEmptyTopic(db, override.fromTopicId, references)
       } else if (override.kind === 'split') {
         const sourceId = override.sourceId ?? ''
         if (!sourceId || !sourceExists(db, sourceId) || !topicExists(db, override.toTopicId)) continue

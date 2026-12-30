@@ -156,6 +156,8 @@ export interface TopicCurationResult {
   topicId?: string
   createdTopicId?: string
   error?: string
+  /** 因会删除历史记录而拒绝时，列出仍有记录的数据表。 */
+  blockedBy?: string[]
 }
 
 /* ------------------------------------------------------------------ */

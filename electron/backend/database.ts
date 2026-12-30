@@ -13,6 +13,7 @@ import { migrateR23PolishAndCuration } from './migrations/r23-schema'
 import { migrateR29SignalPrecision } from './migrations/r29-schema'
 import { migrateR34KnowledgeLoop } from './migrations/r34-schema'
 import { reclassifyV7 } from './reclassify-v7'
+import { readSupportedSchemaVersion } from './schema-version'
 import { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -43,6 +44,7 @@ export function getDatabasePath(): string {
 }
 
 export function migrateDatabase(databaseInstance: DatabaseSync): void {
+  readSupportedSchemaVersion(databaseInstance)
   databaseInstance.exec('BEGIN')
   try {
     databaseInstance.exec(`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE IF NOT EXISTS feeds (id TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT, enabled INTEGER NOT NULL DEFAULT 1, last_synced_at TEXT, last_error TEXT); CREATE TABLE IF NOT EXISTS sources (id TEXT PRIMARY KEY, url TEXT NOT NULL, platform TEXT NOT NULL, region TEXT NOT NULL, detected_lang TEXT, title TEXT NOT NULL, excerpt TEXT NOT NULL, author_handle TEXT, published_at TEXT NOT NULL, captured_at TEXT NOT NULL, engagement_score REAL NOT NULL DEFAULT 0, sentiment TEXT NOT NULL, content_hash TEXT NOT NULL UNIQUE, raw_payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topics (id TEXT PRIMARY KEY, headline TEXT NOT NULL, neutral_summary TEXT NOT NULL, domain_theme TEXT, tags_json TEXT NOT NULL, heat_index REAL NOT NULL, temperature_gap_score REAL NOT NULL, temperature_gap_label TEXT NOT NULL, sparkline_json TEXT NOT NULL, has_debate INTEGER NOT NULL DEFAULT 0, has_swarm INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS topic_sources (topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE, source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE, PRIMARY KEY (topic_id, source_id)); CREATE TABLE IF NOT EXISTS workspace_state (id INTEGER PRIMARY KEY CHECK (id = 1), payload TEXT NOT NULL, updated_at TEXT NOT NULL);`)
@@ -415,6 +417,8 @@ export function getDatabase(): DatabaseSync {
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
   database = new DatabaseSync(path)
   try {
+    // Before the first pragma that writes to the file.
+    readSupportedSchemaVersion(database)
     database.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = NORMAL; PRAGMA wal_autocheckpoint = 1000; PRAGMA journal_size_limit = 67108864;')
     const created = snapshotBeforeUpgrade(database, path)
     database.function('gn_casefold', { deterministic: true, directOnly: true }, (value) => String(value).toLowerCase())

@@ -22,6 +22,7 @@ export function pruneOrphanSearchDocs(db: DatabaseSync, savedUrls: ReadonlySet<s
     ['dossier', 'topic_dossiers', 'id', 'd.entity_id'],
     ['comment', 'external_comment_cache', 'cache_key', 'substr(d.doc_id, 9)'],
     ['local_doc', 'local_imported_docs', 'id', 'd.entity_id'],
+    ['reading_history', 'reading_history', 'normalized_url', 'd.entity_id'],
   ] as const
   for (const [kind, table, column, key] of owners) {
     if (!names.has(table)) continue
@@ -33,4 +34,15 @@ export function pruneOrphanSearchDocs(db: DatabaseSync, savedUrls: ReadonlySet<s
   for (const row of db.prepare("SELECT doc_id, entity_id, fts_rowid FROM search_index_docs WHERE kind = 'saved'").all()) {
     if (typeof row.entity_id === 'string' && !savedUrls.has(row.entity_id)) remove(row)
   }
+  pruneUnmappedText(db)
+}
+
+/** Earlier versions could leave text rows no document points to. Both kinds are plain projections, so an
+ * unreferenced row is waste. A document whose row number was never recorded still owns its text. */
+function pruneUnmappedText(db: DatabaseSync) {
+  db.exec(`DELETE FROM search_index_fts WHERE rowid IN (
+    SELECT f.rowid FROM search_index_fts f
+    WHERE (substr(f.doc_id, 1, 16) = 'reading_history:' OR substr(f.doc_id, 1, 6) = 'saved:')
+      AND f.rowid NOT IN (SELECT fts_rowid FROM search_index_docs WHERE fts_rowid IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM search_index_docs d WHERE d.doc_id = f.doc_id AND d.fts_rowid IS NULL))`)
 }

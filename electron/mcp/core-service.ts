@@ -241,9 +241,13 @@ export class GlassNewsCoreService implements HandlerHost {
   private readSchemaVersion(db: DatabaseSync): number {
     try {
       const row = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as { value?: unknown } | undefined
-      return Number(row?.value ?? 0) || 0
+      const found = String(row?.value ?? 0)
+      if (!/^\d{1,9}$/.test(found)) {
+        throw new ToolFailure('SCHEMA_NEWER_THAN_SUPPORTED', '本机数据库的 schema 版本标记无法识别；请在桌面端查看提示后再读取。')
+      }
+      return Number(found)
     } catch (error) {
-      if (isSqliteBusyError(error) || isSqliteUnavailableError(error)) throw error
+      if (error instanceof ToolFailure || isSqliteBusyError(error) || isSqliteUnavailableError(error)) throw error
       // 旧库尚未创建 schema_meta：按版本 0 继续，由各工具按可用表降级。
       return 0
     }

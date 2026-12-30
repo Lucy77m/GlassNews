@@ -17,6 +17,8 @@ export const r24 = {
   'r24.cancel': 'Cancel',
   'r24.migration': 'Migration failed. A snapshot can be restored.',
   'r24.integrity': 'Database check failed. Writes stopped. Export a local copy or restore the latest backup.',
+  'r24.schemaNewer': 'This library was created by a newer GlassNews. Nothing was changed. Update the app to open it.',
+  'r24.schemaInvalid': 'The library\'s version marker is not recognised. Nothing was changed. You can export a copy first.',
   'r24.save': 'Export database copy with local data',
   'r24.limit': 'Rate limited. Showing cached items.',
   'r24.estimate': 'Estimated reclaimable space',

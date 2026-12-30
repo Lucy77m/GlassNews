@@ -116,16 +116,34 @@ function indexReadingHistory(entry: ReadingHistoryEntry, db: DatabaseSync): void
   }
 }
 
+/** Main rows and their search projections change together, also inside a caller's transaction. */
+function atomically<T>(db: DatabaseSync, run: () => T): T {
+  db.exec('SAVEPOINT gn_reading_history')
+  try {
+    const result = run()
+    db.exec('RELEASE SAVEPOINT gn_reading_history')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK TO SAVEPOINT gn_reading_history; RELEASE SAVEPOINT gn_reading_history')
+    throw error
+  }
+}
+
 function trimReadingHistory(db: DatabaseSync): void {
   try {
-    db.prepare(
-      `DELETE FROM reading_history WHERE normalized_url NOT IN (
-         SELECT normalized_url FROM reading_history
-         ORDER BY last_read_at DESC, normalized_url DESC LIMIT ?
-       )`,
-    ).run(READING_HISTORY_MAX_ENTRIES)
+    const expired = db.prepare(
+      'SELECT normalized_url FROM reading_history ORDER BY last_read_at DESC, normalized_url DESC LIMIT -1 OFFSET ?',
+    ).all(READING_HISTORY_MAX_ENTRIES)
+    if (!expired.length) return
+    const remove = db.prepare('DELETE FROM reading_history WHERE normalized_url = ?')
+    atomically(db, () => {
+      for (const { normalized_url } of expired) {
+        remove.run(normalized_url)
+        deleteSearchDoc(`reading_history:${normalized_url}`, db)
+      }
+    })
   } catch {
-    // 裁剪失败不阻断写入
+    // 裁剪失败不阻断写入，下次记录时重试
   }
 }
 
@@ -208,8 +226,8 @@ export function recordReadingHistory(
     firstReadAt,
     lastReadAt: nowIso,
   }
-  trimReadingHistory(db)
   indexReadingHistory(entry, db)
+  trimReadingHistory(db)
   return { ok: true, item: entry }
 }
 
@@ -269,13 +287,10 @@ export function removeReadingHistoryEntry(
   if (!normalized) return { ok: false, removed: 0 }
   const db = dbInstance ?? getDatabase()
   try {
-    const res = db.prepare('DELETE FROM reading_history WHERE normalized_url = ?').run(normalized)
-    const removed = Number(res.changes ?? 0)
-    try {
+    const removed = atomically(db, () => {
       deleteSearchDoc(`reading_history:${normalized}`, db)
-    } catch {
-      // ignore index cleanup failure
-    }
+      return Number(db.prepare('DELETE FROM reading_history WHERE normalized_url = ?').run(normalized).changes)
+    })
     return { ok: removed > 0, removed }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
@@ -285,19 +300,14 @@ export function removeReadingHistoryEntry(
 export function clearReadingHistory(dbInstance?: DatabaseSync): ReadingHistoryMutationResult {
   const db = dbInstance ?? getDatabase()
   try {
-    const keys = (
-      db.prepare('SELECT normalized_url FROM reading_history').all() as DbRow[]
-    ).map((row) => String(row.normalized_url ?? ''))
-    const res = db.prepare('DELETE FROM reading_history').run()
-    for (const key of keys) {
-      if (!key) continue
-      try {
-        deleteSearchDoc(`reading_history:${key}`, db)
-      } catch {
-        // ignore index cleanup failure
-      }
-    }
-    return { ok: true, removed: Number(res.changes ?? keys.length) }
+    // Clear by kind, so projections whose history row is already gone disappear as well.
+    const removed = atomically(db, () => {
+      db.exec(`DELETE FROM search_index_fts WHERE rowid IN (SELECT fts_rowid FROM search_index_docs WHERE kind = 'reading_history')
+        OR substr(doc_id, 1, 16) = 'reading_history:'`)
+      db.exec("DELETE FROM search_index_docs WHERE kind = 'reading_history'")
+      return Number(db.prepare('DELETE FROM reading_history').run().changes)
+    })
+    return { ok: true, removed }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }

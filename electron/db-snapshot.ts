@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, statSync, unlinkSync, constants } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { CURRENT_SCHEMA_VERSION, readSupportedSchemaVersion } from './backend/schema-version'
 
 const folder = (file: string) => join(dirname(file),'db-snapshots')
 export function listSnapshots(file: string) {
@@ -17,8 +18,7 @@ export function checkDatabase(db: DatabaseSync) {
 
 export function snapshotBeforeUpgrade(db: DatabaseSync,file: string) {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='schema_meta'").get()) return false
-  const version = Number(db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()?.value ?? 0)
-  if (version >= 25) return false
+  if (readSupportedSchemaVersion(db) >= CURRENT_SCHEMA_VERSION) return false
   const dir = folder(file)
   mkdirSync(dir,{recursive:true})
   const target = join(dir,`pre-v25-${Date.now()}-${randomUUID()}.db`)
@@ -54,6 +54,7 @@ export function restoreSnapshot(file: string,name: string) {
   const db = new DatabaseSync(source,{readOnly:true})
   try {
     if (!checkDatabase(db) || !db.prepare("SELECT value FROM schema_meta WHERE key='version'").get()) throw new Error('Invalid database')
+    readSupportedSchemaVersion(db)
   } finally { db.close() }
   const dir = preserveCurrent(file)
   const staged = join(dir,'selected.db')

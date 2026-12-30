@@ -14,6 +14,7 @@ import { r24 as en } from '../../src/i18n/locales/en-US/r24'
 import { r24 as ja } from '../../src/i18n/locales/ja-JP/r24'
 import { r24 as ko } from '../../src/i18n/locales/ko-KR/r24'
 import { recordEvent } from '../backend/health-snapshot'
+import { IncompatibleSchemaError, readSupportedSchemaVersion } from '../backend/schema-version'
 
 export function messages() {
   return {'zh-CN':zh,'en-US':en,'ja-JP':ja,'ko-KR':ko}[mainLocaleFromSettings(readStoredSettings())]
@@ -67,13 +68,26 @@ export function markRecovery(file:string,kind:'migration-failed'|'snapshot-resto
   try { writeFileSync(marker(file,kind),'1') } catch { /* Disk may be full. */ }
 }
 
+/** The library is intact, so no restore is offered. The user can only close, or take a copy first. */
+function explainIncompatible(file:string,error:IncompatibleSchemaError) {
+  const t=messages()
+  const newer=error.problem==='SCHEMA_NEWER_THAN_SUPPORTED'
+  const choice=dialog.showMessageBoxSync({type:'warning',message:newer?t['r24.schemaNewer']:t['r24.schemaInvalid'],
+    detail:error.found,buttons:[t['r24.close'],t['r24.save']],defaultId:0,cancelId:0})
+  if (choice!==1) return
+  try { exportClosed(file) } catch { dialog.showErrorBox('GlassNews',t['r24.failed']) }
+}
+
 export function prepareDatabase() {
   const file=getDatabasePath()
   let valid=!existsSync(file)
   try {
     if (!valid) {
       const db=new DatabaseSync(file,{readOnly:true})
-      try { valid=checkDatabase(db) } finally { db.close() }
+      try {
+        valid=checkDatabase(db)
+        if (valid) readSupportedSchemaVersion(db)
+      } finally { db.close() }
     }
     if (valid) {
       const db=getDatabase()
@@ -88,8 +102,12 @@ export function prepareDatabase() {
       }
       return true
     }
-  } catch {
+  } catch (error) {
     closeDatabase()
+    if (error instanceof IncompatibleSchemaError) {
+      explainIncompatible(file,error)
+      return false
+    }
     if (valid) markRecovery(file,'migration-failed')
   }
   const t=messages()
