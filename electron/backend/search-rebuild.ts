@@ -5,6 +5,7 @@ import { loadTranslationsByTextMap } from '../translation-service'
 import { indexLibrary, indexRumorDocuments, type SearchIndexDocInput } from './search-documents'
 import { getSearchIndexStats } from './search-stats'
 import { parseJsonSafe } from './search-text'
+import { readTrack, type StoredTrackColumns } from './github-track-shape'
 
 
 export function refreshPendingIndex(db:DatabaseSync=getDatabase()) {
@@ -248,16 +249,14 @@ function writeIndex(
     // 6. github_tracked_repos
     try {
       const ghRows = db
-        .prepare('SELECT key, repo_json, tags_json, note FROM github_tracked_repos'+filter('github','key'))
-        .all() as DbRow[]
+        .prepare('SELECT key, repo_json, tags_json, release_ids_json, unread_json, note FROM github_tracked_repos'+filter('github','key'))
+        .all() as unknown as Array<StoredTrackColumns & { note: string }>
       for (const row of ghRows) {
         const key = String(row.key)
-        const repo = parseJsonSafe<{ name?: string; description?: string; language?: string; updatedAt?: string }>(
-          row.repo_json,
-          {},
-        )
-        const tags = parseJsonSafe<string[]>(row.tags_json, []).join(' ')
-        const fullName = repo.name || key
+        const track = readTrack(row)
+        const { repo } = track
+        const tags = track.tags.join(' ')
+        const fullName = repo.name
         push({
           docId: `github:${key}`,
           kind: 'github',

@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, unlinkSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeAtomicFile } from './atomic-file'
+import { serializeBackup } from './backup-file'
 
 /**
  * R23 定时滚动本地自动备份（默认关闭）。
@@ -53,6 +54,10 @@ export interface AutoBackupRunResult {
   reason: AutoBackupDecision['reason']
   filePath?: string
   pruned: string[]
+  /** Local documents left out by the caps. */
+  skippedDocs?: number
+  /** Why no backup was made. Older copies and the schedule are untouched. */
+  error?: string
 }
 
 /** 归一化保留数量到 3–20，默认 5。 */
@@ -118,6 +123,11 @@ export function pruneAutoBackupFiles(dir: string, keepCount: number): string[] {
   return removed
 }
 
+function countSkippedDocs(payload: unknown): number {
+  const coverage = settingsRecord(settingsRecord(settingsRecord(settingsRecord(payload).data).r23).localImportedDocsCoverage)
+  return Math.max(0, Number(coverage.total) - Number(coverage.included)) || 0
+}
+
 /** 执行一次自动备份（在已判定 due 时调用）；成功写入后滚动裁剪并回写 lastRunAt。 */
 export async function runAutoBackup(options: AutoBackupRunOptions): Promise<AutoBackupRunResult> {
   const nowMs = options.nowMs ?? Date.now()
@@ -128,11 +138,19 @@ export async function runAutoBackup(options: AutoBackupRunOptions): Promise<Auto
   const fileName = autoBackupFileName(nowMs)
   const filePath = join(options.dir, fileName)
   const write = options.writeFile ?? writeAtomicFile
+  let skippedDocs = 0
   try {
     const payload = options.buildBackup()
-    await write(filePath, () => JSON.stringify(payload, null, 2))
-  } catch {
-    return { ran: false, reason: 'invalid', pruned: [] }
+    const { text } = serializeBackup(payload)
+    await write(filePath, () => text)
+    // Older copies are only given up once this one is known to be whole.
+    if (!options.writeFile && readFileSync(filePath, 'utf8') !== text) {
+      unlinkSync(filePath)
+      throw new Error('写入后的备份内容不完整')
+    }
+    skippedDocs = countSkippedDocs(payload)
+  } catch (error) {
+    return { ran: false, reason: 'invalid', pruned: [], error: error instanceof Error ? error.message : String(error) }
   }
   const pruned = pruneAutoBackupFiles(options.dir, keepCount)
   if (options.persistLastRun) {
@@ -143,7 +161,7 @@ export async function runAutoBackup(options: AutoBackupRunOptions): Promise<Auto
       try { options.onLastRunWriteError?.() } catch { /* diagnostics must not invalidate a written backup */ }
     }
   }
-  return { ran: true, reason: 'due', filePath, pruned }
+  return { ran: true, reason: 'due', filePath, pruned, ...(skippedDocs ? { skippedDocs } : {}) }
 }
 
 export interface AutoBackupRuntimeOptions {

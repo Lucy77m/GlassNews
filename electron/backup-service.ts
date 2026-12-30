@@ -1,9 +1,11 @@
 import { dialog, type BrowserWindow } from 'electron'
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import { getDatabase } from './backend/database'
 import { conflicts } from './backend/backup-evidence'
-import { atomicWriteUtf8, BACKUP_FORMAT, BACKUP_SCHEMA_VERSION, MAX_BACKUP_FILE_BYTES, SUPPORTED_BACKUP_SCHEMA_VERSIONS, sanitizeBackupUrl, redactWebhookUrls, stripSecretsDeep } from './backup-sanitize'
+import { countMappedIds } from './backend/backup-remap'
+import { describeDocRestore, planDocRestore } from './backup-docs'
+import { readBackupFile, serializeBackup, type BackupFileProblem } from './backup-file'
+import { atomicWriteUtf8 } from './backup-sanitize'
 import { buildFullWorkspaceBackup } from './backup-export'
 import { restoreFullWorkspaceBackupPayload, validateBackupPayload } from './backup-import'
 import { importMobileBackupSubset, isMobileBackupV4 } from './backup-mobile-subset'
@@ -43,13 +45,15 @@ export function exportFullWorkspaceBackupToFile(
 ): BackupExportResult {
   try {
     const backup = buildFullWorkspaceBackup(dbInstance)
-    const serialized = JSON.stringify(backup, null, 2)
-    atomicWriteUtf8(filePath, serialized)
+    const { text, bytes } = serializeBackup(backup)
+    atomicWriteUtf8(filePath, text)
+    const coverage = backup.data.r23?.localImportedDocsCoverage
     return {
       ok: true,
       filePath,
-      bytes: Buffer.byteLength(serialized, 'utf8'),
+      bytes,
       counts: summarizeBackupCounts(backup),
+      ...(coverage && coverage.total > coverage.included ? { skippedDocs: coverage.total - coverage.included } : {}),
     }
   } catch (error) {
     return {
@@ -59,26 +63,19 @@ export function exportFullWorkspaceBackupToFile(
   }
 }
 
+const FILE_ERRORS: Record<BackupFileProblem, string> = {
+  missing: '所选备份文件不存在',
+  too_large: '备份文件超过 50 MB 上限，已拒绝导入',
+  unreadable: '无法解析备份文件，请确认文件为合法 JSON',
+}
+
 export function restoreFullWorkspaceBackupFromFile(
   filePath: string,
   options: RestoreOptions = {},
 ): BackupImportResult {
-  if (!existsSync(filePath)) {
-    return { ok: false, error: '所选备份文件不存在' }
-  }
-  const stat = statSync(filePath)
-  if (stat.size > MAX_BACKUP_FILE_BYTES) {
-    return { ok: false, error: '备份文件超过 50 MB 上限，已拒绝导入' }
-  }
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(readFileSync(filePath, 'utf8')) as unknown
-  } catch {
-    return { ok: false, error: '无法解析备份文件，请确认文件为合法 JSON' }
-  }
-
-  const result = restoreFullWorkspaceBackupPayload(parsed, options)
+  const file = readBackupFile(filePath)
+  if (!file.ok) return { ok: false, error: FILE_ERRORS[file.problem] }
+  const result = restoreFullWorkspaceBackupPayload(file.payload, options)
   return { ...result, filePath }
 }
 
@@ -116,11 +113,9 @@ export async function importBackupWithDialog(
     return { ok: false, canceled: true }
   }
   try {
-    const file = picked.filePaths[0]
-    if (statSync(file).size > MAX_BACKUP_FILE_BYTES) {
-      return { ok: false, error: '备份文件超过 50 MB 上限，已拒绝导入' }
-    }
-    const payload = JSON.parse(readFileSync(file, 'utf8')) as unknown
+    const file = readBackupFile(picked.filePaths[0])
+    if (!file.ok) return { ok: false, error: FILE_ERRORS[file.problem] }
+    const { payload } = file
     if (isMobileBackupV4(payload)) {
       const preview = await dialog.showMessageBox({
         type: 'question', buttons: ['取消', '导入共有数据'], defaultId: 0, cancelId: 0,
@@ -136,15 +131,18 @@ export async function importBackupWithDialog(
     const db = getDatabase()
     const data = result.backup.data
     const e = data.evidence
+    const undoless = data.r23?.topicCurationOverrides.filter((o) => o.kind === 'merge' && o.active && !o.undo?.movedSourceIds).length ?? 0
     const preview = await dialog.showMessageBox({
       type:'warning', buttons:['取消','恢复工作台'], defaultId:0,cancelId:0,
       message:'替换当前工作台，保留本地新闻缓存？',
       detail: [
         '将先创建回滚快照。订阅 '+db.prepare('SELECT COUNT(*) n FROM feeds').get()?.n+' → '+data.feeds.length,
         '研判 '+data.debateRuns.length+' · 推演 '+data.swarmRuns.length+' · 访谈 '+data.swarmInterviews.length,
-        e ? '关联专题 '+e.topics.length+' · 来源 '+e.sources.length+' · 冲突另存 '+conflicts(db,e).size : '旧版备份缺少关联新闻，部分历史可能无法回溯',
+        e ? '关联专题 '+e.topics.length+' · 来源 '+e.sources.length+' · 冲突另存 '+countMappedIds(conflicts(db,e)) : '旧版备份缺少关联新闻，部分历史可能无法回溯',
+        describeDocRestore(planDocRestore(db, result.backup)),
+        undoless ? `${undoless} 条专题合并没有来源清单，恢复后无法撤销` : '',
         '不包含离线正文和配图。'
-      ].join('\n')
+      ].filter(Boolean).join('\n')
     })
     if (preview.response !== 1) return {ok:false,canceled:true}
     await beforeRestore?.()

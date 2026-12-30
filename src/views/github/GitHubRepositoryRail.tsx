@@ -104,13 +104,14 @@ function GitHubListBasis({ board, description, hideGuides, setHideGuides, setRev
   )
 }
 
-function GitHubRepositoryRow({ repo, board, index, selected, onSelect, unreadReleases, starFormat }: {
+function GitHubRepositoryRow({ repo, board, index, selected, onSelect, unreadReleases, damaged, starFormat }: {
   repo: GitHubRepo
   board: GitHubBoard
   index: number
   selected: boolean
   onSelect: () => void
   unreadReleases: number
+  damaged: boolean
   starFormat: Intl.NumberFormat
 }) {
   const { t } = useI18n()
@@ -125,6 +126,7 @@ function GitHubRepositoryRow({ repo, board, index, selected, onSelect, unreadRel
       <span className="gn-meta mt-2 flex flex-wrap items-baseline gap-x-2 text-[var(--ink-subtle)]">
         {repo.language && <GitHubLanguage name={repo.language} />}<span>★ {starFormat.format(repo.stars)}</span>
         {board === 'trending' && repo.gain !== undefined && <strong className="gn-caption ml-auto font-semibold text-[var(--accent)]">{t('github.starGain', { count: starFormat.format(repo.gain) })}</strong>}
+        {damaged && <strong className="text-[var(--vermilion)]">{t('r43.github.damagedTag')}</strong>}
         {unreadReleases > 0 && <strong className="text-[var(--ink-muted)]">{t('github.unreadReleases', { count: starFormat.format(unreadReleases) })}</strong>}
       </span>
     </ListRow>
@@ -175,6 +177,7 @@ export function GitHubRepositoryRail({
           )}
           {repos.map((repo, index) => <GitHubRepositoryRow key={repo.name} repo={repo} board={board} index={index}
             selected={selected?.name === repo.name} onSelect={() => setSelection(repo.name)} starFormat={starFormat}
+            damaged={board === 'tracked' && Boolean(tracksByName.get(repo.name.toLowerCase())?.damaged)}
             unreadReleases={board === 'tracked' ? tracksByName.get(repo.name.toLowerCase())?.unread.length ?? 0 : 0} />)}
         </div>
         <ScrollToTopButton scrollRef={listScrollRef} resetKey={board + ':' + selection} />

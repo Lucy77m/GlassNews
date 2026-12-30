@@ -13,6 +13,7 @@ import { mainT } from './i18n-main'
 import { installSessionPermissionPolicy } from './session-permissions'
 import { normalizeReaderWebErrorCode } from '../src/core/state-honesty-pure'
 import { installReaderShortcutRouting } from './reader-shortcut-routing'
+import { redactSecretText } from './secret-text'
 
 export const READER_WEB_PARTITION = 'persist:reader-web'
 
@@ -363,7 +364,7 @@ export function createReaderWebController(
         }
       })
     } catch (lastFailure) {
-      console.warn('应用原貌阅读代理失败，已拒绝打开网页', lastFailure)
+      console.warn('应用原貌阅读代理失败，已拒绝打开网页', redactSecretText(String(lastFailure)))
       proxyFailed = true
       return false
     }

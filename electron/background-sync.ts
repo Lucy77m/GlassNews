@@ -117,7 +117,11 @@ export function createBackgroundSync(ctx: BackgroundSyncContext) {
     if (workspaceUnavailable()) return
     try {
       const result = await runAutoBackup()
-      if (result.ran) ctx.logger?.info('automatic workspace backup completed', { pruned: result.pruned.length })
+      if (result.ran) {
+        ctx.logger?.info('automatic workspace backup completed', { pruned: result.pruned.length, skippedDocs: result.skippedDocs ?? 0 })
+      } else if (result.error) {
+        ctx.logger?.warn('automatic workspace backup not written, older copies kept', { reason: result.error })
+      }
     } catch (error) {
       ctx.logger?.warn('automatic workspace backup failed', error)
     }

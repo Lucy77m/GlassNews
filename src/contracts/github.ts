@@ -61,6 +61,8 @@ export interface GitHubTrack {
   note: string
   stars: { date: string; count: number }[]
   unread: GitHubRelease[]
+  /** Part of the stored record could not be read. What is shown is the readable rest. */
+  damaged?: boolean
 }
 
 export type GitHubProblem =

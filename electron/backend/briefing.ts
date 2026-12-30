@@ -12,6 +12,7 @@ import type { GitHubRelease, GitHubRepo } from '../../src/contracts/github'
 import { normalizeReadUrl } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
 import { briefingScope, registerBriefingPreview } from './briefing-scope'
+import { readTrack, type StoredTrackColumns } from './github-track-shape'
 import { buildDeterministicLeadSummary, formatLocalDateKey, parseJsonSafe } from '../../src/core/briefing-stats-pure'
 export { formatLocalDateKey }
 
@@ -212,15 +213,13 @@ export function generateDailyBriefing(
   const githubReleases: DailyBriefingReleaseEntry[] = []
   if (!scope) try {
     const repoRows = db
-      .prepare('SELECT key, repo_json, unread_json FROM github_tracked_repos ORDER BY key')
-      .all() as DbRow[]
+      .prepare('SELECT key, repo_json, tags_json, release_ids_json, unread_json FROM github_tracked_repos ORDER BY key')
+      .all() as unknown as StoredTrackColumns[]
 
     for (const row of repoRows) {
       if (githubReleases.length >= 10) break
-      const repo = parseJsonSafe<Partial<GitHubRepo>>(row.repo_json, {})
-      const unread = parseJsonSafe<GitHubRelease[]>(row.unread_json, [])
-      if (!Array.isArray(unread) || unread.length === 0) continue
-      const fullName = repo.name || String(row.key)
+      const { repo, unread } = readTrack(row)
+      const fullName = repo.name
       for (const rel of unread.slice(0, 2)) {
         if (githubReleases.length >= 10) break
         githubReleases.push({

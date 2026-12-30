@@ -1,5 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { createHash } from 'node:crypto'
+import { sanitizeBackupUrl } from '../backup-sanitize'
+import { remapHistoryRows, type IdMaps } from './backup-remap'
 import { collectProtectedEntities } from './storage-maintenance'
 
 type Row = Record<string, SQLInputValue>
@@ -70,36 +72,44 @@ export function orderRuns<T extends {id:string,parent_run_id:string|null,topic_i
   return [...done.values()]
 }
 
-export function conflicts(db: DatabaseSync, e: Evidence) {
-  const mapping = new Map<string,string>()
-  for (const table of ['sources','topics','topic_snapshots','topic_changes'] as const) {
-    const lookup = db.prepare('SELECT * FROM '+table+' WHERE id=?')
-    for (const row of e[table]) {
-      const old = lookup.get(row.id)
-      if (!old) continue
-      const keys = table === 'sources' ? ['url','title','excerpt'] : table === 'topics' ? ['headline'] : Object.keys(row)
-      if (keys.some(k=>old[k]!==row[k]) || mapping.has(String(row.topic_id))) {
-        mapping.set(String(row.id),String(row.id)+'_restored_'+hash(JSON.stringify(row)).slice(0,16))
-      }
-    }
+/**
+ * Finds backup records whose id already belongs to different content here, and gives each a new id. The id depends
+ * only on the record, so restoring the same backup again lands on the same copies instead of adding more.
+ */
+export function conflicts(db: DatabaseSync, e: Evidence): IdMaps {
+  const maps: IdMaps = { topics: new Map(), sources: new Map(), snapshots: new Map(), changes: new Map() }
+  const rename = (kind: keyof IdMaps, row: Row) =>
+    maps[kind].set(String(row.id), String(row.id) + '_restored_' + hash(JSON.stringify(row)).slice(0, 16))
+  const find = (table: string) => {
+    const lookup = db.prepare('SELECT * FROM ' + table + ' WHERE id=?')
+    return (row: Row) => lookup.get(row.id) as Row | undefined
   }
-  return mapping
-}
 
-export function remap<T>(value:T, mapping:Map<string,string>):T {
-  if (!mapping.size) return value
-  function visit(x:unknown):unknown {
-    if (typeof x === 'string') {
-      if (mapping.has(x)) return mapping.get(x)
-      if (/^[{[]/.test(x)) {
-        try { return JSON.stringify(visit(JSON.parse(x))) } catch { return x }
-      }
-    }
-    if (Array.isArray(x)) return x.map(visit)
-    if (x && typeof x==='object') return Object.fromEntries(Object.entries(x).map(([k,v])=>[mapping.get(k)??k,visit(v)]))
-    return x
+  const storedSource = find('sources')
+  for (const row of e.sources) {
+    const old = storedSource(row)
+    // Exported addresses are cleaned, so the stored one is compared in the same form.
+    if (old && (old.title !== row.title || old.excerpt !== row.excerpt ||
+      (old.url !== row.url && sanitizeBackupUrl(String(old.url)) !== row.url))) rename('sources', row)
   }
-  return visit(value) as T
+  const storedTopic = find('topics')
+  for (const row of e.topics) {
+    const old = storedTopic(row)
+    if (old && old.headline !== row.headline) rename('topics', row)
+  }
+  // History of a renamed topic always gets its own ids. Anything else is compared as it would be stored.
+  const { snapshotRow, changeRow } = remapHistoryRows(maps)
+  const compareHistory = (kind: 'snapshots' | 'changes', table: 'topic_snapshots' | 'topic_changes', asStored: (row: Row) => Row) => {
+    const stored = find(table)
+    for (const row of e[table]) {
+      const old = stored(row)
+      const incoming = asStored(row)
+      if (maps.topics.has(String(row.topic_id)) || (old && Object.keys(incoming).some((key) => old[key] !== incoming[key]))) rename(kind, row)
+    }
+  }
+  compareHistory('snapshots', 'topic_snapshots', snapshotRow)
+  compareHistory('changes', 'topic_changes', changeRow)
+  return maps
 }
 
 export function insertEvidence(db:DatabaseSync,e:Evidence) {

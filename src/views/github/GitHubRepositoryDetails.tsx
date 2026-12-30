@@ -108,6 +108,7 @@ export function GitHubRepositoryDetails({
       {typeof status === 'string'
         ? status && <p role="status" className="gn-caption mt-2 text-[var(--ink-muted)]">{status}</p>
         : <GitHubStatusNotice result={status} onOpenPatSettings={onOpenPatSettings} />}
+      {track?.damaged && <p role="status" className="gn-caption mt-2 text-[var(--vermilion)]">{t('r43.github.damaged')}</p>}
       {track && <GitHubTrackDetails track={track} busy={busy} stats={stats} onAcknowledge={onAcknowledge} onSaveTrack={onSaveTrack} />}
     </header>
   )

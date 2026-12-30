@@ -1,5 +1,8 @@
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { redactSecretText, redactSecretTokens, redactWebhookUrls } from './secret-text'
+
+export { redactWebhookUrls }
 
 /**
  * 备份导出/恢复共用的脱敏与原子写入工具（密钥、Webhook URL、Cookie 与同步凭据一律剥离）。
@@ -43,41 +46,8 @@ export function sanitizeBackupUrl(rawUrl: string): string {
   }
 }
 
-const WEBHOOK_URL_REDACTION_PATTERNS: RegExp[] = [
-  /https?:\/\/open\.(?:feishu|larksuite)\.(?:cn|com)\/open-apis\/bot\/v2\/hook\/[A-Za-z0-9-]+/gi,
-  /https?:\/\/oapi\.dingtalk\.com\/robot\/send\?[^\s"'<>]+/gi,
-  /https?:\/\/qyapi\.weixin\.qq\.com\/cgi-bin\/webhook\/send\?[^\s"'<>]+/gi,
-  /https?:\/\/api\.telegram\.org\/bot\d+:[A-Za-z0-9_-]+[^\s"'<>]*/gi,
-  /https?:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/gi,
-  /https?:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/]+/gi,
-  /https?:\/\/api\.day\.app\/[A-Za-z0-9_-]+/gi,
-  /https?:\/\/ntfy\.sh\/[A-Za-z0-9_/-]+/gi,
-]
-
-export function redactWebhookUrls(input: string): string {
-  let out = input
-  for (const pattern of WEBHOOK_URL_REDACTION_PATTERNS) {
-    out = out.replace(pattern, '[REDACTED_WEBHOOK_URL]')
-  }
-  return out
-}
-
 export function redactNullableSecretText(value: string | null): string | null {
-  if (value == null) return null
-  return redactWebhookUrls(value)
-    .replace(/\bclipper-bridge-token:[A-Za-z0-9_-]+\b/gi, 'clipper-bridge-token:••••')
-    .replace(/\bgnc_[A-Za-z0-9_-]{16,}\b/g, 'gnc_••••')
-    .replace(/(X-GlassNews-Clipper-Token\s*[:=]\s*)[^\s"',;]+/gi, '$1••••')
-    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}\b/gi, '$1[REDACTED]')
-    .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, 'sk-[REDACTED]')
-    .replace(/\b(ghp_[A-Za-z0-9]{8,})\b/g, 'ghp_[REDACTED]')
-    .replace(/\b(github_pat_[A-Za-z0-9_]{8,})\b/g, 'github_pat_[REDACTED]')
-    .replace(/\b(glpat-[A-Za-z0-9_-]{8,})\b/g, 'glpat-[REDACTED]')
-    .replace(/\b(AIza[0-9A-Za-z\-_]{20,})\b/g, 'AIza[REDACTED]')
-    .replace(
-      /(["']?(?:api[_-]?key|authorization|x-api-key|secret|token|password)["']?\s*[:=]\s*["']?)([^\s"',}\]]{6,})/gi,
-      '$1[REDACTED]',
-    )
+  return value == null ? null : redactSecretText(value)
 }
 
 export function sanitizeSwarmPayloadJson(raw: string | null): string | null {
@@ -151,14 +121,34 @@ export function atomicWriteUtf8(filePath: string, content: string): void {
   }
 }
 
-export function stripSecretsDeep<T>(value: T): T {
+/** The only settings whose names contain "Token" without holding one. Each keeps the range the app itself accepts. */
+const TOKEN_BUDGETS: Record<string, (value: number) => boolean> = {
+  swarmTokenBudget: (value) => value >= 4000 && value <= 100000,
+  interviewTokenBudget: (value) => [2000, 4000, 8000].includes(value),
+  dossierTokenBudget: (value) => value >= 2000 && value <= 32000,
+  copilotTokenBudget: (value) => value >= 1000 && value <= 32000,
+  commentSynthesisTokenBudget: (value) => value >= 1000 && value <= 32000,
+}
+
+/** Settings as they may leave the app: secrets removed, the five model budgets at `byok.*` kept. */
+export function sanitizeSettingsForBackup(settings: Record<string, unknown>): Record<string, unknown> {
+  const cleaned = stripSecretsDeep(settings)
+  if (!isPlainObject(settings.byok) || !isPlainObject(cleaned.byok)) return cleaned
+  const budgets = Object.fromEntries(Object.entries(TOKEN_BUDGETS).flatMap(([key, accepts]) => {
+    const value = (settings.byok as Record<string, unknown>)[key]
+    return typeof value === 'number' && Number.isInteger(value) && accepts(value) ? [[key, value]] : []
+  }))
+  return { ...cleaned, byok: { ...cleaned.byok, ...budgets } }
+}
+
+/** Fields people type into. Elsewhere only credential-shaped values are touched, so a headline is never rewritten. */
+const FREE_TEXT_FIELD = /note$|criteria$/i
+
+export function stripSecretsDeep<T>(value: T, field = ''): T {
   if (typeof value === 'string') {
-    const redacted = redactWebhookUrls(value)
-    if (redacted !== value) return redacted as unknown as T
-    if (SECRET_VALUE_PATTERN.test(value)) {
-      return '' as unknown as T
-    }
-    return value
+    // A value that is nothing but a secret is dropped. Inside a longer note only the secret goes.
+    const isBareSecret = SECRET_VALUE_PATTERN.test(value) && !/\s/.test(value.trim().replace(/^Bearer\s+/i, ''))
+    return (isBareSecret ? '' : FREE_TEXT_FIELD.test(field) ? redactSecretText(value) : redactSecretTokens(value)) as unknown as T
   }
   if (Array.isArray(value)) {
     return value.map((item) => stripSecretsDeep(item)) as unknown as T
@@ -220,7 +210,7 @@ export function stripSecretsDeep<T>(value: T): T {
         out[key] = cleanSync
         continue
       }
-      out[key] = stripSecretsDeep(val)
+      out[key] = stripSecretsDeep(val, key)
     }
     return out as T
   }

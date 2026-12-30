@@ -1,3 +1,4 @@
+import { redactSecretText } from '../secret-text'
 import { retryProxyOnce } from './proxy-retry'
 import * as electron from 'electron'
 import type { RouteKind, RoutePlan, RouteTracker } from '../../src/contracts/source-routing'
@@ -84,7 +85,7 @@ async function onDirectSessionReady(): Promise<void> {
     await ses.setProxy({ mode: 'direct' })
     directSessionApplied = true
   } catch (error) {
-    console.warn('初始化直连网络分区失败', error)
+    console.warn('初始化直连网络分区失败', redactSecretText(String(error)))
   }
 }
 
@@ -128,7 +129,7 @@ export async function applyBackendProxyConfig(customProxyUrl?: string): Promise<
       }
     })
   } catch (error) {
-    console.warn('应用后端网络代理配置失败，将回退系统网络策略', error)
+    console.warn('应用后端网络代理配置失败，将回退系统网络策略', redactSecretText(String(error)))
   }
   await onDirectSessionReady()
 }

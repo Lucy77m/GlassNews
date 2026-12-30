@@ -17,10 +17,11 @@ import {
   insertEvidence,
   manifest as inventory,
   orderRuns,
-  remap,
   validateEvidence,
   type Evidence,
 } from './backend/backup-evidence'
+import { remapBackup } from './backend/backup-remap'
+import { describeDamagedTrack } from './backend/github-track-shape'
 import type {
   BackupArticleHighlightRow,
   BackupDailyBriefingRow,
@@ -41,6 +42,7 @@ import type {
   RestoreOptions,
 } from './backup-types'
 import { summarizeBackupCounts } from './backup-types'
+import { planDocRestore } from './backup-docs'
 import {
   BACKUP_FORMAT,
   BACKUP_SCHEMA_VERSION,
@@ -48,8 +50,10 @@ import {
   isPlainObject,
   redactNullableSecretText,
   sanitizeBackupUrl,
+  sanitizeSettingsForBackup,
   stripSecretsDeep,
 } from './backup-sanitize'
+import { redactSecretText, redactSecretTokens } from './secret-text'
 import {
   parseArticleHighlights,
   parseDailyBriefings,
@@ -179,7 +183,7 @@ export function validateBackupPayload(
       started_at: row.started_at,
       completed_at: typeof row.completed_at === 'string' ? row.completed_at : null,
       duration_ms: typeof row.duration_ms === 'number' ? row.duration_ms : null,
-      output_json: typeof row.output_json === 'string' ? row.output_json : null,
+      output_json: typeof row.output_json === 'string' ? redactSecretTokens(row.output_json) : null,
       error_code: typeof row.error_code === 'string' ? row.error_code : null,
       error_message: typeof row.error_message === 'string' ? redactNullableSecretText(row.error_message) : null,
     })
@@ -199,13 +203,15 @@ export function validateBackupPayload(
     }
     githubTrackedRepos.push({
       key: row.key,
-      repo_json: row.repo_json,
-      tags_json: row.tags_json,
-      note: row.note,
+      repo_json: redactSecretTokens(row.repo_json),
+      tags_json: redactSecretText(row.tags_json),
+      note: redactSecretText(row.note),
       release_ids_json: typeof row.release_ids_json === 'string' ? row.release_ids_json : null,
-      unread_json: row.unread_json,
+      unread_json: redactSecretTokens(row.unread_json),
     })
   }
+  const damagedTrack = describeDamagedTrack(githubTrackedRepos)
+  if (damagedTrack) return { ok: false, error: damagedTrack }
 
   const githubRepoSnapshots: BackupGitHubRepoSnapshotRow[] = []
   for (const row of data.githubRepoSnapshots as unknown[]) {
@@ -263,7 +269,7 @@ export function validateBackupPayload(
       appVersion: typeof raw.appVersion === 'string' ? raw.appVersion : '0.1.0',
       secretFree: true,
       data: {
-        settings: data.settings ? stripSecretsDeep(data.settings) : null,
+        settings: data.settings ? sanitizeSettingsForBackup(data.settings) : null,
         workspace: data.workspace ? stripSecretsDeep(data.workspace) : null,
         feeds,
         debateRuns,
@@ -400,7 +406,10 @@ export function restoreFullWorkspaceBackupPayload(
   const usesDefaultDb = !options.dbInstance
   const db = options.dbInstance ?? getDatabase()
   try {
-    if (backup.data.evidence) backup = remap(backup, conflicts(db, backup.data.evidence))
+    if (backup.data.evidence) {
+      backup = remapBackup(backup, conflicts(db, backup.data.evidence))
+      if (backup.data.evidence) validateEvidence(backup.data.evidence)
+    }
     backup.data.swarmRuns = orderRuns(backup.data.swarmRuns)
     const runs = new Map(backup.data.swarmRuns.map((r) => [r.id, r.topic_id]))
     if (backup.data.swarmInterviews.some((iv) => runs.get(iv.run_id) !== iv.cluster_id)) throw Error('访谈缺少所属推演')
@@ -414,6 +423,7 @@ export function restoreFullWorkspaceBackupPayload(
     return { ok: false, error: '创建回滚副本失败 ' + String(error) }
   }
   const restoredAt = new Date().toISOString()
+  const documents = planDocRestore(db, backup)
 
   let inTransaction = false
   try {
@@ -570,6 +580,7 @@ export function restoreFullWorkspaceBackupPayload(
       backupDir: manifest.backupDir,
       restoredAt,
       counts: summarizeBackupCounts(backup),
+      documents,
     }
   } catch (error) {
     if (inTransaction) {

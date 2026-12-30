@@ -141,6 +141,7 @@ export interface BackupExportResult {
   filePath?: string
   bytes?: number
   counts?: BackupCounts
+  skippedDocs?: number
   error?: string
 }
 

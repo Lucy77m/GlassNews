@@ -6,7 +6,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { closeDatabase, getDatabase, getDatabasePath } from '../backend/database'
 import { checkDatabase, listSnapshots, preserveCurrent, restoreSnapshot } from '../db-snapshot'
 import { AUTO_BACKUP_DIR_NAME, listAutoBackupFiles } from '../auto-backup-service'
-import { restoreFullWorkspaceBackupFromFile } from '../backup-service'
+import { restoreFullWorkspaceBackupFromFile, validateBackupPayload } from '../backup-service'
+import { readBackupFile } from '../backup-file'
 import { mainLocaleFromSettings } from '../i18n-main'
 import { readStoredSettings } from '../settings-service'
 import { r24 as zh } from '../../src/i18n/locales/zh-CN/r24'
@@ -60,6 +61,32 @@ function recoverCorrupt(file:string,backup:string) {
     throw error
   }
   recordEvent(getDatabase(),'integrity-failed','error')
+}
+
+/** Goes through the copies newest first. One that cannot be used says why, and the next one stays within reach. */
+function chooseAutoBackup(file:string,dir:string,names:string[]) {
+  const t=messages()
+  for (const [index,name] of names.entries()) {
+    const path=join(dir,name)
+    const problem=autoBackupProblem(path)
+    const actions=[...(problem?[]:['restore'] as const),...(index<names.length-1?['next'] as const:[])]
+    const choice=dialog.showMessageBoxSync({type:'warning',message:problem?t[problem]:t['r24.restore'],detail:name,
+      buttons:[t['r24.cancel'],...actions.map(action=>action==='next'?t['r24.nextBackup']:t['r24.restore'])],defaultId:0,cancelId:0})
+    const action=actions[choice-1]
+    if (!action) return false
+    if (action==='next') continue
+    try {
+      recoverCorrupt(file,path)
+      return true
+    } catch { dialog.showErrorBox('GlassNews',t['r24.failed']) }
+  }
+  return false
+}
+
+function autoBackupProblem(path:string) {
+  const read=readBackupFile(path)
+  if (!read.ok) return read.problem==='too_large'?'r24.backupTooLarge':'r24.backupUnreadable'
+  return validateBackupPayload(read.payload).ok?null:'r24.backupInvalid'
 }
 
 function marker(file:string,kind:string) { return file+'.'+kind }
@@ -120,14 +147,11 @@ export function prepareDatabase() {
       detail:options.slice(0,5).join('\n'),defaultId:0,cancelId:0,
       buttons:[t['r24.cancel'],t['r24.save'],...(name?[t['r24.restore']]:[])]})
     if (choice===1) exportClosed(file)
-    if (choice===2 && name && confirmRestore(name)) {
-      if (valid) {
+    if (choice===2 && name) {
+      if (!valid) recovered=chooseAutoBackup(file,dir,options)
+      else if (confirmRestore(name)) {
         restoreSnapshot(file,name)
         markRecovery(file,'snapshot-restored')
-      }
-      else {
-        recoverCorrupt(file,join(dir,name))
-        recovered=true
       }
     }
   } catch { dialog.showErrorBox('GlassNews',t['r24.failed']) }

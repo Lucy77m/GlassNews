@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { REDACTED, redactSecretFields, redactSecretText } from './secret-text'
 import { noteMainProcessUncaughtFault } from './stability/crash-guard'
 
 export type LogLevel = 'info' | 'warn' | 'error'
@@ -17,21 +18,10 @@ const DEFAULT_MAX_BYTES = 2 * 1024 * 1024 // 2 MiB
 const DEFAULT_MAX_BACKUPS = 2
 
 export function redactSensitiveText(input: string): string {
-  return input
-    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{6,}\b/gi, '$1[REDACTED]')
-    .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, 'sk-[REDACTED]')
-    .replace(/\b(ghp_[A-Za-z0-9]{8,})\b/g, 'ghp_[REDACTED]')
-    .replace(/\b(github_pat_[A-Za-z0-9_]{8,})\b/g, 'github_pat_[REDACTED]')
-    .replace(/\b(glpat-[A-Za-z0-9_-]{8,})\b/g, 'glpat-[REDACTED]')
-    .replace(/\b(AIza[0-9A-Za-z_-]{20,})\b/g, 'AIza[REDACTED]')
-    .replace(
-      /(["']?(?:set-cookie|cookie)["']?\s*[:=]\s*["']?)([^\r\n"'}]+)/gi,
-      '$1[REDACTED]',
-    )
-    .replace(
-      /(["']?(?:api[_-]?key|authorization|x-api-key|x-goog-api-key|secret|token|password)["']?\s*[:=]\s*["']?)([^\s"',}\]]{6,})/gi,
-      '$1[REDACTED]',
-    )
+  return redactSecretText(input).replace(
+    /(["']?(?:set-cookie|cookie)["']?\s*[:=]\s*["']?)([^\r\n"'}]+)/gi,
+    `$1${REDACTED}`,
+  )
 }
 
 function serializeMeta(meta: unknown): string {
@@ -43,7 +33,7 @@ function serializeMeta(meta: unknown): string {
     return ` ${meta}`
   }
   try {
-    return ` ${JSON.stringify(meta)}`
+    return ` ${JSON.stringify(redactSecretFields(meta))}`
   } catch {
     return ` ${String(meta)}`
   }
@@ -91,7 +81,7 @@ export function createFileLogger(options: {
       appendFileSync(logFilePath, `${line}\n`, 'utf8')
     } catch (error) {
       try {
-        console.error('GlassNews file logger write failed', error instanceof Error ? error.message : String(error))
+        console.error('GlassNews file logger write failed', redactSensitiveText(error instanceof Error ? error.message : String(error)))
       } catch {
         // Never crash the app due to log rotation or console failures
       }

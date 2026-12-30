@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { manifest as inventory, type Evidence } from './backend/backup-evidence'
+import type { CurationPayload } from './backend/topic-curation-payload'
+import type { BackupDocCoverage, DocRestorePlan } from './backup-docs'
 import { BACKUP_FORMAT } from './backup-sanitize'
 
 /**
@@ -427,6 +429,8 @@ export interface BackupTopicCurationOverrideRow {
   active: number
   created_at: string
   reverted_at: string | null
+  /** R43: what an undo needs. Ids and the topic's public labels only. Missing in older backups. */
+  undo?: CurationPayload
 }
 
 export interface BackupLocalImportedDocRow {
@@ -451,6 +455,10 @@ export interface BackupR23Block {
   savedSearches: BackupSavedSearchRow[]
   topicCurationOverrides: BackupTopicCurationOverrideRow[]
   localImportedDocs: BackupLocalImportedDocRow[]
+  /** R43: how many documents existed and why some were left out. Missing in older backups. */
+  localImportedDocsCoverage?: BackupDocCoverage
+  /** Set while reading a backup that has no document list at all. Never written to a file. */
+  localImportedDocsMissing?: true
 }
 
 export interface GlassNewsBackupV4 extends Omit<GlassNewsBackupV3,'schemaVersion'|'data'> {
@@ -486,6 +494,8 @@ export interface BackupExportResult {
   filePath?: string
   bytes?: number
   counts?: BackupCounts
+  /** Documents left out by the caps, so the caller can say so. */
+  skippedDocs?: number
   error?: string
 }
 
@@ -496,6 +506,8 @@ export interface BackupImportResult {
   backupDir?: string
   restoredAt?: string
   counts?: BackupCounts
+  /** What happened to local documents. The preview shows the same plan. */
+  documents?: DocRestorePlan
   rolledBack?: boolean
   /** Present only on the additive mobile v4 import path. */
   mobileSubsetRecords?: number

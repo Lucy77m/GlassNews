@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { GitHubRelease, GitHubRepo, GitHubTrack } from '../../src/contracts/github'
+import { readTrack, type StoredTrackColumns } from './github-track-shape'
 
 export function migrateGitHub(db: DatabaseSync) {
   db.exec(`
@@ -54,7 +55,7 @@ export function writeGitHubCache(db: DatabaseSync, table: GitHubCache, key: stri
   `).run(key, payload, now, source)
 }
 
-type TrackRow = { key: string; repo_json: string; tags_json: string; note: string; release_ids_json: string | null; unread_json: string }
+type TrackRow = StoredTrackColumns & { note: string }
 
 function storedTrack(db: DatabaseSync, name: string) {
   return db.prepare('SELECT * FROM github_tracked_repos WHERE key = ?').get(name.toLowerCase()) as TrackRow | undefined
@@ -65,12 +66,12 @@ function trackFromRow(db: DatabaseSync, row: TrackRow): GitHubTrack {
     SELECT captured_at AS date, stars AS count FROM github_repo_snapshots WHERE repo_key = ?
     ORDER BY captured_at DESC, id DESC LIMIT 90
   `).all(row.key) as GitHubTrack['stars']
-  return { repo: JSON.parse(row.repo_json), tags: JSON.parse(row.tags_json), note: row.note,
-    stars: points.reverse(), unread: JSON.parse(row.unread_json) }
+  const { repo, tags, unread, damaged } = readTrack(row)
+  return { repo, tags, note: row.note, stars: points.reverse(), unread, ...(damaged.length ? { damaged: true } : {}) }
 }
 
 export function listGitHubTracks(db: DatabaseSync): GitHubTrack[] {
-  return (db.prepare('SELECT * FROM github_tracked_repos ORDER BY key').all() as TrackRow[])
+  return (db.prepare('SELECT * FROM github_tracked_repos ORDER BY key').all() as unknown as TrackRow[])
     .map((row) => trackFromRow(db, row))
 }
 
@@ -85,8 +86,10 @@ export function saveGitHubTrack(db: DatabaseSync, repo: GitHubRepo, tags?: strin
   try {
     const current = storedTrack(db, key)
     if (current) {
+      // Unreadable tags show as none. Saving that view back must not wipe the stored text.
+      const keepTags = tags === undefined || (tags.length === 0 && readTrack(current).damaged.includes('tags_json'))
       db.prepare('UPDATE github_tracked_repos SET tags_json = ?, note = ? WHERE key = ?')
-        .run(tags === undefined ? current.tags_json : JSON.stringify(tags), note ?? current.note, key)
+        .run(keepTags ? current.tags_json : JSON.stringify(tags), note ?? current.note, key)
     } else {
       const releases = readGitHubCache(db, 'github_releases_cache', key)
       const ids = releases ? JSON.stringify((JSON.parse(releases.payload) as GitHubRelease[]).map((release) => release.id)) : null
@@ -121,10 +124,11 @@ export function recordGitHubRefresh(db: DatabaseSync, name: string, repo?: GitHu
       db.prepare('UPDATE github_tracked_repos SET repo_json = ? WHERE key = ?').run(JSON.stringify(repo), row.key)
       snapshot(db, row.key, repo.stars)
     }
-    if (releases) {
-      const known = new Set<string>(JSON.parse(row.release_ids_json ?? '[]'))
-      const unread = JSON.parse(row.unread_json) as GitHubRelease[]
-      if (row.release_ids_json !== null) {
+    const stored = readTrack(row)
+    if (releases && !stored.damaged.includes('release_ids_json') && !stored.damaged.includes('unread_json')) {
+      const known = new Set(stored.releaseIds)
+      const { unread } = stored
+      if (stored.releaseIds !== null) {
         unread.unshift(...releases.filter((release) => !known.has(release.id)))
       }
       for (const release of releases) known.add(release.id)

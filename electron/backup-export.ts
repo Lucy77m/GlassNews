@@ -1,7 +1,7 @@
 import { app } from 'electron'
 import type { DatabaseSync } from 'node:sqlite'
 import { getDatabase, type DbRow } from './backend/database'
-import { exportEvidence, manifest as inventory } from './backend/backup-evidence'
+import { exportEvidence, manifest as inventory, type Evidence } from './backend/backup-evidence'
 import { readStoredSettings } from './settings-service'
 import { readStoredWorkspace } from './workspace-service'
 import type {
@@ -36,10 +36,14 @@ import {
   redactNullableSecretText,
   sanitizeBackupUrl,
   sanitizeBriefingPayloadJson,
+  sanitizeSettingsForBackup,
   sanitizeSwarmPayloadJson,
   stripSecretsDeep,
 } from './backup-sanitize'
+import { MAX_BACKUP_DOCS, selectBackupDocs } from './backup-docs'
 import { validateBackupPayload } from './backup-import'
+import { portableUndo } from './backup-import-r21-r23'
+import { redactSecretText, redactSecretTokens } from './secret-text'
 
 /**
  * 工作台全量备份导出（v4）：聚合 SQLite 业务表、设置与工作区，剥离全部密钥并自检。
@@ -47,6 +51,13 @@ import { validateBackupPayload } from './backup-import'
 
 function safeQueryAll<T extends DbRow>(db: DatabaseSync, sql: string): T[] {
   return db.prepare(sql).all() as T[]
+}
+
+/** Evidence is news text, so only values shaped like a credential are touched. */
+function redactEvidence(evidence: Evidence): Evidence {
+  const clean = (row: Evidence['topics'][number]) => Object.fromEntries(Object.entries(row).map(([key, value]) =>
+    [key, typeof value === 'string' ? redactSecretTokens(value) : value]))
+  return Object.fromEntries(Object.entries(evidence).map(([table, rows]) => [table, rows.map(clean)])) as Evidence
 }
 
 function readWorkspaceForBackup(db: DatabaseSync): Record<string, unknown> | null {
@@ -294,7 +305,7 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
   const topicCurationOverrides = hasTable('topic_curation_overrides')
     ? safeQueryAll(
         db,
-        'SELECT id, kind, source_id, from_topic_id, to_topic_id, reason, active, created_at, reverted_at FROM topic_curation_overrides ORDER BY created_at DESC',
+        'SELECT id, kind, source_id, from_topic_id, to_topic_id, reason, active, created_at, reverted_at, payload_json FROM topic_curation_overrides ORDER BY created_at DESC, rowid DESC',
       ).map((row): BackupTopicCurationOverrideRow => ({
         id: String(row.id ?? ''),
         kind: String(row.kind ?? 'merge'),
@@ -305,10 +316,11 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
         active: Number(row.active ?? 1) ? 1 : 0,
         created_at: String(row.created_at ?? ''),
         reverted_at: row.reverted_at == null ? null : String(row.reverted_at),
+        ...portableUndo(row.payload_json),
       }))
     : []
-  // 本地导入文档受限导出（≤ 50 篇、合计 ≤ 10 MB）；reading_history 绝不进入备份。
-  const localImportedDocs: BackupLocalImportedDocRow[] = []
+  // 本地导入文档受限导出（≤ 50 篇、合计 ≤ 10 MiB），跳过的篇数写进备份；reading_history 绝不进入备份。
+  let documents = selectBackupDocs<BackupLocalImportedDocRow>([])
   if (hasTable('local_imported_docs')) {
     const docCols = new Set(
       (db.prepare('PRAGMA table_info(local_imported_docs)').all() as Array<{ name?: unknown }>).map((c) => String(c.name ?? '')),
@@ -319,19 +331,14 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
     const rows = safeQueryAll(
       db,
       `SELECT id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size${extraSelect}, created_at, updated_at
-       FROM local_imported_docs ORDER BY updated_at DESC LIMIT 50`,
+       FROM local_imported_docs WHERE TRIM(id) <> '' AND TRIM(doc_url) <> '' ORDER BY updated_at DESC, id LIMIT ${MAX_BACKUP_DOCS}`,
     )
-    const maxTotalBytes = 10 * 1024 * 1024
-    let totalBytes = 0
-    for (const row of rows) {
-      const id = String(row.id ?? '')
-      const docUrl = String(row.doc_url ?? '')
-      if (!id.trim() || !docUrl.trim()) continue
+    const total = Number(db.prepare("SELECT COUNT(*) AS n FROM local_imported_docs WHERE TRIM(id) <> '' AND TRIM(doc_url) <> ''").get()?.n)
+    documents = selectBackupDocs(rows.map((row): BackupLocalImportedDocRow => {
+      const id = String(row.id)
+      const docUrl = String(row.doc_url)
       const blocksJson = redactNullableSecretText(String(row.blocks_json ?? '[]')) ?? '[]'
       const plainText = redactNullableSecretText(String(row.plain_text ?? '')) ?? ''
-      const size = Buffer.byteLength(blocksJson, 'utf8') + Buffer.byteLength(plainText, 'utf8')
-      if (totalBytes + size > maxTotalBytes) continue
-      totalBytes += size
       const author = row.author == null ? null : redactNullableSecretText(String(row.author))
       const publishedAt = row.published_at == null ? null : String(row.published_at)
       const pageCount = row.page_count == null ? null : Number(row.page_count)
@@ -339,7 +346,7 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
         docCols.has('source_meta_json')
           ? (redactNullableSecretText(String(row.source_meta_json ?? '{}')) ?? '{}')
           : '{}'
-      localImportedDocs.push({
+      return {
         id,
         doc_url: /^local-doc:\/\/[a-zA-Z0-9-]+$/.test(docUrl) ? docUrl : sanitizeBackupUrl(docUrl),
         file_name: redactNullableSecretText(String(row.file_name ?? '')) ?? '',
@@ -354,16 +361,17 @@ function exportR23Block(db: DatabaseSync): BackupR23Block | undefined {
         source_meta_json: sourceMetaJson,
         created_at: String(row.created_at ?? ''),
         updated_at: String(row.updated_at ?? ''),
-      })
-    }
+      }
+    }), total)
   }
-  return { savedSearches, topicCurationOverrides, localImportedDocs }
+  const { docs: localImportedDocs, ...localImportedDocsCoverage } = documents
+  return { savedSearches, topicCurationOverrides, localImportedDocs, localImportedDocsCoverage }
 }
 
 export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBackupV4 {
   const db = dbInstance ?? getDatabase()
   const rawSettings = readStoredSettings()
-  const cleanSettings = isPlainObject(rawSettings) ? stripSecretsDeep(rawSettings) : null
+  const cleanSettings = isPlainObject(rawSettings) ? sanitizeSettingsForBackup(rawSettings) : null
   const rawWorkspace = readWorkspaceForBackup(db)
   // Local acknowledgements are reading activity, not portable transition data.
   if (rawWorkspace) delete rawWorkspace.backendChangeReadAt
@@ -375,7 +383,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
   ).map((row) => ({
     id: String(row.id ?? ''),
     url: sanitizeBackupUrl(String(row.url ?? '')),
-    title: row.title == null ? null : String(row.title),
+    title: row.title == null ? null : redactSecretTokens(String(row.title)),
     enabled: Number(row.enabled ?? 1) ? 1 : 0,
     last_synced_at: row.last_synced_at == null ? null : String(row.last_synced_at),
     last_error: row.last_error == null ? null : redactNullableSecretText(String(row.last_error)),
@@ -396,7 +404,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     started_at: String(row.started_at ?? ''),
     completed_at: row.completed_at == null ? null : String(row.completed_at),
     duration_ms: row.duration_ms == null ? null : Number(row.duration_ms),
-    output_json: row.output_json == null ? null : String(row.output_json),
+    output_json: row.output_json == null ? null : redactSecretTokens(String(row.output_json)),
     error_code: row.error_code == null ? null : String(row.error_code),
     error_message:
       row.error_message == null ? null : redactNullableSecretText(String(row.error_message)),
@@ -408,11 +416,11 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
      FROM github_tracked_repos ORDER BY key ASC`,
   ).map((row) => ({
     key: String(row.key ?? ''),
-    repo_json: String(row.repo_json ?? '{}'),
-    tags_json: String(row.tags_json ?? '[]'),
-    note: String(row.note ?? ''),
+    repo_json: redactSecretTokens(String(row.repo_json)),
+    tags_json: redactSecretText(String(row.tags_json)),
+    note: redactSecretText(String(row.note ?? '')),
     release_ids_json: row.release_ids_json == null ? null : String(row.release_ids_json),
-    unread_json: String(row.unread_json ?? '[]'),
+    unread_json: redactSecretTokens(String(row.unread_json)),
   }))
 
   const githubRepoSnapshots = safeQueryAll(
@@ -451,15 +459,15 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
     id: String(row.id ?? ''),
     article_url: sanitizeBackupUrl(String(row.article_url ?? '')),
     normalized_url: sanitizeBackupUrl(String(row.normalized_url ?? '')),
-    article_title: String(row.article_title ?? ''),
+    article_title: redactSecretTokens(String(row.article_title ?? '')),
     platform: String(row.platform ?? ''),
     source_label: row.source_label == null ? null : String(row.source_label),
     block_index: Number(row.block_index ?? 0),
     start_offset: Number(row.start_offset ?? 0),
     end_offset: Number(row.end_offset ?? 0),
-    quote_text: String(row.quote_text ?? ''),
-    prefix_text: String(row.prefix_text ?? ''),
-    suffix_text: String(row.suffix_text ?? ''),
+    quote_text: redactSecretTokens(String(row.quote_text ?? '')),
+    prefix_text: redactSecretTokens(String(row.prefix_text ?? '')),
+    suffix_text: redactSecretTokens(String(row.suffix_text ?? '')),
     color: String(row.color ?? 'amber'),
     note: redactNullableSecretText(String(row.note ?? '')) ?? '',
     category: String(row.category ?? 'quote'),
@@ -562,11 +570,11 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
        FROM topic_dossiers ORDER BY updated_at DESC`,
     ).map((row) => ({
       id: String(row.id ?? ''),
-      title: String(row.title ?? ''),
+      title: redactSecretText(String(row.title ?? '')),
       angle_note: redactNullableSecretText(String(row.angle_note ?? '')) ?? '',
       target_platform: String(row.target_platform ?? 'wechat'),
       status: String(row.status ?? 'inbox'),
-      tags_json: String(row.tags_json ?? '[]'),
+      tags_json: redactSecretText(String(row.tags_json ?? '[]')),
       draft_markdown: redactNullableSecretText(String(row.draft_markdown ?? '')) ?? '',
       created_at: String(row.created_at ?? ''),
       updated_at: String(row.updated_at ?? ''),
@@ -580,7 +588,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       dossier_id: String(row.dossier_id ?? ''),
       item_kind: String(row.item_kind ?? 'note'),
       entity_id: String(row.entity_id ?? ''),
-      title: String(row.title ?? ''),
+      title: redactSecretText(String(row.title ?? '')),
       url: row.url == null ? null : sanitizeBackupUrl(String(row.url)),
       excerpt: redactNullableSecretText(String(row.excerpt ?? '')) ?? '',
       user_note: redactNullableSecretText(String(row.user_note ?? '')) ?? '',
@@ -639,7 +647,7 @@ export function buildFullWorkspaceBackup(dbInstance?: DatabaseSync): GlassNewsBa
       dailyBriefings,
       swarmRuns,
       swarmInterviews,
-      evidence: stripSecretsDeep(exportEvidence(db,sanitizeBackupUrl)),
+      evidence: redactEvidence(exportEvidence(db,sanitizeBackupUrl)),
       ...(dossiers ? { dossiers } : {}),
       ...(r20 ? { r20 } : {}),
       ...(r21 ? { r21 } : {}),

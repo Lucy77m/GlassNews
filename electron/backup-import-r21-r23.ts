@@ -19,6 +19,8 @@ import {
   redactNullableSecretText,
   sanitizeBackupUrl,
 } from './backup-sanitize'
+import { parseDocCoverage, selectBackupDocs } from './backup-docs'
+import { parseCurationPayload, type CurationPayload } from './backend/topic-curation-payload'
 import type { ParseResult } from './backup-import-r16-r20'
 
 /**
@@ -167,6 +169,17 @@ export function parseR21Block(raw: unknown): ParseResult<BackupR21Block | undefi
   }
 }
 
+/** The undo record as it may travel in a backup. The topic summary is article-like text, so it stays behind. */
+export function portableUndo(raw: unknown): { undo?: CurationPayload } {
+  const payload = parseCurationPayload(raw)
+  if (!payload || Object.keys(payload).length === 0) return {}
+  const { topic, ...ids } = payload
+  if (!topic) return { undo: ids }
+  const labels = { ...topic, headline: redactNullableSecretText(topic.headline) ?? '' }
+  delete labels.neutralSummary
+  return { undo: { ...ids, topic: labels } }
+}
+
 export function parseR23Block(raw: unknown): ParseResult<BackupR23Block | undefined> {
   if (raw === undefined) return { ok: true, value: undefined }
   if (!isPlainObject(raw)) return { ok: false, error: '备份中的 r23 字段格式无效' }
@@ -213,6 +226,7 @@ export function parseR23Block(raw: unknown): ParseResult<BackupR23Block | undefi
       active: row.active === 0 || row.active === false ? 0 : 1,
       created_at: typeof row.created_at === 'string' ? row.created_at : new Date().toISOString(),
       reverted_at: typeof row.reverted_at === 'string' ? row.reverted_at : null,
+      ...portableUndo(row.undo),
     })
   }
   const localImportedDocs: BackupLocalImportedDocRow[] = []
@@ -227,6 +241,7 @@ export function parseR23Block(raw: unknown): ParseResult<BackupR23Block | undefi
       ) {
         return { ok: false, error: '备份中的 localImportedDocs 记录字段不完整' }
       }
+      if (!row.id.trim() || !row.doc_url.trim()) continue
       const docUrl = row.doc_url
       localImportedDocs.push({
         id: row.id,
@@ -249,7 +264,15 @@ export function parseR23Block(raw: unknown): ParseResult<BackupR23Block | undefi
       })
     }
   }
-  return { ok: true, value: { savedSearches, topicCurationOverrides, localImportedDocs } }
+  const coverage = parseDocCoverage(raw.localImportedDocsCoverage, localImportedDocs.length)
+  return {
+    ok: true,
+    value: {
+      savedSearches, topicCurationOverrides, localImportedDocs,
+      ...(coverage ? { localImportedDocsCoverage: coverage } : {}),
+      ...(raw.localImportedDocs === undefined ? { localImportedDocsMissing: true as const } : {}),
+    },
+  }
 }
 
 export function restoreR21Block(db: DatabaseSync, backup: GlassNewsBackupV4): void {
@@ -335,87 +358,57 @@ export function restoreR21Block(db: DatabaseSync, backup: GlassNewsBackupV4): vo
   }
 }
 
+/** A backup without this block says nothing about these tables, so the library keeps its own rows. */
 export function restoreR23Block(db: DatabaseSync, backup: GlassNewsBackupV4): void {
+  const block = backup.data.r23
+  if (!block) return
   const hasTable = (name: string) =>
     Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name))
   if (hasTable('saved_searches')) {
     db.exec('DELETE FROM saved_searches')
-    if (backup.data.r23) {
-      const insertSearch = db.prepare(
-        `INSERT OR REPLACE INTO saved_searches (id, name, query, scope, filters_json, pinned, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      for (const s of backup.data.r23.savedSearches) {
-        if (!s.id.trim() || !s.name.trim()) continue
-        insertSearch.run(s.id, s.name, s.query, s.scope, s.filters_json, s.pinned, s.created_at, s.updated_at)
-      }
+    const insertSearch = db.prepare(
+      `INSERT OR REPLACE INTO saved_searches (id, name, query, scope, filters_json, pinned, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const s of block.savedSearches) {
+      if (!s.id.trim() || !s.name.trim()) continue
+      insertSearch.run(s.id, s.name, s.query, s.scope, s.filters_json, s.pinned, s.created_at, s.updated_at)
     }
   }
   if (hasTable('topic_curation_overrides')) {
     db.exec('DELETE FROM topic_curation_overrides')
-    if (backup.data.r23) {
-      const insertOverride = db.prepare(
-        `INSERT OR REPLACE INTO topic_curation_overrides
-           (id, kind, source_id, from_topic_id, to_topic_id, reason, active, created_at, reverted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    const insertOverride = db.prepare(
+      `INSERT OR REPLACE INTO topic_curation_overrides
+         (id, kind, source_id, from_topic_id, to_topic_id, reason, active, created_at, reverted_at, payload_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    // Exported newest first. Written back oldest first, because equal timestamps replay in row order.
+    for (const o of [...block.topicCurationOverrides].reverse()) {
+      if (!o.id.trim() || !o.from_topic_id.trim() || !o.to_topic_id.trim()) continue
+      insertOverride.run(
+        o.id, o.kind, o.source_id, o.from_topic_id, o.to_topic_id, o.reason, o.active, o.created_at, o.reverted_at,
+        o.undo ? JSON.stringify(o.undo) : null,
       )
-      for (const o of backup.data.r23.topicCurationOverrides) {
-        if (!o.id.trim() || !o.from_topic_id.trim() || !o.to_topic_id.trim()) continue
-        insertOverride.run(
-          o.id, o.kind, o.source_id, o.from_topic_id, o.to_topic_id, o.reason, o.active, o.created_at, o.reverted_at,
-        )
-      }
     }
   }
-  if (hasTable('local_imported_docs')) {
+  if (hasTable('local_imported_docs') && !block.localImportedDocsMissing) {
     db.exec('DELETE FROM local_imported_docs')
-    if (backup.data.r23) {
-      const docCols = new Set(
-        (db.prepare('PRAGMA table_info(local_imported_docs)').all() as Array<{ name?: unknown }>).map((c) => String(c.name ?? '')),
+    const hasMetaCols = db.prepare('PRAGMA table_info(local_imported_docs)').all().some((column) => column.name === 'source_meta_json')
+    const insertDoc = db.prepare(
+      hasMetaCols
+        ? `INSERT OR REPLACE INTO local_imported_docs
+             (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at, author, published_at, page_count, source_meta_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        : `INSERT OR REPLACE INTO local_imported_docs
+             (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    for (const d of selectBackupDocs(block.localImportedDocs).docs) {
+      const format = hasMetaCols || d.format === 'html' || d.format === 'txt' ? d.format : 'md'
+      insertDoc.run(
+        d.id, d.doc_url, d.file_name, format, d.title, d.blocks_json, d.plain_text, d.byte_size, d.created_at, d.updated_at,
+        ...(hasMetaCols ? [d.author ?? null, d.published_at ?? null, d.page_count ?? null, d.source_meta_json ?? '{}'] : []),
       )
-      const hasMetaCols = docCols.has('source_meta_json')
-      const insertDoc = db.prepare(
-        hasMetaCols
-          ? `INSERT OR REPLACE INTO local_imported_docs
-               (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, author, published_at, page_count, source_meta_json, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          : `INSERT OR REPLACE INTO local_imported_docs
-               (id, doc_url, file_name, format, title, blocks_json, plain_text, byte_size, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      const maxTotalBytes = 10 * 1024 * 1024
-      let totalBytes = 0
-      let count = 0
-      for (const d of backup.data.r23.localImportedDocs) {
-        if (!d.id.trim() || !d.doc_url.trim() || !d.title.trim()) continue
-        const size = Buffer.byteLength(d.blocks_json, 'utf8') + Buffer.byteLength(d.plain_text, 'utf8')
-        if (count >= 50 || totalBytes + size > maxTotalBytes) continue
-        totalBytes += size
-        count += 1
-        if (hasMetaCols) {
-          insertDoc.run(
-            d.id,
-            d.doc_url,
-            d.file_name,
-            d.format,
-            d.title,
-            d.blocks_json,
-            d.plain_text,
-            d.byte_size,
-            d.author ?? null,
-            d.published_at ?? null,
-            d.page_count ?? null,
-            d.source_meta_json ?? '{}',
-            d.created_at,
-            d.updated_at,
-          )
-        } else {
-          const legacyFormat = d.format === 'html' || d.format === 'txt' || d.format === 'md' ? d.format : 'md'
-          insertDoc.run(
-            d.id, d.doc_url, d.file_name, legacyFormat, d.title, d.blocks_json, d.plain_text, d.byte_size, d.created_at, d.updated_at,
-          )
-        }
-      }
     }
   }
 }

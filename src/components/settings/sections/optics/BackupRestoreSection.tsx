@@ -113,7 +113,8 @@ export function BackupRestoreSection({ onToast }: { onToast: ToastFn }) {
                           setFullBackupError(res.error ?? t('settings.failedToExportFullBackup'))
                           return
                         }
-                        onToast(t('settings.theFullWorkbenchBackupHas'), 'success')
+                        if (res.skippedDocs) onToast(t('r43.backup.docsSkipped', { count: res.skippedDocs }), 'warning')
+                        else onToast(t('settings.theFullWorkbenchBackupHas'), 'success')
                       })
                       .catch(() => {
                         setFullBackupError(t('settings.anExceptionOccurredWhileExporting'))

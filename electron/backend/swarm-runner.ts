@@ -39,6 +39,7 @@ import {
 } from './swarm-store'
 import { hash } from './source-utils'
 import { getBackendTopicDetail } from './topic-store'
+import { redactSecretText } from '../secret-text'
 
 export const DEFAULT_SWARM_TOKEN_BUDGET = 16_000
 
@@ -600,7 +601,7 @@ export async function runSwarm(
           ? error.message
           : '推演请求失败'
     if (process.env.GLASSNEWS_SWARM_DEBUG === '1' && error instanceof Error) {
-      console.error('[swarm]', error.stack)
+      console.error('[swarm]', redactSecretText(error.stack ?? error.message))
     }
     return finish({
       ok: false,
