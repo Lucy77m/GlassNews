@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { normalizeReadUrl, toUrlReadKey } from '../../src/lib/read-state-keys'
 import type { LibraryRecord } from './library-records'
 import type { SearchOperators } from './search-operators'
+import { matchesDomain } from './search-operators'
 
 export interface LibraryFilters {
   operators?: SearchOperators
@@ -13,15 +14,6 @@ export interface LibraryFilters {
 function urlKey(input?: string) {
   const raw = input?.trim() ?? ''
   return normalizeReadUrl(raw) || raw.split('#')[0]!.replace(/\/+$/, '').toLowerCase()
-}
-
-function matchesDomain(url: string, domain: string) {
-  try {
-    const host = new URL(url).hostname.toLowerCase()
-    return host === domain || host.endsWith('.' + domain)
-  } catch {
-    return false
-  }
 }
 
 export function libraryFilter(db: DatabaseSync, options: LibraryFilters) {

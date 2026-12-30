@@ -10,4 +10,10 @@ export const r43 = {
   'r43.feedSync.groupsKept': '同期で作られた {count} 件のグループは、この端末にそのまま残ります。',
   'r43.feedSync.deleteFailed': 'アカウントを削除できませんでした。もう一度お試しください',
   'r43.feedSync.lastError': '前回のエラー：{reason}',
+  'r43.quality.failed': '情報源の品質を読み取れませんでした',
+  'r43.quality.failedHint': 'データは端末に残っています。もう一度お試しください。',
+  'r43.quality.showingLast': '前回読み取れた結果を表示しています。',
+  'r43.quality.partial': '今回読み取れなかった指標があります',
+  'r43.quality.partialHint': '評価に影響はありません。おすすめの情報源は一時的に表示されません。',
+  'r43.quality.ungraded': '誤った評価を避けるため、今回は評価を付けていません。更新すると再試行します。',
 }

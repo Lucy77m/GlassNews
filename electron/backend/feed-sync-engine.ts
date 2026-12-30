@@ -269,18 +269,25 @@ async function flushOutbox(
   return sendNext(MAX_SENT_PER_SYNC)
 }
 
-function localSourceIdForItem(db: DatabaseSync, item: RemoteItem): string | null {
-  let normalized = ''
+function normalizedItemUrl(item: RemoteItem): string | null {
   try {
-    normalized = normalizeUrl(item.url)
+    return normalizeUrl(item.url)
   } catch {
     return null
   }
-  const byUrl = db.prepare('SELECT id FROM sources WHERE url = ?').get(normalized) as DbRow | undefined
-  if (byUrl?.id) return String(byUrl.id)
-  const candidate = `src_${hash(`rss|${normalized}|${item.title.slice(0, 300)}`)}`
-  const byId = db.prepare('SELECT id FROM sources WHERE id = ?').get(candidate) as DbRow | undefined
-  return byId?.id ? String(byId.id) : candidate
+}
+
+/**
+ * Local article for each address, looked up together because `sources.url` has no index.
+ * An address stored more than once always resolves to the article stored first.
+ */
+export function localSourceIdsByUrl(db: DatabaseSync, urls: Iterable<string>): Map<string, string> {
+  const ids = new Map<string, string>()
+  const rows = db
+    .prepare('SELECT id, url FROM sources WHERE url IN (SELECT value FROM json_each(?)) ORDER BY rowid')
+    .all(JSON.stringify([...new Set(urls)]))
+  for (const { id, url } of rows) if (!ids.has(String(url))) ids.set(String(url), String(id))
+  return ids
 }
 
 function regionForTitle(title: string): 'cn' | 'global' {
@@ -434,13 +441,17 @@ async function runFeedSync(
     const readKeys: string[] = []
     const changedHere = pendingReadItems(db, accountId)
     let markedStarred = 0
-    for (const item of remoteItems) {
-      const localSourceId = localSourceIdForItem(db, item)
-      if (!localSourceId) continue
+    const linked = remoteItems.flatMap((item) => {
+      const url = normalizedItemUrl(item)
+      return url === null ? [] : [{ item, url }]
+    })
+    const localIds = localSourceIdsByUrl(db, linked.map(({ url }) => url))
+    for (const { item, url } of linked) {
+      const localSourceId = localIds.get(url) ?? `src_${hash(`rss|${url}|${item.title.slice(0, 300)}`)}`
       upsertMap.run(accountId, item.remoteId, localSourceId, item.read ? 'read' : 'unread', nowIso)
       if (item.read && !changedHere.has(item.remoteId)) {
         // Same address as the stored article, so the app shows it as read.
-        const key = toUrlReadKey(normalizeUrl(item.url))
+        const key = toUrlReadKey(url)
         if (key) readKeys.push(key)
       }
       if (item.starred) markedStarred += 1

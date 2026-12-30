@@ -10,4 +10,10 @@ export const r43 = {
   'r43.feedSync.groupsKept': '由它同步来的 {count} 个分组会留在本机，内容不变。',
   'r43.feedSync.deleteFailed': '删除账号失败，请重试',
   'r43.feedSync.lastError': '上次出错：{reason}',
+  'r43.quality.failed': '信源质量没有读出来',
+  'r43.quality.failedHint': '数据还在本机，重试一次即可。',
+  'r43.quality.showingLast': '下面是上一次读到的结果。',
+  'r43.quality.partial': '有几项指标这次没读出来',
+  'r43.quality.partialHint': '评级不受影响，推荐来源暂时缺少。',
+  'r43.quality.ungraded': '为避免误判，这次不给信源评级。刷新可以重试。',
 }

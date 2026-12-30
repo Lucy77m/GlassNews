@@ -42,6 +42,12 @@ const SINCE_RANGES: readonly SearchSinceRange[] = ['24h', '7d', '30d']
 const PLATFORM_PATTERN = /^[a-z0-9][a-z0-9_-]{0,39}$/
 const DOMAIN_PATTERN = /^[a-z0-9][a-z0-9.-]{0,119}[a-z0-9]$|^[a-z0-9]$/
 
+/** True for the host itself and its subdomains. Paths, queries and look-alike hosts never match. */
+export function matchesDomain(url: string, domain: string): boolean {
+  const host = URL.parse(url)?.hostname.toLowerCase()
+  return host !== undefined && (host === domain || host.endsWith('.' + domain))
+}
+
 export function sinceRangeToHours(range: SearchSinceRange): number {
   return range === '24h' ? 24 : range === '7d' ? 24 * 7 : 24 * 30
 }

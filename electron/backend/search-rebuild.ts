@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { SearchIndexStats } from '../../src/contracts/r8'
 import { getDatabase, type DbRow } from './database'
 import { loadTranslationsByTextMap } from '../translation-service'
-import { indexLibrary, indexRumorDocuments, type SearchIndexDocInput } from './search-documents'
+import { indexLibrary, indexRumorDocuments, savedArticleDocs, type SearchIndexDocInput } from './search-documents'
 import { getSearchIndexStats } from './search-stats'
 import { parseJsonSafe } from './search-text'
 import { readTrack, type StoredTrackColumns } from './github-track-shape'
@@ -10,17 +10,14 @@ import { readTrack, type StoredTrackColumns } from './github-track-shape'
 
 export function refreshPendingIndex(db:DatabaseSync=getDatabase()) {
   if (db.prepare("SELECT 1 FROM schema_meta WHERE key='search_dirty'").get()) rebuildSearchIndex(db)
-  else if (db.prepare('SELECT 1 FROM index_pending LIMIT 1').get()) writeIndex(db,{},true)
+  else if (db.prepare('SELECT 1 FROM index_pending LIMIT 1').get()) {
+    queueTopicDependents(db)
+    writeIndex(db,{},true)
+  }
 }
 
-/** Reclustering changes topic/source projections, not the unrelated article library.
- * Keep index updates in the caller's transaction so a write failure still rolls back regrouping.
- */
-export function refreshSearchAfterRecluster(db: DatabaseSync): SearchIndexStats {
-  const state = new Set(db.prepare(
-    "SELECT key FROM schema_meta WHERE key IN ('search_dirty', 'search_index_rebuilt_at')",
-  ).all().map(({ key }) => String(key)))
-  if (state.has('search_dirty') || !state.has('search_index_rebuilt_at')) return rebuildSearchIndex(db)
+/** Rumor and discussion documents show text from their topic, so they are rewritten together with it. */
+function queueTopicDependents(db: DatabaseSync): void {
   db.exec(`
     INSERT OR IGNORE INTO index_pending (doc_id, kind, entity_id)
     SELECT 'rumor:' || p.entity_id, 'rumor', p.entity_id FROM index_pending p
@@ -35,6 +32,17 @@ export function refreshSearchAfterRecluster(db: DatabaseSync): SearchIndexStats 
     CROSS JOIN debate_runs d INDEXED BY idx_debate_runs_topic_created ON d.topic_id = p.entity_id
     WHERE p.kind = 'topic' AND d.status = 'completed'
   `)
+}
+
+/** Reclustering changes topic/source projections, not the unrelated article library.
+ * Keep index updates in the caller's transaction so a write failure still rolls back regrouping.
+ */
+export function refreshSearchAfterRecluster(db: DatabaseSync): SearchIndexStats {
+  const state = new Set(db.prepare(
+    "SELECT key FROM schema_meta WHERE key IN ('search_dirty', 'search_index_rebuilt_at')",
+  ).all().map(({ key }) => String(key)))
+  if (state.has('search_dirty') || !state.has('search_index_rebuilt_at')) return rebuildSearchIndex(db)
+  queueTopicDependents(db)
   return db.prepare('SELECT 1 FROM index_pending LIMIT 1').get() ? writeIndex(db, {}, true) : getSearchIndexStats(db)
 }
 
@@ -187,36 +195,8 @@ function writeIndex(
       .prepare('SELECT payload, updated_at FROM workspace_state WHERE id = 1')
       .get() as DbRow | undefined
     if (wsRow && typeof wsRow.payload === 'string') {
-      const ws = parseJsonSafe<{
-        savedArticles?: Array<{
-          url?: string
-          title?: string
-          excerpt?: string
-          tags?: string[]
-          note?: string
-          platform?: string
-          sourceLabel?: string
-          savedAt?: string
-        }>
-      }>(wsRow.payload, {})
-      for (const saved of ws.savedArticles ?? []) {
-        if (!saved?.url) continue
-        const tagsStr = Array.isArray(saved.tags) ? saved.tags.join(' ') : ''
-        const bodyParts = [saved.note?.trim(), saved.excerpt?.trim()].filter(Boolean).join('\n')
-        push({
-          docId: `saved:${saved.url}`,
-          kind: 'saved',
-          entityId: saved.url,
-          title: saved.title || saved.url,
-          body: bodyParts,
-          tags: tagsStr,
-          platform: saved.platform,
-          sourceLabel: saved.sourceLabel,
-          url: saved.url,
-          publishedAt: saved.savedAt || String(wsRow.updated_at ?? nowIso),
-          updatedAt: saved.savedAt || nowIso,
-        })
-      }
+      const { savedArticles } = parseJsonSafe<{ savedArticles?: unknown }>(wsRow.payload, {})
+      for (const doc of savedArticleDocs(savedArticles, String(wsRow.updated_at ?? nowIso)).values()) push(doc)
     }
 
     // 5. article_highlights

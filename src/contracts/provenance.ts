@@ -220,7 +220,8 @@ export interface SourceQualityMetric {
   rumorItems: number
   confirmedCount: number
   debunkedCount: number
-  failureRate: number
+  /** R43：读不到同步记录时缺省，不写成 0。 */
+  failureRate?: number
   consecutiveFailures: number
   lastErrorKind?: string
   /** R26：本地停更估算——最新条目距今天数。 */
@@ -238,7 +239,12 @@ export interface SuggestedPrimaryDomain {
   sampleUrl?: string
 }
 
+/** R43：没能读出的指标组。 */
+export type SourceQualityGap = 'time' | 'health' | 'runs' | 'readability' | 'cited'
+
 export interface SourceQualityReport {
+  /** R43：有指标没读出来时列出；`cited` 以外的缺口会让评级一并缺省。 */
+  unavailable?: SourceQualityGap[]
   summary?: Record<'A' | 'B' | 'C', number>
   generatedAt: string
   windowDays: number

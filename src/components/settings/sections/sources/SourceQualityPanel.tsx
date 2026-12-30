@@ -25,7 +25,7 @@ function QualitySummary({ report }: { report: SourceQualityReport }) {
     <dl className="gn-source-health-summary gn-meta" data-quality-summary="">
       {(['A', 'B', 'C'] as const).map((grade) => (
         <div key={grade} className="gn-source-health-badge" data-level={GRADE_LEVEL[grade]} data-quality-grade={grade}>
-          <dt>{t('r41.quality.gradeOf', { grade })}</dt><dd>{report.summary?.[grade] ?? 0}</dd>
+          <dt>{t('r41.quality.gradeOf', { grade })}</dt><dd>{report.summary?.[grade] ?? '—'}</dd>
         </div>
       ))}
       <div><dt>{t('r41.quality.readability')}</dt><dd>{percent(readability)}</dd></div>
@@ -49,6 +49,7 @@ export function SourceQualityPanel({
   const bridge = getProvenanceBridge()
   const [report, setReport] = useState<SourceQualityReport | null>(null)
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [showAll, setShowAll] = useState(false)
 
   const requests = useRequestScope(bridge)
@@ -60,9 +61,11 @@ export function SourceQualityPanel({
       const result = await bridge.getSourceQuality(30)
       if (!current()) return
       setReport(result)
+      setFailed(false)
       onLoaded?.(result.sources)
     } catch {
-      if (current()) setReport(null)
+      // The last good report stays on screen.
+      if (current()) setFailed(true)
     } finally {
       requests.finish(setLoading, current)
     }
@@ -110,6 +113,17 @@ export function SourceQualityPanel({
           {t('r18.common.refresh')}
         </EditorialButton>
       </div>
+
+      {failed && (
+        <StateLine kind="error" title={t('r43.quality.failed')} action={
+          <EditorialButton size="sm" disabled={loading} onClick={() => void load()}>{t('common.retry')}</EditorialButton>
+        }>{t(report ? 'r43.quality.showingLast' : 'r43.quality.failedHint')}</StateLine>
+      )}
+      {!!report?.unavailable?.length && (
+        <StateLine kind="stale" title={t('r43.quality.partial')}>
+          {t(report.summary ? 'r43.quality.partialHint' : 'r43.quality.ungraded')}
+        </StateLine>
+      )}
 
       {report && <LegacyDownweightNotice settings={settings} labelKeys={labelKeys} />}
 
@@ -186,9 +200,9 @@ export function SourceQualityPanel({
             </EditorialButton>
           )}
         </div>
-      ) : (
+      ) : report ? (
         <StateLine kind="empty" title={t('r18.quality.empty')} />
-      )}
+      ) : !failed && <StateLine kind="loading" title={t('common.loading')} />}
 
       {report && report.suggestedPrimaryDomains.length > 0 && (
         <div className="space-y-2">

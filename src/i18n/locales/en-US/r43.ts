@@ -10,4 +10,10 @@ export const r43 = {
   'r43.feedSync.groupsKept': 'The {count} groups it synced stay on this device unchanged.',
   'r43.feedSync.deleteFailed': 'The account could not be deleted. Try again',
   'r43.feedSync.lastError': 'Last error: {reason}',
+  'r43.quality.failed': 'Source quality could not be read',
+  'r43.quality.failedHint': 'Your data is still on this device. Try again.',
+  'r43.quality.showingLast': 'Showing the last result that loaded.',
+  'r43.quality.partial': 'Some figures could not be read this time',
+  'r43.quality.partialHint': 'Grades are not affected. Suggested sources are missing for now.',
+  'r43.quality.ungraded': 'Sources are left ungraded this time to avoid a wrong grade. Refresh to try again.',
 }

@@ -149,18 +149,23 @@ export function acknowledgeProgress(db: DatabaseSync, receipts: ProgressReceipt[
 
 export function getProgressEvidence(db: DatabaseSync, topicId: string, scope: Scope): ProgressEvidence[] {
   return db.prepare(`
-    SELECT * FROM (
+    WITH observed AS (
       SELECT o.seq, o.source_id AS sourceId, COALESCE(s.source_label, s.platform) AS label,
              o.title, o.prior_title AS priorTitle, COALESCE(o.url, s.url) AS url, o.published_at AS publishedAt,
              o.excerpt AS excerpt, COALESCE(o.time_basis, s.time_basis, 'unknown') AS timeBasis,
              o.observed_at AS observedAt, o.kind, o.rank,
              EXISTS(SELECT 1 FROM evidence_exclusions e WHERE e.topic_id = o.topic_id AND e.source_id = o.source_id) AS excluded,
-             ROW_NUMBER() OVER (PARTITION BY o.source_id, o.kind ORDER BY o.seq DESC) AS position
+             ROW_NUMBER() OVER (PARTITION BY o.source_id, o.kind ORDER BY o.seq DESC) AS position,
+             ROW_NUMBER() OVER (PARTITION BY o.source_id ORDER BY o.seq DESC) AS sourcePosition
       ${observationJoin} JOIN sources s ON s.id = o.source_id
       WHERE ${scope.sql} AND o.topic_id = ?
-    ) WHERE kind <> 'sample' OR position = 1
-    ORDER BY seq DESC LIMIT 100
-  `).all(...scope.values, topicId).map((row) => {
+    ), timeline AS (
+      SELECT *, ROW_NUMBER() OVER (ORDER BY seq DESC) AS place FROM observed WHERE kind <> 'sample' OR position = 1
+    )
+    -- Every excluded source keeps its latest record, so an old exclusion can still be undone.
+    SELECT * FROM timeline WHERE place <= 100 OR (excluded = 1 AND sourcePosition = 1)
+    ORDER BY seq DESC
+  `).all(...scope.values, topicId).map(({ position: _, sourcePosition: __, place: ___, ...row }) => {
     const timeBasis = row.timeBasis === 'source-published' || row.timeBasis === 'source-updated' ? row.timeBasis : 'unknown'
     const trusted = timeBasis !== 'unknown' && row.publishedAt
     return {

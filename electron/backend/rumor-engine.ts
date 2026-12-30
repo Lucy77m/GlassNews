@@ -135,8 +135,14 @@ export function computeAndStoreTopicProvenanceAndRumor(
     transitionedAt,
     nowIso,
   )
+  queueRumorDocument(db, topicId)
 
   return { autoState, rumorDomain }
+}
+
+/** The search text shows the state itself, which can change while the topic stays the same. */
+function queueRumorDocument(db: DatabaseSync, topicId: string): void {
+  db.prepare("INSERT OR IGNORE INTO index_pending (doc_id, kind, entity_id) VALUES ('rumor:' || ?, 'rumor', ?)").run(topicId, topicId)
 }
 
 /** 批量回填或刷新指定事件集合的溯源与传闻状态。 */
@@ -171,6 +177,7 @@ export function setTopicRumorOverride(db: DatabaseSync, input: RumorOverrideInpu
       WHERE topic_id = ?
     `).run(input.state, input.note?.trim() || null, nowIso, nowIso, input.topicId)
   }
+  queueRumorDocument(db, input.topicId)
   return true
 }
 

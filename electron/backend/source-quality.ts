@@ -1,6 +1,7 @@
 import { resolvePaywallHint, resolveSourceContentProfile } from './source-hygiene'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
+  SourceQualityGap,
   SourceQualityMetric,
   SourceQualityReport,
   SuggestedPrimaryDomain,
@@ -86,9 +87,21 @@ export function buildSourceQualityReport(
   const cutoffIso = new Date(now.getTime() - days * DAY_MS).toISOString()
   const subscribedDomains = readSubscribedDomainSet(db, settings)
 
-  let sourceRows: Array<Record<string, unknown>> = []
-  try {
-    sourceRows = db.prepare(`
+  const unavailable = new Set<SourceQualityGap>()
+  /** One group of figures failing leaves the others usable, but it is never counted as zero. */
+  const optional = (gap: SourceQualityGap, read: () => void) => {
+    try {
+      read()
+    } catch (error) {
+      // Databases opened from before a column was added never had the figure.
+      if (error instanceof Error && /no such column/i.test(error.message)) return
+      unavailable.add(gap)
+      console.warn('[source-quality] figures unavailable', gap, error instanceof Error ? error.message : 'unknown')
+    }
+  }
+
+  // Without this query there is no report at all, so its failure reaches the caller.
+  const sourceRows = db.prepare(`
       SELECT
         s.platform AS platform,
         COALESCE(NULLIF(s.source_label, ''), s.platform) AS source_label,
@@ -105,12 +118,9 @@ export function buildSourceQualityReport(
       GROUP BY s.platform, source_label
       ORDER BY total_items DESC, source_label ASC
     `).all(cutoffIso) as Array<Record<string, unknown>>
-  } catch {
-    sourceRows = []
-  }
 
   const missingTimeMap = new Map<string, number>()
-  try {
+  optional('time', () => {
     const missingRows = db.prepare(`
       SELECT s.platform AS platform,
              COALESCE(NULLIF(s.source_label, ''), s.platform) AS source_label,
@@ -122,12 +132,10 @@ export function buildSourceQualityReport(
     for (const row of missingRows) {
       missingTimeMap.set(`${String(row.platform)}|${String(row.source_label)}`, Number(row.missing_time_count ?? 0))
     }
-  } catch {
-    // older schema without time_basis
-  }
+  })
 
   const healthMap = new Map<string, { board?: string; avgLatencyMs?: number; consecutiveFailures: number; lastErrorKind?: string }>()
-  try {
+  optional('health', () => {
     const adapterHealth = db.prepare(`
       SELECT adapter_id, avg_latency_ms, consecutive_failures, error_kind FROM source_adapters_state
     `).all() as Array<Record<string, unknown>>
@@ -138,10 +146,6 @@ export function buildSourceQualityReport(
         lastErrorKind: row.error_kind ? String(row.error_kind) : undefined,
       })
     }
-  } catch {
-    // ignore
-  }
-  try {
     const feedHealth = db.prepare(`
       SELECT id, avg_latency_ms, COALESCE(NULLIF(title, ''), url) AS key, consecutive_failures, error_kind FROM feeds
     `).all() as Array<Record<string, unknown>>
@@ -152,12 +156,10 @@ export function buildSourceQualityReport(
         lastErrorKind: row.error_kind ? String(row.error_kind) : undefined,
       })
     }
-  } catch {
-    // ignore
-  }
+  })
 
   const runFailureRateMap = new Map<string, number>()
-  try {
+  optional('runs', () => {
     const runRows = db.prepare(`
       SELECT board,
         COUNT(*) AS total_runs,
@@ -171,12 +173,10 @@ export function buildSourceQualityReport(
       const failed = Number(row.failed_runs ?? 0)
       if (total > 0) runFailureRateMap.set(String(row.board), Number((failed / total).toFixed(4)))
     }
-  } catch {
-    // ignore
-  }
+  })
 
   const samples = new Map<string, Partial<SourceQualityMetric>>()
-  try {
+  optional('readability', () => {
     const rows = db.prepare(`
       SELECT s.platform, COALESCE(NULLIF(s.source_label,''),s.platform) AS label, MIN(s.url) AS url,
         COUNT(ac.url) AS n, SUM(CASE WHEN ac.status='ok' AND length(trim(ac.plain_text))>0 THEN 1 ELSE 0 END) AS readable,
@@ -192,7 +192,7 @@ export function buildSourceQualityReport(
         ...(n ? { readabilityRate: Number(row.readable) / n, wallRate: Number(row.walls) / n } : {}),
       })
     }
-  } catch { /* Older test databases have no article cache. */ }
+  })
 
   const nowMs = now.getTime()
   const sources: SourceQualityMetric[] = sourceRows.map((row) => {
@@ -218,7 +218,7 @@ export function buildSourceQualityReport(
       debunkedCount: Number(row.debunked_count ?? 0),
       ...samples.get(platform + '|' + sourceLabel),
       avgLatencyMs: health?.avgLatencyMs,
-      failureRate: runFailureRateMap.get(health?.board ?? platform) ?? 0,
+      ...(unavailable.has('runs') ? {} : { failureRate: runFailureRateMap.get(health?.board ?? platform) ?? 0 }),
       consecutiveFailures: health?.consecutiveFailures ?? 0,
       lastErrorKind: health?.lastErrorKind,
       ...(newestAgeDays !== undefined ? {
@@ -230,14 +230,16 @@ export function buildSourceQualityReport(
   })
 
   const summary = { A: 0, B: 0, C: 0 }
-  for (const metric of sources) {
+  // A grade from partial figures would look better or worse than the source is.
+  const gradable = ![...unavailable].some((gap) => gap !== 'cited')
+  if (gradable) for (const metric of sources) {
     const grade = computeSourceQualityGrade(metric)
     Object.assign(metric, grade)
     summary[grade.qualityGrade]++
   }
 
   const suggestedPrimaryDomains: SuggestedPrimaryDomain[] = []
-  try {
+  optional('cited', () => {
     const citedRows = db.prepare(`
       SELECT sp.cited_domain AS domain,
              COUNT(*) AS cited_count,
@@ -267,12 +269,11 @@ export function buildSourceQualityReport(
       })
       if (suggestedPrimaryDomains.length >= 10) break
     }
-  } catch {
-    // minimal schema
-  }
+  })
 
   return {
-    summary,
+    ...(gradable ? { summary } : {}),
+    ...(unavailable.size ? { unavailable: [...unavailable] } : {}),
     generatedAt: now.toISOString(),
     windowDays: days,
     sources,

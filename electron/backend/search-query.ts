@@ -4,7 +4,7 @@ import { toUrlReadKey } from '../../src/lib/read-state-keys'
 import { getDatabase, type DbRow } from './database'
 import { libraryQueryResult, planLibraryQuery } from './library-query'
 import { searchLibrary } from './library-search'
-import { parseSearchOperators, resolveOperatorCutoff } from './search-operators'
+import { matchesDomain, parseSearchOperators, resolveOperatorCutoff } from './search-operators'
 import { refreshPendingIndex, rebuildSearchIndex } from './search-rebuild'
 import { SCOPE_TO_KIND, getSearchIndexStats } from './search-stats'
 import { escapeFtsPhrase, extractSnippet, escapeLikePattern } from './search-text'
@@ -79,8 +79,10 @@ export function querySearchIndex(
     filterParams.push(operators.platform)
   }
   if (operators.domain) {
-    whereClauses.push("LOWER(COALESCE(d.url, '')) LIKE ? ESCAPE '\\'")
-    filterParams.push(`%://%${escapeLikePattern(operators.domain)}%`)
+    db.function('gn_in_domain', { deterministic: true, directOnly: true },
+      (url, domain) => Number(matchesDomain(String(url), String(domain))))
+    whereClauses.push("d.url IS NOT NULL AND gn_in_domain(d.url, ?)")
+    filterParams.push(operators.domain)
   }
   if (operators.tag) {
     whereClauses.push("LOWER(COALESCE(d.tags, '')) LIKE ? ESCAPE '\\'")

@@ -92,69 +92,65 @@ export function deleteSearchDoc(docId: string, db: DatabaseSync = getDatabase())
   }
 }
 
+/**
+ * One search document per saved address. The library itself keeps every record: when an address
+ * was saved twice, the first one names the document and the others stay findable through its text.
+ */
+export function savedArticleDocs(savedArticles: unknown, fallbackAt: string): Map<string, SearchIndexDocInput> {
+  const docs = new Map<string, SearchIndexDocInput>()
+  let repeated = 0
+  for (const raw of Array.isArray(savedArticles) ? savedArticles : []) {
+    const saved = (raw ?? {}) as Record<string, unknown>
+    const text = (key: string) => (typeof saved[key] === 'string' ? (saved[key] as string).trim() : '')
+    const url = saved.url
+    if (!url || typeof url !== 'string') continue
+    const docId = `saved:${url}`
+    const title = text('title') || url
+    const tags = Array.isArray(saved.tags) ? saved.tags.join(' ').trim() : ''
+    const lines = [text('note'), text('excerpt')]
+    const first = docs.get(docId)
+    if (first) repeated += 1
+    docs.set(docId, {
+      ...(first ?? {
+        docId, kind: 'saved', entityId: url, url, title,
+        platform: text('platform') || undefined, sourceLabel: text('sourceLabel') || undefined,
+        publishedAt: text('savedAt') || fallbackAt, updatedAt: text('savedAt') || fallbackAt,
+      }),
+      tags: joinDistinct([first?.tags, tags], ' '),
+      body: joinDistinct(first ? [first.body, title === first.title ? '' : title, ...lines] : lines, '\n').slice(0, 12_000),
+    })
+  }
+  if (repeated > 0) console.warn('[search-index] addresses saved more than once', repeated)
+  return docs
+}
+
+function joinDistinct(parts: Array<string | undefined>, separator: string): string {
+  return [...new Set(parts.filter(Boolean))].join(separator)
+}
+
+/** Writes only the saved articles whose searchable text changed. An unchanged library costs no writes. */
 export function syncSavedArticlesInSearchIndex(
   savedArticles: unknown,
   db: DatabaseSync = getDatabase(),
 ): void {
   if (!Array.isArray(savedArticles)) return
-  const nowIso = new Date().toISOString()
+  const docs = savedArticleDocs(savedArticles, new Date().toISOString())
+  const stale: string[] = []
+  const indexed = db.prepare(`SELECT doc_id, fts_rowid, title, body, tags, platform, source_label, published_at
+    FROM search_index_docs WHERE kind = 'saved'`).iterate()
+  for (const row of indexed) {
+    const docId = String(row.doc_id)
+    const doc = docs.get(docId)
+    if (!doc) stale.push(docId)
+    else if (row.fts_rowid != null && row.title === doc.title && row.body === doc.body && row.tags === doc.tags
+      && (row.platform ?? undefined) === doc.platform && (row.source_label ?? undefined) === doc.sourceLabel
+      && row.published_at === doc.publishedAt) docs.delete(docId)
+  }
+  if (stale.length === 0 && docs.size === 0) return
   db.exec('BEGIN')
   try {
-    const existingRows = db
-      .prepare("SELECT doc_id, fts_rowid FROM search_index_docs WHERE kind = 'saved'")
-      .all() as DbRow[]
-    const delFts = db.prepare('DELETE FROM search_index_fts WHERE rowid = ?')
-    for (const row of existingRows) {
-      if (row.fts_rowid != null) {
-        delFts.run(Number(row.fts_rowid))
-      }
-    }
-    db.prepare("DELETE FROM search_index_docs WHERE kind = 'saved'").run()
-
-    const insertDoc = db.prepare(
-      `INSERT OR REPLACE INTO search_index_docs
-       (doc_id, kind, entity_id, title, body, tags, translation_text, platform, source_label, url, published_at, updated_at)
-       VALUES (?, 'saved', ?, ?, ?, ?, '', ?, ?, ?, ?, ?)`,
-    )
-    const insertFts = db.prepare(
-      'INSERT INTO search_index_fts (doc_id, title, body, tags) VALUES (?, ?, ?, ?)',
-    )
-    const updateFtsRowid = db.prepare(
-      'UPDATE search_index_docs SET fts_rowid = ? WHERE doc_id = ?',
-    )
-    for (const raw of savedArticles) {
-      if (!raw || typeof raw !== 'object') continue
-      const saved = raw as {
-        url?: string
-        title?: string
-        excerpt?: string
-        tags?: string[]
-        note?: string
-        platform?: string
-        sourceLabel?: string
-        savedAt?: string
-      }
-      if (!saved.url || typeof saved.url !== 'string') continue
-      const docId = `saved:${saved.url}`
-      const title = (saved.title || saved.url).trim()
-      const body = [saved.note?.trim(), saved.excerpt?.trim()].filter(Boolean).join('\n').slice(0, 12_000)
-      const tags = Array.isArray(saved.tags) ? saved.tags.join(' ').trim() : ''
-      const publishedAt = saved.savedAt || nowIso
-      insertDoc.run(
-        docId,
-        saved.url,
-        title,
-        body,
-        tags,
-        saved.platform ?? null,
-        saved.sourceLabel ?? null,
-        saved.url,
-        publishedAt,
-        nowIso,
-      )
-      const inserted = insertFts.run(docId, title, body, tags)
-      updateFtsRowid.run(Number(inserted.lastInsertRowid), docId)
-    }
+    for (const docId of stale) deleteSearchDoc(docId, db)
+    for (const doc of docs.values()) upsertSearchDoc(doc, db)
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')

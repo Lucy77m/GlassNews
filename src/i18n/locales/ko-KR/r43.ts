@@ -10,4 +10,10 @@ export const r43 = {
   'r43.feedSync.groupsKept': '이 계정이 동기화한 그룹 {count}개는 이 기기에 그대로 남습니다.',
   'r43.feedSync.deleteFailed': '계정을 삭제하지 못했습니다. 다시 시도하세요',
   'r43.feedSync.lastError': '마지막 오류: {reason}',
+  'r43.quality.failed': '출처 품질을 읽지 못했습니다',
+  'r43.quality.failedHint': '데이터는 기기에 그대로 있습니다. 다시 시도하세요.',
+  'r43.quality.showingLast': '마지막으로 읽은 결과를 보여 줍니다.',
+  'r43.quality.partial': '이번에 읽지 못한 지표가 있습니다',
+  'r43.quality.partialHint': '등급에는 영향이 없습니다. 추천 출처는 잠시 표시되지 않습니다.',
+  'r43.quality.ungraded': '잘못된 등급을 피하려고 이번에는 등급을 매기지 않았습니다. 새로 고치면 다시 시도합니다.',
 }
