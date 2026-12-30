@@ -4,7 +4,7 @@ All notable changes to GlassNews are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.2.0] - 待发布
+## [0.2.0] - 2026-12-30
 
 > 桌面版更新，提供 Windows、Linux、macOS 安装包、Agent Skill 和浏览器剪藏扩展。Android 伴侣端没有改动，继续使用 [v0.1.1 签名 APK](https://github.com/Lucy77m/GlassNews/releases/tag/v0.1.1)。
 
