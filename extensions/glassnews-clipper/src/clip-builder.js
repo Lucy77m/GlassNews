@@ -247,13 +247,13 @@
 
   /** The picked feed first, then the others in page order. Every way of sending offers the same list. */
   function orderFeeds(selected, candidates) {
-    var ordered = []
+    var ordered = new Set()
     var all = [selected].concat(Array.isArray(candidates) ? candidates : [])
-    for (var i = 0; i < all.length && ordered.length < CLIP_MAX_FEEDS; i += 1) {
+    for (var i = 0; i < all.length && ordered.size < CLIP_MAX_FEEDS; i += 1) {
       var check = checkPublicHttpUrl(all[i])
-      if (check.ok && ordered.indexOf(check.url) === -1) ordered.push(check.url)
+      if (check.ok) ordered.add(check.url)
     }
-    return ordered
+    return Array.from(ordered)
   }
 
   function buildBridgeClipPayload(input) {

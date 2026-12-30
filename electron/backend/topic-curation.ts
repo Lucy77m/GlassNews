@@ -227,8 +227,8 @@ export function mergeTopics(
       .map((row) => String(row.source_id ?? ''))
       .filter(Boolean)
     // Sources the target already had stay there when the merge is undone.
-    const shared = linked.filter((sourceId) => sourceLinkedTo(db, targetTopicId, sourceId))
-    const moved = linked.filter((sourceId) => !shared.includes(sourceId))
+    const shared = new Set(linked.filter((sourceId) => sourceLinkedTo(db, targetTopicId, sourceId)))
+    const moved = linked.filter((sourceId) => !shared.has(sourceId))
     const topic = readTopicFields(db, sourceTopicId)
     for (const sourceId of linked) moveSource(db, sourceTopicId, targetTopicId, sourceId)
     const history = deleteEmptyTopic(db, sourceTopicId)
@@ -239,7 +239,7 @@ export function mergeTopics(
       toTopicId: targetTopicId,
       reason: clampText(input?.reason, 300),
       nowIso,
-      payload: { movedSourceIds: moved, sharedSourceIds: shared, topic },
+      payload: { movedSourceIds: moved, sharedSourceIds: [...shared], topic },
     })
     const override = listTopicCurationOverrides(db).find((item) => item.id === id)
     return { ok: true, override, topicId: targetTopicId, ...(history.length ? { keptTopicId: sourceTopicId } : {}) }

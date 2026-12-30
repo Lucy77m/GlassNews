@@ -122,7 +122,7 @@ async function prepareView(fixture: R30Fixture, view: View): Promise<Measure[]> 
         { locator: unresolved.getByRole('heading', { name: localized(fixture, 'common.thereIsCurrentlyNoResearch'), exact: true }),
           label: 'actual AI Desk honest no-results headline (no model run)' },
         { locator: headline, label: 'selected fixture debate topic' },
-        { locator: unresolved.getByText(r30OrbitalParagraph(0), { exact: true }), label: 'real fixture source excerpt in AI Desk' },
+        { locator: unresolved.getByRole('button').getByText(r30OrbitalParagraph(0), { exact: true }), label: 'real fixture source excerpt in AI Desk' },
       ]
     }
   }
